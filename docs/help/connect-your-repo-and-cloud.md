@@ -38,8 +38,9 @@ hand that one step to them without giving them an account.
 
 ## Step 2 — Connect your code
 
-Go to **Settings → Connected repos → Connect a repo**, say where the repository is hosted (GitHub,
-GitLab, Azure DevOps or Bitbucket), and paste its URL. An org admin does this.
+Go to **Settings → Connected repos**, say where the repository is hosted (GitHub, GitLab, Azure
+DevOps or Bitbucket), and paste its URL. An org admin does this. Once one repository is connected,
+the form is tucked behind a **Connect another repo** button.
 
 ### Which mode should I pick?
 
@@ -70,11 +71,11 @@ installing** to pick up where you left off. Nothing is installed on your compute
 
 Keep **On your own machine or CI** selected and click **Connect**. The repository's onboarding
 checklist then shows the exact command to run, with your organization and connection already filled
-in. It reads the files locally and sends back only the structural map:
+in. Run it from the root of your copy of the repository. It reads the files there without cloning anything; what it sends back is listed under *What actually gets uploaded?* below:
 
 ```bash
 export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
-agent-cli onboard --repo-url https://github.com/your-org/your-repo --org-id <filled-in> --connection-id <filled-in>
+agent-cli onboard --repo-path . --org-id <filled-in> --connection-id <filled-in>
 ```
 
 ### Where do I get the token it asks for?
@@ -101,8 +102,11 @@ answer.
 
 ### What actually gets uploaded?
 
-Only a **structural map** — file names, imports, API routes — plus run progress. **Never your source
-code, your secrets, or the contents of your files.** In hosted mode your code is cloned into a
+The first-draft architecture description, a draft repository profile, your questionnaire answers,
+run progress, and a **word-for-word copy of your existing documentation** — text files under `docs/`,
+`constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE
+files — which is kept until you disconnect the repository. **Never your source code or your
+secrets.** The structural map of your code is built during the run and not kept. In hosted mode your code is cloned into a
 temporary sandbox for the run and wiped straight afterwards; it is never stored.
 
 ### What if our product spans several repositories?
@@ -110,6 +114,25 @@ temporary sandbox for the run and wiped straight afterwards; it is never stored.
 That's normal and supported. You're asked to list them all up front — each one's URL, its role
 (backend, frontend, database or other), and how it builds and tests — and then they're connected in
 turn. A single-repo product just answers with a one-item list.
+
+### What happens after I connect?
+
+Each repository gets one row in **Settings → Connected repos** with one main button: **Set up** the
+first time, **Re-scan** after that (or **Finish installing**, if the GitHub install wasn't finished).
+Set up reads your repository and drafts a first description of your product; it takes a few minutes.
+
+The row's checklist has two groups:
+
+- **Needed** — we can reach your repository, your code has been read, and your architecture
+  description was drafted. If one of these fails, setup fails, and a **Why did this fail?** link shows
+  what to check.
+- **Extras — never block setup** — your documentation, your project notes, and a few checks on them.
+  An extra that fails is shown, but setup still succeeds.
+
+What setup produces lives in **Product**, in the left sidebar: your Product Profile, the architecture
+description (each part marked *draft* or *signed*), and, once features have finished, the rework
+tracker. Answering the profile questions and signing the architecture description from the Product
+page are **not built yet** — today the answers are filled in when setup runs.
 
 ---
 
@@ -179,20 +202,19 @@ read, the other whether we may read your *cloud configuration*.
 
 The plain-language description of your product that the agents read: your detected technology and
 entry points, whether the service handles sensitive data (personal, clinical or payment), and which
-branches and domains are production versus staging. Find it at **Settings → Connected Repositories
-→ Product Profile**.
+branches and domains are production versus staging. Find it under **Product** in the left sidebar.
+Its answers are filled in when setup runs; answering from that screen is not built yet.
 
 ### Why does someone have to confirm it?
 
 Most of it is detected for you and shown as *"Suggested from repository"* — but a detection is a
 guess until a person confirms it. Open **Inbox** in the left sidebar, review the profile waiting
-there, and click **Approve**. The platform then switches from setting-up to actively working. You
-can adjust any suggested value with one click first.
+there, and click **Approve**. The platform then switches from setting-up to actively working.
 
 ### Can I change it later?
 
-Yes — reopen the panel, update what changed, and sign again. It's meant to track your product over
-time, not to be filled in once.
+Yes, over time — but editing answers from the Product page is not built yet. **Re-scan** on the
+repository refreshes what setup detects.
 
 ---
 

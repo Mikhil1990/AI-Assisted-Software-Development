@@ -24,7 +24,7 @@ binding: [0035](../../../../decisions/0035-only-human-decisions-ratify-each-pers
 §5 (no wizard for non-GitHub providers), [0082](../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
 and phase-b/32 / R14 (the visual precedent for a connect flow on this page).
 
-**Status:** `decisions-closed` · 2026-09-14 · unit U1 · decisions closed 2026-09-14; ready to schedule · not built · stream `frontend-ux` ·
+**Status:** `built` · 2026-09-15 · unit U1 · built 2026-09-15 (sessions A + B, all three task files) · pytest `669 passed` at synthesis — session A and B counts not run in-session, owed by the user · stream `frontend-ux` ·
 [ADR 0129](../../../../decisions/0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md), VD1–VD10 · three task files in two named sessions, no migration.
 
 ---

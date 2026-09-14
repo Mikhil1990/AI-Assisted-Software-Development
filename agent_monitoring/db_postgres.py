@@ -1465,15 +1465,16 @@ def create_repo_connection(
     cache_config: Optional[str],
     execution_mode: str = "local",
     github_installation_id: Optional[int] = None,
+    scan_root: str = "src",
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO repo_connections
-                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, created_at, last_verified_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
             """,
-            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, _now()),
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, _now()),
         )
     conn.commit()
 
@@ -1514,6 +1515,18 @@ def update_repo_connection_onboarding_state(conn, org_id: str, connection_id: st
         cur.execute(
             "UPDATE repo_connections SET onboarding_state = %s WHERE id = %s AND org_id = %s",
             (onboarding_state, connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_repo_connection_scan_root(conn, org_id: str, connection_id: str, scan_root: str) -> bool:
+    """G6 Layer 2 — "where does your code live?" from the connect form / checklist."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET scan_root = %s WHERE id = %s AND org_id = %s",
+            (scan_root, connection_id, org_id),
         )
         changed = cur.rowcount > 0
     conn.commit()

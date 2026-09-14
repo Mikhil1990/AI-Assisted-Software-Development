@@ -77,7 +77,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S5** | [phase-b/27](../constitution/specs/phase-b/27-queue-aging-and-urgency/spec-plan.md) | ✅ Built |
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
 | **S7** | [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) | ✅ Built |
-| **U1** | [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md) | 🟡 Decisions closed |
+| **U1** | [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md) | ✅ Built |
+| **U2** | [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -91,8 +92,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built; the connector-experience chain (R13→R14→R15) closing removed the last standing risk-reducer named in R15's spec. **Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md), decisions closed 2026-09-13 ([ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md))** — a real onboarding attempt stalled at Settings → Connected repos; the spec built (2026-09-14) the one-click GitHub App install, the per-connection installation id, and a local-mode command that no longer fails silently. **What is left is the milestone itself:** a real external org completing a connection unaided. The spec being built does **not** achieve X1. | onboarding | `stakeholder-sync` |
-| **U1** | Product becomes a shell location; Settings → Connected repos keeps only what one repo needs; plain names. Spec [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md), decisions closed 2026-09-14 ([ADR 0129](../decisions/0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md)). | Mode B, two sessions | `frontend-ux` |
-| **U2** | The understanding journey on Product — stages, done-conditions, and the three review actions with no entry point today. Depends on U1. | Mode A | `frontend-ux` |
+| **U2** | The understanding journey on Product — four stages, one next action each, and entry points for profile answers, architecture sign-off requests and import conflicts. **Spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md), decisions closed 2026-09-15 ([ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md))** — six task files in three named sessions (A server, B strip + answers, C sign-offs + import + docs). | Mode B | `frontend-ux` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
@@ -168,7 +168,7 @@ customer-gated (A1, A2, A3, A5, R5 — the table above).
 ### Session prompt — R1 `tasks/03` (needs real cloud credentials — schedule deliberately)
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output other than the test suite — do not run pytest, I will run and verify it myself at the end. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
 ```
 
 ### Follow-up — verify A4's eval-gate.yml against a real GitHub Actions run
@@ -210,8 +210,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Take an open unit, schedule it as a spec under `docs/constitution/specs/`, and build it through
   Mode A / Mode B exactly as [CLAUDE.md §2](../../CLAUDE.md) describes.
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
-- Specs are never renumbered. Units with no existing spec: **X2**, **R18**, **U2**,
-  **A11**. **X1**'s spec is `phase-b/38` (built); **U1**'s is `phase-b/39` (decisions closed). **A10** closed with no spec — its Mode A's ADR was the deliverable
+- Specs are never renumbered. Units with no existing spec: **X2**, **R18**,
+  **A11**. **X1**'s spec is `phase-b/38` (built); **U1**'s is `phase-b/39` (built 2026-09-15); **U2**'s is `phase-b/40` (decisions closed 2026-09-15). **A10** closed with no spec — its Mode A's ADR was the deliverable
   ([ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)).
   **A8** is built — `phase-3/08`. **A9** is built — spec `phase-3/09`,
   [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md).
@@ -234,7 +234,7 @@ or a closed decision offered as a fork — stop and treat it as high.
 
 Mode B (spec has `tasks/` and closed decisions):
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Record the pytest baseline before the first edit. Implement and verify per checkpoint. Close the docs loop and append to the implementation log.
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Do not run pytest — no baseline, no test run; I will run and verify it myself at the end. Implement and verify per checkpoint with every other real signal available. Close the docs loop and append to the implementation log.
 ```
 
 Mode A (no `tasks/` yet):
@@ -351,7 +351,7 @@ Traps already hit once, recorded so they are not hit again:
 - **The frontend does have a test runner** (`vitest`, `npx vitest run`) — `tasks/03`'s file said it
   did not. K7 still applies to adding tests.
 
-### U1 — The Product location, and a repo row that shows only what one repository needs · `frontend-ux` — **decisions closed 2026-09-14; ready to schedule**
+### U1 — The Product location, and a repo row that shows only what one repository needs · `frontend-ux` — **built 2026-09-15** (sessions A + B; test counts owed by the user — see the phase-b implementation log)
 
 Spec [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md),
 [ADR 0129](../decisions/0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md)
@@ -389,7 +389,7 @@ OUTPUT: one dated entry in docs/status/frontend-ux.md — a table (question → 
 ```
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit U1 — spec phase-b/39, session A = tasks/01 ALONE. Run it from the VS Code extension.
 
-Read ADR 0129 in full, the spec's § Start here, § Verified Decisions (VD1–VD10) and all nine § Review Notes, and tasks/01's ⚠️ Before you start. Read the production diagnostic session's frontend-ux.md entry first; if it contradicted VD10 or VD4, stop and tell me before editing. Record baselines before the first edit: `uv sync --extra dev --extra monitoring && uv run pytest` (669 at synthesis) and `npx vitest run` in agent_monitoring/frontend; report a differing count rather than absorbing it.
+Read ADR 0129 in full, the spec's § Start here, § Verified Decisions (VD1–VD10) and all nine § Review Notes, and tasks/01's ⚠️ Before you start. Read the production diagnostic session's frontend-ux.md entry first; if it contradicted VD10 or VD4, stop and tell me before editing. Do not run pytest or vitest — no baselines, no test runs. I will run and verify both myself at the end.
 
 Build: the `/orgs/:orgId/product` route and a Product nav link between Activity and Agents (same for every member — no role/persona check decides rendering). Move ProductProfilePanel (add the VD8 honesty line; VD10 — fetch the ontology at the profile's own ontology_version), the architecture description read ONCE from GET /api/products/{id}/baseline (ARC42_SECTION_LABEL titles, draft/signed, the stale badge; delete BaselinePanel.tsx), the rework tracker (hidden when per_feature is empty, server `note` not rendered), and a Product vision link per connected repo. Remove all three panels from ReposSection. Closed decisions are not choices: no stage model, no new API field, no answer/confirm/sign-off control (U2 — VD1); no empty cards for the mirror, wiki, blocks/seams or sections 02–09 (Review Note 4).
 
@@ -401,14 +401,22 @@ Verify every Evaluation Criterion with real output (build exit code, greps, netw
 ```
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit U1 — spec phase-b/39, session B = tasks/02 then tasks/03. Run it from the VS Code extension. Session A must be complete with its criteria verified in the phase-b implementation log; if not, stop and say so.
 
-Read the spec's § Start here, VD4–VD9 and Review Notes 1, 2, 3, 7, 8, 9, then each task's ⚠️ Before you start. Record pytest and vitest baselines before the first edit.
+Read the spec's § Start here, VD4–VD9 and Review Notes 1, 2, 3, 7, 8, 9, then each task's ⚠️ Before you start. Do not run pytest or vitest — no baselines, no test runs. I will run and verify both myself at the end.
 
 tasks/02 FIRST. Capture "before" screenshots of an unfinished-install connection and a local connection (Review Note 1 — phase-b/38's install banner, Finish installing, the local command and token mint must survive unchanged). Re-read agent_core/agents/onboarding.py and confirm repo_reachable, map_built, derive_baseline are still the only steps that fail an onboard; if that changed, stop (Review Note 9). Then: one primary button per row (Finish installing, else Set up / Re-scan); Needed vs "Extras — never block setup"; prerequisites only inside "Why did this fail?" when a Needed step errored; project notes behind an expander; local command and token mint always visible (Review Note 2); connect form collapsed behind "Connect another repo" once a repo exists; the two server copy strings in _onboarding_prerequisites (text only). No wizard for non-GitHub providers (ADR 0127 §5). Verify ALL of tasks/02's criteria before touching tasks/03 — the grouped-session rule.
 
 tasks/03: the VD6 renames on visible strings only — never an identifier, route, API field or approval type (Review Note 7). Update docs/help/connect-your-repo-and-cloud.md and onboarding.md (remove the untrue "waiting for your people to review and sign"), regenerate with `uv run python scripts/render_help_docs.py --write` then `--check`; never hand-edit helpContent.generated.ts. Update map/05 (six-location nav + product route), map/04 ("four top-level links"), docs/status/backend-ui.md. Flip the spec Status line to `built` with the test count, append the phase-b implementation-log entry, `spec_status_rollup.py --check` exit 0. K7, K8, N18.
 ```
 
-### U2 — The understanding journey · `frontend-ux` — **Mode A, not specified**
+### U2 — The understanding journey · `frontend-ux` — **decisions closed 2026-09-15, spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md)**
+
+Mode A closed 2026-09-15 ([ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md), VD1–VD12): four stages (Connected → Scanned → Drafted →
+Confirmed by your team), derived in the SPA; a queued / failed-before-first-step onboarding and
+`default_branch` written at the source; any member answers profile questions, settings-writing ones
+admin-only on the server; architecture sign-offs assigned to the earliest admin as substitute; import
+admin-only from Product; v1 profiles → v2 by one migration; blocks/seams shown read-only, mirror and
+wiki not shown. Sessions: **A** `tasks/01`–`03` (server, the one migration), **B** `tasks/04`–`05`,
+**C** `tasks/06`. The description below is the pre-synthesis record.
 
 What "the platform understands my product" means as visible stages on the Product location, what
 "done" is for each, whether that needs new API fields, and the review actions that have **no entry point
@@ -455,19 +463,63 @@ caller (`f91e7c1`); job `9cbb3b31` cloned through it on production. **Candidate 
 `AGENT_LLM_MAX_TOKENS_{REPO_PROFILE_DERIVER,ONBOARDING_INTERVIEW}=12000`. **Candidate 2 fixed in code** —
 progress relayed every 2 s while the sandboxed step runs. Both verified by a local no-PAT hosted-mode
 onboard; **production is not verified until deployed and re-scanned**. Also fixed in code: a restart
-mid-onboard now fails the checklist as well as the `jobs` row (`fail_orphaned_jobs`, both backends),
-and a reply the model provider marks as cut off raises at the client
+mid-onboard now fails the checklist as well as the `jobs` row (`fail_orphaned_jobs`, both backends;
+verified 2026-09-15 on SQLite — the four-state matrix and idempotency both hold; Postgres is not run in
+this deployment, so its leg is out of scope, and a pre-existing, unrelated Alembic bug
+(`alembic_version.version_num` VARCHAR(32) too narrow for 5 revision ids) means Postgres has never
+actually reached migration head in this repo — see `frontend-ux.md` § 2026-09-15 *Orphaned-onboarding
+cleanup verified on SQLite*), and a reply the model provider marks as cut off raises at the client
 ([ADR 0132](../decisions/0132-any-reply-the-provider-marks-as-cut-off-raises-at-the-client.md)) so broken
 JSON is never stored as a baseline section. `default_branch` stays U2's.
 
-#### Session prompt — U2 Mode A
+#### Session prompt — U2 session A (`tasks/01` + `tasks/02` + `tasks/03`) — honest server state
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode A decision & task synthesis session, stream `frontend-ux`, for unit U2 — the understanding journey on the Product location. Docs lane only, no code (N17). Best run after U1 is built and after the production diagnostic session above, whose frontend-ux.md entry is evidence you must read.
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit U2 — spec phase-b/40, session A = tasks/01, then tasks/02, then tasks/03. Run it from the VS Code extension.
 
-Start from phase-b/39's § Evidence map — do not re-derive it; verify only the rows you rely on, graph first. Closed, never re-ask: ADR 0129 (Product is the location), 0035 (only humans ratify), 0034 (baseline = derived current state), 0039 (staleness surfaced, never enforced), 0092 (baseline product-scoped), 0077 (one profile per org), 0096 (project notes unreviewed), 0082 / phase-b/32 R14 (visual precedent).
+Read ADR 0134 in full, the spec's § Start here, § Verified Decisions (VD1–VD12) and all ten § Review Notes, then each task's ⚠️ Before you start as you reach it. Do not run pytest or vitest — no baselines, no test runs. I will run and verify both myself at the end; mark every test-count criterion "owed by the user" in the log.
 
-Open decisions to confirm, add or remove: (1) the stages from connected to understood and what "done" means for each; (2) whether stage state derives from existing fields or needs new API fields; (3) one next action per stage; (4) the entry point for each missing review — answer/confirm a profile answer (including the interview's auto proposals), open a section_ratification on a derived architecture section and who it routes to, resolve a product-import conflict; (5) whether v1 product profiles move to questionnaire v2; (6) whether the documentation mirror, wiki pages and blocks/seams are shown, and how "not built yet" is said. One decision at a time, grounded in code; plain words with an analogy; recommend one. Product-shape answers → a new ADR (next free number); implementation-shape → Verified Decisions. Write spec phase-b/40 (S9) with Review Notes (never present vision-only artifacts as built; only humans ratify; don't break phase-b/38 or U1) and tasks/ grouped into named sessions; flip Status to decisions-closed; update this entry; `spec_status_rollup.py --check` exit 0; one frontend-ux.md diary entry. Stop. K7, K8, N18.
+Closed decisions are not choices: the queued/failed onboarding state is written at the source (VD2 — not an API field, not an SPA lookup of /api/jobs); default_branch is filled once by onboarding through one store function on both backends (VD3); one Alembic data migration moves v1 profiles to v2 (VD9); the settings-writing answer gate lives in the shared ingest_profile_answer and skips updated_by=None (VD6); sign-offs are assigned through _resolve_org_persona_assignee and _require_section_ratification_approver stays byte-for-byte unchanged (VD7, Review Note 7); import is admin-only on the server (VD8). No org-wide product-manager or domain-expert slot.
+
+tasks/01 FIRST: queued + job_id in enqueue_reindex_job (hosted branch only), failed + redacted error at both orchestrator.py failure sites when the checklist is still queued for that job, the orphan pass also fails a queued checklist (Review Note 5, both backends, same pass), default_branch in repo_reachable's detail and set_repo_connection_default_branch_if_empty called from both state writers, OnboardingPanel polls while queued. Leave `--scan-root "src"` alone — that is gap G6. Verify ALL of tasks/01's criteria before tasks/02 (the grouped-session rule).
+
+tasks/02: first confirm every v1 field_key exists in v2 (stop if not), then migration 0052 — UPDATE only, no-op downgrade, no answer rows touched. This is the session's one migration. Verify its criteria before tasks/03.
+
+tasks/03: the answer gate (403 before any write), confirm a 403 answer is never spooled by the CLI (Review Note 6), sign-off assignment for every persona, admin-only import. An existing test asserting the old behaviour (assigned_to None, import open to members) may have its assertion updated — name each in the log; adding tests needs my yes (K7).
+
+Verify with real signals other than the test suite: a scratch SQLite DB (AGENT_MONITORING_DB_PATH) and the HTTP bodies / row dumps each criterion names. Say plainly which criteria you could not verify (Postgres, a live hosted job) and why. Close the loop: one dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux`, map/04 and map/05 rows the tasks name, every section the docs_sync hook names, `spec_status_rollup.py --check` exit 0. Do not start tasks/04. K7, K8, N18.
+```
+
+#### Session prompt — U2 session B (`tasks/04` + `tasks/05`) — the stage strip and profile answers
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit U2 — spec phase-b/40, session B = tasks/04 then tasks/05. Run it from the VS Code extension. Session A must be closed in the phase-b implementation log with its criteria verified; if not, stop and say so.
+
+Read ADR 0134 §1–§3, the spec's VD1, VD4, VD5, VD6, VD12 and Review Notes 1, 2, 3, 4, 9, then each task's ⚠️ Before you start. Do not run pytest or vitest — no baselines, no test runs. I will run and verify both myself at the end. Agree with me at the start where screenshots come from: a local run, or app.vyomgrid.com after a deploy (needs my yes — K8).
+
+Closed decisions are not choices: four stages derived in the SPA exactly per VD1's table — no new API field, route or migration (Review Note 9); a stage is never done from an auto answer, an observed section, or an opened-but-unapproved sign-off (Review Note 1); one next action per VD4's table, reusing the existing Finish installing / Set up / Re-scan / local-command controls, never re-implementing them (Review Note 3); the architecture description is still read once from the product route (Review Note 4).
+
+tasks/04 FIRST: one pure deriveUnderstandingStage function, the reads (poll while any repo is queued or running), the strip with text + icon markers (not colour alone), the one primary action, "An admin needs to …" for members. Ask for sign-off is not rendered yet (tasks/06). Capture before/after screenshots of an unfinished-install and a local connection in Settings (phase-b/38 must survive). Verify ALL of tasks/04's criteria before touching tasks/05.
+
+tasks/05: postProfileAnswer with produced_by "interview"; per-field inputs including record_list (repositories); "Suggested: value" with Confirm (same value, approves nothing — no approveApproval anywhere in Product.tsx, Review Note 2) and Change; settings-writing questions read-only for members, a 403 rendered as the plain sentence; refetch after each save; remove phase-b/39 VD8's "answering here is not built yet" line. Updating an existing test assertion to the new copy is allowed and must be named in the log; adding tests needs my yes (K7).
+
+Verify every Evaluation Criterion with real output (npm run build exit code, greps, network log, screenshots per status shape). Close the loop: one dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux`, every section the docs_sync hook names, `spec_status_rollup.py --check` exit 0. Do not start tasks/06. K8, N18.
+```
+
+#### Session prompt — U2 session C (`tasks/06`) — sign-off requests, import, and the docs
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit U2 — spec phase-b/40, session C = tasks/06 alone. Run it from the VS Code extension. Session B must be closed in the phase-b implementation log with its criteria verified; if not, stop and say so.
+
+Read ADR 0134 §2, §3, §5, the spec's VD7, VD8, VD10, VD11, VD12 and all ten Review Notes, then tasks/06's ⚠️ Before you start. Do not run pytest or vitest — no baselines, no test runs. I will run and verify both myself at the end. Agree with me at the start where screenshots come from (local, or app.vyomgrid.com after a deploy — K8).
+
+Closed decisions are not choices: Ask for sign-off only OPENS a section_ratification through the existing openSectionRatification — it never approves, and the section stays observed until the signer approves in the Inbox (Review Note 2); the "signing as substitute for <persona>" label is computed from persona not being org-scoped (only sre_ops is), no new field; import is admin-only and stays synchronous — if a real import times out, stop and record it, do not move it to a job (Review Note 8); the conflict screen offers exactly the server's four actions in plain words; blocks and seams read-only and absent from the DOM when empty; no documentation-mirror, wiki or sections 02/04–11 card (Review Note 1); one sentence "Other sections are not drafted automatically yet."
+
+Build: Ask for sign-off per observed section and as the strip's Drafted action, the waiting/substitute line on Product and the Inbox card, Re-sign on a stale badge (same call), Import your product for admins once the repositories answer exists, the conflict round-trip, "Parts of your product" / "Connections between parts", the honesty sentence.
+
+Docs: docs/help/onboarding.md and connect-your-repo-and-cloud.md describe the four stages and what each needs from a person, in plain words for a non-technical admin (ADR 0045); regenerate with `uv run python scripts/render_help_docs.py --write` then `--check` — never hand-edit helpContent.generated.ts. Update map/05 (Product row), map/01 (U2 row), docs/status/backend-ui.md (Product description).
+
+Verify every Evaluation Criterion with real output (network log showing one ratification POST and no /approve, screenshots, greps, build exit code). Close the loop: flip the spec Status line to `built` (test counts owed by the user), one dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux`, every section the docs_sync hook names, `spec_status_rollup.py --check` exit 0. K7, K8, N18.
 ```
 
 ### Customer-driven and on-hold
@@ -491,9 +543,9 @@ history and need no entry here.** Specs are never renumbered.
 | phase-2/03 Ticketing intake (ADO only) | **A1** (customer-driven) |
 | phase-3/03 Live incident ingestion | **A2** (customer-driven) |
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
-| phase-b/39 Product location and minimal repo row | **U1** — decisions closed, not built |
+| phase-b/40 The understanding journey | **U2** — decisions closed, three Mode B sessions |
 
-**Units with no existing spec:** **X2**, **R18**, **U2**, **A11** (**U2** and **A11** are Mode A
+**Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A
 first — the spec is its Mode A's output, under `phase-b/` unless its Mode A says otherwise).
 **A8** is built — `phase-3/08`. **A9** is built — spec `phase-3/09`. **A10** closed with no
 spec at all — see its detail entry.
@@ -513,6 +565,7 @@ spec at all — see its detail entry.
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
+| A `local` connection's checklist hands out `agent-cli onboard --repo-url …` (a fresh clone on the customer's ambient git credentials) while the help pages and `doctor` assume `--repo-path .` (gap M1) | **decided 2026-09-15** — [ADR 0133](../decisions/0133-a-local-connections-onboard-command-runs-against-the-checkout-not-a-fresh-clone.md): canonical form is `--repo-path .`; the `local_onboard_command` string change + help-page follow-through **built 2026-09-15** (same day) |
 | A local onboard could stall 300 s at `map_built` on `cli list_projects` (2026-09-15, cause not reproduced — `auto_watch` re-indexing refuted by timestamps). A stuck cbm now fails the step in 60 s with a message naming the daemon | **closed 2026-09-15** — § *Local onboarding stalls on graph-tool contention* below |
 
 ### Local onboarding stalls on graph-tool contention · `agent-context` — **diagnosed 2026-09-15; fail-fast built, cause not reproduced**

@@ -99,6 +99,7 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
             repo_profile=repo_profile,
             on_progress=on_progress,
             credential=credential,
+            is_reindex=getattr(args, "reindex", False),
         )
     except Exception as exc:
         result_path.write_text(
@@ -125,6 +126,7 @@ def _run_materialize_sandboxed(
     repo_profile: Optional[str],
     credential: Optional[Tuple[str, str]],
     on_progress,
+    is_reindex: bool = False,
 ) -> dict:
     """Run `RepoOnboarder.materialize` inside `agent_core/sandbox.py` for a `hosted`
     onboard (unit X3 / ADR 0070 §5) — a **new caller** of the sandbox, not a loosening of
@@ -152,6 +154,8 @@ def _run_materialize_sandboxed(
         "--progress-file", str(progress_file),
         "--result-file", str(result_file),
     ]
+    if is_reindex:
+        cmd.append("--reindex")
     extra_env = {"GIT_TERMINAL_PROMPT": "0"}
     if repo_profile:
         profile_file = work_dir / "repo-profile.md"
@@ -460,7 +464,8 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     try:
         if use_sandbox:
             materialized = _run_materialize_sandboxed(
-                repo_url, args.scan_root, repo_profile, credential, on_progress
+                repo_url, args.scan_root, repo_profile, credential, on_progress,
+                is_reindex=getattr(args, "reindex", False),
             )
             work_dir = materialized["work_dir"]
             result = onboarder._finish(
@@ -486,6 +491,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 check_repo_profile=check_repo_profile,
                 credential=credential,
                 compiled_skills=compiled_skills,
+                is_reindex=getattr(args, "reindex", False),
             )
     except Exception as exc:
         secrets = [credential[1]] if credential else ()
@@ -721,6 +727,10 @@ def run_and_report_onboarding_interview(
             profile = monitoring_db.get_product_profile(conn, org_id, product_profile_id)
             if profile:
                 ontology_version = profile["ontology_version"]
+            existing_answers = {
+                a["field_key"]: json.loads(a["value_json"]) if a["value_json"] is not None else None
+                for a in monitoring_db.get_profile_answers(conn, org_id, product_profile_id)
+            }
         finally:
             conn.close()
 

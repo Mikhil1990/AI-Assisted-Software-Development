@@ -5,27 +5,30 @@
 
 ### Entry index — newest first
 
-17 entries, 521 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+20 entries, 604 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 527–551 |
-| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 486–526 |
-| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 444–485 |
-| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 416–443 |
-| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 376–415 |
-| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 348–375 |
-| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 320–347 |
-| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 296–319 |
-| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 268–295 |
-| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 243–267 |
-| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 228–242 |
-| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 200–227 |
-| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 168–199 |
-| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 135–167 |
-| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 101–134 |
-| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 51–100 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 47–50 |
+| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 615–637 |
+| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 590–614 |
+| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 556–589 |
+| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 530–555 |
+| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 489–529 |
+| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 447–488 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 419–446 |
+| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 379–418 |
+| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 351–378 |
+| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 323–350 |
+| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 299–322 |
+| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 271–298 |
+| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 246–270 |
+| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 231–245 |
+| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 203–230 |
+| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 171–202 |
+| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 138–170 |
+| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 104–137 |
+| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 54–103 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 50–53 |
 
 <!-- END GENERATED: log-index -->
 
@@ -549,3 +552,86 @@ the page answered only in dense security-guide language.
 **Not changed:** the honest install-friction gaps (two installs, git-URL pip, env-var PAT)
 are already stated in the session discussion but were left out of the doc pending the R2
 container-packaging work — worth adding once that path is finished.
+
+## 2026-09-15 — onboarding custody claims corrected to match the code (gap G3)
+
+**Stream:** `stakeholder-sync`. Docs-truth, docs lane, no code. Source:
+[onboarding-gaps.md § G3](../roadmap/onboarding-gaps.md). The doc moved to match the code; nothing
+promises a stored map.
+
+**What changed.** [docs/help/onboarding.md](../help/onboarding.md): §0 *Uploaded either way* cell now
+lists the drafted architecture description, drafted repo profile, questionnaire answers, verbatim doc
+copy and progress status (never source or secrets; map not uploaded); §0 *What onboarding creates* no
+longer lists a stored structural map and adds the repo profile; §1.1 `codebase-map.json` row flipped
+from ✅ Stored to ❌ Not stored; new §1.1 **Documentation files** row; the §3 plain-terms box's "sends
+only that map" sentence aligned. The same two over-claims on
+[connect-your-repo-and-cloud.md](../help/connect-your-repo-and-cloud.md) (*What does local mode
+involve?*, *What actually gets uploaded?*) were corrected too — same claim, the page the long guide
+links to as its short version.
+
+**Evidence behind each claim** (kept here, not in the page — `render_help_docs.py`'s guard refuses
+ADR citations and source paths on customer pages):
+- Map not stored: `agents/onboarding.py::_generate_map` passes `cleanup_project=throwaway` (drops the
+  graph row for a clone, ADR 0111); `run` `rmtree`s the clone; `cli/onboard.py` final print strips
+  `codebase_map`; no `agent_monitoring` module references `codebase_map`/`codebase-map` (grep).
+  Local mode: the map is written to `<checkout>/codebase-map.json` and kept.
+- Doc mirror stored verbatim: `agents/onboarding.py::discover_doc_mirror_files` — roots
+  `docs_bridge.DEFAULT_DOC_ROOTS = (constitution, incidents, docs)` minus `archive`, top-level
+  prefixes readme/contributing/changelog/agents/claude, extensions `.md/.mdx/.txt/.rst`, 1 MiB cap;
+  `_helpers.py::ingest_doc_mirror_files` → `db.replace_doc_mirror_files`; delete on disconnect
+  `db_postgres.py` ~1503. ADR 0075.
+- Repo profile stored: `cli/onboard.py::_draft_and_store_repo_profile` →
+  `set_repo_connection_repo_profile`. Answers: `_post_or_spool_profile_answer` → `POST /api/profile/answers`.
+
+**Verified:** `render_help_docs.py --write` then `--check` → `help docs consistent (3 doc(s), 7 guard
+rule(s))`, exit 0 (first attempt refused on §/ADR/path citations; fixed); `spec_status_rollup.py
+--check` → `spec status consistent across 100 specs`, exit 0. No generated blocks hand-edited.
+
+## 2026-09-15 — local onboard command: the checkout form is canonical (gap M1)
+
+**Stream:** `stakeholder-sync`. Decision + docs, docs lane, no code. Source:
+[onboarding-gaps.md § M1](../roadmap/onboarding-gaps.md).
+
+**Decision:** for a `local` connection the canonical command is `agent-cli onboard --repo-path .
+--org-id … --connection-id …` (the help pages' form), not the `--repo-url` form
+`_helpers.py::local_onboard_command` returns. Recorded in
+[ADR 0133](../decisions/0133-a-local-connections-onboard-command-runs-against-the-checkout-not-a-fresh-clone.md).
+Grounds: ADR 0070 §4 (local-first against an existing checkout); on the customer runtime `--repo-url` is
+a plain clone on ambient git credentials (fails for a private repo without them); `--repo-url` writes the
+map to a deleted temp dir, contradicting the custody matrix's "kept in your checkout" (G3, same day) and
+leaving `doctor`'s `codebase-map.json present` row permanently failing.
+
+**Landed on the code side → not fixed here.** Changing the returned string is a code change; named as a
+code-lane candidate in [unit-catalog.md](../roadmap/unit-catalog.md) § Cross-cutting gaps still open
+(string change, then `connect-your-repo-and-cloud.md` local-mode command and `onboarding.md` §3.4's
+"dashboard's copy uses `--repo-url`" note, re-render). No help page edited in this entry.
+
+**Verified:** `render_help_docs.py --check` exit 0; `spec_status_rollup.py --write` regenerated the ADR
+index (0133 present in `architecture/09`), `--check` exit 0.
+**Not verified / not true yet:** "the doc and the generated command agree for a local connection" —
+they still disagree until the follow-up code unit lands; `onboarding.md` §3.4 states the difference
+openly in the meantime.
+
+## 2026-09-15 — M1 follow-through built: the checklist hands out `--repo-path .`
+
+**Stream:** `stakeholder-sync`. Code lane, at the user's request ("if m1 code change is simple do it
+now"), same day as the decision entry above; implements
+[ADR 0133](../decisions/0133-a-local-connections-onboard-command-runs-against-the-checkout-not-a-fresh-clone.md)
+Decision 2 and its Consequences list. ADR 0133 Decision 4's "not made in this session" is now
+history; the ADR is append-only and left as written.
+
+**Changed:** `agent_monitoring/api/_helpers.py::local_onboard_command` → `agent-cli onboard --repo-path .
+--org-id … --connection-id …` (export line unchanged; signature unchanged; `repo['remote_url']` no
+longer read there). `OnboardingPanel.tsx` hint now says to run it from the repository root.
+`connect-your-repo-and-cloud.md` local-mode command switched to `--repo-path .`; `onboarding.md` §3.4's
+"dashboard's copy uses `--repo-url`" note replaced by the no-checkout `--repo-url` fallback with the
+ambient-credentials caveat. `map/05` `POST …/onboard` row quotes the new command. Unit catalog row
+marked built.
+
+**Verified:** `uv run python -c "…local_onboard_command('ORG', {...})"` prints
+`agent-cli onboard --repo-path . --org-id ORG --connection-id CONN`; `grep "agent-cli onboard"
+docs/help/*.md` → every primary command is `--repo-path .`, `--repo-url` appears only as the
+documented fallback; `render_help_docs.py --check` exit 0; `npm run build` exit 0;
+`spec_status_rollup.py --check` exit 0. **Not run** (user instruction): pytest / vitest —
+`tests/agent_monitoring/test_execution_mode.py:91` only asserts the command is non-null, no test
+asserts `--repo-url`. No new tests (K7).

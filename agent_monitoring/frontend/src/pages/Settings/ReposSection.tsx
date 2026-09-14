@@ -2,7 +2,7 @@
 //
 // Split out of the former single-file pages/Settings.tsx.
 import { Fragment, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import {
   deleteRepoConnection,
   fetchRepoConnections,
@@ -12,15 +12,13 @@ import {
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import EmptyState from "../../components/EmptyState";
+import { statusLabel } from "../../copy";
 import { useIdentity } from "../../identity";
 import type {
   RepoConnection,
 } from "../../types";
-import { BaselinePanel } from "./BaselinePanel";
 import { ConnectRepoForm } from "./ConnectRepoForm";
-import { OnboardingPanel } from "./OnboardingPanel";
-import { BenchmarkPanel } from "./BenchmarkPanel";
-import { ProductProfilePanel } from "./ProductProfilePanel";
+import { OnboardingPanel, SetUpButton, useOnboardingChecklist } from "./OnboardingPanel";
 
 // unit X1 (ADR 0127 §2, ADR 0082 §1): a connection's install state is a view of its row — the
 // connection's own id, else the org-level fallback, else "install not finished". Never
@@ -35,16 +33,89 @@ function repoAccessBadge(r: RepoConnection, orgInstallationId: number | null): {
   return { label: "install not finished", cls: "badge badge-queued" };
 }
 
+// phase-b/39 `tasks/02`: one repository = one row with one primary action — *Finish
+// installing* while the install is unfinished (phase-b/38), else Set up / Re-scan (VD5).
+function RepoRow({
+  repo: r,
+  orgId,
+  orgInstallationId,
+  isAdmin,
+  busy,
+  onResumeInstall,
+  onDisconnect,
+}: {
+  repo: RepoConnection;
+  orgId: string;
+  orgInstallationId: number | null;
+  isAdmin: boolean;
+  busy: boolean;
+  onResumeInstall: (repoId: string) => void;
+  onDisconnect: (repoId: string) => void;
+}) {
+  const onboarding = useOnboardingChecklist(orgId, r.id);
+  const access = repoAccessBadge(r, orgInstallationId);
+  const unfinished = access.label === "install not finished";
+  const status = onboarding.checklist?.status;
+  return (
+    <Fragment>
+      <tr>
+        <td>
+          <span className="cell-muted">{r.provider} · </span>
+          {r.remote_url}
+        </td>
+        <td>
+          <span className={access.cls}>
+            <span className="badge-dot" />
+            {access.label}
+          </span>
+          {access.detail && <div className="hint" style={{ margin: 0 }}>{access.detail}</div>}
+          {unfinished && (
+            <div className="hint" style={{ margin: 0 }}>
+              {isAdmin
+                ? "GitHub was closed before the install finished. Nothing is lost — pick up where you left off."
+                : "An org admin needs to finish installing the GitHub App."}
+            </div>
+          )}
+        </td>
+        <td className="cell-muted">
+          {status && status !== "not_started" ? statusLabel(status) : "not set up yet"}
+        </td>
+        <td>
+          {isAdmin && (
+            <span className="row-controls">
+              {unfinished && (
+                <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => onResumeInstall(r.id)}>
+                  Finish installing
+                </button>
+              )}
+              <SetUpButton state={onboarding} primary={!unfinished} />
+              <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => onDisconnect(r.id)}>
+                Disconnect
+              </button>
+            </span>
+          )}
+        </td>
+      </tr>
+      <tr>
+        <td colSpan={4}>
+          <OnboardingPanel orgId={orgId} repoId={r.id} isAdmin={isAdmin} state={onboarding} />
+        </td>
+      </tr>
+    </Fragment>
+  );
+}
+
 export function ReposSection() {
   const identity = useIdentity();
   const isAdmin = identity.role === "admin";
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [repos, setRepos] = useState<RepoConnection[]>([]);
   const [orgInstallationId, setOrgInstallationId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // VD7: with at least one repo, the connect form waits behind "Connect another repo".
+  const [showConnect, setShowConnect] = useState(false);
 
   function load() {
     setLoading(true);
@@ -97,20 +168,9 @@ export function ReposSection() {
     }
   }
 
-  // unit D15 (ADR 0104 §1/§2, spec phase-d/23 `tasks/02`): opening a dossier now needs a
-  // write-up and a kind, which this button has nowhere to collect — it opens the shared
-  // "Raise a request" surface instead, pre-selecting this repo, rather than duplicating
-  // a second small form here. Still opens a dossier against this repo the same way it
-  // always did; no PR yet still lands sections 11/10 in "waiting for a PR" (unchanged).
-  function handleOpenDossier(repoId: string) {
-    window.dispatchEvent(new CustomEvent("agent-platform:raise-request", { detail: { repoId } }));
-  }
-
   return (
     <section className="card settings-section">
       <h2>Connected repos</h2>
-      <ProductProfilePanel orgId={identity.org_id} />
-      <BenchmarkPanel orgId={identity.org_id} />
       {error ? <ErrorState error={error} /> : null}
       {returnedRepoId && !loading && (
         returnedRepo?.github_installation_id != null ? (
@@ -135,75 +195,38 @@ export function ReposSection() {
         <table>
           <thead>
             <tr>
-              <th>Provider</th>
-              <th>Remote</th>
-              <th>Branch</th>
+              <th>Repository</th>
               <th>Access</th>
+              <th>Setup</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {repos.map((r) => {
-              const access = repoAccessBadge(r, orgInstallationId);
-              const unfinished = access.label === "install not finished";
-              return (
-              <Fragment key={r.id}>
-                <tr>
-                  <td>{r.provider}</td>
-                  <td className="cell-muted">{r.remote_url}</td>
-                  <td className="cell-muted">{r.default_branch ?? "—"}</td>
-                  <td>
-                    <span className={access.cls}>
-                      <span className="badge-dot" />
-                      {access.label}
-                    </span>
-                    {access.detail && <div className="hint" style={{ margin: 0 }}>{access.detail}</div>}
-                    {unfinished && (
-                      <div className="hint" style={{ margin: 0 }}>
-                        {isAdmin
-                          ? "GitHub was closed before the install finished. Nothing is lost — pick up where you left off."
-                          : "An org admin needs to finish installing the GitHub App."}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <span className="row-controls">
-                      {isAdmin && unfinished && (
-                        <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => handleResumeInstall(r.id)}>
-                          Finish installing
-                        </button>
-                      )}
-                      <button className="btn btn-sm" onClick={() => handleOpenDossier(r.id)}>
-                        Open Dossier
-                      </button>
-                      <button
-                        className="btn btn-sm"
-                        onClick={() => navigate(`/orgs/${identity.org_id}/repos/${r.id}/vision-sections`)}
-                      >
-                        Vision Sections
-                      </button>
-                      {isAdmin && (
-                        <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleDisconnect(r.id)}>
-                          Disconnect
-                        </button>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-                <tr>
-                  <td colSpan={5}>
-                    <OnboardingPanel orgId={identity.org_id} repoId={r.id} isAdmin={isAdmin} />
-                    <BaselinePanel orgId={identity.org_id} repoId={r.id} />
-                  </td>
-                </tr>
-              </Fragment>
-              );
-            })}
+            {repos.map((r) => (
+              <RepoRow
+                key={r.id}
+                repo={r}
+                orgId={identity.org_id}
+                orgInstallationId={orgInstallationId}
+                isAdmin={isAdmin}
+                busy={busy}
+                onResumeInstall={handleResumeInstall}
+                onDisconnect={handleDisconnect}
+              />
+            ))}
           </tbody>
         </table>
       )}
 
-      {isAdmin && <ConnectRepoForm orgId={identity.org_id} onConnected={load} />}
+      {isAdmin && !loading && (
+        repos.length === 0 || showConnect ? (
+          <ConnectRepoForm orgId={identity.org_id} onConnected={load} />
+        ) : (
+          <button className="btn btn-sm" onClick={() => setShowConnect(true)}>
+            Connect another repo
+          </button>
+        )
+      )}
     </section>
   );
 }

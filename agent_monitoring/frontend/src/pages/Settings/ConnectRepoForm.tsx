@@ -37,6 +37,7 @@ export function ConnectRepoForm({ orgId, onConnected }: { orgId: string; onConne
   const [provider, setProvider] = useState("github");
   const [mode, setMode] = useState<ExecutionMode>("local");
   const [remoteUrl, setRemoteUrl] = useState("");
+  const [scanRoot, setScanRoot] = useState("src");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -54,6 +55,7 @@ export function ConnectRepoForm({ orgId, onConnected }: { orgId: string; onConne
         provider,
         remote_url: remoteUrl.trim(),
         execution_mode: hostedGithub ? "hosted" : "local",
+        scan_root: scanRoot.trim() || "src",
       });
       setRemoteUrl("");
       onConnected();
@@ -167,6 +169,18 @@ export function ConnectRepoForm({ orgId, onConnected }: { orgId: string; onConne
         <button className="btn btn-primary" disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
           {busy ? (hostedGithub ? "Opening GitHub…" : "Connecting…") : hostedGithub ? "Connect and install GitHub App" : "Connect"}
         </button>
+      </div>
+      <div className="settings-row" style={{ marginTop: 6 }}>
+        <label className="hint" style={{ margin: 0 }}>Where does your code live? (a folder inside the repository — leave as "src" if you're not sure)</label>
+        <input
+          className="input"
+          type="text"
+          placeholder="src"
+          value={scanRoot}
+          disabled={busy}
+          onChange={(e) => setScanRoot(e.target.value)}
+          style={{ maxWidth: 160 }}
+        />
       </div>
     </div>
   );

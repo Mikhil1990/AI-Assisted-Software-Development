@@ -1304,6 +1304,18 @@ is the only caller that passes it.
   `set_repo_connection_github_installation_id` (both backends), whose one intended caller is the
   install callback (spec phase-b/38 `tasks/03`, not yet built); returned read-only on
   `GET /api/orgs/{org_id}/repos[/{id}]`)
+  · `scan_root` (text, `NOT NULL DEFAULT 'src'`, added by revision `0052` — G6 Layer 2, plain-language
+  "where does your code live?" on the connect form / checklist, ADR 0045. Set on
+  `POST /api/orgs/{org_id}/repos` (`RepoConnectionCreateRequest.scan_root`) and correctable via an
+  optional body on `POST .../onboard` and `.../reindex` (`update_repo_connection_scan_root`, both
+  backends), persisted before the job/local command is built so the correction sticks for next time.
+  Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal) and
+  `local_onboard_command` (into the pasted `--scan-root` flag). **Correction to the original G6
+  write-up:** passed through to `codebase_map_project.generate_map_file`'s `root` argument, but
+  `build_map`'s Cypher query never filters `File` nodes by it — indexing always covers the whole
+  checkout. This column is honest per-connection metadata, not a scoping control; a 0-file map
+  (`onboarding.py::materialize`'s `map_built` error/warning) means the repository has no mappable
+  files at all, never a scan-root mismatch)
 
 - **`org_agent_settings`** — `(org_id, agent_name)` composite PK → `orgs` · `enabled` (bool) ·
   `updated_by` · `updated_at`. Added by revision `0004` (Phase D spec 02 — agent registry &
@@ -1375,9 +1387,10 @@ never a client-supplied org. `App.tsx` now resolves identity before rendering an
 bodies) on every state-changing call — the SPA never stores a token itself (ADR 0020).
 `components/ErrorState.tsx` renders 401/403/404 as distinct explained states, not a generic error
 banner. **The four-location shell is built** ([phase-d/04 task 02](../../specs/phase-d/04-workspace-shell-and-navigation/tasks/02-entity-model-nav-and-shared-states.md)):
-Settings is one of `Nav.tsx`'s four top-level links (Inbox / Activity / Agents / Settings), reached
-at the org-scoped `/orgs/:orgId/settings` — see [05-surface-map.md](05-surface-map.md) § *SPA
-client-side routing*.
+Settings is one of `Nav.tsx`'s top-level links (Inbox / Activity / Product / Agents / Sessions /
+Settings — `Product` added unit U1, spec phase-b/39, [ADR 0129](../../../decisions/0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md)),
+reached at the org-scoped `/orgs/:orgId/settings` — see [05-surface-map.md](05-surface-map.md) §
+*SPA client-side routing*.
 
 **The Agent Registry is built** ([phase-d/02 task 01](../../specs/phase-d/02-agent-registry-and-capability-card/tasks/01-registry-routes-and-agents-screen.md)):
 `GET /api/agents` and `GET /api/agents/{name}` join `agent_core/agents/registry.py::get_agent_registry`'s

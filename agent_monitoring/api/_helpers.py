@@ -165,6 +165,20 @@ class RepoConnectionCreateRequest(BaseModel):
     # unit X3 / ADR 0070 §4 — `'local'` (default): the customer's own runtime clones and
     # indexes and reports back; `'hosted'`: the hosted worker does it (explicit opt-in).
     execution_mode: str = "local"
+    # G6 Layer 2 — "where does your code live?", plain-language on the connect form
+    # (ADR 0045). `None` keeps the column's `'src'` default; not validated here. Honest
+    # per-connection metadata, carried through to the enqueued job argv and the local
+    # command — `build_map` does not currently filter by it (see the correction note in
+    # migration `0052`), so it does not change what gets indexed.
+    scan_root: Optional[str] = None
+
+
+class RepoScanRootUpdateRequest(BaseModel):
+    """POST `.../onboard` and `.../reindex` body (G6 Layer 2, optional) — lets the
+    checklist correct the stored scan root. Persisted before the job is enqueued so the
+    stored value (not just this one run's argv) is fixed for next time too."""
+
+    scan_root: Optional[str] = None
 
 
 class OnboardingStateIngestRequest(BaseModel):
@@ -2504,6 +2518,14 @@ def _mark_reindex_awaited_from_runtime(conn, org_id: str, repo: dict) -> None:
     db.update_repo_connection_onboarding_state(conn, org_id, repo["id"], json.dumps(state))
 
 
+def _repo_has_prior_onboard_attempt(repo: dict) -> bool:
+    """True once at least one onboard/reindex run has persisted `onboarding_state` for
+    this connection. The signal `enqueue_reindex_job` and `local_onboard_command` use to
+    decide whether a zero-file map should hard-fail (first-time) or warn (G6) — a
+    connection with no prior attempt gets the harder outcome."""
+    return bool(repo.get("onboarding_state"))
+
+
 def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Optional[str]:
     """The one onboard/reindex entry point — shared by the checklist onboard, the manual
     `/reindex` action, and the push-webhook fan-out (`cli.cmd_reindex_push`). Returns the
@@ -2526,18 +2548,19 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
             continue
         if "--connection-id" in argv and argv[argv.index("--connection-id") + 1:][:1] == [repo["id"]]:
             return job["job_id"]
+    argv = [
+        "--repo-url", repo["remote_url"],
+        "--scan-root", repo.get("scan_root") or "src",
+        "--org-id", org_id,
+        "--connection-id", repo["id"],
+    ]
+    if _repo_has_prior_onboard_attempt(repo):
+        argv.append("--reindex")
     return db.create_job(
         conn,
         org_id,
         action="onboard-repo",
-        args_json=json.dumps({
-            "argv": [
-                "--repo-url", repo["remote_url"],
-                "--scan-root", "src",
-                "--org-id", org_id,
-                "--connection-id", repo["id"],
-            ]
-        }),
+        args_json=json.dumps({"argv": argv}),
         initiated_by=initiated_by,
     )
 
@@ -2547,11 +2570,23 @@ def local_onboard_command(org_id: str, repo: dict) -> str:
     connection (`tasks/03` Step 4 — what `POST …/onboard` returns and the checklist
     renders). The export line comes first (phase-b/38 `tasks/04`, VD6): without a PAT the
     run reports to nothing. The `<…>` placeholder makes an unedited paste fail at the shell
-    rather than reach the API as a plausible token that 401s into the spool."""
+    rather than reach the API as a plausible token that 401s into the spool.
+
+    ADR 0133: `--repo-path .`, run from the repository root — the checkout the admin already
+    has. No clone, so no ambient git credential, and the map stays in the checkout where
+    `agent-cli doctor --repo-path .` looks for it.
+
+    `--scan-root` (G6) is always the stored value (default `"src"`), so the pasted command
+    matches whatever the connect form / checklist set — never the old hardcoded literal.
+    `--reindex` is added once a prior onboard attempt exists, matching
+    `enqueue_reindex_job`'s hosted-path rule for when an empty map warns instead of
+    hard-failing."""
+    scan_root = repo.get("scan_root") or "src"
+    reindex_flag = " --reindex" if _repo_has_prior_onboard_attempt(repo) else ""
     return (
         "export AGENT_PLATFORM_PAT=<paste-your-api-token-here>\n"
-        f"agent-cli onboard --repo-url {repo['remote_url']} "
-        f"--org-id {org_id} --connection-id {repo['id']}"
+        f"agent-cli onboard --repo-path . --org-id {org_id} --connection-id {repo['id']}"
+        f" --scan-root {scan_root}{reindex_flag}"
     )
 
 

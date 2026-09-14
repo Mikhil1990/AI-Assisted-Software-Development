@@ -228,6 +228,7 @@ export function createRepoConnection(
     cache_mode?: string;
     cache_config_ref?: string;
     execution_mode?: "local" | "hosted";
+    scan_root?: string;
   }
 ): Promise<RepoConnection> {
   return request<RepoConnection>(`/orgs/${orgId}/repos`, {
@@ -404,8 +405,14 @@ export function deleteCloudGrant(orgId: string, cloud: string): Promise<CloudGra
 
 // Enqueues the onboarding job (agent-cli onboard-repo) and returns the job row; also
 // used to re-onboard/reindex an already-connected repo (D6 — same endpoint, idempotent).
-export function startOnboarding(orgId: string, repoId: string): Promise<{ job_id: string; status: string }> {
-  return request(`/orgs/${orgId}/repos/${repoId}/onboard`, { method: "POST" });
+// `scanRoot` (G6 Layer 2) is persisted before the job is enqueued — a correction from
+// the checklist sticks for next time too, not just this one run.
+export function startOnboarding(orgId: string, repoId: string, scanRoot?: string): Promise<{ job_id: string; status: string }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/onboard`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scan_root: scanRoot || undefined }),
+  });
 }
 
 export function fetchOnboarding(orgId: string, repoId: string): Promise<OnboardingChecklist> {
@@ -428,8 +435,9 @@ export function fetchProductBaselineSection(
 ): Promise<BaselineSectionDetail> {
   return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}`);
 }
-export function fetchOntology(orgId: string): Promise<Ontology> {
-  return request<Ontology>(`/ontology?org_id=${encodeURIComponent(orgId)}`);
+export function fetchOntology(orgId: string, version?: number): Promise<Ontology> {
+  const versionQuery = version != null ? `&version=${version}` : "";
+  return request<Ontology>(`/ontology?org_id=${encodeURIComponent(orgId)}${versionQuery}`);
 }
 export function fetchProfileCompleteness(orgId: string, productId: string): Promise<ProfileCompleteness> {
   return request<ProfileCompleteness>(`/orgs/${orgId}/products/${productId}/profile/completeness`);
@@ -445,6 +453,12 @@ export function fetchProductProfile(
 // predicted-vs-actual comparison, computed at request time — never cached, never a gate.
 export function fetchProductBenchmark(productId: string): Promise<ProductBenchmark> {
   return request<ProductBenchmark>(`/products/${productId}/benchmark`);
+}
+
+// unit U1 (ADR 0129 VD3): the architecture description, read once for the whole product —
+// never per repo. Same row shape as the per-repo baseline route, plus `has_stale_ratification`.
+export function fetchProductBaseline(productId: string): Promise<BaselineSectionRow[]> {
+  return request<BaselineSectionRow[]>(`/products/${productId}/baseline`);
 }
 
 // Unit D1 (ADR 0047): the Product Architecture Baseline for a repo connection — one row
@@ -517,8 +531,12 @@ export function openSectionRatification(
 // `/onboard`'s first-run job, though both enqueue the same `onboard-repo` job
 // (agent_monitoring/api.py::_enqueue_reindex_job). A push to the repo triggers the same
 // job via `GitHubWebhookHandler` (D6) — this is the "plus manual" half of that policy.
-export function reindexRepo(orgId: string, repoId: string): Promise<{ job_id: string; status: string }> {
-  return request(`/orgs/${orgId}/repos/${repoId}/reindex`, { method: "POST" });
+export function reindexRepo(orgId: string, repoId: string, scanRoot?: string): Promise<{ job_id: string; status: string }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/reindex`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scan_root: scanRoot || undefined }),
+  });
 }
 
 export function repoProfileAction(

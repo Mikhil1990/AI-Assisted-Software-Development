@@ -168,8 +168,8 @@ export default function VisionSections() {
   return (
     <div>
       <PageHeader
-        title="Vision sections"
-        description="Describe what you intend to build, before there is code to describe it. What you write here is treated exactly like a section we derived from a real codebase: once the code exists and says something different, this is marked out of date. It is never a target the code is measured against."
+        title="Product vision"
+        description="For a product you haven't built yet. Describe what you intend to build, before there is code to describe it. What you write here is treated exactly like a section we derived from a real codebase: once the code exists and says something different, this is marked out of date. It is never a target the code is measured against."
       />
       {error ? <ErrorState error={error} /> : null}
       {rows === null ? (
@@ -195,14 +195,13 @@ export default function VisionSections() {
                     <tr>
                       <td>
                         {slot.label}
-                        <span className="section-ref">arc42 §{slot.key}</span>
                       </td>
                       <td className="cell-muted">{slot.personaLabel}</td>
                       <td>
                         {row ? (
                           <span className={`badge ${row.status === "ratified" ? "badge-succeeded" : "badge-queued"}`}>
                             <span className="badge-dot" />
-                            {row.status}
+                            {row.status === "ratified" ? "signed" : "draft"}
                           </span>
                         ) : (
                           <span className="hint">not authored yet</span>

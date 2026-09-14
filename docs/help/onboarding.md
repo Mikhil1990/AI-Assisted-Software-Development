@@ -73,23 +73,27 @@ one thing.
 | Who runs the analysis | VyomGrid's servers | You do, with a one-line command |
 | What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form (other providers: see Step 2) | A small command-line tool (see Section 3) |
 | Best for | Teams who want VyomGrid to run PR reviews and background analysis automatically | Teams with strict "code stays in-house" rules |
-| Uploaded either way | Only a **structural map** — file names, imports, API routes — plus progress status. **Never your source code, secrets, or file contents.** |
+| Uploaded either way | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (text files under `docs/`, `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files — see the Data Custody Matrix in Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
 
 ### What onboarding creates
 
 By the time you approve that profile, the platform holds:
 
 - your **organization** — the private boundary everything else lives in;
-- a **structural map** of your code (the "X-ray" agents read instead of raw code);
-- a **first-draft architecture description**, written by an agent from that map — waiting for
-  your people to review and sign, section by section;
-- a copy of your **existing documentation**, for reference;
+- a **first-draft architecture description**, written by an agent from a structural map of your
+  code (the "X-ray" agents read instead of raw code). The map itself is built during the run and
+  is **not kept** on VyomGrid's servers; in local mode it stays in your checkout;
+- a draft **repository profile** — build and test commands and conventions for that repository;
+- a **verbatim copy of your existing documentation** (the files listed in Section 1.1), for reference and
+  for checking the profile against what your own docs say;
 - one **read-only cloud connection** per cloud you connect;
 - your **Product Profile** — the answers to the plain-language questionnaire;
+- all of it in one place: **Product**, in the left sidebar;
 - your **team roster** — who is admin, and later, who owns which review role.
 
 Nothing here executes or writes anything in your systems. Every cloud connection is read-only,
-and the architecture description is a draft until a human signs it.
+and the architecture description is a draft until a human signs it. Signing it from the Product
+page is not built yet, so today every part of it shows as *draft*.
 
 ---
 
@@ -102,7 +106,8 @@ VyomGrid provides an autonomous six-agent software development lifecycle loop (P
 | Data Category | Local Execution Mode | Hosted Execution Mode | Stored on VyomGrid Servers? |
 |---|---|---|---|
 | **Raw Source Code** | **Never leaves local machine/CI** | Cloned to ephemeral sandboxed memory (`/tmp`) during run | ❌ **Never stored**. Ephemeral sandbox wiped immediately upon completion. |
-| **AST & Symbol Graph** (`codebase-map.json`) | Generated locally; metadata summary synced | Generated in sandbox; metadata summary synced | ✅ Stored (Structural symbols, file names, import edges, endpoint routes). |
+| **AST & Symbol Graph** (`codebase-map.json`) | Generated locally and kept in your checkout (`--repo-path`) | Generated in the sandbox and deleted with the clone | ❌ **Not stored.** Temporary by design: for a cloned repository the graph index is dropped as soon as the map is written, and the clone is wiped. The map is read by the drafting step during the run; nothing on VyomGrid's servers keeps it. |
+| **Documentation files** | Uploaded from your checkout's doc roots | Uploaded from the sandboxed clone's doc roots | ✅ **Stored verbatim** — text files (`.md`, `.mdx`, `.txt`, `.rst`, up to 1 MiB each) under `docs/`, `constitution/`, `incidents/` (not `archive/`), plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files. Used for reference and for checking the repository profile against what your own docs say. Deleted when you disconnect the repository. |
 | **Secrets & Keys** | Resolved via ambient environment on local runner | Ephemeral STS / WIF tokens exchanged in memory | ❌ **Zero customer credentials stored**. No AWS/GCP/Azure/DB passwords. |
 | **Cloud Infrastructure** | Read via local `aws`/`gcloud`/`az` CLI | Read via federated short-lived STS tokens | ❌ Configuration metadata cached in-memory during run only. |
 | **Production User/Database Data** | **Never accessed** | **Never accessed** | ❌ **Absolute zero access**. No SQL access to application tables (`public.*`). |
@@ -898,12 +903,12 @@ If you require automated SQL log enrichment for errors:
 
 ### Step 4: Product Profile & Onboarding Questionnaire
 1. Once the repository is reached, our deterministic analyzer maps directory structures, package definitions, dependencies, and API boundaries into a codebase graph.
-2. In the dashboard, open **Settings → Connected Repositories → Product Profile**.
+2. In the dashboard, open **Product** in the left sidebar.
 3. Review the plain-language checklist:
    * **Stack & Architecture:** Confirms detected runtimes and main entry points.
    * **Data Sensitivity:** Specify whether the service processes sensitive data (e.g., PII, HIPAA/clinical records, payment card data).
    * **Environments:** Designate production vs. staging branches and domains.
-4. Auto-detected values appear with a *"Suggested from repository"* badge. You can confirm them or adjust details with one click.
+4. Auto-detected values appear with a *"Suggested from repository"* badge. Answering or adjusting them from that screen is not built yet — the answers come from setup.
 
 ---
 
@@ -949,9 +954,10 @@ If your team uses local AI coding assistants (such as **Claude Code**, **Cursor*
 
 > **In plain terms:** in local mode the platform never touches your repository. You install a
 > small command-line tool and *you* run one command, inside a checkout you already have on your
-> machine or CI. It reads the files locally, builds the structural map, and sends only that map
-> plus a progress report back to your dashboard over HTTPS. Your source code, secrets and file
-> contents are never uploaded and never stored. If the platform can't be reached, the report
+> machine or CI. It reads the files locally, builds the structural map (which stays in your
+> checkout), and sends back to your dashboard over HTTPS what the "Uploaded either way" row in Section 0 lists —
+> the drafted description, your answers, a verbatim copy of your documentation files, and a progress
+> report. Your source code and secrets are never uploaded and never stored. If the platform can't be reached, the report
 > waits in a local file and is delivered on the next run. **Without a token, nothing is sent at
 > all** — the command still runs, and prints a warning that your dashboard will show nothing.
 >
@@ -1030,8 +1036,10 @@ agent-cli onboard \
   --org-id <filled-in> \
   --connection-id <filled-in>
 ```
-(The dashboard's copy uses `--repo-url` with your repository's address; `--repo-path .` does the same
-against the checkout you're standing in, without cloning.)
+No copy of the repository on that machine (say, a CI job that hasn't checked it out)? Use
+`--repo-url <your repository's address>` in place of `--repo-path .`. That clones it first, using
+whatever git sign-in that machine already has, so a private repository fails unless that machine can
+already clone it.
 
 If `AGENT_PLATFORM_PAT` is not set, the command prints a `WARNING: AGENT_PLATFORM_PAT is not set`
 block and nothing reaches your dashboard — set the token and run it again.

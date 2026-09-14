@@ -257,7 +257,6 @@ function SectionRow({
       <div className="settings-row">
         <span>{statusIcon(status)}</span>
         <strong>{section.label}</strong>
-        <span className="section-ref">{section.ref}</span>
         <span className="hint">— {statusLabel(status)}</span>
       </div>
       <div className="settings-row">
@@ -1094,7 +1093,7 @@ export default function DossierPage() {
 
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} />;
-  if (!dossier) return <ErrorState error="Dossier not found" />;
+  if (!dossier) return <ErrorState error="Feature not found" />;
 
   const isAdmin = identity.role === "admin";
   const membersById = new Map(members.map((m) => [m.user_id, m]));
@@ -1107,7 +1106,7 @@ export default function DossierPage() {
   return (
     <div>
       <PageHeader
-        title="Feature Dossier"
+        title="Feature"
         description="What this feature changes, and who signs off on each part."
         actions={
           <button className="btn" onClick={() => navigate(`/orgs/${orgId}/settings`)}>

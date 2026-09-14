@@ -197,6 +197,7 @@ class RepoOnboarder:
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
         compiled_skills: Optional[Dict[str, str]] = None,
+        is_reindex: bool = False,
     ) -> Dict[str, Any]:
         """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
         after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
@@ -242,6 +243,7 @@ class RepoOnboarder:
                 repo_profile=repo_profile,
                 on_progress=on_progress,
                 credential=credential,
+                is_reindex=is_reindex,
             )
             # Compiled agent skills (unit D18, ADR 0112 §8, spec phase-d/27 `tasks/04`):
             # materialized into the same `.sdlc-agent*/` folder the repo profile uses, with
@@ -286,12 +288,20 @@ class RepoOnboarder:
         repo_profile: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
         credential: Optional[Tuple[str, str]] = None,
+        is_reindex: bool = False,
     ) -> Dict[str, Any]:
         """Clone-or-checkout, generate the codebase map, and build the docs bridge — the
         span unit X3 / ADR 0070 §5 sandboxes for a `hosted` connection. Does **not** create
         or delete `clone_dir`; the caller owns its lifecycle (`run()` in-process, or the
         sandboxed worker subprocess for the hosted path). Exactly one of `repo_url` /
-        `local_checkout=True` (with `clone_dir` already the checkout)."""
+        `local_checkout=True` (with `clone_dir` already the checkout).
+
+        `is_reindex` (G6): a zero-file map (genuinely empty repo, or everything under an
+        excluded/hidden dir — `scan_root` does not scope indexing, see the note at the
+        `map_detail["files"] == 0` check below) is worse silent than visible on a
+        first-time onboard (D11 shape) — `map_built` reports `"error"` and this method
+        raises. On a reindex of a connection that has already onboarded successfully once,
+        the same result is surfaced as a non-blocking `"warning"` instead."""
         notify = on_progress or (lambda step, status, detail: None)
 
         if local_checkout:
@@ -333,7 +343,21 @@ class RepoOnboarder:
             "endpoints": len(map_data.get("endpoints", [])),
             "entities": len(map_data.get("entities", [])),
         }
-        notify("map_built", "done", map_detail)
+        if map_detail["files"] == 0:
+            # G6, corrected: `scan_root` is stored per-connection metadata (Layer 2) but
+            # `codebase_map_project.build_map` does not filter by it — indexing always
+            # covers the whole checkout, so a 0-file result means the repository has no
+            # mappable files at all (empty, or entirely inside an excluded/hidden dir),
+            # never a scan-root mismatch. The hint says so rather than pointing at
+            # `--scan-root`, which would not fix it.
+            hint = "no files were indexed in this repository — check that it isn't empty and that your code isn't entirely inside a hidden or excluded directory"
+            if is_reindex:
+                notify("map_built", "warning", {**map_detail, "error": hint, "scan_root": scan_root})
+            else:
+                notify("map_built", "error", {**map_detail, "error": hint, "scan_root": scan_root})
+                raise RepoOnboarderError(hint)
+        else:
+            notify("map_built", "done", map_detail)
 
         profile_file = repo_profile_dir / "AGENTS.md"
         notify(

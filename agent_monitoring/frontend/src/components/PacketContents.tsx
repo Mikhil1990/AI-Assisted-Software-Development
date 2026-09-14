@@ -44,7 +44,7 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
   repo_handoff: [
     { key: "slice", label: "Slice" },
     { key: "seam_contracts", label: "Seam contracts" },
-    { key: "dossier_id", label: "Dossier" },
+    { key: "dossier_id", label: "Feature" },
     { key: "repo_connection_id", label: "Repository" },
     { key: "feature_description", label: "Feature description" },
     { key: "note", label: "Note" },

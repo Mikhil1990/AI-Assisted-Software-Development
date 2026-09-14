@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Activity, Bot, Building2, CircleHelp, FilePlus2, Inbox, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
+import { Activity, Bot, Building2, CircleHelp, FilePlus2, Inbox, Layers, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
 import { fetchStats, logout, switchOrg } from "../api";
 import { BrandMark } from "./ui";
 import { useIdentity } from "../identity";
@@ -90,6 +90,10 @@ export default function Nav() {
         <NavLink to={`/orgs/${identity.org_id}/`} end className={linkClass}>
           <Activity size={15} />
           <span className="sidebar-label">Activity</span>
+        </NavLink>
+        <NavLink to={`/orgs/${identity.org_id}/product`} className={linkClass}>
+          <Layers size={15} />
+          <span className="sidebar-label">Product</span>
         </NavLink>
         <NavLink to={`/orgs/${identity.org_id}/agents`} className={linkClass}>
           <Bot size={15} />

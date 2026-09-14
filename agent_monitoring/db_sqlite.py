@@ -1494,14 +1494,15 @@ def create_repo_connection(
     cache_config: Optional[str],
     execution_mode: str = "local",
     github_installation_id: Optional[int] = None,
+    scan_root: str = "src",
 ) -> None:
     conn.execute(
         """
         INSERT INTO repo_connections
-            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, created_at, last_verified_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, created_at, last_verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         """,
-        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, _now()),
+        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, _now()),
     )
     conn.commit()
 
@@ -1541,6 +1542,18 @@ def update_repo_connection_onboarding_state(
     cur = conn.execute(
         "UPDATE repo_connections SET onboarding_state = ? WHERE id = ? AND org_id = ?",
         (onboarding_state, connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def update_repo_connection_scan_root(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, scan_root: str
+) -> bool:
+    """G6 Layer 2 — "where does your code live?" from the connect form / checklist."""
+    cur = conn.execute(
+        "UPDATE repo_connections SET scan_root = ? WHERE id = ? AND org_id = ?",
+        (scan_root, connection_id, org_id),
     )
     conn.commit()
     return cur.rowcount > 0

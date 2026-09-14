@@ -5,27 +5,30 @@
 
 ### Entry index — newest first
 
-17 entries, 1092 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+20 entries, 1270 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1050–1122 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1024–1049 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 999–1023 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 989–998 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 944–988 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 907–943 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 870–906 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 720–869 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 553–719 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 451–552 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 331–450 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 191–330 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 106–190 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 99–105 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 57–98 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 50–56 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 46–49 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1215–1303 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1172–1214 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1127–1171 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1053–1126 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1027–1052 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1002–1026 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 992–1001 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 947–991 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 910–946 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 873–909 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 723–872 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 556–722 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 454–555 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 334–453 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 194–333 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 109–193 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 102–108 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 60–101 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 53–59 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 49–52 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1120,3 +1123,181 @@ would have stored it as section 12 v1.
 existing router, so both stay in step by construction, but no PG run); `_saved_step_outcome`'s `error`
 branch in a real run; a rejected answer via write-through on the direct path; the orphan cleanup on
 Postgres.
+
+## 2026-09-15 — Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`)
+
+Stream: `frontend-ux`. Not a spec session. Scope was to verify the orphaned-onboarding rewrite added to
+`fail_orphaned_jobs` on 2026-09-15 (above) against real Postgres and fix only if the check failed.
+**The owner clarified mid-session that Postgres is not used in deployment (SQLite only)** — the
+Postgres leg was dropped and the check ran on SQLite instead. No code changed.
+
+**Step 0 — code present:** `_orphaned_onboarding_state` confirmed in both `db_sqlite.py` and
+`db_postgres.py`, already committed (`17ed116`, clean working tree, no diff to show).
+
+**Baseline:** `uv run pytest -rs` → **669 passed, 12 skipped**, all 12 from
+`test_packets.py:89: no live Postgres configured (DATABASE_URL/SUPABASE_DB_URL unset)`, confirming the
+prior guess.
+
+**Blocking finding, reported not fixed (Postgres, unrelated to this fix):** a throwaway `postgres:16`
+Docker container (`127.0.0.1:55432`, torn down at session end) could not reach Alembic head. Alembic's
+default `alembic_version.version_num` is `VARCHAR(32)`; 5 of this repo's revision ids exceed it
+(`0016_run_cost_and_prompt_telemetry` 34 chars, `0018_baseline_section_input_digest` 34,
+`0024_section_correspondence_edges` 33, `0030_audit_reports_repo_connection` 34,
+`0040_baseline_sections_product_scope` 36) — migration `0016` was the one that hit it first
+(`StringDataRightTruncation`). SQLite doesn't enforce VARCHAR length, so this has never surfaced there;
+Postgres has apparently never reached migration head in this repo. Not fixed — out of scope for this
+session and now moot per the owner (Postgres unused).
+
+**SQLite verification (scratch DB, `AGENT_MONITORING_DB_PATH`), through the `agent_monitoring.db`
+router, migrated to head `0051_repo_github_installation_id`:** seeded one org, four `repo_connections`
+— (a) `{"status":"running",...}`, (b) `{"status":"succeeded",...}` containing the word "running" in a
+nested field, (c) `onboarding_state` NULL, (d) invalid JSON text `running but not json` — and one
+`jobs` row `running` plus one `succeeded`. `db.fail_orphaned_jobs(conn)` returned **1**; (a) →
+`{"status":"failed",...,"error":"Worker restarted while this onboarding was running; it was not
+retried. Re-scan to run it again."}` with `steps` preserved; (b)/(c)/(d) byte-for-byte unchanged; job
+`running` → `failed`, `succeeded` unchanged. A second call returned **0** and changed nothing
+(idempotent). Matches the SQLite result already recorded in the 2026-09-15 entry above — this session
+adds the byte-for-byte second-call idempotency check and the four-state matrix, not previously spelled
+out.
+
+**Tests:** no code changed, so the suite was rerun only to confirm no drift: `uv run pytest` (no
+Postgres env vars set) → **669 passed, 12 skipped**, unchanged from baseline.
+
+**Not verified:** Postgres (see blocking finding above — reported, not fixed, now out of scope per the
+owner). Nothing else from this entry.
+
+**Files touched:** none. Docs: this entry; unit-catalog U2 "Also fixed in code" sentence (below) to
+note SQLite verification and that Postgres is out of scope.
+
+## 2026-09-15 — U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, no code)
+
+Stream: `frontend-ux`. Mode A decision & task synthesis for unit U2. No code (N17), no tests run (no code
+changed). Started from phase-b/39 § Evidence map and the 2026-09-14 production diagnostic; the rows
+relied on were re-verified graph-first and are listed in the new spec's *Why this spec exists* table.
+This session was chosen over the G2 checklist session, which waits for G6: `--scan-root "src"` is still
+hardcoded in `enqueue_reindex_job`.
+
+**Decided by the user this session.** Product-shape decisions are in
+[ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md);
+implementation-shape decisions are spec phase-b/40 VD1–VD12.
+
+| # | Decision | Answer | Where recorded |
+|---|---|---|---|
+| 1 | Stages | Connected → Scanned → Drafted → Confirmed by your team. A stale signature is a badge and never a step back. Confirmed also requires each profile category's sign-off to be approved | ADR 0134 §1, VD1 |
+| 2 | Stage data | Derived in the SPA. A queued job, or one that fails before its first step, is written into `onboarding_state` at the source (`queued` + `job_id`, then `failed` + error). No new API field | VD2 |
+| 3 | Next action | One per stage. In Drafted: review profile answers, then sign the profile, then ask for architecture sign-off | ADR 0134 §2, VD4 |
+| 4a | Profile answers | Any member answers or confirms. Questions whose answers write through to `org_runtime_config` are admin-only, enforced in `ingest_profile_answer` | ADR 0134 §3, VD5–VD6 |
+| 4b | Architecture sign-off | Assigned to the earliest admin as substitute (`_resolve_org_persona_assignee`). Who may sign is unchanged | ADR 0134 §3, VD7 |
+| 4c | Import conflicts | Started and resolved on Product, admin-only, with the server's four resolution actions | ADR 0134 §3, VD8 |
+| 5 | v1 → v2 | One Alembic data migration; answers and signatures kept | ADR 0134 §4, VD9 |
+| 6 | What is shown | Blocks and seams read-only, and only when rows exist. The mirror and wiki are not shown. One sentence says the other sections are not drafted yet | ADR 0134 §5, VD10–VD11 |
+| 7 | `default_branch` (added from the diagnostic) | Onboarding's `repo_reachable` step records it, and only when the field is empty. Both state writers call one store function | VD3 |
+
+**Found while grounding (now in the spec, not new units):** today any member can post a
+settings-writing profile answer and start a product import. A person's answer uses
+`produced_by: "interview"`, not `"human"`. Only `sre_ops` is an org-scoped persona, so sign-offs for
+sections 01, 03 and 12 have had no assignee.
+
+**Files:** new ADR 0134; new `docs/constitution/specs/phase-b/40-the-understanding-journey/`
+(`spec-plan.md` plus `tasks/01`–`06`: session A = 01–03 with the one migration, B = 04–05, C = 06).
+`specs/README.md` gained the row for spec 40. The U2 entry in `unit-catalog.md` has its table row,
+heading and no-spec lists updated, and its Mode A prompt replaced by three Mode B prompts. Generated
+views were refreshed by `spec_status_rollup.py --write` (`not-built.md`, `unit-catalog.md`, CLAUDE.md
+§8, `architecture/09`). `uv run python scripts/spec_status_rollup.py --check` → "spec status consistent
+across 101 specs", exit 0.
+
+**Not verified:** nothing is built. The spec's line numbers are a 2026-09-15 snapshot, and each task's
+*Before you start* re-reads the code.
+
+**Next session:** U2 session A (`tasks/01`–`03`), Mode B, from the VS Code extension. First, record the
+pytest baseline (`669 passed, 12 skipped` expected).
+
+## 2026-09-15 — G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ran after G6)
+
+**Type:** frontend gap fix, Mode B, no backend change. **Lane:** code (`/tech-change`), stream `frontend-ux`.
+
+**Starting state was ahead of the gap report:** `onboarding-gaps.md` G2 described
+`CHECKLIST_STEP_LABELS` as knowing 4 keys with the render loop iterating only those. The actual
+file (uncommitted, from an earlier session) already had `derive_baseline` in `NEEDED_STEPS` and
+`interview`/`mirror_docs`/`draft_repo_profile`/`compiled_skills`/`repo_profile_contradiction`/
+`repo_profile_growth`/`repo_profile_check` all present in `EXTRA_STEP_LABELS` — so every step
+already got *a* row. What was still missing, verified by reading `stepDetail`'s actual branches
+against the real detail shapes each step emits (`agent_core/agents/onboarding.py`,
+`agent_core/cli/onboard.py`, `agent_core/repo_profile_deriver.py`): `stepDetail` had no case for
+`interview`/`derive_baseline`/`mirror_docs`/`compiled_skills`, so those rows showed no text unless
+`step.error` was set; the three repo-profile-quality steps rendered through the generic
+pass/fail-styled extras loop instead of a dedicated notes block (G2 Proposed fix #1 explicitly
+says never pass/fail); a `"done"`-but-`skipped:true` step (e.g. `interview` with no LLM
+credentials — `_saved_step_outcome` only overrides `"done"` for a *save* failure, not a skip)
+rendered a plain green checkmark, misrepresenting a skip as a success; and a future step key with
+no label entry anywhere would still silently vanish (no drift guard).
+
+**Drift-guard decision (asked, per instruction):** frontend-only fallback (any `checklist.steps`
+key in neither the needed list, extra-label map, nor warning-block set renders as a generic row
+using its own key) — the user's stated leaning, confirmed. No `step_catalog` field added to
+`GET .../onboarding`.
+
+**Built:**
+1. Wording for `derive_baseline`/`interview`/`mirror_docs`/`draft_repo_profile`/`compiled_skills`
+   matched to the gap report's exact strings.
+2. `repo_profile_growth`/`repo_profile_contradiction`/`repo_profile_check` pulled out of
+   `EXTRA_STEP_LABELS` into `WARNING_STEP_KEYS`, rendered in a new "Notes on your project notes"
+   block below the checklist — `note` text for growth, a `{job, ours, theirs}` contradiction list
+   for contradiction, `error` for the check-itself-crashed case — never through the pass/fail
+   icon+label rows.
+3. `stepIcon` gained a `skipped` check (before the `"done"` branch): a skipped best-effort step
+   renders the same muted "todo" icon as an unstarted one, not a checkmark.
+4. `stepDetail` extended for `interview` (`answered`/`auto_detected`/`unknown`),
+   `derive_baseline` (`sections` map, e.g. `§01: v2 · §03: spooled · §12: skipped`), `mirror_docs`
+   (`files` + `reported`), `compiled_skills` (`materialized`); a `skipped` step returns
+   `"skipped — <reason>"` ahead of every other case.
+5. `extras`'s computation now also picks up any `checklist.steps` key outside the three known sets
+   (drift guard), labeled via a new `fallbackStepLabel` (key → Title Case with spaces).
+6. `types.ts::OnboardingStep` extended with every field the above reads (`skipped`, `reason`,
+   `not_saved`, `sections`, `reported`, `spooled: boolean | string[]`, `materialized`, `note`,
+   `contradictions`, `repo_profile_version`) — it was previously missing all of them; the warning
+   block's manual object cast was replaced with the real type once this landed.
+
+**Verification (real signals, no pytest/vitest per instruction):**
+
+1. `npm run build` — clean, multiple times across the session.
+2. Generated the *actual* backend detail payloads for every status shape by calling the real
+   Python functions directly: `check_profile_growth`/`find_command_contradictions`
+   (`repo_profile_deriver.py`, pure), `_saved_step_outcome` (`agent_core/agents/onboarding.py`) fed
+   with a `mirror_docs`-shaped and a `derive_baseline`-shaped detail dict (the exact shapes
+   `_discover_and_report_docs_mirror`/`_derive_onboarding_baseline_sections` build, confirmed by
+   reading both), plus hand-built `interview`-skipped/-done and `compiled_skills`-done dicts
+   matching `OnboardingInterview.run`'s and the `compiled_skills` notify call's real return shapes.
+3. `esbuild`-transpiled the exact `stepIcon`/`stepDetail`/`fallbackStepLabel` function bodies
+   (copied verbatim, stubbed only the icon components and JSX factory) into a standalone Node
+   harness and ran every payload from (2) through the real logic — confirmed the intended icon
+   class (`done`/`warn`/`todo`) and detail text for each of: `done`, `error` with "not saved to the
+   database: …", `warning` (icon only — the warning block's own JSX reads `note`/`contradictions`
+   directly, not through `stepDetail`, confirmed by source reading), `skipped`-with-reason, and an
+   unknown future step key (fallback label + generic todo icon).
+4. **Found and fixed a real bug via that harness**, not from reading the code: `derive_baseline`'s
+   `sections` map (`{"01": ..., "03": ..., "12": ...}`) rendered `"§12: skipped · §01: v3 · §03:
+   v1"` — V8 hoists integer-index-shaped keys (`"12"`, canonical) ahead of non-canonical ones
+   (`"01"`/`"03"`, leading zero) regardless of insertion order. Fixed with an explicit
+   `.sort(([a],[b]) => a.localeCompare(b))`; re-ran the harness, confirmed `§01 · §03 · §12`.
+5. Criterion 3 (a spooled `derive_baseline` shows the failed row with its reason): confirmed via
+   the same harness — `_saved_step_outcome({"sections": {...}, "spooled": ["03"]})` → `status:
+   "error"`, `error: "not saved to the database: 03"`, rendered with the warn icon and that exact
+   text.
+
+**Not done — deferred to the user (screenshots, K8):** actual browser screenshots of each status
+shape were not taken. The user did not say local-run vs. app.vyomgrid.com-after-deploy before this
+session started; a deploy needs the user's yes (K8) regardless. The harness above is a real-signal
+substitute for the render logic itself, but not a substitute for seeing the actual DOM/CSS in a
+browser — owed to the user, along with `uv run pytest`/`npx vitest run` (explicitly deferred).
+
+**Files touched:** `agent_monitoring/frontend/src/pages/Settings/OnboardingPanel.tsx`,
+`agent_monitoring/frontend/src/types.ts`. No backend file touched (matches the gap report's "No
+backend behavior change" scope note, since the `step_catalog` option was not chosen).
+
+**Not reconciled — judged unaffected, and why:** `map/01`/`map/05`/`backend-ui.md` describe the
+checklist's *API* contract (steps persisted, routes, response shape) and its original 4-step build
+narration; this session changed only how the frontend renders an unchanged `onboarding_state`
+shape — no surface, contract, module edge, or API field changed, so none needed an edit.
+
+K7 (no new tests), K8 (uncommitted, not pushed, no deploy), N18 (on `main`, no branch).

@@ -23,11 +23,11 @@
 
 ### Entry index — newest first
 
-17 entries, 636 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 656 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–666 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–686 |
 | 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
 | 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
 | 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
@@ -664,3 +664,23 @@ run/PR; reject ⇒ none + blocking comment; the verbs (`approve_with_conditions`
 `recycle`→422). **The PR-comment path ran against the test stub (`_run_gh` monkeypatched), not a
 live GitHub API.** `npm run build` exits 0. Pytest `653 passed, 12 skipped` — unchanged from the
 session baseline. Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-09-15 — Settings' "Connected repos" no longer carries the product-scoped panels
+(unit U1, spec phase-b/39 `tasks/01`, ADR 0129).** `Settings.tsx::ReposSection` above rendered
+the org's product profile, its architecture baseline (once per repo row) and its callback
+benchmark; all three moved to a new `Product` nav location (`/orgs/:orgId/product`, between
+Activity and Agents, same for every member). `Settings → Connected repos` now shows only what one
+repository needs. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-15 — the repo row shows only what one repository needs, and screens use plain names
+(unit U1, spec phase-b/39 `tasks/02`–`03`).** Each `Settings → Connected repos` row now has one
+primary action (*Finish installing*, else *Set up* / *Re-scan*), a checklist split into **Needed**
+(`repo_reachable`, `map_built`, `derive_baseline`) and **Extras — never block setup**, the
+prerequisites behind a "Why did this fail?" disclosure shown only on a Needed failure, project notes
+behind an expander, and the local command + token mint always visible. *Open Dossier* and *Vision
+Sections* left the row; the connect form collapses behind "Connect another repo" once a repo exists.
+`_onboarding_prerequisites` copy reads "default settings, no cloud connected" / "custom settings".
+Visible renames (display-only): Feature Dossier → **Feature**, Vision sections → **Product vision**,
+baseline `observed`/`ratified` → **draft**/**signed**, arc42 § chips removed. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).

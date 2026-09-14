@@ -23,6 +23,7 @@ const RunDetail = lazy(() => import("./pages/RunDetail"));
 const Approvals = lazy(() => import("./pages/Approvals"));
 const DossierPage = lazy(() => import("./pages/Dossier"));
 const VisionSectionsPage = lazy(() => import("./pages/VisionSections"));
+const Product = lazy(() => import("./pages/Product"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Sessions = lazy(() => import("./pages/Sessions"));
 const SessionDetail = lazy(() => import("./pages/SessionDetail"));
@@ -259,6 +260,7 @@ export default function App() {
                     <Route index element={<Activity />} />
                     <Route path="runs/:runId" element={<RunDetail />} />
                     <Route path="approvals" element={<Approvals />} />
+                    <Route path="product" element={<Product />} />
                     <Route path="agents" element={<Agents />} />
                     <Route path="agents/:name" element={<AgentDetailPage />} />
                     <Route path="settings" element={<Settings />} />

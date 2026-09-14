@@ -1721,6 +1721,7 @@ def create_app(
                 cache_mode=body.cache_mode,
                 cache_config=body.cache_config_ref,
                 execution_mode=body.execution_mode,
+                scan_root=body.scan_root or "src",
             )
             return db.get_repo_connection(conn, org_id, connection_id)
         finally:
@@ -1861,17 +1862,26 @@ def create_app(
     # --- Onboarding (Phase D spec 06, D1/D2/D3/D6; local-first unit X3) ---------
 
     @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboard")
-    def api_onboard_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_onboard_repo(
+        org_id: str, repo_id: str,
+        body: Optional[RepoScanRootUpdateRequest] = None,
+        identity: Identity = Depends(require_csrf_header),
+    ):
         """For a `hosted` connection, enqueues `agent-cli onboard-repo` as a job
         (Orchestrator v1) — indexing a real repo exceeds any sane HTTP timeout. For a
         `local` connection (the default — ADR 0070 §4) it enqueues nothing and returns the
-        command the admin runs on their own runtime."""
+        command the admin runs on their own runtime. An optional `scan_root` in the body
+        (G6 Layer 2) is persisted before the job is enqueued/the command is built, so a
+        correction from the checklist sticks for next time too."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
+            if body and body.scan_root:
+                db.update_repo_connection_scan_root(conn, org_id, repo_id, body.scan_root)
+                repo = db.get_repo_connection(conn, org_id, repo_id)
             job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
             if job_id is None:
                 return {
@@ -1883,17 +1893,25 @@ def create_app(
             conn.close()
 
     @app.post("/api/orgs/{org_id}/repos/{repo_id}/reindex")
-    def api_reindex_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_reindex_repo(
+        org_id: str, repo_id: str,
+        body: Optional[RepoScanRootUpdateRequest] = None,
+        identity: Identity = Depends(require_csrf_header),
+    ):
         """Manual re-index trigger (Step 8) for an already-onboarded repo — same job as
         `/onboard`, exposed under its own name so the UI's "reindex now" action doesn't
         read like re-running first-run onboarding. Doesn't touch `last_push_seen_at`:
-        that column tracks webhook push delivery specifically."""
+        that column tracks webhook push delivery specifically. Same optional `scan_root`
+        correction as `/onboard` (G6 Layer 2)."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
+            if body and body.scan_root:
+                db.update_repo_connection_scan_root(conn, org_id, repo_id, body.scan_root)
+                repo = db.get_repo_connection(conn, org_id, repo_id)
             job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
             if job_id is None:
                 return {"execution_mode": "local", "command": local_onboard_command(org_id, repo)}
@@ -1925,11 +1943,11 @@ def create_app(
         binding_field = CLOUD_BINDING_FIELD.get(provider or "")
         if not rc:
             out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "warn",
-                        "detail": "not configured — the runtime will use defaults (deployment model B, no cloud)",
+                        "detail": "not configured — the runtime will use default settings, no cloud connected",
                         "action": "An admin can set the deployment model and cloud provider under Runtime configuration."})
         else:
             out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "ok",
-                        "detail": f"deployment model {rc.get('deployment_model', 'B')}"
+                        "detail": "custom settings"
                                   + (f", cloud {provider}" if provider else ", no cloud provider"),
                         "action": None})
 
@@ -2008,6 +2026,9 @@ def create_app(
                 # there is no hosted worker to run it (the checklist renders the command).
                 "execution_mode": repo.get("execution_mode") or "local",
                 "awaiting_runtime": bool(state.get("awaiting_runtime")),
+                # G6 Layer 2 — "where does your code live?"; the connect form / checklist
+                # input's current value.
+                "scan_root": repo.get("scan_root") or "src",
                 "local_onboard_command": (
                     local_onboard_command(org_id, repo)
                     if execution_mode == "local"

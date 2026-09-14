@@ -33,8 +33,12 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
     (async () => {
       try {
         const profile = await ensureOrgProductProfile(orgId);
+        // unit U1 (ADR 0129 VD10): read the question list at the profile's own stored
+        // `ontology_version` — the same version completeness is scored against. Fetching
+        // the route's default version instead scores one category's answers against a
+        // question list that isn't the one they were answered from.
         const [ont, comp, prof] = await Promise.all([
-          fetchOntology(orgId),
+          fetchOntology(orgId, profile.ontology_version),
           fetchProfileCompleteness(orgId, profile.id),
           fetchProductProfile(orgId, profile.id),
         ]);
@@ -96,7 +100,14 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
   return (
     <div className="baseline-panel">
       <p className="hint" style={{ margin: "10px 0 4px" }}>
-        Product profile — {overallPct}% of required questions answered
+        Product profile — questions about your product
+      </p>
+      {/* VD8: no answer/confirm control on this screen (that's U2) — say so plainly. */}
+      <p className="hint" style={{ margin: "0 0 4px" }}>
+        Answers are filled in when setup runs. Answering from this screen isn't built yet.
+      </p>
+      <p className="hint" style={{ margin: "0 0 4px" }}>
+        {overallPct}% of required questions answered
       </p>
       {GROUPS.map((group) => {
         const inGroup = rows.filter((r) => group.states.includes(r.st.label));

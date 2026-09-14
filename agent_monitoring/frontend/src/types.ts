@@ -261,6 +261,24 @@ export interface OnboardingStep {
   docs_indexed?: number;
   sections_indexed?: number;
   mentions_indexed?: number;
+  // G2 (2026-09-15) — the best-effort steps `_saved_step_outcome`/`_derive_onboarding_
+  // baseline_sections`/`run_and_report_onboarding_interview`/`_discover_and_report_docs_
+  // mirror`/`_check_repo_profile_quality` (agent_core) actually emit; OnboardingPanel.tsx's
+  // `stepDetail`/warning block read these.
+  skipped?: boolean;
+  reason?: string;
+  not_saved?: string[];
+  questions_asked?: number;
+  auto_detected?: number;
+  answered?: number;
+  unknown?: number;
+  sections?: Record<string, string>;
+  reported?: boolean;
+  spooled?: boolean | string[];
+  materialized?: number;
+  note?: string;
+  contradictions?: { job: string; ours: string; theirs: string }[];
+  repo_profile_version?: string | null;
 }
 
 // Unit D6 (phase-d/13 tasks/03 Step 3) — one hard prerequisite for a successful
@@ -296,6 +314,9 @@ export interface OnboardingChecklist {
   execution_mode?: string;
   awaiting_runtime?: boolean;
   local_onboard_command?: string | null;
+  // G6 Layer 2 — "where does your code live?", the connect form / checklist input's
+  // current value.
+  scan_root?: string;
   // unit D6 (phase-d/13 tasks/03 Step 3).
   prerequisites?: OnboardingPrerequisite[];
 }

@@ -345,6 +345,22 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     except RuntimeError as exc:
         checks.append(("packet admission boundary fully wired", False, str(exc)))
 
+    # M2 (onboarding-review-gaps.md): every fail-open spool lives under this one
+    # directory on the machine that ran the onboard — if that machine is ephemeral
+    # (e.g. CI), unsent state is lost silently. Informational only, like the API URL
+    # check above: a nonzero count is not itself a failure, just something to flush.
+    spool_dir = Path.home() / ".agent-platform" / "spool"
+    if spool_dir.is_dir():
+        pending = sum(len(_spool_lines(p)) for p in sorted(spool_dir.glob("*.jsonl")))
+        checks.append((
+            "pending spool lines",
+            True,
+            f"{pending} line(s) across {spool_dir}"
+            + ("" if pending == 0 else " — flush with the matching `--flush-only` run, or a normal run with AGENT_PLATFORM_PAT set"),
+        ))
+    else:
+        checks.append(("pending spool lines", True, f"{spool_dir} does not exist yet — nothing spooled"))
+
     width = max(len(name) for name, _, _ in checks)
     all_ok = True
     for name, ok, detail in checks:

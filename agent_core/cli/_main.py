@@ -60,6 +60,11 @@ def main() -> int:
     )
     onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     onboard_repo_parser.add_argument(
+        "--reindex", action="store_true",
+        help="This is a re-index of a connection that already onboarded successfully once — "
+             "a zero-file map warns instead of hard-failing (G6)",
+    )
+    onboard_repo_parser.add_argument(
         "--org-id", help="Org owning the repo connection (job-queue invocation only — persists per-step checklist state)"
     )
     onboard_repo_parser.add_argument(
@@ -91,6 +96,7 @@ def main() -> int:
     )
     onboard_materialize_worker_parser.add_argument("--repo-url", required=True)
     onboard_materialize_worker_parser.add_argument("--scan-root", default="src")
+    onboard_materialize_worker_parser.add_argument("--reindex", action="store_true")
     onboard_materialize_worker_parser.add_argument("--clone-dir", required=True)
     onboard_materialize_worker_parser.add_argument("--progress-file", required=True)
     onboard_materialize_worker_parser.add_argument("--result-file", required=True)
