@@ -1737,6 +1737,127 @@ def create_app(
         finally:
             conn.close()
 
+    # --- GitHub App install (unit X1, spec phase-b/38 tasks/03, ADR 0127 §4 + ADR 0128) ----
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/github-install")
+    def api_start_github_install(
+        org_id: str, repo_id: str, request: Request, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Start (or resume) the one-click install for a hosted GitHub connection. Admin-only
+        (ADR 0045). Returns GitHub's install URL carrying a signed, 15-minute `state` bound
+        to this org and this connection; the SPA navigates to it. Mints nothing else and
+        writes nothing — re-entry after a closed tab is just calling this again."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            if (repo.get("provider") or "").lower() != "github":
+                raise HTTPException(status_code=422, detail="The GitHub App install is for GitHub connections only (ADR 0127 §5)")
+            if (repo.get("execution_mode") or "local") != "hosted":
+                raise HTTPException(
+                    status_code=409,
+                    detail="This connection runs onboarding locally — the GitHub App is only used by hosted mode",
+                )
+        finally:
+            conn.close()
+        slug = os.environ.get("GITHUB_APP_SLUG", "").strip()
+        if not slug:
+            raise HTTPException(status_code=503, detail="The GitHub App is not configured on this deployment (GITHUB_APP_SLUG)")
+        state = auth.create_github_install_state(request.app.state.auth_config, org_id, repo_id)
+        return {
+            "install_url": f"https://github.com/apps/{urllib.parse.quote(slug)}/installations/new"
+            f"?state={urllib.parse.quote(state, safe='')}",
+            "expires_in_seconds": auth.GITHUB_INSTALL_STATE_TTL_SECONDS,
+        }
+
+    _INSTALL_REFUSALS = {
+        "state_missing": (400, "The link back from GitHub carried no state, so it cannot be tied to an org."),
+        "state_expired": (400, "This install link expired. Start the install again from Settings."),
+        "state_invalid": (400, "The state on the link back from GitHub is not one this app issued."),
+        "state_wrong_purpose": (400, "The state on this link was issued for something other than a GitHub App install."),
+        "not_org_admin": (403, "Only an admin of the org this install was started for can finish it."),
+        "setup_action_not_install": (400, "GitHub did not report an install or an update of the App."),
+        "installation_id_not_integer": (400, "GitHub's installation id is missing or is not a number."),
+        "authorization_code_missing": (400, "GitHub did not return the authorization code needed to confirm the installation is yours."),
+        "installation_not_yours": (403, "That installation is not one your GitHub account can see."),
+        "connection_not_found": (404, "The repo connection this install was started for no longer exists."),
+        "github_app_not_configured": (503, "The GitHub App's authorization settings are not configured on this deployment."),
+        "github_check_failed": (502, "GitHub could not be reached to confirm the installation."),
+    }
+
+    def _refuse_install(reason: str) -> HTTPException:
+        status, message = _INSTALL_REFUSALS[reason]
+        # print(flush=True) for the same block-buffered-stdout reason as /auth/callback.
+        print(f"github install callback refused: {reason}", flush=True)
+        return HTTPException(
+            status_code=status,
+            detail={"reason": reason, "message": f"{message} Nothing was saved."},
+        )
+
+    @app.get("/auth/github/install/callback")
+    def github_install_callback(
+        request: Request,
+        state: Optional[str] = None,
+        installation_id: Optional[str] = None,
+        setup_action: Optional[str] = None,
+        code: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        """Where GitHub sends the admin after installing or updating the App (ADR 0127 §4).
+
+        Not an issuer and not a sign-in: it grants no session and sets no cookie (ADR 0032)
+        — the caller must already be signed in. Every check refuses with its own reason and
+        says nothing was saved (Review Note 4); the only success path writes the id and then
+        redirects. The installation must be visible to the caller's own GitHub account,
+        proved with a user token used once and discarded (ADR 0128 §1)."""
+        from agent_core.integrations import github_app
+        from agent_core.secrets import default_resolver
+
+        claims, reason = auth.decode_github_install_state(request.app.state.auth_config, state)
+        if reason:
+            raise _refuse_install(reason)
+        org_id, connection_id = claims["org_id"], claims["connection_id"]
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if db.get_org_role(conn, org_id, identity.user_id) != "admin":
+                raise _refuse_install("not_org_admin")
+            if setup_action not in ("install", "update"):
+                raise _refuse_install("setup_action_not_install")
+            if not installation_id or not re.fullmatch(r"[0-9]{1,19}", installation_id):
+                raise _refuse_install("installation_id_not_integer")
+            install_id = int(installation_id)
+            if not db.get_repo_connection(conn, org_id, connection_id):
+                raise _refuse_install("connection_not_found")
+            if not code:
+                raise _refuse_install("authorization_code_missing")
+
+            client_id = os.environ.get("GITHUB_APP_CLIENT_ID", "").strip()
+            client_secret = default_resolver().resolve("github-app-client-secret", env_var="GITHUB_APP_CLIENT_SECRET")
+            if not client_id or not client_secret:
+                raise _refuse_install("github_app_not_configured")
+            try:
+                user_token = github_app.exchange_user_authorization_code(client_id, client_secret, code)
+                visible = github_app.user_can_access_installation(user_token, install_id)
+            except Exception as exc:  # noqa: BLE001 — any GitHub failure refuses; never writes
+                logger.error("github install ownership check failed: %s", exc)
+                raise _refuse_install("github_check_failed") from exc
+            if not visible:
+                raise _refuse_install("installation_not_yours")
+
+            if not db.set_repo_connection_github_installation_id(conn, org_id, connection_id, install_id):
+                raise _refuse_install("connection_not_found")
+        finally:
+            conn.close()
+
+        return RedirectResponse(
+            url=f"/app/orgs/{urllib.parse.quote(org_id, safe='')}/settings"
+            f"?github_install=connected&repo={urllib.parse.quote(connection_id, safe='')}",
+            status_code=303,
+        )
+
     # --- Onboarding (Phase D spec 06, D1/D2/D3/D6; local-first unit X3) ---------
 
     @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboard")

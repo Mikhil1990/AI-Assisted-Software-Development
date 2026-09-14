@@ -186,6 +186,20 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
           name: 'GITHUB_APP_PRIVATE_KEY'
           value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=github-app-private-key)'
         }
+        {
+          // unit X1 (ADR 0128): the install flow. Slug and client id are identifiers, not
+          // secrets; the client secret proves installation ownership in the callback.
+          name: 'GITHUB_APP_SLUG'
+          value: 'vyomgrid-sdlc'
+        }
+        {
+          name: 'GITHUB_APP_CLIENT_ID'
+          value: 'Iv23liRsnSfCjGjhf3Ez'
+        }
+        {
+          name: 'GITHUB_APP_CLIENT_SECRET'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=github-app-client-secret)'
+        }
       ]
     }
   }

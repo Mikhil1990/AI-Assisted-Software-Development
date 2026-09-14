@@ -272,6 +272,58 @@ def decode_cloud_delegation_token(config: AuthConfig, token: str) -> Optional[di
     return claims
 
 
+# --- GitHub App install state (unit X1, spec phase-b/38 tasks/03, ADR 0127 §4 + ADR 0128) --
+
+#: A redirect round-trip — choose repositories on GitHub, authorize, come back — not a
+#: delegation. Minutes, not days.
+GITHUB_INSTALL_STATE_TTL_SECONDS = 15 * 60
+GITHUB_INSTALL_STATE_PURPOSE = "github-app-install"
+
+
+def create_github_install_state(config: AuthConfig, org_id: str, connection_id: str) -> str:
+    """The `state` carried through GitHub's install flow, binding the callback to exactly
+    one `(org, connection)`. Same primitive as the two cloud tokens above (VD5).
+
+    Claims are the minimum the callback needs: `org_id` (whose admin must be the caller),
+    `connection_id` (which row receives the id), `purpose` and `exp`. **No `jti`:** there
+    is no row to match it against, and replaying a still-valid state cannot do harm — the
+    installation must still be one the caller can see on GitHub (ADR 0128 §1), so a replay
+    can only re-write the admin's own id onto their own connection. **No user id:** any
+    admin of the bound org may finish the flow; the callback checks that, not who started it.
+    """
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": GITHUB_INSTALL_STATE_PURPOSE,
+        "org_id": org_id,
+        "connection_id": connection_id,
+        "iat": now,
+        "exp": now + timedelta(seconds=GITHUB_INSTALL_STATE_TTL_SECONDS),
+    }
+    return jwt.encode(payload, config.session_secret, algorithm="HS256")
+
+
+def decode_github_install_state(config: AuthConfig, token: Optional[str]) -> "tuple[Optional[dict], Optional[str]]":
+    """`(claims, None)` for a usable state, else `(None, reason)`.
+
+    Unlike the cloud decoders this names **why** it failed — the callback must refuse a
+    missing, expired, wrongly-purposed and forged state each with its own reason
+    (spec Review Note 4). PyJWT checks the signature before `exp`, so `state_expired`
+    is only ever reported for a token we really issued."""
+    if not token:
+        return None, "state_missing"
+    try:
+        claims = jwt.decode(token, config.session_secret, algorithms=["HS256"])
+    except jwt.ExpiredSignatureError:
+        return None, "state_expired"
+    except jwt.PyJWTError:
+        return None, "state_invalid"
+    if claims.get("purpose") != GITHUB_INSTALL_STATE_PURPOSE:
+        return None, "state_wrong_purpose"
+    if not claims.get("org_id") or not claims.get("connection_id"):
+        return None, "state_invalid"
+    return claims, None
+
+
 # --- Bearer PAT (D9, ADR 0020) -----------------------------------------------
 
 def hash_api_token(plaintext: str) -> str:

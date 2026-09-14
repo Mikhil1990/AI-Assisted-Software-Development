@@ -98,6 +98,16 @@ mint call — not a second implementation), and `agent-cli onboard` warns loudly
 is reporting to nothing. The CLI half is what makes the failure self-diagnosing from CI and from
 a second machine, and is not droppable as "the SPA already covers it".
 
+**VD7 — The callback proves the installation belongs to the caller, and accepts `update` too**
+(decided 2026-09-14, at the start of `tasks/03`). [ADR 0128](../../../../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md).
+The `installation_id` in the callback URL is forgeable and our App key mints tokens for any
+installation, so the state alone would let one org's admin attach another customer's install. The
+App uses OAuth-during-install; the callback swaps the one-time `code` for a user token (used once,
+never stored) and requires the id in `GET /user/installations`. `setup_action` `update` is accepted
+alongside `install` — this **narrows Review Note 4's fifth rejection** to "neither install nor
+update", because rejecting `update` strands the second repository from an already-installed
+account. The rejected alternatives (no check, a freshness check, an account-name match) are in the ADR.
+
 ---
 
 ## Start here

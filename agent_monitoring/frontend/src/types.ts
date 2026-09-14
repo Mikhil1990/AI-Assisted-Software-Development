@@ -225,6 +225,8 @@ export interface RepoConnection {
   // unit X1 (ADR 0127 §2): the connection's own GitHub App install; null = org-level fallback.
   // Read-only here — only the install callback writes it.
   github_installation_id: number | null;
+  // unit X3 / ADR 0070 §4: "local" (default) or "hosted" (explicit opt-in).
+  execution_mode: "local" | "hosted";
   created_at: string;
 }
 

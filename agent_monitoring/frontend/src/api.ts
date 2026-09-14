@@ -221,13 +221,26 @@ export function fetchRepoConnections(orgId: string): Promise<RepoConnection[]> {
 
 export function createRepoConnection(
   orgId: string,
-  body: { provider: string; remote_url: string; default_branch?: string; cache_mode?: string; cache_config_ref?: string }
+  body: {
+    provider: string;
+    remote_url: string;
+    default_branch?: string;
+    cache_mode?: string;
+    cache_config_ref?: string;
+    execution_mode?: "local" | "hosted";
+  }
 ): Promise<RepoConnection> {
   return request<RepoConnection>(`/orgs/${orgId}/repos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+// unit X1 (ADR 0127 §4): GitHub's install URL with a signed 15-minute state. The caller
+// navigates to it; calling again is how an unfinished install resumes.
+export function startGithubInstall(orgId: string, repoId: string): Promise<{ install_url: string; expires_in_seconds: number }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/github-install`, { method: "POST" });
 }
 
 export function deleteRepoConnection(orgId: string, repoId: string): Promise<{ ok: boolean }> {

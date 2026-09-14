@@ -2,11 +2,12 @@
 //
 // Split out of the former single-file pages/Settings.tsx.
 import { Fragment, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  createRepoConnection,
   deleteRepoConnection,
   fetchRepoConnections,
+  fetchRuntimeConfig,
+  startGithubInstall,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
@@ -16,21 +17,34 @@ import type {
   RepoConnection,
 } from "../../types";
 import { BaselinePanel } from "./BaselinePanel";
+import { ConnectRepoForm } from "./ConnectRepoForm";
 import { OnboardingPanel } from "./OnboardingPanel";
 import { BenchmarkPanel } from "./BenchmarkPanel";
 import { ProductProfilePanel } from "./ProductProfilePanel";
+
+// unit X1 (ADR 0127 §2, ADR 0082 §1): a connection's install state is a view of its row — the
+// connection's own id, else the org-level fallback, else "install not finished". Never
+// component state, so a closed GitHub tab or another device resumes at the same place.
+function repoAccessBadge(r: RepoConnection, orgInstallationId: number | null): { label: string; cls: string; detail?: string } {
+  if (r.execution_mode !== "hosted") return { label: "runs locally", cls: "badge" };
+  if (r.provider !== "github") return { label: "hosted", cls: "badge" };
+  if (r.github_installation_id != null)
+    return { label: "GitHub App installed", cls: "badge badge-succeeded", detail: `installation ${r.github_installation_id}` };
+  if (orgInstallationId != null)
+    return { label: "GitHub App installed", cls: "badge badge-succeeded", detail: `org-level installation ${orgInstallationId}` };
+  return { label: "install not finished", cls: "badge badge-queued" };
+}
 
 export function ReposSection() {
   const identity = useIdentity();
   const isAdmin = identity.role === "admin";
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [repos, setRepos] = useState<RepoConnection[]>([]);
+  const [orgInstallationId, setOrgInstallationId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
-  const [remoteUrl, setRemoteUrl] = useState("");
-  const [provider, setProvider] = useState("github");
   const [busy, setBusy] = useState(false);
-  const [createError, setCreateError] = useState<unknown>(null);
 
   function load() {
     setLoading(true);
@@ -43,19 +57,32 @@ export function ReposSection() {
 
   useEffect(load, [identity.org_id]);
 
-  async function handleConnect() {
-    if (!remoteUrl.trim()) return;
+  useEffect(() => {
+    fetchRuntimeConfig(identity.org_id)
+      .then((c) => setOrgInstallationId(c.github_installation_id))
+      .catch(() => undefined);
+  }, [identity.org_id]);
+
+  async function handleResumeInstall(repoId: string) {
     setBusy(true);
-    setCreateError(null);
+    setError(null);
     try {
-      await createRepoConnection(identity.org_id, { provider, remote_url: remoteUrl.trim() });
-      setRemoteUrl("");
-      load();
+      const { install_url } = await startGithubInstall(identity.org_id, repoId);
+      window.location.assign(install_url);
     } catch (e) {
-      setCreateError(e);
-    } finally {
+      setError(e);
       setBusy(false);
     }
+  }
+
+  // Back from GitHub (`/auth/github/install/callback` redirects here only after writing).
+  // What we say is still read from the row, not from the query string.
+  const returnedRepoId = searchParams.get("github_install") === "connected" ? searchParams.get("repo") : null;
+  const returnedRepo = returnedRepoId ? repos.find((r) => r.id === returnedRepoId) : undefined;
+  function dismissReturn() {
+    searchParams.delete("github_install");
+    searchParams.delete("repo");
+    setSearchParams(searchParams, { replace: true });
   }
 
   async function handleDisconnect(repoId: string) {
@@ -85,6 +112,21 @@ export function ReposSection() {
       <ProductProfilePanel orgId={identity.org_id} />
       <BenchmarkPanel orgId={identity.org_id} />
       {error ? <ErrorState error={error} /> : null}
+      {returnedRepoId && !loading && (
+        returnedRepo?.github_installation_id != null ? (
+          <p className="cloud-outcome">
+            GitHub App installed. {returnedRepo.remote_url} will clone through its own installation (
+            {returnedRepo.github_installation_id}).{" "}
+            <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
+          </p>
+        ) : (
+          <p className="hint cloud-warning">
+            You came back from GitHub, but no installation is recorded for this connection. Use{" "}
+            <em>Finish installing</em> on the connection to try again.{" "}
+            <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
+          </p>
+        )
+      )}
       {loading ? (
         <Loading />
       ) : repos.length === 0 ? (
@@ -96,18 +138,41 @@ export function ReposSection() {
               <th>Provider</th>
               <th>Remote</th>
               <th>Branch</th>
+              <th>Access</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {repos.map((r) => (
+            {repos.map((r) => {
+              const access = repoAccessBadge(r, orgInstallationId);
+              const unfinished = access.label === "install not finished";
+              return (
               <Fragment key={r.id}>
                 <tr>
                   <td>{r.provider}</td>
                   <td className="cell-muted">{r.remote_url}</td>
                   <td className="cell-muted">{r.default_branch ?? "—"}</td>
                   <td>
+                    <span className={access.cls}>
+                      <span className="badge-dot" />
+                      {access.label}
+                    </span>
+                    {access.detail && <div className="hint" style={{ margin: 0 }}>{access.detail}</div>}
+                    {unfinished && (
+                      <div className="hint" style={{ margin: 0 }}>
+                        {isAdmin
+                          ? "GitHub was closed before the install finished. Nothing is lost — pick up where you left off."
+                          : "An org admin needs to finish installing the GitHub App."}
+                      </div>
+                    )}
+                  </td>
+                  <td>
                     <span className="row-controls">
+                      {isAdmin && unfinished && (
+                        <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => handleResumeInstall(r.id)}>
+                          Finish installing
+                        </button>
+                      )}
                       <button className="btn btn-sm" onClick={() => handleOpenDossier(r.id)}>
                         Open Dossier
                       </button>
@@ -126,40 +191,19 @@ export function ReposSection() {
                   </td>
                 </tr>
                 <tr>
-                  <td colSpan={4}>
+                  <td colSpan={5}>
                     <OnboardingPanel orgId={identity.org_id} repoId={r.id} isAdmin={isAdmin} />
                     <BaselinePanel orgId={identity.org_id} repoId={r.id} />
                   </td>
                 </tr>
               </Fragment>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       )}
 
-      {isAdmin && (
-        <>
-          <h3>Connect a repo</h3>
-          {createError ? <ErrorState error={createError} /> : null}
-          <div className="settings-row">
-            <select className="select" style={{ flex: "0 0 auto" }} value={provider} onChange={(e) => setProvider(e.target.value)}>
-              <option value="github">GitHub</option>
-              <option value="gitlab">GitLab</option>
-              <option value="bitbucket">Bitbucket</option>
-            </select>
-            <input
-              className="input"
-              type="text"
-              placeholder="https://github.com/org/repo"
-              value={remoteUrl}
-              onChange={(e) => setRemoteUrl(e.target.value)}
-            />
-            <button className="btn btn-primary" disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
-              {busy ? "Connecting…" : "Connect"}
-            </button>
-          </div>
-        </>
-      )}
+      {isAdmin && <ConnectRepoForm orgId={identity.org_id} onConnected={load} />}
     </section>
   );
 }

@@ -42,7 +42,6 @@ export function RuntimeConfigSection() {
   const [deploymentModel, setDeploymentModel] = useState("B");
   const [cloudProvider, setCloudProvider] = useState("");
   const [binding, setBinding] = useState("");
-  const [installationId, setInstallationId] = useState("");
   const [adoOrg, setAdoOrg] = useState("");
   const [adoProject, setAdoProject] = useState("");
 
@@ -53,7 +52,6 @@ export function RuntimeConfigSection() {
     setBinding(
       (c.cloud_provider && (c[CLOUD_BINDING_FIELD[c.cloud_provider]] as string | null)) ?? ""
     );
-    setInstallationId(c.github_installation_id != null ? String(c.github_installation_id) : "");
     setAdoOrg(c.ado_organization ?? "");
     setAdoProject(c.ado_project ?? "");
   }
@@ -77,7 +75,7 @@ export function RuntimeConfigSection() {
       key_vault_uri: null,
       secrets_manager_arn: null,
       secret_manager_project: null,
-      github_installation_id: installationId.trim() ? Number(installationId.trim()) : null,
+      github_installation_id: config?.github_installation_id ?? null,
       ado_organization: adoOrg.trim() || null,
       ado_project: adoProject.trim() || null,
     };
@@ -158,10 +156,19 @@ export function RuntimeConfigSection() {
               />
             </div>
           )}
+          {/* unit X1 (spec phase-b/38 Review Note 6): display-only. Installation ids now arrive
+              per connection through the GitHub install flow under Connected repos. A hand-typed
+              value here re-routed every hosted GitHub connection without its own install and
+              could silently break a working one, so it is shown (a legacy fallback may exist)
+              and sent back unchanged on save — never edited. */}
           <div className="settings-row">
-            <label>GitHub App installation id</label>
-            <input className="input" type="text" inputMode="numeric" value={installationId} onChange={(e) => { setInstallationId(e.target.value); setSaved(false); }} />
+            <label>Org-level GitHub installation (fallback)</label>
+            <span className="cell-muted">{config?.github_installation_id ?? "none"}</span>
           </div>
+          <p className="hint">
+            Used only by a hosted GitHub connection that has no installation of its own. To install the GitHub
+            App, use <em>Connect a repo</em> under Connected repos.
+          </p>
           <div className="settings-row">
             <label>Azure DevOps organization</label>
             <input className="input" type="text" value={adoOrg} onChange={(e) => { setAdoOrg(e.target.value); setSaved(false); }} />
