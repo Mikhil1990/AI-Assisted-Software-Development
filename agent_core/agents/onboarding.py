@@ -322,7 +322,7 @@ class RepoOnboarder:
             (repo_profile_dir / "AGENTS.md").write_text(repo_profile, encoding="utf-8")
 
         try:
-            map_path = self._generate_map(clone_dir, scan_root)
+            map_path = self._generate_map(clone_dir, scan_root, throwaway=not local_checkout)
             map_data = json.loads(map_path.read_text(encoding="utf-8"))
         except Exception as exc:
             notify("map_built", "error", {"error": redact_git_output(str(exc))})
@@ -490,16 +490,18 @@ class RepoOnboarder:
             if askpass_path is not None and askpass_path.exists():
                 askpass_path.unlink()
 
-    def _generate_map(self, clone_dir: Path, scan_root: str) -> Path:
+    def _generate_map(self, clone_dir: Path, scan_root: str, *, throwaway: bool = True) -> Path:
         output_map_path = clone_dir / "codebase-map.json"
         try:
             codebase_map_project.generate_map_file(
                 clone_dir,
                 output_map_path,
                 root=scan_root,
-                # The target repo indexes into the ambient store as its own project;
-                # cleanup_project drops that row once the map is written (ADR 0111).
-                cleanup_project=True,
+                # An ephemeral clone indexes into the ambient store as its own project and
+                # that row is dropped once the map is written (ADR 0111). A `--repo-path`
+                # checkout is kept: reuse its project and never delete it — it may be the
+                # one a live Claude session serves.
+                cleanup_project=throwaway,
             )
         except codebase_map_project.GeneratorError as exc:
             raise RepoOnboarderError(f"Failed to generate codebase-map.json: {exc}") from exc

@@ -1591,6 +1591,21 @@ other cache dir. `codebase_map_project.main()` (the CLI shim, which regenerates 
 own map) keeps a `server_running()` / `--force` guard so a live session's project is not
 re-indexed from the CLI (guardrails N2).
 
+**Two paths, by whether the checkout is kept** (2026-09-15, `agent-context.md`):
+
+- **Throwaway clone** (`cleanup_project=True` — the onboarding clone, `dossier` clone): a
+  60 s `index_status` check that cbm answers at all (any reply counts), then `index_repository`;
+  the project name comes from that result; the map queries run; exactly that project is deleted.
+  **`list_projects` is never called** — every concurrent onboard is its own project, so the listing
+  grows with them, and cbm can hang on it (#1195) or omit indexed projects from it (#1115).
+- **Kept checkout** (`onboard-repo --repo-path`, `bootstrap_repo.py`, `main()`): `find_project`
+  (every page of `list_projects`, 60 s per call) reuses an existing project, indexes only if none,
+  and **never deletes** — it may be the project a live Claude session serves.
+
+Any `cli` timeout raises `GeneratorError` naming the stuck daemon, which the `map_built` step
+shows; the delete is skipped after a timeout. A healthy call answers in ~1.5–2.5 s against a warm
+daemon, ~4–7 s when it must start one (the hosted image).
+
 `CodebaseMapData` = `files` + `edges` (`Edge`) + `endpoints` (`Endpoint`, with a `_coerce_route`
 validator) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,
 `get_relevant_{endpoints,entities}`, `get_relevant_edges(files, nearest=None, limit=None)`,

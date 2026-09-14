@@ -135,7 +135,18 @@ def run_tool(binary: str, tool: str, timeout: int = 1800, **flags: str) -> Any:
         if value is None:
             continue
         cmd += ["--" + key.replace("_", "-"), str(value)]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        # A healthy call answers in ~1.5 s against a warm daemon and ~4-7 s when it has to
+        # start one (the hosted image); a watcher re-index of another project does not slow
+        # it (agent-context.md § 2026-09-15). A timeout therefore means cbm itself is stuck.
+        raise GeneratorError(
+            f"codebase-memory-mcp did not answer `cli {tool}` within {timeout} s — its "
+            "background daemon (`codebase-memory-mcp --cbm-daemon-internal`) looks stuck, "
+            "not busy. Restarting that daemon unblocks it, but it also serves every open "
+            "Claude session's graph tools on this machine."
+        ) from exc
     for line in reversed((proc.stdout or "").strip().splitlines()):
         try:
             return json.loads(line)
@@ -169,13 +180,19 @@ def server_running(binary: str) -> bool:
 
 
 def find_project(binary: str, repo_path: Path) -> Optional[str]:
-    # Cold start plus lock contention with a running server can make even a listing slow.
-    listing = run_tool(binary, "list_projects", timeout=300)
+    # 60 s is ~9x a cold daemon start; past it cbm is stuck, so fail fast (run_tool names why).
+    # The listing is paged (50 per page by default) — walk every page.
     target = str(repo_path.resolve())
-    for project in listing.get("projects", []):
-        if str(Path(project.get("root_path", "")).resolve()) == target:
-            return project.get("name")
-    return None
+    offset = 0
+    while True:
+        listing = run_tool(binary, "list_projects", timeout=60, offset=offset)
+        projects = listing.get("projects", [])
+        for project in projects:
+            if str(Path(project.get("root_path", "")).resolve()) == target:
+                return project.get("name")
+        if not listing.get("has_more") or not projects:
+            return None
+        offset += len(projects)
 
 
 def rows(binary: str, project: str, query: str) -> List[List[Any]]:
@@ -258,54 +275,76 @@ def generate_map_file(
     reindex: bool = False,
     cleanup_project: bool = False,
 ) -> Path:
-    """Resolve the codebase-memory-mcp binary, find the project for `repo_path`, build the
+    """Resolve the codebase-memory-mcp binary, get a project for `repo_path`, build the
     map for `root`, write JSON to `output_path`, return it. Raises GeneratorError on any
     failure. This is what RepoOnboarder and bootstrap_repo.py call — no subprocess back
     into a scripts/ path.
 
-    Runs against the ambient, daemon-coordinated store (ADR 0111). No server-liveness
-    guard: every caller here indexes a distinct, throwaway target-repo project — never
-    this repo's own — and cbm 0.10.x's daemon is the sole write-coordinator.
+    Runs against the ambient, daemon-coordinated store (ADR 0111). cbm 0.10.x's daemon is
+    the sole write-coordinator, so there is no server-liveness guard here.
 
-    `cleanup_project=True` deletes the project from the store once the map is built,
-    best-effort. The onboarding path sets it: the target repo lives in an ephemeral clone
-    dir and the store should not accumulate a row per onboarded customer repo.
+    `cleanup_project=True` is for a **throwaway copy** (onboarding's ephemeral clone): the
+    path is new every run, so it is indexed straight away, the project name is taken from
+    the `index_repository` result, and exactly that project is deleted once the map is
+    built, best-effort. It never calls `list_projects` — that listing grows with every
+    concurrent onboard, can hang (cbm #1195) and can omit indexed projects (cbm #1115).
+
+    Without it (a checkout that is kept, e.g. `onboard-repo --repo-path` or
+    bootstrap_repo.py), an existing project for the path is reused and never deleted — it
+    may be the one a live Claude session is serving (guardrails N2).
     """
     repo_path = Path(repo_path).resolve()
     if not repo_path.is_dir():
         raise GeneratorError(f"not a directory: {repo_path}")
 
-    resolved: Optional[str] = None
-    try:
-        resolved = resolve_binary(binary)
+    resolved = resolve_binary(binary)
+    if cleanup_project:
+        # index_repository may legitimately take up to 1800 s on a large repo, so prove cbm
+        # answers at all first — a stuck daemon then fails in 60 s, not 30 min. A made-up
+        # project name makes this a cheap "not found" reply (on stderr, exit 1): any reply
+        # counts, only a timeout fails.
+        try:
+            run_tool(resolved, "index_status", timeout=60, project="onboarding-health-check")
+        except GeneratorError as exc:
+            if isinstance(exc.__cause__, subprocess.TimeoutExpired):
+                raise
+        project = _index(resolved, repo_path, mode)
+        stuck = False
+        try:
+            data = build_map(resolved, project, root)
+        except GeneratorError as exc:
+            # A stuck cbm would hang the delete for another full timeout too.
+            stuck = isinstance(exc.__cause__, subprocess.TimeoutExpired)
+            raise
+        finally:
+            if not stuck:
+                _delete_project(resolved, project)
+    else:
         project = find_project(resolved, repo_path)
-
         if project is None or reindex:
-            run_tool(resolved, "index_repository", repo_path=str(repo_path), mode=mode)
-            project = find_project(resolved, repo_path)
-            if project is None:
-                raise GeneratorError(f"indexing did not register a project for {repo_path}")
-
+            project = _index(resolved, repo_path, mode)
         data = build_map(resolved, project, root)
-    except subprocess.TimeoutExpired as exc:
-        raise GeneratorError(str(exc)) from exc
-    finally:
-        if cleanup_project and resolved is not None:
-            _cleanup_project(resolved, repo_path)
 
     output_path = Path(output_path)
     output_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return output_path
 
 
-def _cleanup_project(binary: str, repo_path: Path) -> None:
-    """Best-effort `delete_project` for the project rooted at `repo_path`. Never raises —
-    an onboarding run that produced a map must not fail on a store-cleanup hiccup, and a
-    left-behind project row is harmless (it is re-resolved by root path next time)."""
+def _index(binary: str, repo_path: Path, mode: str) -> str:
+    """`index_repository` and return the project name its result carries."""
+    result = run_tool(binary, "index_repository", repo_path=str(repo_path), mode=mode)
+    project = result.get("project") if isinstance(result, dict) else None
+    if not project:
+        raise GeneratorError(f"indexing did not register a project for {repo_path}: {str(result)[:300]}")
+    return project
+
+
+def _delete_project(binary: str, project: str) -> None:
+    """Best-effort `delete_project`. Never raises — an onboarding run that produced a map
+    must not fail on a store-cleanup hiccup, and a left-behind throwaway project is
+    harmless (its path is never used again)."""
     try:
-        project = find_project(binary, repo_path)
-        if project:
-            run_tool(binary, "delete_project", timeout=120, project=project)
+        run_tool(binary, "delete_project", timeout=120, project=project)
     except Exception:
         pass
 
@@ -344,13 +383,10 @@ def main() -> int:
                       "index_repository tool, or pass --force for an unrelated project.",
                       file=sys.stderr)
                 return 3
-            run_tool(binary, "index_repository", repo_path=str(repo_path), mode=args.mode)
-            project = args.project or find_project(binary, repo_path)
-            if project is None:
-                raise GeneratorError(f"indexing did not register a project for {repo_path}")
+            project = _index(binary, repo_path, args.mode)
 
         data = build_map(binary, project, args.root)
-    except (GeneratorError, subprocess.TimeoutExpired) as exc:
+    except GeneratorError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 

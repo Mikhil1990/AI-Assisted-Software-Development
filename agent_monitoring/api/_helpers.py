@@ -2514,6 +2514,18 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
     if (repo.get("execution_mode") or "local") == "local":
         _mark_reindex_awaited_from_runtime(conn, org_id, repo)
         return None
+    # A run still waiting in the queue will clone the latest commit when it starts, so a
+    # second push (or click) before then reuses it instead of queueing a duplicate run. A
+    # `running` job is not reused: it may already have cloned an older commit.
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "onboard-repo":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if "--connection-id" in argv and argv[argv.index("--connection-id") + 1:][:1] == [repo["id"]]:
+            return job["job_id"]
     return db.create_job(
         conn,
         org_id,

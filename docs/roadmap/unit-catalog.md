@@ -513,15 +513,15 @@ spec at all — see its detail entry.
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
-| A local onboard on a developer machine can stall at `map_built`: `codebase-memory-mcp cli list_projects` times out (300 s) inside the sandboxed child while the same call answers in 1.3 s from a shell. Suspected: the daemon's `auto_watch` re-indexing this repo on every edit and holding the single writer | unscheduled — § *Local onboarding stalls on graph-tool contention* below (session prompt) |
+| A local onboard could stall 300 s at `map_built` on `cli list_projects` (2026-09-15, cause not reproduced — `auto_watch` re-indexing refuted by timestamps). A stuck cbm now fails the step in 60 s with a message naming the daemon | **closed 2026-09-15** — § *Local onboarding stalls on graph-tool contention* below |
 
-### Local onboarding stalls on graph-tool contention · `agent-context` — **diagnose first**
+### Local onboarding stalls on graph-tool contention · `agent-context` — **diagnosed 2026-09-15; fail-fast built, cause not reproduced**
 
 Found 2026-09-15 while verifying the hosted-ingest fixes (`frontend-ux.md` § 2026-09-15). **Local
-developer machine only**: the hosted image bakes its own cbm and runs no MCP servers beside it. Nothing
-about it is fixed or decided yet.
+developer machine only**: the hosted image bakes its own cbm and runs no MCP servers beside it.
+Diagnosed and closed the same day — full evidence in `docs/status/agent-context.md` § 2026-09-15.
 
-**Evidence already gathered — do not re-derive it:**
+**Evidence from the finding session:**
 
 | Signal | Value |
 |---|---|
@@ -532,39 +532,31 @@ about it is fixed or decided yet.
 | cbm config | `auto_index = false`, **`auto_watch = true`**, `auto_index_limit = 50000`, UI on 9749 |
 | Daemon log | `~/.cache/codebase-memory-mcp/logs/cbm-daemon.log` (no timestamps): 4,073 `watcher.changed project=home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development strategy=git`, 4,996 `index.supervisor.reap`, 6 `index.supervisor.worker_cancelled outcome=killed`, 86 daemon start/stop cycles; no `busy`/`lock`/`timeout` strings |
 | Store | `~/.cache/codebase-memory-mcp/`: this repo's DB 56 MB (rewritten at 00:51), `deepseek-harness` 335 MB, `personalAgent` 4 MB |
-| Hypothesis (unverified) | the watcher re-indexes this ~12k-node repo after each git-visible change (this session edited ~30 files and ran pytest three times), a re-index holds the daemon's single writer, and a `cli list_projects` from another process queues behind it past 300 s |
+| Hypothesis | the watcher re-indexes this repo after each edit, holds the daemon's single writer, and `cli list_projects` queues behind it past 300 s — **refuted 2026-09-15, see below** |
 
-#### Session prompt — diagnose and fix local graph-tool contention
+**Evidence added by the diagnosis session (2026-09-15):**
 
-```
-Refer to CLAUDE.md. Code lane (`/tech-change`), stream `agent-context`. Run it from the VS Code extension. Read unit-catalog.md § "Local onboarding stalls on graph-tool contention" first — the evidence table there is already established; do not re-gather it, extend it.
+| Signal | Value |
+|---|---|
+| Re-index timestamps exist after all | each re-index writes `~/.cache/codebase-memory-mcp/logs/<project>-<epoch>.log`; the epoch in the name is the re-index time |
+| In the failure window | only **3** re-indexes of this repo between 00:05 and 00:45 (00:16:13, 00:16:45, 00:17:27), each seconds long — cannot explain three 300 s timeouts |
+| Reproduction | 9 onboards of a 3-file fixture, 01:12–01:29, all `map_built: done` (29–98 s), with MCP servers open: quiet, small edit loop, and a 30-file burst edit. In two runs this repo re-indexed **during** the onboard (01:19:42/01:19:54; 01:28:45/01:28:56/01:29:09) and `list_projects` stayed at 1.3–2.6 s. The 300 s stall did not recur |
+| `cli` talks to the daemon | strace: `connect(/tmp/cbm-daemon-1000/cbm-<id>.sock)`; with no daemon, a `cli` call starts a temporary one — 4.1–6.5 s (the hosted image's path) |
+| cbm knobs (0.10.8) | `config list`: `auto_index`, `auto_index_limit`, `auto_watch`, `ui*` only. Upstream `docs/CONFIGURATION.md` adds `watcher_enabled`; no debounce, no per-project watch exclusion, no `cli` timeout flag |
+| Known upstream bug | [#1953](https://github.com/DeusData/codebase-memory-mcp/issues/1953): 0.10.8 watcher self-triggers endless re-indexes because each re-index rewrites `.codebase-memory/`; fixed by [PR #2096](https://github.com/DeusData/codebase-memory-mcp/pull/2096) (merged 2026-09-08), **not released** (0.10.8 is still latest). Not active here during the session — the watcher count stayed flat when nothing was edited |
+| `auto_watch` is not redundant | no hook in `~/.claude/settings.json` or `.claude/settings.json` re-indexes this repo; turning `auto_watch` off leaves the graph stale until someone calls the MCP `index_repository` |
+| `index_status` instead of the listing | needs `--project <name>`, not a path — would copy cbm's private naming rule; the listing is not the slow part anyway |
 
-GOAL: a local `agent-cli onboard-repo` against a small fixture repo completes `map_built` reliably while this repo's Claude sessions (MCP servers) are open and while files in this repo are being edited — or, if cbm cannot guarantee that, onboarding fails fast with a message that names the cause instead of waiting 300 s.
-
-GUARDRAILS: N2 — never run `codebase-memory-mcp cli index_repository` against THIS repo and never kill the MCP servers or the daemon of other open sessions without asking. Changing the global cbm config (`codebase-memory-mcp config set …`) affects every session on this machine: propose it and ask first. ADR 0010 / ADR 0111 govern how onboarding uses cbm; changing that contract needs an ADR (K1). K7 (ask before adding tests), K8 (ask before commit/push), N18 (main only).
-
-STEP 1 — REPRODUCE WITH TIMESTAMPS (the daemon log has none).
-  - Build a throwaway fixture repo in the scratchpad (README, docs/, one src file, git commit). Use a scratch monitoring DB via AGENT_MONITORING_DB_PATH, an org + a `hosted` `generic` connection with remote_url file://<fixture>; unset AGENT_PLATFORM_PAT.
-  - In parallel, a loop that every 2 s prints `date +%T`, `timeout 20 codebase-memory-mcp cli list_projects` latency, and `codebase-memory-mcp cli index_status` (or the MCP index_status tool) for this repo's project.
-  - Run the onboard twice: (a) with no edits happening in this repo, (b) while touching a file in this repo every 10 s (`touch` alone may not trigger the git strategy; a real content change in an untracked scratch file inside the repo, then removing it, is closer to what editing does — say which you used).
-  - Record: does `list_projects` latency spike exactly while this repo is re-indexing? Paste the timestamped lines around the spike.
-
-STEP 2 — FIND THE KNOWN SOLUTION BEFORE DESIGNING ONE. This is cbm 0.10.8. Check, in order, and cite what you find:
-  - `codebase-memory-mcp --help`, `codebase-memory-mcp cli --help`, `codebase-memory-mcp config list` — is there a per-project watch exclusion, a debounce/interval setting for `auto_watch`, a read path that does not wait on the writer, or a `--timeout`/non-blocking flag for `cli` tools?
-  - The package's own docs/changelog (PyPI page, the GitHub repository it links to, its issues) for "list_projects slow", "daemon lock", "auto_watch", "watcher reindex" — is this a known issue, fixed in a later release than 0.10.8?
-  - Whether the MCP tool `index_status` or a cheaper call can replace `list_projects` in `find_project` (onboarding only needs "does a project for this path exist").
-  Report the options found, each with its source, before changing anything.
-
-STEP 3 — CHOOSE THE SMALLEST FIX THAT REMOVES THE ROOT CAUSE, and ask me before applying it if it touches global cbm config, the cbm version, or ADR 0111's contract. Candidates to evaluate (not a menu to pick from blindly):
-  - cbm config: watcher debounce / exclusion, or `auto_watch=false` with the existing auto-reindex hooks covering this repo instead (check `~/.claude/settings.json` hooks first — memory says Bash-search augmenter + auto-reindex hooks live there; say whether they already re-index on Stop, which would make `auto_watch` redundant).
-  - `codebase_map_project.find_project`: avoid the global listing (derive the project name from the path the way cbm does, or query one project), and/or retry with backoff and a clear error naming "the graph store is busy re-indexing <project>".
-  - A cbm upgrade, if a later release fixes it — that also changes the hosted image (Dockerfile pins 0.10.8), so it is a `deployment`-stream decision: stop and say so.
-  Whatever you change, the hosted path must keep working: the image runs cbm without MCP servers; confirm nothing assumes a daemon that isn't there.
-
-STEP 4 — VERIFY. `uv sync --extra dev --extra monitoring && uv run pytest` before and after (last known: 669 passed, 12 skipped). Re-run STEP 1's scenario (b) three times: every run reaches `map_built: done`, or fails fast with the named-cause message. Then one full local onboard of the fixture end to end, showing rows in `baseline_sections`, `doc_mirror_files`, `product_profile_answers` for the scratch org (this also closes the "second full local onboard not completed" line in frontend-ux.md § 2026-09-15). Name anything not verified.
-
-CLOSE THE LOOP (CLAUDE.md §9): an ADR only if ADR 0111's contract or the cbm version changed; `map/02` / `map/05` rows if `codebase_map_project.py`'s behaviour changed; this catalog section and its gap row updated with the outcome; ONE dated entry in docs/status/agent-context.md with the timestamped evidence, pytest before/after, files touched, what is not verified. `uv run python scripts/spec_status_rollup.py --check` exit 0.
-```
+**Outcome:** the cause of the 00:05–00:45 stall is **not proven**; the closest upstream match is cbm
+[#1195](https://github.com/DeusData/codebase-memory-mcp/issues/1195) (`list_projects` hangs forever,
+seen after rapid `delete_project` calls). Built, in `codebase_map_project.py`: onboarding's throwaway
+clone **no longer calls `list_projects`** — a 60 s "does cbm answer" check, index, take the name from
+the index result, build, delete exactly that project; a `--repo-path` checkout is reused and **never
+deleted** (it previously was — a bug); any `cli` timeout raises an error naming the stuck daemon, so a
+hung cbm fails the step in 61 s. `enqueue_reindex_job` reuses an already-queued run for the same
+connection. No cbm config, version or ADR 0111 change. **If the stall returns:** capture
+`ls -t ~/.cache/codebase-memory-mcp/logs | head` and `/tmp/cbm-daemon-1000/` at that moment, before
+restarting anything.
 
 ### Homeless by decision
 
