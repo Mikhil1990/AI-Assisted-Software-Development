@@ -77,7 +77,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S5** | [phase-b/27](../constitution/specs/phase-b/27-queue-aging-and-urgency/spec-plan.md) | ✅ Built |
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
 | **S7** | [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) | ✅ Built |
-| **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | 🟡 Decisions closed |
+| **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
 <!-- END GENERATED: spec-status -->
@@ -89,7 +89,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built; the connector-experience chain (R13→R14→R15) closing removed the last standing risk-reducer named in R15's spec. **Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md), decisions closed 2026-09-13 ([ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md))** — a real onboarding attempt stalled at Settings → Connected repos; the spec builds the one-click GitHub App install, moves the installation id per-connection, and repairs local mode's silently-spooling command. Building it does **not** achieve X1 — only a real external org completing a connection does. | onboarding | `stakeholder-sync` |
+| **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built; the connector-experience chain (R13→R14→R15) closing removed the last standing risk-reducer named in R15's spec. **Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md), decisions closed 2026-09-13 ([ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md))** — a real onboarding attempt stalled at Settings → Connected repos; the spec built (2026-09-14) the one-click GitHub App install, the per-connection installation id, and a local-mode command that no longer fails silently. **What is left is the milestone itself:** a real external org completing a connection unaided. The spec being built does **not** achieve X1. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
@@ -309,7 +309,7 @@ SRE / Ops approver reports that the stored proposal is not enough to sanction a 
 4. **A blast-radius graph** — only if a relationship source exists; none does today.
 **Done.** Defined by its own Mode A.
 
-### X1 — The connect-repo experience · `stakeholder-sync` — **session A built 2026-09-14; two GitHub-settings checks still owed before session B**
+### X1 — The connect-repo experience · `stakeholder-sync` — **spec built 2026-09-14 (sessions A, B, C); X1 itself NOT achieved — awaits a real external org**
 
 Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md),
 decisions closed 2026-09-13
@@ -322,33 +322,31 @@ proves it.
 
 #### State of play — what already exists outside the repo (read before session A)
 
-The GitHub App was **registered on 2026-09-13**, before any code was written. Nobody may create a
-second one. Rows updated by session A on 2026-09-14 from live signals.
+Nobody may create another App. Rows updated 2026-09-14 by session B from live signals.
 
 | Fact | Value |
 |---|---|
-| App ID | **4932891** (non-secret — it identifies an App, it does not authenticate as one) |
-| Slug | **`vyomgrid`** — from `GET /app` with a minted JWT, 2026-09-14. Owner account `mikhilvyom11` |
-| Private key | downloaded to `~/.vyomgrid-secrets/vyomgrid.2026-09-13.private-key.pem` (mode 600) |
-| In Key Vault? | **Yes** (2026-09-14) — `github-app-id` and `github-app-private-key` in `vyomgriddashboardkv`; the vault copy is byte-identical to the `.pem` and signs a `200` from `GET /app` |
-| Wired to App Service? | **Yes** (2026-09-14) — both are `@Microsoft.KeyVault(...)` references showing *Resolved*; app restarted and `/healthz` returns `200`. Also added to `infra/dashboard/main.bicep` |
-| Installed anywhere? | **No — and it must stay that way until `tasks/03` ships the callback route.** An install today redirects to a route that does not exist and 404s |
-| Client secret | One was generated. **It is not needed and must not be stored** — OAuth user authorization is disabled by design (ADR 0127 §4), so nothing consumes a client secret or client id |
-| Permissions | **Verified 2026-09-14** via `GET /app`: exactly `contents: read` + `metadata: read`, `events: []`, no webhook config (`GET /app/hook/config` → 404) |
-| Public? | **No — the App is private.** `https://github.com/apps/vyomgrid` returns 404 logged out (a known public App returns 200). `tasks/01`'s *installable by any account* criterion is **not met**; fix in the App's settings → *Advanced* → *Make public*. Blocks session B's live install |
-| Setup URL / Redirect on update | **Still unconfirmed** — GitHub's API does not expose them; only the settings page does. Must be transcribed from `github.com/settings/apps/vyomgrid` before session B |
+| App | **`vyomgrid-sdlc`, App ID `4939544`**, owner personal account `Mikhil1990` (to be transferred to a VyomGrid org later — transfer keeps id and key). **Replaced** the original `vyomgrid` / `4932891`, which GitHub flagged before any install and which was deleted — `tasks/01`'s log entry names the old id |
+| OAuth client id | `Iv23liRsnSfCjGjhf3Ez` (not secret) — App Service `GITHUB_APP_CLIENT_ID` |
+| Key Vault + App Service | `github-app-id`, `github-app-private-key`, **`github-app-client-secret`** in `vyomgriddashboardkv`, all *Resolved* on `vyomgrid-dashboard`; plus plain settings `GITHUB_APP_SLUG=vyomgrid-sdlc`, `GITHUB_APP_CLIENT_ID`. All in `infra/dashboard/main.bicep` |
+| Client secret | **Now required and stored** ([ADR 0128](../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md)) — the callback proves the installation belongs to the installer. It was pasted into a chat transcript on 2026-09-14; **the user reviewed that and chose not to rotate — do not re-raise it** (if ever rotated, GitHub allows two at once) |
+| App settings | `contents: read` + `metadata: read`, no events, no webhook (verified via `GET /app`); public (`/apps/vyomgrid-sdlc` → 200 logged out); **OAuth during installation on, Callback URL = `https://app.vyomgrid.com/auth/github/install/callback`** (user-confirmed, ADR 0128) |
+| Callback deployed? | **Yes** — commit `16db2e1`, deploy run succeeded; unsigned callback → `401`, not `404` |
+| Installed anywhere? | **Yes — first live install verified 2026-09-14:** installation `161611809` on `Mikhil1990` (selected repos, read-only); callback `303`; the connection's Access column shows `installation 161611809`. Recorded in the phase-b implementation log |
 
-Two traps already hit once, recorded so they are not hit again:
+Traps already hit once, recorded so they are not hit again:
 
-- **Setup URL, not Callback URL.** GitHub's form has both. With user authorization disabled, only
-  the **Setup URL** (under *Post installation*) receives `installation_id` and `setup_action`;
-  *Callback URL* belongs to the OAuth login flow this App does not use. Putting the value on the
-  wrong field yields an App that installs cleanly and never reports the id — a failure that looks
-  like a `tasks/03` bug. `tasks/01` Step 2 now spells this out and has its own criterion.
+- **Setup URL vs Callback URL — now the Callback URL.** Session A used the Setup URL (OAuth off).
+  ADR 0128 turned OAuth-during-install on, which makes GitHub redirect to the **Callback URL** —
+  labelled **Redirect URI** on the settings page — and ignore the Setup URL (whose field still shows
+  the same address; that is harmless). *Allow wildcard matching* stays off. A future edit that turns OAuth back off silently breaks the ownership check
+  (the callback then refuses every install with `authorization_code_missing`).
 - **The `.pem` landed in the repo root, untracked and un-ignored.** It was moved to
   `~/.vyomgrid-secrets/` and `*.pem` / `*.key` were added to `.gitignore`. The key was also pasted
   into a chat transcript; **the user reviewed that and accepted it — do not re-raise it.** If it is
   ever rotated, GitHub permits two keys briefly, so there is no outage window.
+- **The frontend does have a test runner** (`vitest`, `npx vitest run`) — `tasks/03`'s file said it
+  did not. K7 still applies to adding tests.
 
 #### Session prompt — X1 session A (`tasks/01` + `tasks/02`) — the App and its id
 
@@ -379,13 +377,15 @@ Once this ships the App can be installed for real for the first time — that li
 #### Session prompt — X1 session C (`tasks/04` + `tasks/05`) — local mode and the record
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `stakeholder-sync`, for unit X1 — spec phase-b/38, session C = tasks/04 + tasks/05. Sessions A and B must be complete: tasks/05 describes what shipped, and running it earlier means describing an intention, which is the defect this whole spec opens with.
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `stakeholder-sync`, for unit X1 — spec phase-b/38, session C = tasks/04 + tasks/05. Sessions A and B must be complete: tasks/05 describes what shipped, and running it earlier means describing an intention, which is the defect this whole spec opens with. At session start, read the phase-b implementation log's session B entry and confirm the FIRST LIVE INSTALL against `vyomgrid-sdlc` (App ID 4939544) is recorded as verified — the stored `github_installation_id` read back plus the redirect as delivered. If it is not, stop and say so; do not write help pages around an unproven flow.
+
+What session B actually shipped (read, don't assume): ADR 0128 (VD7) — the callback proves the installation belongs to the installer through GitHub OAuth-during-install, so a customer sees TWO GitHub screens (Install, then Authorize) and accepts `install` or `update`; the connect form (Settings/ConnectRepoForm.tsx) lists GitHub / GitLab / Azure DevOps / Bitbucket, GitHub offers local (default, listed first) or hosted; the other three connect locally and name their secret-store token (`gitlab-token` / `ado-pat` / `bitbucket-token`); an "install not finished" badge with Finish installing handles the closed tab; RuntimeConfigSection's org-level installation id is now display-only. The help pages must describe exactly that — including the Authorize screen and how to revoke — and nothing more. map/05's GitHub env-var row was ALREADY updated by session B (GITHUB_APP_SLUG / CLIENT_ID / CLIENT_SECRET); verify it rather than re-editing. The frontend has vitest (`npx vitest run`) — run it; K7 still governs adding tests.
 
 tasks/04 — local mode stops failing quietly. The bug: local_onboard_command emits no AGENT_PLATFORM_PAT, and cli/onboard.py sets `report_over_http = bool(api_url and pat)` then SPOOLS SILENTLY, so a local onboard looks successful while the dashboard stays empty. Fix at all three catch points (VD6): the command carries the export line with an obviously-fake placeholder; the onboarding panel mints a token inline reusing TokensSection's existing call (NOT a second implementation); and agent-cli onboard prints an unmissable stdout warning when --org-id and --connection-id are given but no PAT resolves. Do NOT turn spooling into a hard failure — it is a deliberate default so a developer with no hosted account is not nagged; it is being announced, not removed.
 
 tasks/05 — docs. Both docs/help/onboarding.md and docs/help/connect-your-repo-and-cloud.md currently tell customers to click an "Install GitHub App" button; they compile into helpContent.generated.ts via scripts/render_help_docs.py and are served IN-APP at /app/help, so the false instruction ships inside the product. Correct both to what shipped, drop the "copy your Connection ID by hand" instruction (OnboardingPanel has filled it in since D6), add the PAT export to every local-mode command block, and fix the troubleshooting row that blames "almost always the wrong repository" for what is actually a missing-PAT spool. State the provider asymmetry once, plainly, where a customer chooses (ADR 0127 §5). Review Note 5: local-first is still the DEFAULT POSTURE (ADR 0070 §4) — hosted becomes reachable, not recommended, and local mode's "Zero Code Sent to Servers" privacy claim must survive intact. Review Note 7: edit the .md sources and regenerate; never hand-edit helpContent.generated.ts.
 
-Also reconcile: connectors.md's GITHUB_APP_ID row (now a platform secret with a tenant fallback, not tenant-only), map/05's GitHub env-var row, and CLAUDE.md §8's stale line claiming get_installation_token "is still not wired in" — git_credentials.py::_github_adapter has wired it since X3; what was absent was auto-provisioning. Do NOT mark X1 achieved anywhere — this spec makes an unaided external connection possible; only a real external org completing one proves it. Close the loop with one implementation-log entry; `scripts/spec_status_rollup.py --check` must exit 0. K7, K8, N18.
+Also reconcile: connectors.md's GITHUB_APP_ID row (now a platform secret with a tenant fallback, not tenant-only, plus the client secret ADR 0128 added), and CLAUDE.md §8's stale line claiming get_installation_token "is still not wired in" — git_credentials.py::_github_adapter has wired it since X3; what was absent was auto-provisioning. Do NOT mark X1 achieved anywhere — this spec makes an unaided external connection possible; only a real external org completing one proves it. Close the loop with one implementation-log entry; `scripts/spec_status_rollup.py --check` must exit 0. K7, K8, N18.
 ```
 
 ### Customer-driven and on-hold

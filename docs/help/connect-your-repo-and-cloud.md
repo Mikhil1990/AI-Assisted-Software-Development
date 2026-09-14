@@ -38,38 +38,54 @@ hand that one step to them without giving them an account.
 
 ## Step 2 — Connect your code
 
-Go to **Settings → Connected Repositories → Connect Repo** and pick one of two modes.
+Go to **Settings → Connected repos → Connect a repo**, say where the repository is hosted (GitHub,
+GitLab, Azure DevOps or Bitbucket), and paste its URL. An org admin does this.
 
 ### Which mode should I pick?
 
-**Hosted mode** — you install nothing, and we read your repository on our servers so PR reviews and
-background analysis happen automatically. **Local mode** — you run one command yourself, and your
-code never leaves your machine or CI. Pick hosted for convenience; pick local if you have a strict
-"code stays in-house" rule. It's a per-repository choice and you can switch later.
+**Local mode is the default** — you run one command on your own machine or CI, and **your code never
+leaves it**; only the results are sent to us. **Hosted mode** — a VyomGrid worker clones and indexes
+the repository for you, so there's nothing to run yourself. It's a per-repository choice.
 
-### What does hosted mode involve?
+**The providers differ in how hosted mode is set up.** GitHub has an app you install in a couple of
+clicks, so hosted mode is offered right in the form. GitLab, Azure DevOps and Bitbucket have no app
+to install: for those the form connects the repository in local mode, and hosted onboarding needs a
+read-only access token stored in your org's own secret store — under the name `gitlab-token`,
+`ado-pat` or `bitbucket-token` — which we never hold.
 
-Click **Install GitHub App** (or choose Azure DevOps / GitLab). You're sent to your provider's own
-permission screen, where you tick only the repositories you want to share, and then returned to the
-dashboard with the connection made. It's an integration on your Git provider's side — nothing is
-installed on your computer.
+### What does hosted mode involve? (GitHub)
+
+Choose **Hosted, by installing the VyomGrid GitHub App**, then **Connect and install GitHub App**.
+GitHub shows you two screens of its own:
+
+1. **Install** — tick only the repositories VyomGrid may read. The app can read repository contents
+   and metadata, and nothing else: no write access, no issues, no pull requests, no webhooks.
+2. **Authorize** — used once, to confirm the installation really belongs to you, then thrown away.
+
+You're returned to Settings, and the repository's **Access** column shows *GitHub App installed*.
+If you closed GitHub before finishing, the column shows *install not finished* — click **Finish
+installing** to pick up where you left off. Nothing is installed on your computer.
 
 ### What does local mode involve?
 
-Choose **Local Mode**, paste your repository URL, and the dashboard gives you a **Connection ID**
-plus the exact command to run. You'll need a token first (below), then run the command from your
-project root. It reads the files locally and sends back only the structural map.
+Keep **On your own machine or CI** selected and click **Connect**. The repository's onboarding
+checklist then shows the exact command to run, with your organization and connection already filled
+in. It reads the files locally and sends back only the structural map:
+
+```bash
+export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
+agent-cli onboard --repo-url https://github.com/your-org/your-repo --org-id <filled-in> --connection-id <filled-in>
+```
 
 ### Where do I get the token it asks for?
 
-**Settings → Personal Access Tokens → Create Token**, then make it available to your terminal:
-
-```bash
-export AGENT_PLATFORM_PAT="pat_live_xxxxxxxxxxxxxxxxxxxx"
-```
+Click **Mint a token for this command** right under the command, or mint one at **Settings → API
+tokens → Mint token**. Copy it straight away — it's shown once — and put it in place of
+`<paste-your-api-token-here>`.
 
 This is the one step nobody can do for you — the token is per-user and it's what proves who you are.
-You don't need to set a server address; it defaults to `https://app.vyomgrid.com`.
+**Without it the command still runs, but nothing reaches your dashboard**, and the command prints a
+warning saying so. You don't need to set a server address; it defaults to `https://app.vyomgrid.com`.
 
 ### How do I check I'm set up correctly before running anything?
 
@@ -222,7 +238,8 @@ plugin is just the most automated route.
 | `codebase-memory-mcp` not found | It installs separately — it's a Python tool, not an npm package. Install it and make sure it's on your `PATH`. |
 | Authentication / "no token set" failures | The token isn't exported in the terminal you're actually using. Re-run the `export` line, or add it to your shell profile. |
 | `agent-cli` isn't a recognized command | The tool isn't installed, or isn't on your `PATH`. Use the install command from your dashboard, or let `local-onboard` do it. |
-| You onboarded but the dashboard shows nothing | Almost always the wrong repository — the Connection ID is per repository. Re-check it in **Settings → Connected Repositories** and run from that repo's root. |
+| You onboarded but the dashboard shows nothing | Usually the token wasn't set, so the run reported nowhere — look for the `WARNING: AGENT_PLATFORM_PAT is not set` block in its output. Export the token and run again. Otherwise, check you copied the command from *this* repository's checklist: the connection is per repository. |
+| A repository shows *install not finished* | GitHub was closed before the install completed. Click **Finish installing** on that repository. |
 | "No cloud credentials could be resolved" | Either connect a read-only cloud grant in the web app, or set your own cloud credentials locally. The message names both. |
 | A connection won't verify | On AWS, check you picked at least one region; on GCP, that you pasted both values the script printed. The card says which check failed. |
 
@@ -234,8 +251,9 @@ When in doubt, run `agent-cli doctor --repo-path .` and read the first line that
 
 Revocation happens in **your** console and takes effect immediately: delete the role or stack in
 AWS, the identity pool or the impersonation binding in GCP, our application in your Azure directory,
-or the webhook and database role in Supabase. For code, remove the GitHub App installation or delete
-your token.
+or the webhook and database role in Supabase. For code, uninstall the app in GitHub (**Settings →
+Applications → Installed GitHub Apps → VyomGrid → Uninstall**) — the connection then stops cloning —
+or revoke your token in **Settings → API tokens**.
 
 **Deleting a connection inside VyomGrid is not revocation** — it removes our record of it, but it
 cannot reach into your account. If revoking is what you mean, do it on your side first; it needs

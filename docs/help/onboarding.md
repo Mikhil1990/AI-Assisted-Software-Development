@@ -22,18 +22,22 @@ If you are a fast-moving team looking to get started immediately, follow these t
    your organization and makes you its admin. Signing in without one leaves your account in a
    waiting state until an existing admin adds you to a team.
 2. **Connect Repo (Local Mode — Zero Code Sent to Servers)**:
-   In **Settings → Connected Repositories**, add your repo URL to get your `Connection ID`. Run inside your project directory:
+   In **Settings → Connected repos → Connect a repo**, paste your repo URL and click **Connect**. The
+   repository's onboarding checklist then shows the command to run, with your org and connection
+   already filled in — copy it from there. Click **Mint a token for this command** beside it for the
+   token. Run inside your project directory:
    ```bash
    # Install the command-line tool. Use the install command your dashboard shows when you
    # connect the repository — it names the version that matches your plugin. Don't pick one by hand.
-   export AGENT_PLATFORM_PAT="<MINT_PAT_IN_SETTINGS_AND_PASTE_HERE>"
+   export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
    # AGENT_PLATFORM_API_URL defaults to https://app.vyomgrid.com — only set it yourself
    # if you're pointing at a self-hosted deployment.
 
-   # Preflight check & local onboard
+   # Preflight check & local onboard (the dashboard's command has your ids filled in)
    agent-cli doctor --repo-path .
-   agent-cli onboard-repo --repo-path . --org-id "<YOUR_ORG_ID>" --connection-id "<YOUR_CONNECTION_ID>"
+   agent-cli onboard --repo-path . --org-id <filled-in> --connection-id <filled-in>
    ```
+   Without the token the onboard still runs but reports nothing, and it prints a warning saying so.
 3. **Confirm your profile**: Open the link displayed in your terminal, review the auto-detected
    stack, then open the item waiting in your **Inbox** and click **Approve**. You are live!
 
@@ -67,7 +71,7 @@ one thing.
 |---|---|---|
 | Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it | Only on your own machine or CI — **it never leaves** |
 | Who runs the analysis | VyomGrid's servers | You do, with a one-line command |
-| What you install | Nothing — click **Install GitHub App** in the web app | A small command-line tool (see Section 3) |
+| What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form (other providers: see Step 2) | A small command-line tool (see Section 3) |
 | Best for | Teams who want VyomGrid to run PR reviews and background analysis automatically | Teams with strict "code stays in-house" rules |
 | Uploaded either way | Only a **structural map** — file names, imports, API routes — plus progress status. **Never your source code, secrets, or file contents.** |
 
@@ -137,7 +141,7 @@ The end-to-end web onboarding workflow:
 └──────────────────────┬──────────────────────────────────────────────────────┘
                        │
 ┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 2. Connect Repository      (GitHub App install OR Local-First CLI command)  │
+│ 2. Connect Repository      (Local-First CLI command OR GitHub App install)  │
 └──────────────────────┬──────────────────────────────────────────────────────┘
                        │
 ┌──────────────────────▼──────────────────────────────────────────────────────┐
@@ -172,22 +176,41 @@ The end-to-end web onboarding workflow:
 
 ### Step 2: Connect Your Repository
 
-In the dashboard, navigate to **Settings → Connected Repositories → Connect Repo**.
+In the dashboard, an org admin navigates to **Settings → Connected repos → Connect a repo**, picks
+where the repository is hosted — **GitHub**, **GitLab**, **Azure DevOps** or **Bitbucket** — and
+pastes its URL. **Local mode is the default for every provider.**
 
-#### Option A: Hosted Mode (Cloud Cloned & Sandboxed)
-* Choose **Hosted Mode** if you want VyomGrid workers to automatically run indexing, PR reviews, and background analysis.
-* Click **Install GitHub App** (or select Azure DevOps / GitLab).
-* **The GitHub App is set up entirely from the web app.** Clicking **Install GitHub App** sends
-  you to GitHub's own permission screen, where you tick the repositories to share; GitHub then
-  returns you to the dashboard with the connection made. It is a **GitHub-side integration** —
-  not a program on your computer, and nothing to do with the VS Code extension or a desktop app.
-* Grant access to only the specific repositories you want analyzed.
-* Access tokens are ephemeral, handed to git only at clone time and never written to disk, and the clone runs in an isolated, unprivileged sandbox.
+> **The providers differ in how hosted mode is set up — a difference in mechanism, not in support.**
+> GitHub has an app you install, so the form offers GitHub repositories a one-click hosted option.
+> GitLab, Azure DevOps and Bitbucket have no app to install: the form connects those repositories in
+> local mode, and hosted onboarding for them needs a read-only access token stored in your org's own
+> secret store under the name `gitlab-token`, `ado-pat` or `bitbucket-token`. We never hold that
+> token.
 
-#### Option B: Local Mode (Zero Code Leaves Your Machine)
-* Select **Local Mode**.
-* Enter your repository URL (e.g., `https://github.com/my-org/core-service`).
-* The dashboard generates a unique **Connection ID** and displays a single command to run in your local environment (see Section 3 below).
+#### Option A: Local Mode (Zero Code Leaves Your Machine) — the default
+* Keep **On your own machine or CI** selected and click **Connect**.
+* The repository's onboarding checklist shows the command to run, with your org and connection
+  already filled in, and a **Mint a token for this command** button for the token it needs (see
+  Section 3 below).
+
+#### Option B: Hosted Mode (Cloud Cloned & Sandboxed) — GitHub
+* Choose **Hosted, by installing the VyomGrid GitHub App** if you want a VyomGrid worker to clone and
+  index the repository for you, then click **Connect and install GitHub App**.
+* **The app is VyomGrid's, and it can read only what you pick.** Its permissions are repository
+  contents (read) and metadata (read), on only the repositories you select — no write access, no
+  issues, no pull requests, no webhooks. We store the installation's number and nothing else. It is a
+  **GitHub-side integration**, not a program on your computer.
+* **GitHub shows you two screens.** First **Install**, where you choose the repositories; then
+  **Authorize**, which VyomGrid uses once to confirm the installation belongs to you and then throws
+  away. GitHub then returns you to Settings, and the repository's **Access** column reads *GitHub App
+  installed*.
+* **If you close GitHub part-way**, the connection stays, marked *install not finished*. Click
+  **Finish installing** on it to resume — nothing is lost.
+* Each clone uses a token GitHub issues for about an hour, limited to that one repository, handed to
+  git only at clone time and never written to disk; the clone runs in an isolated, unprivileged
+  sandbox.
+* **To revoke:** GitHub → **Settings → Applications → Installed GitHub Apps → VyomGrid →
+  Uninstall**. The connection then stops cloning. You don't need to contact us.
 
 #### If your product spans several repositories
 
@@ -929,10 +952,11 @@ If your team uses local AI coding assistants (such as **Claude Code**, **Cursor*
 > machine or CI. It reads the files locally, builds the structural map, and sends only that map
 > plus a progress report back to your dashboard over HTTPS. Your source code, secrets and file
 > contents are never uploaded and never stored. If the platform can't be reached, the report
-> waits in a local file and is delivered on the next run.
+> waits in a local file and is delivered on the next run. **Without a token, nothing is sent at
+> all** — the command still runs, and prints a warning that your dashboard will show nothing.
 >
 > **You install two things** — the `agent-platform` CLI and the `codebase-memory-mcp` graph
-> engine (Section 3.1) — plus a Personal Access Token from the web app that tells the platform which
+> engine (Section 3.1) — plus an API token from the web app that tells the platform which
 > org the run belongs to. Run `agent-cli doctor` first: it lists exactly what is missing before
 > you go any further.
 
@@ -944,12 +968,13 @@ Ensure you have the following installed on your workstation:
    you connect a repository — it names the version matching your plugin. Don't pick a version by
    hand; the plugin and the tool are released as a matched pair.
 4. **Platform Authentication:**
-   * In `https://app.vyomgrid.com`, navigate to **Settings → Personal Access Tokens**.
-   * Click **Create Token** (scoped to your organization).
+   * In `https://app.vyomgrid.com`, click **Mint a token for this command** under the repository's
+     onboarding command, or go to **Settings → API tokens** and click **Mint token**. The token is
+     scoped to your organization and shown once — copy it straight away.
    * Set the token in your terminal (this is the one step that must be done by hand — it's
      per-user, so nothing can do it for you):
      ```bash
-     export AGENT_PLATFORM_PAT="pat_live_xxxxxxxxxxxxxxxxxxxx"
+     export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
      ```
    * `AGENT_PLATFORM_API_URL` defaults to `https://app.vyomgrid.com` — only set it if you're
      pointing at a self-hosted deployment.
@@ -996,13 +1021,21 @@ All checked prerequisites are satisfied.
 ```
 
 ### 3.4 Execute Local Onboard Command
-From the root of your project:
+Copy the command from the repository's onboarding checklist in **Settings → Connected repos** — your
+org and connection are already filled in there — and run it from the root of your project:
 ```bash
-agent-cli onboard-repo \
+export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
+agent-cli onboard \
   --repo-path . \
-  --org-id "<YOUR_ORG_ID>" \
-  --connection-id "<YOUR_REPO_CONNECTION_ID>"
+  --org-id <filled-in> \
+  --connection-id <filled-in>
 ```
+(The dashboard's copy uses `--repo-url` with your repository's address; `--repo-path .` does the same
+against the checkout you're standing in, without cloning.)
+
+If `AGENT_PLATFORM_PAT` is not set, the command prints a `WARNING: AGENT_PLATFORM_PAT is not set`
+block and nothing reaches your dashboard — set the token and run it again.
+
 This command:
 * Reads your local codebase without pushing code anywhere.
 * Builds the dependency and symbol graph (`codebase-map.json`).
@@ -1041,8 +1074,8 @@ id and connection id along the way rather than guessing them.
 ### 4.3 What's still genuinely manual
 
 - **`AGENT_PLATFORM_PAT`** — you have to mint this yourself, signed in, from
-  **Settings → Personal Access Tokens**. It's per-user, so nothing can do this step on your
-  behalf.
+  **Settings → API tokens** (or **Mint a token for this command** in the repository's onboarding
+  checklist). It's per-user, so nothing can do this step on your behalf.
 - **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
   that gets you the plugin (and `local-onboard`) in the first place, so it can't chain itself.
 - **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to
@@ -1161,7 +1194,7 @@ Because all access is federated without stored passwords, revocation takes effec
 * **GCP:** Delete the Workload Identity Pool or remove the impersonation binding from the Service Account.
 * **Azure:** Delete the VyomGrid Enterprise Application in your Microsoft Entra ID directory.
 * **Supabase:** Delete the webhook endpoint or revoke the `vyomgrid_observer` database role.
-* **Git:** Revoke the GitHub App installation or delete the Personal Access Token.
+* **Git:** Uninstall the app in GitHub (**Settings → Applications → Installed GitHub Apps → VyomGrid → Uninstall**), or revoke the API token in **Settings → API tokens**. For GitLab, Azure DevOps or Bitbucket, revoke the access token in that provider and remove it from your secret store.
 
 **Deleting the grant inside VyomGrid is not revocation.** `DELETE /api/orgs/{org_id}/cloud-grants/{cloud}`
 removes *our* record of the trust — it cannot reach into your account, and the trust relationship you

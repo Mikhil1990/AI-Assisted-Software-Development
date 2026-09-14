@@ -291,6 +291,19 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         conn = monitoring_db.get_connection()
         try:
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
+            if connection is None:
+                # phase-b/38 `tasks/04` (VD6): no PAT and no local row for this connection
+                # means a customer runtime reporting to nothing. The hosted worker finds its
+                # row here and stays quiet. Announced, not refused — the run continues.
+                print(
+                    "\n" + "!" * 78 + "\n"
+                    "WARNING: AGENT_PLATFORM_PAT is not set, so this onboarding will NOT be\n"
+                    f"reported to your dashboard (org {org_id}, connection {connection_id}).\n"
+                    "The dashboard will show nothing for this repository. Mint a token in\n"
+                    "Settings, then: export AGENT_PLATFORM_PAT=<your-token> and run again.\n"
+                    + "!" * 78 + "\n",
+                    flush=True,
+                )
             repo_profile = connection.get("repo_profile") if connection else None
             # unit X3 / ADR 0070 §1-§3: the hosted clone resolves a per-provider credential
             # (GitHub App token, or a SecretResolver PAT) and injects it via GIT_ASKPASS.

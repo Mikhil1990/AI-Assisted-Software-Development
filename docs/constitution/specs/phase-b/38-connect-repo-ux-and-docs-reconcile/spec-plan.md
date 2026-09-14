@@ -32,11 +32,14 @@ Settings screen that look nothing alike is its own defect.
 (the posture ADR 0127 §3 deliberately does *not* extend to code — read it so the exception is
 implemented as an exception, not copied as a pattern)
 
-**Status:** `decisions-closed` · 2026-09-13 · unit X1 · tests 669 · decisions closed
+**Status:** `built` · 2026-09-14 · unit X1 · tests 669 · all five task files built
 ([ADR 0127](../../../../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md),
-VD1–VD6); ready to schedule. Five task files in three named sessions — **A** `tasks/01`+`02`
-(the App and its id, migration `0051`), **B** `tasks/03` (the flow), **C** `tasks/04`+`05`
-(local mode and the record). Session A cannot complete without work outside this repository.
+VD1–VD7, [ADR 0128](../../../../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md)) — **A** `tasks/01`+`02`
+(the App and its id, migration `0051`), **B** `tasks/03` (the flow; first live install 161611809),
+**C** `tasks/04`+`05` (local mode announces a missing PAT; help pages describe what shipped), all
+2026-09-14. **The spec is built; unit X1 is not achieved** — that needs a real external org to
+complete a connection unaided. Still unverified: Postgres run of `0051`; the inline mint clicked in a
+browser (verified through its API call only).
 
 ---
 

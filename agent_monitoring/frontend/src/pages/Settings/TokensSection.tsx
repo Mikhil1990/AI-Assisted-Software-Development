@@ -16,6 +16,34 @@ import type {
   MintedApiToken,
 } from "../../types";
 
+// The one show-once display for a minted secret — also used by OnboardingPanel's inline
+// mint (phase-b/38 `tasks/04`, VD6), so there is a single convention for it.
+export function MintedTokenReveal({ minted }: { minted: MintedApiToken }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(minted.token);
+      setCopied(true);
+    } catch {
+      // Clipboard access can be denied by the browser — the plaintext stays visible
+      // to select/copy by hand either way.
+    }
+  }
+
+  return (
+    <div className="token-reveal">
+      <p>
+        <strong>{minted.name}</strong> created. Copy it now — <strong>you will not see this again</strong>.
+      </p>
+      <div className="settings-row">
+        <code className="token-plaintext">{minted.token}</code>
+        <button className="btn btn-sm" onClick={handleCopy}>{copied ? "Copied!" : "Copy"}</button>
+      </div>
+    </div>
+  );
+}
+
 export function TokensSection() {
   const [tokens, setTokens] = useState<ApiToken[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,7 +52,6 @@ export function TokensSection() {
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<unknown>(null);
   const [minted, setMinted] = useState<MintedApiToken | null>(null);
-  const [copied, setCopied] = useState(false);
 
   function load() {
     setLoading(true);
@@ -44,7 +71,6 @@ export function TokensSection() {
     try {
       const token = await createApiToken(name.trim());
       setMinted(token);
-      setCopied(false);
       setName("");
       load();
     } catch (e) {
@@ -67,17 +93,6 @@ export function TokensSection() {
     }
   }
 
-  async function handleCopy() {
-    if (!minted) return;
-    try {
-      await navigator.clipboard.writeText(minted.token);
-      setCopied(true);
-    } catch {
-      // Clipboard access can be denied by the browser — the plaintext stays visible
-      // to select/copy by hand either way.
-    }
-  }
-
   return (
     <section className="card settings-section">
       <h2>API tokens</h2>
@@ -88,17 +103,7 @@ export function TokensSection() {
       </p>
       {error ? <ErrorState error={error} /> : null}
 
-      {minted && (
-        <div className="token-reveal">
-          <p>
-            <strong>{minted.name}</strong> created. Copy it now — <strong>you will not see this again</strong>.
-          </p>
-          <div className="settings-row">
-            <code className="token-plaintext">{minted.token}</code>
-            <button className="btn btn-sm" onClick={handleCopy}>{copied ? "Copied!" : "Copy"}</button>
-          </div>
-        </div>
-      )}
+      {minted && <MintedTokenReveal key={minted.id} minted={minted} />}
 
       {loading ? (
         <Loading />

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 import {
   ApiError,
+  createApiToken,
   fetchOnboarding,
   getRepoProfile,
   putRepoProfile,
@@ -16,9 +17,11 @@ import ErrorState from "../../components/ErrorState";
 import { statusLabel } from "../../copy";
 import { relativeTime } from "../../format";
 import type {
+  MintedApiToken,
   OnboardingChecklist,
   RepoProfile,
 } from "../../types";
+import { MintedTokenReveal } from "./TokensSection";
 
 // The six headings the drafting pass (unit D9, `tasks/03`, ADR 0096 §2) produces —
 // shown here as guidance text only. The customer's document is free-form; nothing in
@@ -301,7 +304,44 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
           <pre className="code-block" style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>
             {checklist.local_onboard_command}
           </pre>
+          <LocalTokenMint />
         </div>
+      )}
+    </div>
+  );
+}
+
+// phase-b/38 `tasks/04` (VD6): mint the command's AGENT_PLATFORM_PAT without leaving the
+// connect flow — the same `createApiToken` call and show-once display as TokensSection.
+function LocalTokenMint() {
+  const [minted, setMinted] = useState<MintedApiToken | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function handleMint() {
+    setBusy(true);
+    setError(null);
+    try {
+      setMinted(await createApiToken("local onboarding"));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ margin: "4px 0 0" }}>
+      <p className="hint" style={{ margin: "0 0 4px" }}>
+        Without a token the run finishes but reports nothing, and this checklist stays empty.
+      </p>
+      {error ? <ErrorState error={error} /> : null}
+      {minted ? (
+        <MintedTokenReveal key={minted.id} minted={minted} />
+      ) : (
+        <button className="btn btn-sm" disabled={busy} onClick={handleMint}>
+          {busy ? "Minting…" : "Mint a token for this command"}
+        </button>
       )}
     </div>
   );

@@ -2257,8 +2257,11 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
 def local_onboard_command(org_id: str, repo: dict) -> str:
     """The exact command an admin runs on their own runtime to onboard a `local`
     connection (`tasks/03` Step 4 — what `POST …/onboard` returns and the checklist
-    renders)."""
+    renders). The export line comes first (phase-b/38 `tasks/04`, VD6): without a PAT the
+    run reports to nothing. The `<…>` placeholder makes an unedited paste fail at the shell
+    rather than reach the API as a plausible token that 401s into the spool."""
     return (
+        "export AGENT_PLATFORM_PAT=<paste-your-api-token-here>\n"
         f"agent-cli onboard --repo-url {repo['remote_url']} "
         f"--org-id {org_id} --connection-id {repo['id']}"
     )
