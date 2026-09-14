@@ -16,7 +16,7 @@ WORKDIR /app
 # the platform's authenticated SCM/Kudu tunnel, never the public internet — so a fixed root
 # password here (Microsoft's own quickstart pattern) doesn't expose a public attack surface.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssh-server \
+    && apt-get install -y --no-install-recommends openssh-server git \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /run/sshd \
     && echo "root:Docker!" | chpasswd \
