@@ -2065,6 +2065,9 @@ def create_app(
             state = dict(body.onboarding_state)
             state.pop("awaiting_runtime", None)  # a report means the runtime picked it up
             db.update_repo_connection_onboarding_state(conn, org_id, repo_id, json.dumps(state))
+            branch = ((state.get("steps") or {}).get("repo_reachable") or {}).get("default_branch")
+            if isinstance(branch, str) and branch:  # phase-b/40 VD3
+                db.set_repo_connection_default_branch_if_empty(conn, org_id, repo_id, branch)
             if state.get("status") == "succeeded":
                 db.record_repo_connection_reindexed(conn, org_id, repo_id)
             return {"ok": True}
@@ -2508,11 +2511,11 @@ def create_app(
                     ),
                 )
 
-            assigned_to = None
-            if body.persona == "sre_ops":
-                assigned_to, _is_substitute = _resolve_org_persona_assignee(
-                    conn, identity.org_id, "sre_ops"
-                )
+            # phase-b/40 VD7: every persona gets an owner — its org slot (`sre_ops`), else the
+            # earliest admin as substitute. Decides whose queue it lands in, not who may sign.
+            assigned_to, _is_substitute = _resolve_org_persona_assignee(
+                conn, identity.org_id, body.persona
+            )
 
             extra_patch_data = None
             if section["arc42_section"] == "11":
@@ -2806,6 +2809,8 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_product(conn, identity.org_id, product_id)
+            if db.get_org_role(conn, identity.org_id, identity.user_id) != "admin":  # phase-b/40 VD8
+                raise HTTPException(status_code=403, detail="Admin role required")
             try:
                 return run_product_import(
                     conn, identity.org_id, product_id,
@@ -3016,6 +3021,8 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc))
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
+        except PermissionError as exc:  # phase-b/40 VD6
+            raise HTTPException(status_code=403, detail=str(exc))
         finally:
             conn.close()
         return {"field_key": row["field_key"], "version": row["version"], "status": row["status"]}

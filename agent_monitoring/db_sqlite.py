@@ -11,7 +11,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from agent_monitoring.history import AgentRunRecord
 
@@ -1093,31 +1093,38 @@ def fail_orphaned_jobs(conn: sqlite3.Connection) -> int:
     Called once when a worker pool starts; safe only because one pool runs per DB. Not
     requeued: a half-run job may already have pushed a branch, and running it twice is
     worse than surfacing the failure. A repo connection whose checklist a killed onboard
-    left at `running` is failed in the same pass — otherwise the panel polls it forever."""
+    left at `running` — or at `queued` for a job no longer waiting in the queue (phase-b/40
+    Review Note 5) — is failed in the same pass; otherwise the panel polls it forever."""
     cur = conn.execute(
         "UPDATE jobs SET status = 'failed', error = ?, completed_at = ?, pid = NULL "
         "WHERE status IN ('running', 'cancel_requested')",
         ("Worker restarted while this job was running; it was not retried.", _now()),
     )
     count = cur.rowcount
+    queued_job_ids = {r["job_id"] for r in conn.execute("SELECT job_id FROM jobs WHERE status = 'queued'")}
     rows = conn.execute(
-        "SELECT id, onboarding_state FROM repo_connections WHERE onboarding_state LIKE '%running%'"
+        "SELECT id, onboarding_state FROM repo_connections "
+        "WHERE onboarding_state LIKE '%running%' OR onboarding_state LIKE '%queued%'"
     ).fetchall()
     for row in rows:
-        state = _orphaned_onboarding_state(row["onboarding_state"])
+        state = _orphaned_onboarding_state(row["onboarding_state"], queued_job_ids)
         if state is not None:
             conn.execute("UPDATE repo_connections SET onboarding_state = ? WHERE id = ?", (state, row["id"]))
     conn.commit()
     return count
 
 
-def _orphaned_onboarding_state(raw: Optional[str]) -> Optional[str]:
-    """The `failed` form of an onboarding checklist left `running`, or `None` if it was not."""
+def _orphaned_onboarding_state(raw: Optional[str], queued_job_ids: Set[str] = frozenset()) -> Optional[str]:
+    """The `failed` form of an onboarding checklist left `running`, or left `queued` for a
+    job that is not still queued; `None` otherwise."""
     try:
         state = json.loads(raw or "")
     except ValueError:
         return None
-    if not isinstance(state, dict) or state.get("status") != "running":
+    if not isinstance(state, dict):
+        return None
+    status = state.get("status")
+    if not (status == "running" or (status == "queued" and state.get("job_id") not in queued_job_ids)):
         return None
     state["status"] = "failed"
     state["error"] = "Worker restarted while this onboarding was running; it was not retried. Re-scan to run it again."
@@ -1627,6 +1634,20 @@ def record_repo_connection_reindexed(conn: sqlite3.Connection, org_id: str, conn
     cur = conn.execute(
         "UPDATE repo_connections SET last_reindexed_at = ? WHERE id = ? AND org_id = ?",
         (_now(), connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def set_repo_connection_default_branch_if_empty(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, branch: str
+) -> bool:
+    """phase-b/40 VD3: onboarding records the checkout's HEAD branch once. A branch already
+    set (from the connect form or an earlier onboard) is never overwritten."""
+    cur = conn.execute(
+        "UPDATE repo_connections SET default_branch = ? "
+        "WHERE id = ? AND org_id = ? AND (default_branch IS NULL OR default_branch = '')",
+        (branch, connection_id, org_id),
     )
     conn.commit()
     return cur.rowcount > 0

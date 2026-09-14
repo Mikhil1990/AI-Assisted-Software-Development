@@ -167,6 +167,20 @@ def _saved_step_outcome(detail: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     return "error", {**detail, "error": f"not saved to the database: {what}{reason}"}
 
 
+def _head_branch_detail(tree: Path) -> Dict[str, Any]:
+    """`{"default_branch": <HEAD branch>}` for the `repo_reachable` step (phase-b/40 VD3), or
+    `{}` when HEAD is detached or git fails — the branch is a nicety, never a step failure."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(tree), "symbolic-ref", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    branch = proc.stdout.strip()
+    return {"default_branch": branch} if proc.returncode == 0 and branch else {}
+
+
 class RepoOnboarderError(RuntimeError):
     pass
 
@@ -309,7 +323,7 @@ class RepoOnboarder:
                 err = f"--repo-path {clone_dir} is not a directory"
                 notify("repo_reachable", "error", {"error": err})
                 raise RepoOnboarderError(err)
-            notify("repo_reachable", "done", {"local_checkout": True})
+            notify("repo_reachable", "done", {"local_checkout": True, **_head_branch_detail(clone_dir)})
         else:
             try:
                 self._clone(repo_url, clone_dir, credential=credential)
@@ -317,7 +331,7 @@ class RepoOnboarder:
                 secrets = [credential[1]] if credential else ()
                 notify("repo_reachable", "error", {"error": redact_git_output(str(exc), secrets)})
                 raise
-            notify("repo_reachable", "done", {})
+            notify("repo_reachable", "done", _head_branch_detail(clone_dir))
 
         # Repo profile (unit D9, ADR 0096 §6): materialize the hosted document into a
         # collision-resolved hidden folder in the tree — **including** for a local checkout,

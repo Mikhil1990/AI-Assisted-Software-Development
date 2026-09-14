@@ -82,7 +82,10 @@ def test_run_with_repo_path_skips_clone_and_does_not_delete_checkout(tmp_path, m
     def fake_generate_map(self, clone_dir: Path, scan_root: str, **_kwargs) -> Path:
         assert clone_dir == checkout.resolve()
         map_path = clone_dir / "codebase-map.json"
-        map_path.write_text(json.dumps({"files": [], "edges": [], "endpoints": [], "entities": []}), encoding="utf-8")
+        map_path.write_text(
+            json.dumps({"files": [{"path": "app.py"}], "edges": [], "endpoints": [], "entities": []}),
+            encoding="utf-8",
+        )
         return map_path
 
     monkeypatch.setattr(RepoOnboarder, "_generate_map", fake_generate_map)
@@ -98,7 +101,10 @@ def test_run_with_repo_path_skips_clone_and_does_not_delete_checkout(tmp_path, m
     assert result["repo_url"] == str(checkout.resolve())
     assert (checkout / "app.py").exists(), "the checkout must not be deleted"
     assert (checkout / ".git").exists(), "not even the .git dir"
-    assert ("repo_reachable", "done", {"local_checkout": True}) in seen
+    branch = subprocess.run(
+        ["git", "symbolic-ref", "--short", "HEAD"], cwd=checkout, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert ("repo_reachable", "done", {"local_checkout": True, "default_branch": branch}) in seen
 
 
 def test_run_with_repo_path_and_no_repo_url_or_repo_path_raises():

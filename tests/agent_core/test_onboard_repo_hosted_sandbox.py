@@ -72,6 +72,7 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     )
     monkeypatch.setattr(cli.monitoring_db, "record_repo_connection_reindexed", lambda conn, org, cid: None)
     monkeypatch.setattr(cli.monitoring_db, "get_org_runtime_config", lambda conn, org: None)
+    monkeypatch.setattr(cli.monitoring_db, "set_repo_connection_default_branch_if_empty", lambda conn, org, cid, branch: True)
 
     derived_calls = []
     monkeypatch.setattr(
@@ -132,6 +133,7 @@ def test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credenti
     )
     monkeypatch.setattr(cli.monitoring_db, "record_repo_connection_reindexed", lambda conn, org, cid: None)
     monkeypatch.setattr(cli.monitoring_db, "get_org_runtime_config", lambda conn, org: None)
+    monkeypatch.setattr(cli.monitoring_db, "set_repo_connection_default_branch_if_empty", lambda conn, org, cid, branch: True)
 
     rc = cli.cmd_onboard_repo(_hosted_args(source))
 

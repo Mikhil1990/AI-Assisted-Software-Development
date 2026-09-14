@@ -2390,6 +2390,18 @@ def ingest_profile_answer(
     except KeyError:
         raise ValueError(f"unknown ontology field_key: {field_key!r}")
 
+    # phase-b/40 VD6 (ADR 0134 §3, ADR 0045): an answer that changes workspace settings is an
+    # admin's, checked before anything is stored. `updated_by is None` is a server job (the
+    # hosted in-process path, started only by an admin's Set up) and is not gated.
+    if (
+        field.writes_through_to == "org_runtime_config"
+        and produced_by != "auto"
+        and not unknown
+        and updated_by is not None
+        and db.get_org_role(conn, org_id, updated_by) != "admin"
+    ):
+        raise PermissionError("An admin answers this question — it changes your workspace settings")
+
     value = UNKNOWN_ANSWER if unknown else value
     row = db.upsert_profile_answer(
         conn, org_id,
@@ -2547,6 +2559,7 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
         except ValueError:
             continue
         if "--connection-id" in argv and argv[argv.index("--connection-id") + 1:][:1] == [repo["id"]]:
+            _mark_onboarding_queued(conn, org_id, repo, job["job_id"])
             return job["job_id"]
     argv = [
         "--repo-url", repo["remote_url"],
@@ -2556,13 +2569,25 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
     ]
     if _repo_has_prior_onboard_attempt(repo):
         argv.append("--reindex")
-    return db.create_job(
+    job_id = db.create_job(
         conn,
         org_id,
         action="onboard-repo",
         args_json=json.dumps({"argv": argv}),
         initiated_by=initiated_by,
     )
+    _mark_onboarding_queued(conn, org_id, repo, job_id)
+    return job_id
+
+
+def _mark_onboarding_queued(conn, org_id: str, repo: dict, job_id: str) -> None:
+    """phase-b/40 VD2: a hosted job that exists is shown as `queued` in the checklist from
+    the moment it is enqueued, carrying its `job_id` so the job runner can fail it if the
+    job dies before the onboard writes its own state. Existing `steps` are kept."""
+    raw = repo.get("onboarding_state")
+    state = json.loads(raw) if raw else {"steps": {}}
+    state.update({"status": "queued", "job_id": job_id})
+    db.update_repo_connection_onboarding_state(conn, org_id, repo["id"], json.dumps(state))
 
 
 def local_onboard_command(org_id: str, repo: dict) -> str:

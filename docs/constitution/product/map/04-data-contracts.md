@@ -1089,8 +1089,11 @@ adds a `record_list` field type (a list of objects with a declared per-item sche
 /`build_command`/`test_command` per item), demoting the v1 product-level `build_command`/`test_command`/
 `package_manager`/`primary_language` to optional monorepo shorthand — the per-repository answer wins
 where both are present. `agent_core.ontology.CURRENT_ONTOLOGY_VERSION` (`2`) is what a *new* profile
-pins to (`get_or_create_org_product_profile`'s callers); an existing v1-pinned profile is never
-re-pinned or backfilled, and `product_ontology.v1.json` stays on disk unchanged.
+pins to (`get_or_create_org_product_profile`'s callers). **All profiles are v2 from revision `0053`
+on** (unit U2, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)
+§4, phase-b/40 VD9, 2026-09-15): a data migration `UPDATE product_profiles SET ontology_version = 2
+WHERE ontology_version = 1`, no answer rows touched (every v1 `field_key` exists in v2), gates not
+re-opened by the migration, no-op downgrade. `product_ontology.v1.json` stays on disk unchanged.
 `agent_core.ontology.derive_repo_import_order` is a pure helper (next to the loader, no DB, no API)
 turning a `repositories` answer into the suggested multi-repo import order — backends, then database,
 then frontend, then other, stable by answer order — consumed by unit D8 `tasks/04`'s import, never
@@ -1248,7 +1251,10 @@ is the only caller that passes it.
   (unique) · `prefix` · `created_at` · `last_used_at` · `expires_at` · `revoked_at`. Backs the
   bearer PAT in [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md).
 - **`repo_connections`** — `id` PK · `org_id` → `orgs` · `provider` · `remote_url` ·
-  `default_branch` · `cache_mode` (`customer_vpc` \| `our_pods`) · `cache_config` (a
+  `default_branch` (set from the connect form's body, or — phase-b/40 VD3, 2026-09-15 — filled once from
+  the onboard's `steps.repo_reachable.default_branch` by `set_repo_connection_default_branch_if_empty`,
+  called from both `onboarding_state` writers: `cli/onboard.py`'s direct-DB save and `POST
+  …/onboarding-state`; an already-set branch is never overwritten) · `cache_mode` (`customer_vpc` \| `our_pods`) · `cache_config` (a
   `agent_core/secrets.py::SecretResolver` reference, never a plaintext credential — no
   `access_token` column, the shape [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
   rejected) · `created_at` · `last_verified_at` · `onboarding_state` (JSON text, added by revision
@@ -1257,7 +1263,14 @@ is the only caller that passes it.
   existing structured-JSON-in-text convention; every `error` string is passed through
   `agent_core.git_redaction.redact_git_output` before it is persisted or returned — unit X3 /
   [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
-  §3, since the checklist renders it to the UI. **`tasks/05`/`06` (unit D9, ADR 0096 §7/ADR 0098 §4/§5,
+  §3, since the checklist renders it to the UI. **phase-b/40 VD2 (2026-09-15):** `status` may also be
+  `"queued"` with a `job_id` key — written by `enqueue_reindex_job` when a hosted `onboard-repo` job is
+  created or reused (existing `steps` kept); the job runner (`orchestrator._fail_queued_onboarding_state`,
+  both `complete_job(…"failed"…)` sites) rewrites a checklist still `queued` for that `job_id` to
+  `{"status": "failed", "job_id", "error": <redacted, last 500 chars>, "steps"}`, and
+  `fail_orphaned_jobs` fails a checklist left `queued` for a job no longer in the queue, in the same pass
+  as `running`. The `repo_reachable` step's `done` detail carries `default_branch` (HEAD branch; absent
+  when detached). **`tasks/05`/`06` (unit D9, ADR 0096 §7/ADR 0098 §4/§5,
   built 2026-09-06) add two more step keys**, both best-effort and both written by
   `cli._check_repo_profile_quality` at mirror time: `repo_profile_contradiction`
   (`{"contradictions": [{"job", "ours", "theirs"}], "repo_profile_version"}`, a genuine

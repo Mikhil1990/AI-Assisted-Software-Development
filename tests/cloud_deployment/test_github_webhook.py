@@ -153,6 +153,7 @@ def test_reindex_push_fans_out_per_connection(monkeypatch):
     monkeypatch.setattr(cli.monitoring_db, "record_repo_connection_push_seen", lambda c, o, i: stamped.append((o, i)))
     monkeypatch.setattr(cli.monitoring_db, "list_jobs", lambda *a, **k: [])
     monkeypatch.setattr(cli.monitoring_db, "create_job", lambda *a, **k: created.append((a, k)) or f"job-{len(created)}")
+    monkeypatch.setattr(cli.monitoring_db, "update_repo_connection_onboarding_state", lambda c, o, cid, state: True)
 
     rc = cli.cmd_reindex_push(argparse.Namespace(repo_full_name="octo/hello"))
 

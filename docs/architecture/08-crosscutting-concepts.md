@@ -153,7 +153,10 @@ infrastructure:
   wall-clock timeout that kills the subprocess on expiry. Start/pause/resume/cancel are exposed as
   `/api/jobs/*` endpoints. On start it marks jobs a previous process left running as `failed`
   (never requeued — a half-run job may already have pushed a branch), and in the same pass fails any
-  repo connection's onboarding checklist still at `running`; this assumes one pool per DB.
+  repo connection's onboarding checklist still at `running` — or still at `queued` for a job that
+  has left the queue (unit U2, 2026-09-15); this assumes one pool per DB. A job that fails before its
+  subprocess writes any checklist state also rewrites that connection's still-`queued` checklist to
+  `failed` with the job's redacted error, so a job that exists is never shown as "not started".
 - **`retry_with_backoff()`** — the default LLM engine had no retry at all; one transient subprocess
   or network hiccup failed a whole run.
 

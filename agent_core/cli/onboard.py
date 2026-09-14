@@ -313,6 +313,9 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
             monitoring_db.update_repo_connection_onboarding_state(
                 conn, org_id, connection_id, json.dumps(overall)
             )
+            branch = (overall["steps"].get("repo_reachable") or {}).get("default_branch")
+            if isinstance(branch, str) and branch:  # phase-b/40 VD3
+                monitoring_db.set_repo_connection_default_branch_if_empty(conn, org_id, connection_id, branch)
         finally:
             conn.close()
 
@@ -558,6 +561,11 @@ def cmd_import_product(args: argparse.Namespace) -> int:
     return 1 if result.get("conflicts") else 0
 
 
+def _is_forbidden(exc: Exception) -> bool:
+    """A `HostedClientError` for an HTTP 403 — its message starts with the status code."""
+    return str(exc).startswith("403 ")
+
+
 def _flush_profile_answer_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
     """POST every spooled profile answer oldest-first (unit D6, sibling of
     `_flush_baseline_spool`). Stop at the first failure, keeping that record and all
@@ -579,8 +587,10 @@ def _flush_profile_answer_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
         try:
             post_profile_answer(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
-            error = str(exc)
-            break
+            if not _is_forbidden(exc):
+                error = str(exc)
+                break
+            print(f"spooled profile answer {body.get('field_key')} dropped: {exc}", file=sys.stderr)
         flushed += 1
 
     remainder = lines[flushed:]
@@ -631,6 +641,11 @@ def _post_or_spool_profile_answer(
         try:
             return post_profile_answer(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
+            if _is_forbidden(exc):
+                # phase-b/40 Review Note 6: an admin-only answer refused for this PAT's
+                # person — a retry would be refused forever, so it is not spooled.
+                print(f"profile answer {body.get('field_key')} not saved: {exc}", file=sys.stderr)
+                return None
             reason = str(exc)
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"

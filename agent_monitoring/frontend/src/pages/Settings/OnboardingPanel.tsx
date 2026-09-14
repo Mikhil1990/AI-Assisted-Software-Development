@@ -241,7 +241,8 @@ export function useOnboardingChecklist(orgId: string, repoId: string) {
   }, [orgId, repoId]);
 
   useEffect(() => {
-    const running = checklist?.status === "running";
+    // phase-b/40 VD2: a queued job polls too, so the checklist moves on when it starts.
+    const running = checklist?.status === "running" || checklist?.status === "queued";
     if (running && pollRef.current === null) {
       pollRef.current = window.setInterval(load, 2000);
     } else if (!running && pollRef.current !== null) {
@@ -340,6 +341,10 @@ export function OnboardingPanel({ orgId, repoId, isAdmin, state }: { orgId: stri
       </div>
       {checklist && !ran && (
         <p className="hint">Set up reads your repository and drafts a first description of your product. It takes a few minutes.</p>
+      )}
+      {checklist?.status === "queued" && <p className="hint">Waiting to start</p>}
+      {checklist?.status === "failed" && Object.keys(checklist.steps).length === 0 && checklist.error && (
+        <p className="hint" style={{ color: "var(--yellow)" }}>{checklist.error}</p>
       )}
       {ran && (
         <>

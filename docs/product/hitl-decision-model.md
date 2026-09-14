@@ -186,6 +186,18 @@ and phase-d/26 complete): **rows 2, 3, 6 and 13 are all ✅**. What was decided:
   human's behalf is a materially different act from a model ratifying a finished artifact.
 - **Rows 1, 4, 5 and 7–12 were not touched.** Neither unit alters a built gate's mechanism.
 
+**Update 2026-09-15 — every architecture sign-off has an owner (unit U2, [ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)
+§3, spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) `tasks/03`). Built 2026-09-15.**
+Opening a `section_ratification` used to resolve `assigned_to` only for `sre_ops`, so a sign-off on
+sections 01/03 (`product_manager`) or 12 (`domain_expert`) — personas with no org-wide slot — landed in
+nobody's queue. Every persona now resolves through the same `_resolve_org_persona_assignee`: its org
+slot if one exists, else **the earliest org admin as substitute** ([ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)).
+**Who may sign is unchanged** — `_require_section_ratification_approver` is untouched, `sre_ops`-gated
+and self-service for every other persona; this changes whose queue the request appears in, nothing else.
+Org-wide product-manager and domain-expert slots stay a later unit. Separately, two routes tightened to
+admin-only on the server: a profile answer whose field writes through to `org_runtime_config` (ADR 0045 —
+a member answering it was writing workspace configuration), and `POST /api/products/{id}/import`.
+
 **Update 2026-09-11 — the cards, not the gates (unit S7, [ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md),
 spec [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md)). Built 2026-09-11.**
 Every row above is a gate on an agent's output, and on 2026-09-11 four of them were found asking a

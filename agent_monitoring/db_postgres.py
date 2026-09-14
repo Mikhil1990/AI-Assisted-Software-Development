@@ -15,7 +15,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Set
 
 from agent_monitoring.history import AgentRunRecord
 
@@ -1050,22 +1050,31 @@ def fail_orphaned_jobs(conn) -> int:
             ("Worker restarted while this job was running; it was not retried.", _now()),
         )
         count = cur.rowcount
-        cur.execute("SELECT id, onboarding_state FROM repo_connections WHERE onboarding_state LIKE %s", ("%running%",))
+        cur.execute("SELECT job_id FROM jobs WHERE status = 'queued'")
+        queued_job_ids = {r["job_id"] for r in cur.fetchall()}
+        cur.execute(
+            "SELECT id, onboarding_state FROM repo_connections "
+            "WHERE onboarding_state LIKE %s OR onboarding_state LIKE %s",
+            ("%running%", "%queued%"),
+        )
         for row in cur.fetchall():
-            state = _orphaned_onboarding_state(row["onboarding_state"])
+            state = _orphaned_onboarding_state(row["onboarding_state"], queued_job_ids)
             if state is not None:
                 cur.execute("UPDATE repo_connections SET onboarding_state = %s WHERE id = %s", (state, row["id"]))
     conn.commit()
     return count
 
 
-def _orphaned_onboarding_state(raw: Optional[str]) -> Optional[str]:
+def _orphaned_onboarding_state(raw: Optional[str], queued_job_ids: Set[str] = frozenset()) -> Optional[str]:
     """Mirrors db_sqlite.py::_orphaned_onboarding_state."""
     try:
         state = json.loads(raw or "")
     except ValueError:
         return None
-    if not isinstance(state, dict) or state.get("status") != "running":
+    if not isinstance(state, dict):
+        return None
+    status = state.get("status")
+    if not (status == "running" or (status == "queued" and state.get("job_id") not in queued_job_ids)):
         return None
     state["status"] = "failed"
     state["error"] = "Worker restarted while this onboarding was running; it was not retried. Re-scan to run it again."
@@ -1600,6 +1609,19 @@ def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> b
         cur.execute(
             "UPDATE repo_connections SET last_reindexed_at = %s WHERE id = %s AND org_id = %s",
             (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_repo_connection_default_branch_if_empty(conn, org_id: str, connection_id: str, branch: str) -> bool:
+    """Mirrors db_sqlite.py::set_repo_connection_default_branch_if_empty."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET default_branch = %s "
+            "WHERE id = %s AND org_id = %s AND (default_branch IS NULL OR default_branch = '')",
+            (branch, connection_id, org_id),
         )
         changed = cur.rowcount > 0
     conn.commit()

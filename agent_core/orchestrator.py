@@ -249,7 +249,9 @@ class JobWorkerPool:
                     cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
                 )
             except Exception as exc:
-                monitoring_db.complete_job(conn, job_id, status="failed", error=f"Failed to start subprocess: {exc}")
+                error = f"Failed to start subprocess: {exc}"
+                monitoring_db.complete_job(conn, job_id, status="failed", error=error)
+                _fail_queued_onboarding_state(conn, job, error)
                 return
 
             monitoring_db.set_job_pid(conn, job_id, proc.pid)
@@ -311,9 +313,41 @@ class JobWorkerPool:
                     error = stdout_text[-4000:] or f"exit code {proc.returncode}"
 
             monitoring_db.complete_job(conn, job_id, status=status, error=error, run_id=run_id_holder["value"])
+            if status == "failed":
+                _fail_queued_onboarding_state(conn, job, error)
             logger.info("Job %s finished: %s", job_id, status)
         finally:
             conn.close()
+
+
+def _fail_queued_onboarding_state(conn, job: dict, error: Optional[str]) -> None:
+    """phase-b/40 VD2: an `onboard-repo` job that failed before the onboard wrote its own
+    state would leave the checklist at `queued` forever. Only a checklist still `queued`
+    for *this* job is rewritten; one the job already moved to running/succeeded/failed is
+    left alone. The error is git-redacted — the checklist renders it straight to the UI."""
+    from agent_core.git_redaction import redact_git_output
+    from agent_monitoring import db as monitoring_db
+
+    if job.get("action") != "onboard-repo":
+        return
+    try:
+        argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        connection_id = argv[argv.index("--connection-id") + 1]
+    except (ValueError, IndexError):
+        return
+    org_id = job["tenant_id"]
+    repo = monitoring_db.get_repo_connection(conn, org_id, connection_id)
+    try:
+        state = json.loads((repo or {}).get("onboarding_state") or "")
+    except ValueError:
+        return
+    if not isinstance(state, dict) or state.get("status") != "queued" or state.get("job_id") != job["job_id"]:
+        return
+    state.update({
+        "status": "failed",
+        "error": redact_git_output(error or "The onboarding job failed before it started.")[-500:],
+    })
+    monitoring_db.update_repo_connection_onboarding_state(conn, org_id, connection_id, json.dumps(state))
 
 
 class DigestScheduler:
