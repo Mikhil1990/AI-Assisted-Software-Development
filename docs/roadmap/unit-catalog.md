@@ -419,6 +419,15 @@ resolving a product-import conflict (CLI/API only). Also decides whether v1 prod
 questionnaire v2, and whether the documentation mirror, wiki and blocks/seams get shown. Depends on U1
 (it lands on Product).
 
+**Added by the 2026-09-14 production diagnostic** (evidence: that day's `frontend-ux.md` entry): a
+queued or failed onboarding job is invisible on the page (the checklist polls only on
+`status == "running"`, and a job that fails before its first step leaves `onboarding_state` null);
+`default_branch` is never written for a connection made from the SPA; the hosted runtime has no model
+credential setting, so the architecture description cannot be drafted there; the interview's `auto`
+answers have never been observed in production. **Not U2 — new unit candidate, code lane:** hosted
+GitHub App token minting sends `owner/name` in `repositories` (`git_credentials.py:108`,
+`pipeline.py:127`) and GitHub answers 422, so every hosted GitHub onboard fails before its first step.
+
 #### Session prompt — U2 Mode A
 
 ```

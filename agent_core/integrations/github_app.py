@@ -73,7 +73,12 @@ def get_installation_token(
     installation_id: int,
     repositories: Optional[list[str]] = None,
 ) -> str:
-    """Exchange GitHub App credentials for an installation access token."""
+    """Exchange GitHub App credentials for an installation access token.
+
+    `repositories`, if given, must be bare repo names — GitHub's access-token API 422s on
+    an `owner/repo` form. Callers may pass either; `owner/repo` is normalized here so a
+    caller that already strips the owner (e.g. `pipeline_query_github.py`) is unaffected.
+    """
     app_jwt = create_app_jwt(app_id, private_key)
     headers = {
         "Authorization": f"Bearer {app_jwt}",
@@ -82,7 +87,7 @@ def get_installation_token(
     }
     body = {}
     if repositories:
-        body["repositories"] = repositories
+        body["repositories"] = [r.split("/")[-1] for r in repositories]
 
     url = f"{GITHUB_API_BASE}/app/installations/{installation_id}/access_tokens"
     response = requests.post(url, headers=headers, json=body or None, timeout=30)

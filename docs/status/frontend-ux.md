@@ -5,22 +5,23 @@
 
 ### Entry index — newest first
 
-12 entries, 912 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+13 entries, 957 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 902–937 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 865–901 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 715–864 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 548–714 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 446–547 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 326–445 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 186–325 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 101–185 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 94–100 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 52–93 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 45–51 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 41–44 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 940–983 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 903–939 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 866–902 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 716–865 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 549–715 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 447–548 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 327–446 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 187–326 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 102–186 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 95–101 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 53–94 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 46–52 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 42–45 |
 
 <!-- END GENERATED: log-index -->
 
@@ -935,3 +936,48 @@ panel fetches the latest questionnaire (v2) but completeness is scored against t
 (fetch at the profile's version). Moving old v1 profiles to v2 is left to U2. Not verified against
 the live org: its stored `ontology_version` was not read (no prod DB access from this session) —
 `tasks/01` records it.
+
+## 2026-09-14 — Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane, no code)
+
+Stream: `frontend-ux`. Subject: org `21fb7204-78dc-4a5f-bee7-bcc75bfee683` (mikhil.shetty@vyomgrid.com),
+repo connection `e5f6cc06-24e2-4c6e-8d6b-10de05d89f8d` — GitHub `Mikhil1990/personalAgent`, hosted,
+installation `161611809`. Production image `3301063` (= `main` HEAD). Signals: read-only SQLite
+(`file:/home/data/agent_monitoring.db?mode=ro`, run by the user in the App Service SSH console — the
+local `az webapp create-remote-connection` tunnel never accepted connections and the Kudu command API
+timed out), the user's signed-in browser for two API responses, `agent-cli logdigest --window 15m --all`
+(App Insights **was** read: `appinsights: 19`), and direct GitHub API calls with the App's key from
+Key Vault. The user clicked **Set up** once, at 14:50:15 UTC. Nothing was written, deleted or deployed.
+
+| # | Question | Finding | Signal |
+|---|---|---|---|
+| 1 | Questionnaire version; is VD10's mismatch real? | **VD10's theory is wrong for this org.** Stored `ontology_version = 1`, and the SPA *also* renders v1: `GET /api/ontology` with no `version` loads v1 (`loader.py:134` `v = version if version is not None else 1`), not `CURRENT_ONTOLOGY_VERSION = 2`. Completeness is scored at v1 too. A v1 render gives exactly the observed **9 not started + 3 no required questions** (v1: `data_stores`, `communication_channels`, `compliance_and_constraints` have no required fields); a v2 render would give 8 + 4 (`build_and_test` joins them). A v1 render cannot put "still needed" under "No required questions" — those three categories have no required keys in `missing_required`. The likely reading: the last "Not started" row (*Product & business context*, "still needed: Product name, Product description") sits directly above the "No required questions (3)" heading. **The real mismatch runs the other way:** new profiles are created at v2 (`_app.py:2367`, `:3027`, `cli/onboard.py:502`) while the panel still fetches v1 — untested live (this org is v1). | DB `product_profiles`: `ontology_version: 1`, created `2026-09-02T23:02:47`. Browser `GET /api/ontology?org_id=…` → `"version": 1`, `build_and_test` fields `required: true` ×3. `GET …/products/90a50fd7-…/profile/completeness` → `build_and_test {answered 0, total 3}`, `data_stores/communication_channels/compliance_and_constraints total 0`, `missing_required` = 15 keys (v1's full required set). |
+| 2 | Did onboarding ever run? | **Never, until this session.** No job had ever been submitted for the org. The user's Set up click enqueued one; it **failed in 7 s before the first step**, so nothing was recorded. The panel then looked unchanged ("nothing happened"): it polls only while `onboarding_state.status == "running"` (`OnboardingPanel.tsx:171-173`), and a job that fails before its first step never writes `onboarding_state`. | Before: `onboarding_state = null`, `last_reindexed_at = None`, `jobs` for tenant: 0 rows. App Insights: `POST /api/orgs/{org_id}/repos/{repo_id}/onboard` 200 at 14:50:15.770, one `GET …/onboarding` 200 at 14:50:16. After: `jobs 28b75c4c-…  onboard-repo  failed  started 14:50:15.978  completed 14:50:23.390`; `onboarding_state` still `null`. |
+| 2a | Why the job failed | **Defect (outside U1): every hosted GitHub App onboard fails.** `git_credentials.py:108` passes `repositories=[ctx.repo_full_name]` (`"Mikhil1990/personalAgent"`) to `get_installation_token`; GitHub's access-token API wants repository **names without owner**. The installation does include the repo. `agent_core/pipeline.py:127` passes `repo_full_name` the same way (Model B PR path — same defect, not exercised); `pipeline_query_github.py:36` already strips the owner correctly. | Job error tail: `RuntimeError: Failed to get installation token (HTTP 422): {"message":"There is at least one repository that does not exist or is not accessible to the parent installation."}` at `git_credentials.py:109`. Direct test with the App key: installation `Mikhil1990`, `repository_selection=selected`, not suspended; body `["Mikhil1990/personalAgent"]` → **422**; `["personalAgent"]` → **201**; no body → 201, `/installation/repositories` = `['Mikhil1990/personalAgent']`. |
+| 3 | Per-step results | **Not reached — no step ran.** The crash is in `cmd_onboard_repo` credential resolution (`onboard.py:312`) before `repo_reachable`. `compiled_skills` absence on the hosted path could not be confirmed live. `derive_baseline` would very likely hard-fail next: the App Service has **no model credential setting** (no `ANTHROPIC_API_KEY`, `AGENT_LLM_*`, `FIREWORKS_*`) — a settings-name signal, not an exercised step. | `onboarding_state = null` after the job. `az webapp config appsettings list … --query "[].name"` → only `AGENT_AZURE_*`, `AGENT_CLOUD_ISSUER_*`, `AGENT_MONITORING_*`, `APPLICATIONINSIGHTS_CONNECTION_STRING`, `GITHUB_APP_*`, `PYTHONUNBUFFERED`, `WEBSITE*`. |
+| 4 | Why the profile shows 0% | **Zero answers of any kind** — not stored-but-uncounted `auto` proposals. The interview never ran, so the evidence map's "guesses stored as `auto`, not counted" is **untested here**, not confirmed. | `product_profile_answers` grouped by `produced_by, status`: 0 rows (before and after Set up). |
+| 5 | Architecture description | **None exists**; no approval of any type was ever opened for the org, so no `section_ratification`. | `baseline_sections where tenant_id=T`: 0 rows. `approvals where tenant_id=T`: 0 rows. |
+| 6 | Mirror / repo profile / wiki | All empty. | `doc_mirror_files` for the connection: `(0,)`; `repo_profile` absent, `repo_profile_version = None`; `wiki_pages where tenant_id=T`: `(0,)`. |
+| 7 | Branch "—" | **`default_branch` is never written for a connection made from the SPA.** Only `POST /api/orgs/{org_id}/repos` stores it, from `body.default_branch` (`_app.py:1720`); the connect form never sends it, and no path updates it later (onboarding, the install callback). GitHub already knows it: `main`. | DB `default_branch: None`. `grep default_branch agent_monitoring/frontend/src/pages/Settings/*.tsx` → only the display cell `ReposSection.tsx:154`. GitHub `/installation/repositories` → `default_branch: main`. |
+| 8 | App Insights errors | No server error for Settings or the onboard. Three failed requests, none a defect: `GET /api/me` 401 ×2 (14:39–14:46, before sign-in), `GET /api/ontology` 401 (14:46:35, first browser open before login), `GET /favicon.ico` 404. The job's failure is **not in App Insights at all** — it lives only in `jobs.error`. | `logdigest.md`: "information 37, error 4"; records carry `ResultCode 401/401/404`; onboard POST `ResultCode 200, Success True`. |
+
+### What this changes
+
+- **VD10 (phase-b/39) rests on a wrong premise — not edited.** The SPA does not load v2; the default
+  question list is v1. For v1 profiles (this org) there is no mismatch; for new v2 profiles the
+  mismatch is real but reversed. Session A (`tasks/01`) must settle, before starting: whether "fetch
+  at the profile's `ontology_version`" is still the right fix (it is correct for both directions, but
+  its stated reason and its expected visible effect on this org are wrong — no change), and re-check
+  the "still needed under No required questions" report against a screenshot rather than the VD10 story.
+- **VD4's "Why did this fail?" disclosure would not render for the one real failure seen.** It is
+  keyed to a Needed step in error; this onboard failed *before* any step and left `onboarding_state`
+  null, so the row reads "not started". Session A must settle how a failed or queued job appears
+  (the job row exists; the checklist does not).
+- **U2 (catalog entry updated):** a queued or failed onboarding job is invisible on the page;
+  `default_branch` is never filled for SPA connections; hosted runtime has no model credentials, so
+  the architecture description cannot be drafted; the interview's `auto` answers remain unobserved
+  in production.
+- **New unit candidate, not U1/U2 — blocks every hosted GitHub onboard:** strip the owner from
+  `repositories` before minting an installation token (`git_credentials.py:108`, `pipeline.py:127`;
+  shared cause, fix at the helper both call). X1 (phase-b/38) is marked built, but its first live
+  onboard fails at this line. Code lane, `/tech-change`, local extension.
+- No test count taken (no code changed). `spec_status_rollup.py --check` run at close.
