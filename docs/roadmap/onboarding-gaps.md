@@ -331,6 +331,19 @@ One docs session.
 
 ## G4 — Product-scoped baseline is derived from a single repo's inputs (SEPARATE TOPIC — do not fix ad hoc)
 
+**Decided 2026-09-15 (Mode A, stream `agent-context`) — [ADR 0135](../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md),
+spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)
+(`decisions-closed`, two task files, no migration).** Option 1 (union of inputs) wins, in its
+**stored-inputs** form: sections 01/03/12 are derived DB-side from the roster + every connection's
+mirrored `README` + the product profile answers, in the same position and shape as §05's
+`derive_section_05_from_roster`; the per-clone derivation is removed from the onboarding path
+entirely. Option 3 (accept last-write-wins) was rejected on evidence found in that session — the
+stored `input_digest` is product-scoped while the input document is repo-scoped, so with two
+repositories the gate can **never** match: every onboard or re-index of any repository redrafts all
+three sections, overwrites, bumps `version` and stales every signature. It is a redraft loop, not a
+dormant limit. The per-repo codebase-map summary and §03's map-derived `dependencies` are
+deliberately lost (ADR 0135 §4) because no map is stored hosted-side (ADR 0015).
+
 **Type:** decision/spec topic. **Severity:** high *for multi-repo products only*.
 **Lane:** docs (`/product-change`) → then a spec. **Per the user: product info is single by
 design — this is now only about how the single description's *inputs* are gathered.**
@@ -386,6 +399,54 @@ a branch is exactly the §2.2 failure mode.
 ### Scope
 
 Decision session first (Mode A), then likely a phase-d spec task. Not a quick code fix.
+
+---
+
+## G4b — Sections 11 and 10 have the same scope mismatch, from a different cause (NOT part of G4's fix)
+
+**Type:** decision/spec topic. **Severity:** medium, rising with dossier volume.
+**Lane:** docs (`/product-change`) → then a spec. **Found 2026-09-15** while closing G4, by checking
+the ledger's pinned fact that the deriver covers **six** sections, not the three G4 was written about.
+
+### Symptom
+
+`baseline_sections` §11 (risks & technical debt) and §10 (quality requirements) are stored
+product-scoped and gated product-scoped, but derived from **one dossier's** evidence. Every dossier
+open redraws them into the single product row. **Two dossiers in one repository are enough** — this
+does not need a multi-repo product the way G4 does.
+
+### Evidence (exact anchors)
+
+- `_derive_dossier_baseline_section` → `derive_and_report_baseline_section` for `"11"` and `"10"`,
+  once per dossier open: `agent_core/cli/dossier.py:270–317`.
+- §11's inputs are that dossier's Change Impact + Incident Learning; §10's is a matched Feature Build
+  run for that PR (`PRODUCED_BY`, `agent_core/baseline_deriver.py:42–49`).
+- Storage and gate are product-scoped exactly as in G4 — `UNIQUE(product_id, arc42_section)`,
+  `get_baseline_section_input_digest` (`agent_monitoring/api/_helpers.py:2344–2349`). So the gate
+  cannot hold across two dossiers: each redraft bumps `version` (ADR 0047 §2) and stales the signature
+  through D3.
+- **Why that costs more here than for 01/03/12:** [ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)
+  builds the SRE/Ops release sign-off on §11's staleness being meaningful. Spurious version bumps
+  there degrade a gate, not just some prose.
+- The six-section fact was pinned in `docs/status/agent-context.md` (2026-09-05 entry): *"Earlier
+  ledger entries say '01/03/12'; five is correct"* — five then, six since §05 was added by D8.
+
+### Why it is NOT folded into G4
+
+Same shape, different cause, so a different fix. G4 is *repository*-scoped description against a
+product row, and its answer is a union of stored descriptions
+([ADR 0135](../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1).
+§11/§10 are *dossier*-scoped **evidence** against a product row; there is no union of stored
+descriptions to draw on, and ADR 0073's "evidence attaches, never merges" already governs part of the
+territory. Options to weigh in its own decision session — accumulate rather than overwrite; scope the
+row to the dossier and project a product view; or attach per ADR 0073 and stop deriving §11/§10 into
+the baseline at all. **Do not pick one here, and do not let phase-d/28 touch 11/10 in passing**
+(that spec's Review Note 5).
+
+### Scope
+
+Decision session first (Mode A), unscheduled and un-owned. Not a quick code fix, and explicitly
+**not** part of spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md).
 
 ---
 

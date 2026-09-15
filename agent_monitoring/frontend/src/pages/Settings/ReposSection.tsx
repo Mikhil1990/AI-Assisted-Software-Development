@@ -23,6 +23,16 @@ import { OnboardingPanel, SetUpButton, useOnboardingChecklist } from "./Onboardi
 // unit X1 (ADR 0127 §2, ADR 0082 §1): a connection's install state is a view of its row — the
 // connection's own id, else the org-level fallback, else "install not finished". Never
 // component state, so a closed GitHub tab or another device resumes at the same place.
+//
+// phase-b/40 VD1 (unit U2): the Connected stage asks the same question the badge does, so
+// the rule lives here once and the stage strip imports it. Re-deriving "is the install
+// finished?" on Product would let the two screens disagree (Review Note 3).
+export function isInstallUnfinished(r: RepoConnection, orgInstallationId: number | null): boolean {
+  if (r.execution_mode !== "hosted") return false;
+  if (r.provider !== "github") return false;
+  return r.github_installation_id == null && orgInstallationId == null;
+}
+
 function repoAccessBadge(r: RepoConnection, orgInstallationId: number | null): { label: string; cls: string; detail?: string } {
   if (r.execution_mode !== "hosted") return { label: "runs locally", cls: "badge" };
   if (r.provider !== "github") return { label: "hosted", cls: "badge" };

@@ -2419,3 +2419,95 @@ pre.report {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- The understanding stage strip (unit U2, phase-b/40 VD1) ---------- */
+
+/* Four stages across the top of Product. Each step carries an icon *and* its state in
+   words (`tasks/04` Step 3) — colour is never the only thing that distinguishes them,
+   so the strip reads the same in greyscale or to a colour-blind reader. Wraps to one
+   column on a narrow screen rather than squeezing four columns. */
+.stage-strip {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.stage-step {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  grid-template-areas:
+    "icon label"
+    "icon state"
+    ".    detail"
+    ".    badge";
+  gap: 1px 8px;
+  align-content: start;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.stage-step .step-icon { grid-area: icon; align-self: start; margin-top: 1px; }
+.stage-step .stage-label { grid-area: label; font-weight: 600; }
+.stage-step .stage-state { grid-area: state; font-size: 12px; }
+.stage-step .stage-detail { grid-area: detail; font-size: 12px; }
+.stage-step .badge { grid-area: badge; justify-self: start; }
+.stage-step .step-icon.done { color: var(--green); }
+.stage-step .step-icon.warn { color: var(--yellow); }
+.stage-step .step-icon.todo { color: var(--text-faint); }
+.stage-step.stage-done { border-color: var(--green); }
+.stage-step.stage-current { border-color: var(--accent, var(--border)); }
+.stage-step.stage-failed { border-color: var(--yellow); }
+
+/* ---------- Answering a profile question in place (unit U2, phase-b/40 VD5) ---------- */
+
+.profile-questions {
+  margin: 4px 0 0 20px;
+}
+.profile-questions > summary {
+  cursor: pointer;
+}
+.profile-question-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.profile-question {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.profile-question-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.profile-question-label {
+  font-weight: 600;
+}
+.profile-question-form .input,
+.profile-question .input {
+  max-width: 420px;
+}
+/* A record_list ("repositories") is repeatable rows of its item fields — they wrap to
+   one column on a narrow screen rather than overflowing the card. */
+.profile-record-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.profile-record-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+}
+.profile-record-cell .input {
+  max-width: 220px;
+}

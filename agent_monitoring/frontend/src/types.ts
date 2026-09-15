@@ -322,6 +322,17 @@ export interface OnboardingChecklist {
 }
 
 // Unit D6 (phase-d/13) — the authored product ontology and a profile's completeness.
+// One item-field inside a `record_list` (unit D8, ADR 0095 §1) — the same shape as a
+// top-level field minus `consumed_by`, which the parent already carries.
+export interface OntologyItemField {
+  key: string;
+  label: string;
+  question: string;
+  type: string;
+  required: boolean;
+  enum_values?: string[] | null;
+  help?: string | null;
+}
 export interface OntologyField {
   key: string;
   label: string;
@@ -330,6 +341,13 @@ export interface OntologyField {
   required: boolean;
   consumed_by: string;
   writes_through_to?: string | null;
+  // Both have always been in `GET /api/ontology` (agent_core/ontology/loader.py
+  // `Field.to_dict`); unit U2 `tasks/05` is the first surface that renders an input per
+  // field type, so it is the first to need them declared.
+  enum_values?: string[] | null;
+  item_fields?: OntologyItemField[] | null;
+  help?: string | null;
+  detectable?: boolean;
 }
 export interface OntologyCategory {
   key: string;
@@ -381,6 +399,10 @@ export interface ProfileAnswer {
   status: string;
   version: number;
   produced_by: string | null;
+  // `GET …/products/{id}/profile` returns the stored row, so the answer's own value has
+  // always been on the wire — unit U2 (`tasks/05`) is the first surface that shows it,
+  // which is why it is only declared now. JSON-encoded, as stored (ADR 0071 §5).
+  value_json?: string | null;
 }
 
 // Feature Dossier (Phase D spec 06 task 02, D5/ADR 0022) — the five fixed arc42 sections

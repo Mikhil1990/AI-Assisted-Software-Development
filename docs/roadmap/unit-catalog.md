@@ -171,6 +171,30 @@ customer-gated (A1, A2, A3, A5, R5 — the table above).
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output other than the test suite — do not run pytest, I will run and verify it myself at the end. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
 ```
 
+### Session prompts — gap G4 `phase-d/28` (two sessions, one task file each, no migration)
+
+`tasks/01` must be finished and verified before `tasks/02` starts — `02` deletes the old per-clone
+path, and if `01`'s document was never checked against a two-connection fixture there is nothing to
+fall back to.
+
+**Session A — `tasks/01`, the product-scoped input document:**
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for gap G4 — spec phase-d/28, task file tasks/01 (the product-scoped input document). This is the FIRST of two sessions; do not start tasks/02. Read ADR 0135 in full (especially §1 inputs, §4 what is deliberately lost, §5 why sections 11/10 are OUT), the spec's § Start here + § Verified Decisions VD1–VD8 + all six § Review Notes, and tasks/01's ⚠️ Before you start. The shape you are writing is the sibling of `_roster_input_document` / `derive_section_05_from_roster` (agent_core/agents/product_import.py:400–473) — copy it, do not invent a second one, and do not touch section 05 (VD6) or sections 11/10 (Review Note 5, gap G4b). No migration (VD8). This task changes NO trigger and deletes NO code path — `_derive_onboarding_baseline_sections` still runs from the clone when you finish. Watch Review Note 2 (sort every collection by a stable key or the digest moves every run, which IS the bug arriving by another route) and Review Note 3 (a connection with no README appears as a named entry with empty prose, never omitted). Bump prompt_version 2→3 on baseline/01, 03 and 12 only; section 05 stays at 1. Verify all eight Evaluation Criteria with real printed output — assembled documents and compared digests, not assertions. Do not run pytest — no baseline, no test run; I will run and verify it myself at the end, so state criterion 8 as owed to me. Do not add tests (K7). Close the docs loop and append to docs/status/agent-context.md. Do not commit without being asked (K8).
+```
+
+**Session B — `tasks/02`, move the derivation off the clone (closes the spec):**
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for gap G4 — spec phase-d/28, the LAST task file tasks/02 (move the derivation off the clone). Confirm from docs/status/agent-context.md that tasks/01 is done and its criteria were verified before you touch anything; if they were not, stop and say so. Read ADR 0135 §2, §3 and §6, the spec's § Start here + § Review Notes 1, 4, 5 and 6, and tasks/02's ⚠️ Before you start. Settle FIRST and tell me which you chose: where the lone `onboard-repo` and re-index triggers fire (end of cmd_onboard_repo's org_id+connection_id branch, or the job-completion path) — one trigger point for both, because VD3 allows exactly one derivation path, including for a single-repository org. Template is `_maybe_derive_section_05` + `derive_section_05_from_roster`: copy it, do not modify it. Reuse the ADR 0048 input gate, ADR 0047 §2's version bump and D3's `recompute_section_staleness` unmodified (VD4). Keep the no-LLM-credential hard-fail — moving the derivation out of onboarding must not quietly make it best-effort (Review Note 4). Remove `_derive_onboarding_baseline_sections` and its wiring entirely; leave `cmd_open_dossier`'s sections 11/10, the spool and `report-baseline` untouched (Review Note 5 — 11/10 are gap G4b, a separate decision; do not "improve" them in passing). Criterion 1 is the headline: a second derivation with no input change must return `skipped: True` with `version` unchanged — a build that unions the inputs but recomputes a digest that never matches has fixed the cosmetic half and left the thrash. Verify a single-repository fixture too (Review Note 6). Verify all eleven Evaluation Criteria with real output — do not run pytest, I will run and verify it myself at the end, so state criterion 10 as owed to me. No new tests (K7), no migration (VD8). Close the loop: reconcile every doc section the docs_sync hook names (map/01 onboarding-step row and map/03 onboarding flow at minimum, plus docs/help/onboarding.md), append the implementation-log entry, and flip the spec's Status line to `built`. Do not commit without being asked (K8).
+```
+
+**Mode A — gap G4b (sections 11/10), whenever it is scheduled:**
+
+```
+Refer to CLAUDE.md and unit-catalog.md § Cross-cutting gaps. Mode A decision & task synthesis session, stream `agent-context`, for gap G4b — onboarding-gaps.md § G4b. Docs lane only, no code (N17). Settled and never re-asked: the baseline is product-scoped (ADR 0092 §1), and G4's answer for sections 01/03/12 is ADR 0135 — do not re-open it or copy it blindly, G4b has a different cause. The open question: sections 11 and 10 are stored and gated product-scoped but derived from ONE dossier's evidence (agent_core/cli/dossier.py:270–317), so every dossier open overwrites them, bumps version and stales the SRE/Ops sign-off that ADR 0073 depends on — two dossiers in one repository are enough. Weigh at least: accumulate rather than overwrite; scope the row to the dossier and project a product view; or attach per ADR 0073 §1 and stop deriving 11/10 into the baseline at all. Read ADR 0073 in full first — "evidence attaches, never merges" already governs part of this territory. Verify before deciding, graph first, whether anything besides the release sign-off reads §11/§10's text today. Record as a new ADR if product-shape, a dated agent-context.md line, and a spec + tasks/ only if the winning option needs building. Flip nothing to built. Stop — do not implement.
+```
+
 ### Follow-up — verify A4's eval-gate.yml against a real GitHub Actions run
 
 A4 is built (`.github/workflows/eval-gate.yml`, 2026-09-13), but the live-model demonstration
@@ -217,7 +241,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
   [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md).
   The
   next free Phase B number is **40** (phase-b/39 is U1). The Phase D chain ran
-  through `phase-d/27` (D18, 2026-09-10) — the next free Phase D number is **28**. The next free
+  through `phase-d/27` (D18, 2026-09-10); `phase-d/28` is gap G4's spec (decisions closed
+  2026-09-15) — the next free Phase D number is **29**. The next free
   Phase 3 number is **10** (phase-3/09 is A9).
 
 ### Set thinking effort before you start
@@ -566,6 +591,8 @@ spec at all — see its detail entry.
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 | A `local` connection's checklist hands out `agent-cli onboard --repo-url …` (a fresh clone on the customer's ambient git credentials) while the help pages and `doctor` assume `--repo-path .` (gap M1) | **decided 2026-09-15** — [ADR 0133](../decisions/0133-a-local-connections-onboard-command-runs-against-the-checkout-not-a-fresh-clone.md): canonical form is `--repo-path .`; the `local_onboard_command` string change + help-page follow-through **built 2026-09-15** (same day) |
+| The product-scoped baseline sections 01/03/12 are derived from whichever repository onboarded last, and the product-scoped `input_digest` gate can never match in a multi-repo product — so every onboard or re-index redrafts, overwrites and stales every signature (gap G4) | **decided 2026-09-15** — [ADR 0135](../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md): derive DB-side from the roster + every connection's mirrored README + the profile answers, off the clone. Spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md), `decisions-closed`, two task files, **not built** |
+| Baseline sections **11 and 10** are stored and gated product-scoped but derived from **one dossier's** evidence, so every dossier open overwrites them, bumps `version` and stales the SRE/Ops sign-off — two dossiers in one repository are enough (gap G4b) | **unscheduled, un-owned** — [onboarding-gaps.md](onboarding-gaps.md) § G4b. Same shape as G4, different cause and different fix; explicitly **not** part of spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md) ([ADR 0135](../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §5) |
 | A local onboard could stall 300 s at `map_built` on `cli list_projects` (2026-09-15, cause not reproduced — `auto_watch` re-indexing refuted by timestamps). A stuck cbm now fails the step in 60 s with a message naming the daemon | **closed 2026-09-15** — § *Local onboarding stalls on graph-tool contention* below |
 
 ### Local onboarding stalls on graph-tool contention · `agent-context` — **diagnosed 2026-09-15; fail-fast built, cause not reproduced**
@@ -613,6 +640,7 @@ restarting anything.
 
 ### Homeless by decision
 
+- **Sections 11/10's dossier-vs-product scope mismatch (gap G4b)** is a named decision topic with no unit scheduled and no date, split out of G4 on 2026-09-15 rather than folded into spec phase-d/28.
 - **The triage agent (A5)** is a named gap with no unit scheduled and no date.
 - **Deployment-failure-to-incident-record (A11)** is a named gap with no unit scheduled and no date —
   split out of A10 rather than riding a unit that closed as no-build

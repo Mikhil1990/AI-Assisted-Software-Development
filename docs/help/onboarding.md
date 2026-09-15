@@ -92,8 +92,9 @@ By the time you approve that profile, the platform holds:
 - your **team roster** — who is admin, and later, who owns which review role.
 
 Nothing here executes or writes anything in your systems. Every cloud connection is read-only,
-and the architecture description is a draft until a human signs it. Signing it from the Product
-page is not built yet, so today every part of it shows as *draft*.
+and the architecture description is a draft until a human signs it — from the Product page itself,
+which also shows which of four stages (Connected, Scanned, Drafted, Confirmed by your team) you're
+at and the one thing to do next. See Section 2, Steps 4 and 5.
 
 ---
 
@@ -903,21 +904,30 @@ If you require automated SQL log enrichment for errors:
 
 ### Step 4: Product Profile & Onboarding Questionnaire
 1. Once the repository is reached, our deterministic analyzer maps directory structures, package definitions, dependencies, and API boundaries into a codebase graph.
-2. In the dashboard, open **Product** in the left sidebar.
-3. Review the plain-language checklist:
+2. In the dashboard, open **Product** in the left sidebar. It shows four stages — Connected, Scanned,
+   Drafted, Confirmed by your team — and the one thing to do next.
+3. Review the plain-language questionnaire, grouped by topic (repositories & access, CI/CD, cloud
+   accounts, observability, and so on):
    * **Stack & Architecture:** Confirms detected runtimes and main entry points.
    * **Data Sensitivity:** Specify whether the service processes sensitive data (e.g., PII, HIPAA/clinical records, payment card data).
    * **Environments:** Designate production vs. staging branches and domains.
-4. Auto-detected values appear with a *"Suggested from repository"* badge. Answering or adjusting them from that screen is not built yet — the answers come from setup.
+4. Auto-detected values appear as a *suggestion* until a person confirms them. Answer each question
+   yourself, confirm a suggestion, or say **I don't know** if it doesn't apply — right there on the
+   Product page.
 
 ---
 
-### Step 5: Approve the profile and go live
-1. Open **Inbox** in the left sidebar.
-2. Review the compiled product profile waiting there.
-3. Click **Approve**. (If something is wrong, **Send back** with a reason instead — a reason is
-   required, and the profile returns for correction.)
-4. The platform switches from setting-up to actively working.
+### Step 5: Sign off and go live
+1. Once a group of questions (for example, repositories & access) is fully answered, it's sent for a
+   signature. Open **Inbox** in the left sidebar to sign it — or **Send back** with a reason instead,
+   which returns it for correction.
+2. On Product, click **Ask for sign-off** under the architecture description to send each drafted
+   part to the right person's inbox (an admin stands in if nobody's been assigned that role yet, and
+   says so). Open **Inbox** to approve it there.
+3. Once every question is answered and every part is signed, Product shows **Confirmed by your
+   team** — the platform has switched from setting up to actively working.
+4. If a signed part later changes enough to need another look, it's marked **needs re-signing** —
+   never blocking, just a prompt to **Re-sign** it.
 
 ---
 

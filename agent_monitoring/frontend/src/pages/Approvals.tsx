@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
 import {
   ensureOrgProductProfile,
@@ -310,6 +310,13 @@ function ApprovalCard({
       <p className="approval-card-meta">
         {approval.persona && <>For {personaLabel(approval.persona)} · </>}
         {assignee ? <>{assignee} · </> : null}
+        {/* unit U2 (ADR 0134 VD7): every persona but SRE / Ops has no org-wide slot, so its
+            sign-off lands on the earliest admin as a stand-in — said plainly, never silently. */}
+        {isSectionRatification && approval.persona && approval.persona !== "sre_ops" && (
+          <>
+            {SECTION_RATIFICATION.substituteFor} {personaLabel(approval.persona)} ·{" "}
+          </>
+        )}
         asked {relativeTime(approval.created_at)}
         {!approval.resolved_at && (
           <>
@@ -317,14 +324,24 @@ function ApprovalCard({
             <Chip className={band.className}>{band.label}</Chip>
           </>
         )}
-        {" · "}
-        <Link
-          className="run-ref"
-          to={`/orgs/${identity.org_id}/runs/${approval.run_id}`}
-          title={approval.run_id}
-        >
-          Run {approval.run_id.slice(0, 8)}
-        </Link>
+        {/* An approval whose subject is a row rather than a run has `run_id` NULL —
+            every `profile_ratification` and `section_ratification`
+            (db_sqlite.py::create_profile_ratification_approval: "a baseline Section row
+            — not a run — is the subject"). Reading `.slice` off that null threw out of
+            ApprovalCard and blanked the whole Inbox, not just the card. Found while
+            wiring unit U2's *Sign the profile*, which lands on exactly those rows. */}
+        {approval.run_id && (
+          <>
+            {" · "}
+            <Link
+              className="run-ref"
+              to={`/orgs/${identity.org_id}/runs/${approval.run_id}`}
+              title={approval.run_id}
+            >
+              Run {approval.run_id.slice(0, 8)}
+            </Link>
+          </>
+        )}
       </p>
 
       {approval.stale ? (
@@ -864,6 +881,11 @@ function ApprovalCard({
 export default function Approvals() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [status, setStatus] = useState("pending");
+  // unit U2 (phase-b/40 VD4): Product's *Sign the profile* links here "filtered to it".
+  // A display filter over the list already fetched — no query param on the API, no new
+  // route (Review Note 9). Absent `?type=`, the Inbox is exactly what it was.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const typeFilter = searchParams.get("type");
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const identity = useIdentity();
@@ -881,6 +903,8 @@ export default function Approvals() {
   }
 
   useEffect(load, [status]);
+
+  const shown = typeFilter ? approvals.filter((a) => a.type === typeFilter) : approvals;
 
   // Names for the people a gate is waiting on. Deliberately not part of `load()`: a
   // failure here must degrade to showing the raw user id, never block the inbox.
@@ -921,15 +945,30 @@ export default function Approvals() {
 
       {error ? <ErrorState error={error} /> : null}
 
+      {typeFilter && (
+        <p className="hint">
+          Showing {humaniseKey(typeFilter).toLowerCase()} only.{" "}
+          <button
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              searchParams.delete("type");
+              setSearchParams(searchParams, { replace: true });
+            }}
+          >
+            Show everything
+          </button>
+        </p>
+      )}
+
       {loading ? (
         <Loading />
-      ) : approvals.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
           title="All clear"
           message="No approvals in this view. When agents need a human decision, requests appear here."
         />
       ) : (
-        approvals.map((a) => (
+        shown.map((a) => (
           <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} />
         ))
       )}

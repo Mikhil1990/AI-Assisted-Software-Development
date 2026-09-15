@@ -451,6 +451,24 @@ export function fetchProductProfile(
 
 // unit D8 (ADR 0094 §5, spec phase-d/17 tasks/09): the callback counter and the
 // predicted-vs-actual comparison, computed at request time — never cached, never a gate.
+// unit U2 (phase-b/40 VD5, ADR 0134 §3): one profile answer, given by a person on
+// Product. `produced_by` is fixed here, never a parameter — "interview" is the value
+// the server already counts as a human answer, and an `auto` guess a person *confirms*
+// becomes their answer at the same value (Review Note 2: confirming approves nothing).
+// `unknown: true` records "I don't know", a first-class terminal state, not an empty value.
+export function postProfileAnswer(body: {
+  product_profile_id: string;
+  field_key: string;
+  value?: unknown;
+  unknown?: boolean;
+}): Promise<{ field_key: string; version: number; status: string }> {
+  return request("/profile/answers", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, produced_by: "interview" }),
+  });
+}
+
 export function fetchProductBenchmark(productId: string): Promise<ProductBenchmark> {
   return request<ProductBenchmark>(`/products/${productId}/benchmark`);
 }
@@ -459,6 +477,86 @@ export function fetchProductBenchmark(productId: string): Promise<ProductBenchma
 // never per repo. Same row shape as the per-repo baseline route, plus `has_stale_ratification`.
 export function fetchProductBaseline(productId: string): Promise<BaselineSectionRow[]> {
   return request<BaselineSectionRow[]>(`/products/${productId}/baseline`);
+}
+
+// unit D8 (ADR 0093 §1/§2): the product's block/seam roster — unsigned rows, no version,
+// no status (a roster row inherits its owning section's staleness for free). unit U2
+// (`tasks/06`, VD10) reads these three existing routes read-only; nothing here writes.
+export interface ProductBlock {
+  id: string;
+  block_key: string;
+  name: string;
+  purpose: string;
+  kind: string;
+  owner_persona: string | null;
+  describing_section: string;
+}
+export interface ProductSeamConsumer {
+  consumer_block_key: string;
+  evidence: string;
+}
+export interface ProductSeam {
+  id: string;
+  seam_key: string;
+  provider_block_key: string;
+  contract_kind: string;
+  identifier: string;
+  owner_persona: string | null;
+  stability: string | null;
+  relationship: string | null;
+  describing_section: string;
+  consumers: ProductSeamConsumer[];
+  // ADR 0093 §5: a seam whose consumers include any `evidence == "unknown"` row reports
+  // `unknown` here, never rendered as "no consumers".
+  consumers_state: "known" | "unknown";
+  consumers_message: string | null;
+}
+export interface ProductBlockRealization {
+  block_key: string;
+  repo_connection_id: string;
+  path: string;
+  source: string;
+}
+export function fetchProductBlocks(productId: string): Promise<ProductBlock[]> {
+  return request<ProductBlock[]>(`/products/${productId}/blocks`);
+}
+export function fetchProductSeams(productId: string): Promise<ProductSeam[]> {
+  return request<ProductSeam[]>(`/products/${productId}/seams`);
+}
+export function fetchProductRealizations(productId: string): Promise<ProductBlockRealization[]> {
+  return request<ProductBlockRealization[]>(`/products/${productId}/realizations`);
+}
+
+// unit D8 (ADR 0095 §2): the ordered, conflict-stopping first import that populates the
+// roster. unit U2 (`tasks/06`, VD8): admin-only on the server (403 otherwise); the
+// request stays synchronous — no job, no polling.
+export interface ImportConflictRow {
+  kind: "block" | "seam";
+  block_key?: string;
+  seam_key?: string;
+  existing: Record<string, unknown>;
+  proposed: Record<string, unknown>;
+  options: string[];
+  error?: string;
+}
+export interface ImportResult {
+  product_id: string;
+  suggested_order: string[];
+  used_order: string[];
+  order_matches_suggested: boolean;
+  repos: Array<{ url: string; role?: string; status: string; error?: string }>;
+  conflicts: ImportConflictRow[];
+  existing_blocks?: ProductBlock[];
+}
+export function importProduct(
+  productId: string,
+  body: { order?: string[]; resolutions?: Record<string, { action: string; target_block_key?: string }> } = {},
+): Promise<ImportResult> {
+  return request<ImportResult>(`/products/${productId}/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 // Unit D1 (ADR 0047): the Product Architecture Baseline for a repo connection — one row

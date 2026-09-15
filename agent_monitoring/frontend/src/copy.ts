@@ -356,6 +356,10 @@ export const SECTION_RATIFICATION = {
   versionMismatch:
     "This gate was opened against an earlier version of the section — approving it will be refused.",
   loadFailed: "We could not load the section text. This does not stop you from deciding.",
+  // unit U2 (ADR 0134 VD7): shown whenever a sign-off's persona has no org-wide slot
+  // (today, every persona but SRE / Ops) — it decides whose queue the request lands in,
+  // never who may sign it.
+  substituteFor: "signing as substitute for",
 } as const;
 
 export const UI_REVIEW = {

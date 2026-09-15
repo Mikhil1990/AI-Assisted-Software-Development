@@ -3,18 +3,16 @@
 // Split out of the former single-file pages/Settings.tsx.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ensureOrgProductProfile,
-  fetchOntology,
-  fetchProductProfile,
-  fetchProfileCompleteness,
-} from "../../api";
+import { fetchOntology } from "../../api";
 import type {
   Ontology,
   OntologyCategory,
+  OntologyField,
+  ProductProfile,
   ProfileAnswer,
   ProfileCompleteness,
 } from "../../types";
+import { ProfileQuestion } from "./ProfileQuestion";
 
 // Unit D6 (phase-d/13 tasks/03, ADR 0071 §7 / ADR 0077): the onboarding-interview
 // product profile for this org — one category checklist with per-category progress,
@@ -22,38 +20,47 @@ import type {
 // category awaits a signature. Progress comes straight from
 // GET …/profile/completeness (VD7) — never computed here. Ratification happens in the
 // approval inbox; this panel only links to it (N10).
-export function ProductProfilePanel({ orgId }: { orgId: string }) {
+//
+// unit U2 (`tasks/04` Step 2): the profile, its completeness and its answers are read
+// once by Product.tsx and passed in — the stage strip derives from the same values, so
+// the strip and this panel can never disagree about how much is answered. The question
+// list stays a read of this panel's own, keyed to the profile's stored version.
+export function ProductProfilePanel({
+  orgId,
+  profile,
+  completeness,
+  answers,
+  isAdmin,
+  onAnswered,
+}: {
+  orgId: string;
+  profile: ProductProfile | null;
+  completeness: ProfileCompleteness | null;
+  answers: ProfileAnswer[];
+  isAdmin: boolean;
+  onAnswered: () => Promise<unknown> | void;
+}) {
   const [ontology, setOntology] = useState<Ontology | null>(null);
-  const [completeness, setCompleteness] = useState<ProfileCompleteness | null>(null);
-  const [answers, setAnswers] = useState<ProfileAnswer[]>([]);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
+    if (!profile) return;
     let cancelled = false;
-    (async () => {
-      try {
-        const profile = await ensureOrgProductProfile(orgId);
-        // unit U1 (ADR 0129 VD10): read the question list at the profile's own stored
-        // `ontology_version` — the same version completeness is scored against. Fetching
-        // the route's default version instead scores one category's answers against a
-        // question list that isn't the one they were answered from.
-        const [ont, comp, prof] = await Promise.all([
-          fetchOntology(orgId, profile.ontology_version),
-          fetchProfileCompleteness(orgId, profile.id),
-          fetchProductProfile(orgId, profile.id),
-        ]);
-        if (cancelled) return;
-        setOntology(ont);
-        setCompleteness(comp);
-        setAnswers(prof.answers ?? []);
-      } catch (e) {
+    // unit U1 (ADR 0129 VD10): read the question list at the profile's own stored
+    // `ontology_version` — the same version completeness is scored against. Fetching
+    // the route's default version instead scores one category's answers against a
+    // question list that isn't the one they were answered from.
+    fetchOntology(orgId, profile.ontology_version)
+      .then((ont) => {
+        if (!cancelled) setOntology(ont);
+      })
+      .catch((e) => {
         if (!cancelled) setError(e);
-      }
-    })();
+      });
     return () => {
       cancelled = true;
     };
-  }, [orgId]);
+  }, [orgId, profile]);
 
   if (error) return null;
   if (!ontology || !completeness) return null;
@@ -97,14 +104,29 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
 
   const rows = ontology.categories.map((cat) => ({ cat, st: categoryState(cat) }));
 
+  // `tasks/05` Step 2 — the order questions are asked in: what is required and missing
+  // first, then the guesses waiting to be confirmed, then everything optional.
+  function questionOrder(cat: OntologyCategory): OntologyField[] {
+    const rank = (f: OntologyField): number => {
+      const answer = answerByKey.get(f.key);
+      const isAuto = answer?.produced_by === "auto";
+      if (f.required && (!answer || isAuto)) return 0;
+      if (isAuto) return 1;
+      return 2;
+    };
+    return [...cat.fields].sort((a, b) => rank(a) - rank(b));
+  }
+
   return (
     <div className="baseline-panel">
       <p className="hint" style={{ margin: "10px 0 4px" }}>
         Product profile — questions about your product
       </p>
-      {/* VD8: no answer/confirm control on this screen (that's U2) — say so plainly. */}
+      {/* phase-b/39 VD8's disclaimer about answering from this screen is gone — unit U2
+          `tasks/05` built the form below, so that sentence would now be untrue. */}
       <p className="hint" style={{ margin: "0 0 4px" }}>
-        Answers are filled in when setup runs. Answering from this screen isn't built yet.
+        Setup fills in what it can detect. Anything it guessed is a suggestion until a
+        person confirms it.
       </p>
       <p className="hint" style={{ margin: "0 0 4px" }}>
         {overallPct}% of required questions answered
@@ -146,6 +168,26 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
                       <div className="hint" style={{ margin: "2px 0 0 20px" }}>
                         still needed: {missing.join(", ")}
                       </div>
+                    )}
+                    {/* VD5: the questions themselves, answerable here. Behind a
+                        disclosure so the twelve-category overview stays readable —
+                        the strip's *Review profile answers* scrolls to this panel. */}
+                    {profile && (
+                      <details className="profile-questions" open={st.label !== "signed off"}>
+                        <summary className="hint">Answer these questions</summary>
+                        <ul className="profile-question-list">
+                          {questionOrder(cat).map((f) => (
+                            <ProfileQuestion
+                              key={f.key}
+                              field={f}
+                              answer={answerByKey.get(f.key)}
+                              productProfileId={profile.id}
+                              isAdmin={isAdmin}
+                              onSaved={onAnswered}
+                            />
+                          ))}
+                        </ul>
+                      </details>
                     )}
                   </li>
                 );

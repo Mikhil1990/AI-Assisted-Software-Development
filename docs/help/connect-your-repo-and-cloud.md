@@ -131,8 +131,8 @@ The row's checklist has two groups:
 
 What setup produces lives in **Product**, in the left sidebar: your Product Profile, the architecture
 description (each part marked *draft* or *signed*), and, once features have finished, the rework
-tracker. Answering the profile questions and signing the architecture description from the Product
-page are **not built yet** — today the answers are filled in when setup runs.
+tracker. Product also shows which of four stages you're at and the one thing to do next — see
+Step 4.
 
 ---
 
@@ -196,25 +196,55 @@ read, the other whether we may read your *cloud configuration*.
 
 ---
 
-## Step 4 — Confirm your Product Profile
+## Step 4 — Confirm what the platform learned
 
 ### What is it?
 
-The plain-language description of your product that the agents read: your detected technology and
-entry points, whether the service handles sensitive data (personal, clinical or payment), and which
-branches and domains are production versus staging. Find it under **Product** in the left sidebar.
-Its answers are filled in when setup runs; answering from that screen is not built yet.
+As your repository is connected and read, **Product** (in the left sidebar) fills in through four
+stages, one after another:
 
-### Why does someone have to confirm it?
+1. **Connected** — a repository is linked.
+2. **Scanned** — we've read your code.
+3. **Drafted** — a first description of your product, and a plain-language profile, are ready — but
+   nobody has confirmed any of it yet.
+4. **Confirmed by your team** — every required profile question has a human answer, and every part of
+   the description has been signed by someone.
 
-Most of it is detected for you and shown as *"Suggested from repository"* — but a detection is a
-guess until a person confirms it. Open **Inbox** in the left sidebar, review the profile waiting
-there, and click **Approve**. The platform then switches from setting-up to actively working.
+Product always shows which stage you're at and the one thing to do next.
 
-### Can I change it later?
+### How do I answer or confirm the profile questions?
 
-Yes, over time — but editing answers from the Product page is not built yet. **Re-scan** on the
-repository refreshes what setup detects.
+Some answers come from what setup detected and are shown as a suggestion until a person confirms
+them — confirming one counts as your answer, it doesn't just accept the guess silently. On the
+Product page, answer or confirm each question yourself, or say **I don't know** if it doesn't apply.
+Once a group of questions is fully answered, it's sent for a signature: open **Inbox** to sign it
+yourself, or ask whoever it's waiting on.
+
+### How do I sign off on the architecture description?
+
+Once your code has been read, a first description appears in parts (an introduction, the moving
+pieces, and so on). Click **Ask for sign-off** on a part — usually right on the Product page — to
+send it to the right person's inbox. If nobody at your organization has been assigned that role yet,
+it goes to an admin as a stand-in, and says so plainly. That person opens **Inbox** and approves it
+there — asking never signs anything by itself.
+
+### What if a signed part changes later?
+
+If the underlying code changes enough that a signed part no longer matches, it's marked **needs
+re-signing**. Nothing is undone or blocked — it's a signal that someone should look again and click
+**Re-sign**, using the same request-and-approve flow.
+
+### Can an admin bring in the rest of the product automatically?
+
+Once your repository list is confirmed, an admin can click **Import your product** on the Product
+page to build a first list of its parts and how they connect. If a part already exists under a
+different description, you'll be asked to choose what to do with it — in plain words, not code —
+before it continues.
+
+### Can I change any of this later?
+
+Yes. Answers, sign-offs, and the imported list all stay open to change over time. **Re-scan** on the
+repository refreshes what setup detects; nothing here is final.
 
 ---
 

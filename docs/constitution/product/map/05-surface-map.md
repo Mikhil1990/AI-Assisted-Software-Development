@@ -250,7 +250,44 @@ member). Seven top-level nav locations (`Nav.tsx`): Inbox (`/approvals`, badged 
 `stats.pending_approvals`), Activity (index only), **Product** (`/product` — the product profile,
 the architecture description read once from `GET /api/products/{id}/baseline`, the rework tracker,
 and a product-vision link per connected repo; same for every member, no role/persona branch),
-Agents, Sessions, Settings, Help. `Settings → Connected repos` (`ReposSection.tsx`) no longer
+Agents, Sessions, Settings, Help.
+
+**Product's understanding journey (unit U2, spec phase-b/40 `tasks/04`–`05`, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)):**
+the page opens with a four-step strip — `Connected → Scanned → Drafted → Confirmed by your team` —
+and **one** next action beneath it. Stage state is **derived in the SPA** by the pure
+`pages/understanding.ts::deriveUnderstandingStage` from reads that already exist (repo connections,
+each connection's `GET …/onboarding`, `GET …/profile/completeness`, `GET …/products/{id}/profile`,
+`GET /api/products/{id}/baseline`, `GET /api/approvals`): **no stage field, route or migration
+exists on the server, and none may be added** (spec Review Note 9). A stage is never shown done from
+an `auto` answer, an `observed` section, or an *opened* sign-off; a stale signature adds a
+"needs re-signing" badge and never moves the product back a stage ([ADR 0039](../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+Each step carries an icon **and** its state in words, never colour alone. The next action reuses the
+repo row's own handlers (`startGithubInstall` / `startOnboarding` / `reindexRepo`, `isInstallUnfinished`
+exported from `ReposSection.tsx` so one rule decides "is the install finished?") — *Finish installing*,
+*Set up* or the local command, *Re-scan*, *Review profile answers*, *Sign the profile*; a non-admin
+sees "An admin needs to …" instead of a disabled button. Onboarding is polled while any connection is
+`queued` or `running`. *Ask for sign-off* is derived but **not rendered** until `tasks/06`.
+**The profile questions are answerable in place** (`Settings/ProfileQuestion.tsx`): one input per v2
+field type (`string`, enum `select`, `list` one-per-line, `record_list` as repeatable item rows,
+`secret_ref`), "I don't know" posting `unknown: true`, and an `auto` guess rendered as
+"Suggested: *value*" with **Confirm** (posts the same value as `produced_by: "interview"`) and
+**Change**. **Confirming approves nothing** — the category's `profile_ratification` is still signed in
+the Inbox ([ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md));
+there is no `approveApproval` call anywhere on Product. A `writes_through_to == "org_runtime_config"`
+question is read-only for members with "An admin answers this one.", and the server's 403 renders as
+that same sentence. Every save refetches completeness, answers, baseline and approvals, so the strip
+advances in the same breath. phase-b/39 VD8's "answering here isn't built yet" line is **removed** —
+`tasks/05` made it untrue.
+
+**Inbox (`Approvals.tsx`) — two changes from unit U2:** `?type=<approval type>` filters the rendered
+list (a **display** filter over what `GET /api/approvals` already returned — no query param was added
+to the route), with a "Showing … only · Show everything" line; Product's *Sign the profile* links to
+`/approvals?type=profile_ratification`. And the card's "Run …" reference now renders **only when
+`run_id` is set**: every `profile_ratification` and `section_ratification` has `run_id` NULL (a row,
+not a run, is the subject), and reading `.slice` off that null threw out of `ApprovalCard` and
+blanked the whole Inbox — a pre-existing crash on exactly the rows U2 sends a signer to.
+
+`Settings → Connected repos` (`ReposSection.tsx`) no longer
 renders the product profile, architecture description or rework tracker — those three panels moved
 to Product. **Repo row (U1 `tasks/02`):** columns Repository (provider prefix) / Access / Setup /
 actions; one primary action per row — *Finish installing* while the GitHub install is unfinished,

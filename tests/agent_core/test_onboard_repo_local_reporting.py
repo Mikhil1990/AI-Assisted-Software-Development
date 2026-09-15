@@ -136,6 +136,7 @@ def test_hosted_worker_no_pat_env_persists_directly_to_db(tmp_path, monkeypatch)
         lambda conn, org, cid, state: calls.append((org, cid, json.loads(state))),
     )
     monkeypatch.setattr(cli.monitoring_db, "record_repo_connection_reindexed", lambda conn, org, cid: None)
+    monkeypatch.setattr(cli.monitoring_db, "set_repo_connection_default_branch_if_empty", lambda conn, org, cid, branch: True)
 
     rc = cli.cmd_onboard_repo(_onboard_args(checkout))
 
