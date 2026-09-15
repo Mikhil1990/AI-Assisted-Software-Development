@@ -13,7 +13,7 @@
   `db_sqlite.py`/`db_postgres.py` `fail_orphaned_jobs` + `_orphaned_onboarding_state`,
   `agent_core/agents/onboarding.py` `repo_reachable` (~296-310), `agent_core/cli/onboard.py:309`, and
   `_app.py` `api_ingest_onboarding_state` (~2024).
-- The `--scan-root "src"` literal in `enqueue_reindex_job` is gap G6 (`onboarding-review-gaps.md`), **not
+- The `--scan-root "src"` literal in `enqueue_reindex_job` is gap G6, **not
   this task** — leave it.
 - Record `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit (spec baseline:
   `669 passed, 12 skipped`). Report a differing count before starting.

@@ -87,6 +87,7 @@ Rejected alternatives (reorder Settings; per-repo page; under Activity) are in t
 **VD3 — What moves to Product:** `ProductProfilePanel`, the architecture description (read from the
 product route `GET /api/products/{id}/baseline`, not once per repo), the rework tracker, and a link to
 product vision for each connected repo (the existing `repos/:repoId/vision-sections` route — unchanged).
+*(2026-09-16: the per-repo link is superseded by [ADR 0138](../../../../decisions/0138-the-product-page-shows-one-product-vision-link-not-one-per-repo.md) — one link, same route.)*
 `BaselinePanel` and `BenchmarkPanel` leave `ReposSection`.
 
 **VD4 — The repo row separates *Needed* from *Extras*.** Needed = `repo_reachable`, `map_built`,

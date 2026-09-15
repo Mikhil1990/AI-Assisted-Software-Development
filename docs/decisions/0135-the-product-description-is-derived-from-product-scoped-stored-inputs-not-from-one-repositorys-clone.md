@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-15
-**Unit:** gap G4 ([onboarding-gaps.md](../roadmap/onboarding-gaps.md) § G4) · stream `agent-context`
+**Unit:** gap G4 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `agent-context`
 **Scopes:** spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)
 **Supersedes:** [ADR 0048](0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 **§4's placement of the 01/03/12 derivation only** — "step 6a of onboarding, in the runtime, against the
@@ -142,7 +142,7 @@ builds the SRE/Ops release sign-off on §11's staleness meaning something.
 differs — 01/03/12 is *repository*-scoped description against a product row; 11/10 is *dossier*-scoped
 evidence against a product row — and so does the shape of any fix: 11/10 have no union of stored
 descriptions to draw on, and ADR 0073's "evidence attaches, never merges" already governs part of that
-territory. Recorded as **gap G4b** ([onboarding-gaps.md](../roadmap/onboarding-gaps.md) § G4b) and in
+territory. Recorded as **gap G4b** ([unit-catalog.md](../roadmap/unit-catalog.md) § Cross-cutting gaps still open) and in
 the unit catalog's cross-cutting table, un-owned and un-dated, rather than left to be rediscovered.
 
 ### 6. Section 05 is not re-derived, re-shaped, or merged into this

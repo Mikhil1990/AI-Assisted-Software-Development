@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 198 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 208 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 214–215 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 174–213 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 162–173 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–161 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 224–225 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 184–223 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 172–183 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–171 |
 
 <!-- END GENERATED: log-index -->
 
@@ -156,6 +156,16 @@ though built. Do not add a fifth root file to `docs/constitution/product/` (§F 
 
 **After this session both halves are settled**, and two Mode A sessions can run: one writing the brain
 ADRs (product-scope lift + the seven-step change order), one writing the repo-document ADRs.
+
+- [ ] (agent-context) **Profile questionnaire v3 (ADR 0137, `/tech-change`).** Done when
+      `product_ontology.v3.json` exists (v2 minus `persona_owners`; `primary_branch` /
+      `environment_names` optional; `product_name` / `product_description` `consumed_by` names §01/03/12
+      drafting), a data-only migration moves every profile to v3, `CURRENT_ONTOLOGY_VERSION == 3`, and
+      `product_import.py` passes drafting only answers whose key is in the profile's version.
+      `uv run pytest` green.
+- [ ] (frontend-ux) **One product-vision link (ADR 0138, `/tech-change`).** Done when
+      `Product.tsx::ProductVisionLinks` renders exactly one link (no repo URL) whatever the repo count,
+      and `npx tsc --noEmit && npx vitest run` pass.
 
 ## Done
 

@@ -1,7 +1,7 @@
 # Spec Plan: §11 is derived from the product's incidents; §10 stops being derived from a dossier
 
 **Phase:** D — Product Surfaces (historical grouping; phases are retired — [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
-**Unit:** gap **G4b** — [roadmap/onboarding-gaps.md](../../../../roadmap/onboarding-gaps.md) § G4b,
+**Unit:** gap **G4b** — catalogued in
 [unit-catalog.md](../../../../roadmap/unit-catalog.md) § Cross-cutting gaps.
 **Depends on:** [phase-d/28](../28-product-scoped-baseline-derivation/spec-plan.md) (unit G4 — this
 spec extends `derive_product_sections_from_inputs`, which that spec built; it does **not** work

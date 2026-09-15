@@ -15,7 +15,7 @@ per-dossier change/build evidence), [ADR 0047](0047-the-baseline-is-stored-per-s
 [ADR 0135](0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md)
 (unit G4 — the same *symptom* for 01/03/12, a different cause and a different fix; its §5 named this
 gap and deliberately left it open).
-**Scopes:** gap **G4b** ([roadmap/onboarding-gaps.md](../roadmap/onboarding-gaps.md) § G4b); spec
+**Scopes:** gap **G4b** ([unit-catalog.md](../roadmap/unit-catalog.md) § Cross-cutting gaps still open); spec
 [phase-d/29](../constitution/specs/phase-d/29-product-scoped-risk-section/spec-plan.md).
 **Does not re-open:** that the baseline is product-scoped (ADR 0092 §1), or G4's answer for 01/03/12
 (ADR 0135).

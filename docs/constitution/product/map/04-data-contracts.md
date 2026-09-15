@@ -1381,13 +1381,15 @@ is the only caller that passes it.
   `set_repo_connection_github_installation_id` (both backends), whose one intended caller is the
   install callback (spec phase-b/38 `tasks/03`, not yet built); returned read-only on
   `GET /api/orgs/{org_id}/repos[/{id}]`)
-  · `scan_root` (text, `NOT NULL DEFAULT 'src'`, added by revision `0052` — G6 Layer 2, plain-language
-  "where does your code live?" on the connect form / checklist, ADR 0045. Set on
+  · `scan_root` (text, `NOT NULL DEFAULT 'src'`, added by revision `0052` — G6 Layer 2, ADR 0045.
+  Originally exposed as a plain-language "where does your code live?" field on the connect form and
+  the onboarding checklist; both UI inputs were removed 2026-09-15 (user decision, Option A, after a
+  review found the column scoped nothing) — see the scan-root-ui-review. Set on
   `POST /api/orgs/{org_id}/repos` (`RepoConnectionCreateRequest.scan_root`) and correctable via an
   optional body on `POST .../onboard` and `.../reindex` (`update_repo_connection_scan_root`, both
-  backends), persisted before the job/local command is built so the correction sticks for next time.
-  Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal) and
-  `local_onboard_command` (into the pasted `--scan-root` flag). **Correction to the original G6
+  backends), still reachable from the API bodies and `agent-cli --scan-root`, just no longer from
+  either page. Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal)
+  and `local_onboard_command` (into the pasted `--scan-root` flag). **Correction to the original G6
   write-up:** passed through to `codebase_map_project.generate_map_file`'s `root` argument, but
   `build_map`'s Cypher query never filters `File` nodes by it — indexing always covers the whole
   checkout. This column is honest per-connection metadata, not a scoping control; a 0-file map

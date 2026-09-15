@@ -295,13 +295,8 @@ export function SetUpButton({ state, primary }: { state: OnboardingState; primar
 }
 
 export function OnboardingPanel({ orgId, repoId, isAdmin, state }: { orgId: string; repoId: string; isAdmin: boolean; state: OnboardingState }) {
-  const { checklist, error, setError, load, starting, handleStart } = state;
+  const { checklist, error, setError, load } = state;
   const [repoProfileBusy, setRepoProfileBusy] = useState(false);
-  const [scanRootDraft, setScanRootDraft] = useState(checklist?.scan_root ?? "src");
-
-  useEffect(() => {
-    if (checklist?.scan_root) setScanRootDraft(checklist.scan_root);
-  }, [checklist?.scan_root]);
 
   async function handleRepoProfile(action: "template" | "skip") {
     setRepoProfileBusy(true);
@@ -361,28 +356,6 @@ export function OnboardingPanel({ orgId, repoId, isAdmin, state }: { orgId: stri
             })}
           </ul>
         </>
-      )}
-      {/* G6 Layer 2 — a per-connection setting, shown once there's a checklist to attach
-          it to. Not tied to the map_built error/warning below: that result comes from the
-          repository having no mappable files at all, not from this value (scan_root is
-          stored and shown to the admin but does not currently scope what gets indexed). */}
-      {ran && (
-        <div className="settings-row" style={{ margin: "4px 0" }}>
-          <label className="hint" style={{ margin: 0 }}>Where does your code live?</label>
-          <input
-            className="input"
-            type="text"
-            value={scanRootDraft}
-            disabled={starting}
-            onChange={(e) => setScanRootDraft(e.target.value)}
-            style={{ maxWidth: 160 }}
-          />
-          {scanRootDraft.trim() !== (checklist?.scan_root ?? "src") && (
-            <button className="btn btn-sm" disabled={starting || !scanRootDraft.trim()} onClick={() => handleStart(scanRootDraft.trim())}>
-              {starting ? "Saving…" : "Save and re-scan"}
-            </button>
-          )}
-        </div>
       )}
       {extras.length > 0 && (
         <>

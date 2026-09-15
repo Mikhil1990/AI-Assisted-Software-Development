@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-15
-**Unit:** gap M1 ([onboarding-gaps.md](../roadmap/onboarding-gaps.md) § M1) · stream `stakeholder-sync`
+**Unit:** gap M1 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `stakeholder-sync`
 **Applies:** [ADR 0070](0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md) §4 (local-first) to the command the product hands out. Supersedes nothing.
 
 ## Context

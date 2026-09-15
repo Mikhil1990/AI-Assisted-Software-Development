@@ -5,13 +5,13 @@
 
 ### Entry index — newest first
 
-20 entries, 604 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+20 entries, 603 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 615–637 |
-| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 590–614 |
-| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 556–589 |
+| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 614–636 |
+| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 589–613 |
+| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 556–588 |
 | 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 530–555 |
 | 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 489–529 |
 | 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 447–488 |
@@ -555,9 +555,8 @@ container-packaging work — worth adding once that path is finished.
 
 ## 2026-09-15 — onboarding custody claims corrected to match the code (gap G3)
 
-**Stream:** `stakeholder-sync`. Docs-truth, docs lane, no code. Source:
-[onboarding-gaps.md § G3](../roadmap/onboarding-gaps.md). The doc moved to match the code; nothing
-promises a stored map.
+**Stream:** `stakeholder-sync`. Docs-truth, docs lane, no code. Source: gap G3 (evidence doc since
+removed as temporary). The doc moved to match the code; nothing promises a stored map.
 
 **What changed.** [docs/help/onboarding.md](../help/onboarding.md): §0 *Uploaded either way* cell now
 lists the drafted architecture description, drafted repo profile, questionnaire answers, verbatim doc
@@ -589,8 +588,8 @@ rule(s))`, exit 0 (first attempt refused on §/ADR/path citations; fixed); `spec
 
 ## 2026-09-15 — local onboard command: the checkout form is canonical (gap M1)
 
-**Stream:** `stakeholder-sync`. Decision + docs, docs lane, no code. Source:
-[onboarding-gaps.md § M1](../roadmap/onboarding-gaps.md).
+**Stream:** `stakeholder-sync`. Decision + docs, docs lane, no code. Source: gap M1 (evidence doc
+since removed as temporary).
 
 **Decision:** for a `local` connection the canonical command is `agent-cli onboard --repo-path .
 --org-id … --connection-id …` (the help pages' form), not the `--repo-url` form
