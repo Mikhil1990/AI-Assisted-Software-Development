@@ -80,9 +80,14 @@ one thing.
 By the time you've confirmed it, the platform holds:
 
 - your **organization** — the private boundary everything else lives in;
-- a **first-draft architecture description**, written by an agent from a structural map of your
-  code (the "X-ray" agents read instead of raw code). The map itself is built during the run and
-  is **not kept** on VyomGrid's servers; in local mode it stays in your checkout;
+- a **first-draft architecture description** of your **product** — one description, not one per
+  repository. It is written by an agent after the scan finishes, from what VyomGrid already stores
+  about your product: the blocks and interfaces found in each connected repository, the README-class
+  files from your mirrored documentation, and your questionnaire answers. So connecting a second
+  repository *adds* to that one description rather than replacing what the first one said — and
+  re-scanning a repository that hasn't changed leaves it, and anyone's sign-off on it, alone. The
+  structural map itself is built during the run and is **not kept** on VyomGrid's servers; in local
+  mode it stays in your checkout;
 - a draft **repository profile** — build and test commands and conventions for that repository;
 - a **verbatim copy of your existing documentation** (the files listed in Section 1.1), for reference and
   for checking the profile against what your own docs say;
@@ -1057,8 +1062,11 @@ block and nothing reaches your dashboard — set the token and run it again.
 This command:
 * Reads your local codebase without pushing code anywhere.
 * Builds the dependency and symbol graph (`codebase-map.json`).
-* Derives the initial architecture documentation baseline.
 * Posts the progress and completion status to your hosted dashboard over secure HTTPS.
+* Then, once the scan itself has finished, refreshes your **product's** architecture description —
+  drafted from every connected repository at once, not from this one. If nothing your product is
+  described from has changed, this step does nothing at all: no rewrite, and no new version for
+  anyone to re-sign.
 
 ---
 

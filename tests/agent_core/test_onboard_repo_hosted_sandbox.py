@@ -1,8 +1,12 @@
 """Unit X3 / ADR 0070 §5, `tasks/03` Step 8 — `cmd_onboard_repo`'s hosted worker path runs
-the clone/index/docs-bridge span sandboxed, persists progress directly to the DB (no
-AGENT_PLATFORM_API_URL/PAT — this is the hosted worker, not the customer runtime), and
-still runs baseline derivation afterwards, unsandboxed, with the D1/ADR 0048 hard-fail
-unchanged."""
+the clone/index/docs-bridge span sandboxed and persists progress directly to the DB (no
+AGENT_PLATFORM_API_URL/PAT — this is the hosted worker, not the customer runtime).
+
+Since unit G4 (ADR 0135 §2) the baseline sections 01/03/12 are **not** derived per clone
+inside that span: onboarding finishes, and the product-scoped derivation then runs once
+from stored inputs at the end of the command. The D1/ADR 0048 §4 hard-fail moved with it
+(spec phase-d/28 Review Note 4) — it now fails the *derivation*, exit 1, rather than
+retroactively failing an onboard that succeeded."""
 
 import argparse
 import json
@@ -74,14 +78,18 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     monkeypatch.setattr(cli.monitoring_db, "get_org_runtime_config", lambda conn, org: None)
     monkeypatch.setattr(cli.monitoring_db, "set_repo_connection_default_branch_if_empty", lambda conn, org, cid, branch: True)
 
+    # unit G4: the product-scoped derivation is the thing that runs now, once, after the
+    # onboard — DB-direct and clone-free, so the fixture stubs it at its own module.
     derived_calls = []
+    import agent_core.agents.product_import as product_import
+    import agent_monitoring.api._helpers as api_helpers
+
+    monkeypatch.setattr(api_helpers, "_resolve_org_product_id", lambda conn, org: "prod-1")
     monkeypatch.setattr(
-        cli.onboard,
-        "_derive_onboarding_baseline_sections",
-        lambda clone_dir, codebase_map, connection_id, org_id=None: derived_calls.append(
-            (clone_dir, len(codebase_map.get("files", [])))
-        )
-        or {"sections": ["01", "03", "12"]},
+        product_import,
+        "derive_product_sections_from_inputs",
+        lambda conn, org, product_id: derived_calls.append((org, product_id))
+        or {"product_id": product_id, "sections": []},
     )
 
     rc = cli.cmd_onboard_repo(_hosted_args(source))
@@ -95,25 +103,31 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     assert steps["map_built"]["status"] == "done"
     assert steps["repo_profile"]["status"] == "done"
     assert steps["docs_bridge"]["status"] == "done"
-    assert steps["derive_baseline"]["status"] == "done"
-    # derivation ran on the already-materialised map, after the sandboxed span (unit X3
-    # reordering — docs_bridge before derive_baseline, not the other way round as before).
-    assert len(derived_calls) == 1
-    assert derived_calls[0][1] == 1  # one file in the map
+    assert "derive_baseline" not in steps  # unit G4: no per-clone baseline step
+    # the product description was derived exactly once, after the onboard, product-scoped.
+    assert derived_calls == [("org-x", "prod-1")]
 
 
-def test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credentials(tmp_path, monkeypatch):
-    """D1 / ADR 0048 §4's hard-fail is unchanged by the sandbox restructure (Review Note 6):
-    a real (unstubbed) `_derive_onboarding_baseline_sections` still raises with no LLM
-    credentials configured, and that failure still fails the whole onboard."""
+def test_product_description_derivation_still_hard_fails_without_llm_credentials(tmp_path, monkeypatch):
+    """D1 / ADR 0048 §4's hard-fail survived the move off the clone (unit G4, ADR 0135;
+    spec phase-d/28 Review Note 4): with no LLM credentials the real, unstubbed
+    product-scoped derivation raises and `cmd_onboard_repo` exits 1.
+
+    What changed is only *what* fails. The onboard itself no longer needs a model, so it
+    is recorded as `succeeded` with every step done; the derivation that follows it is
+    what fails, loudly, rather than best-effort."""
     source = tmp_path / "source"
     _init_source_repo(source)
 
     # This dev tree's own config/local.json carries a real Fireworks key (for the
     # agent's own use), so the ambient environment always "has credentials" — force the
-    # gate `_derive_onboarding_baseline_sections` actually checks, independent of what
-    # happens to be configured on this machine.
-    monkeypatch.setattr(cli.onboard, "config_has_credentials", lambda config: False)
+    # gate `_product_baseline_llm_client` actually checks, independent of what happens to
+    # be configured on this machine.
+    import agent_core.cli_config as cli_config
+    import agent_monitoring.api._helpers as api_helpers
+
+    monkeypatch.setattr(cli_config, "config_has_credentials", lambda config: False)
+    monkeypatch.setattr(api_helpers, "_resolve_org_product_id", lambda conn, org: "prod-1")
 
     persisted_states = []
     monkeypatch.setattr(cli.monitoring_db, "get_connection", lambda: _FakeConn())
@@ -140,9 +154,8 @@ def test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credenti
     assert rc == 1
     assert persisted_states
     final = persisted_states[-1]
-    assert final["status"] == "failed"
-    assert "LLM" in final["error"] or "credentials" in final["error"]
-    # the map/docs-bridge span itself still completed under the sandbox before derivation
-    # failed — the hard-fail didn't prevent materialization.
+    # unit G4: the onboard itself succeeded — it needs no model any more. The exit code
+    # is 1 because the product description could not be derived afterwards.
+    assert final["status"] == "succeeded"
     assert final["steps"]["map_built"]["status"] == "done"
     assert final["steps"]["docs_bridge"]["status"] == "done"

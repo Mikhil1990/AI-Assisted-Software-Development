@@ -9,8 +9,6 @@ import threading
 from pathlib import Path
 from typing import Optional, Tuple
 
-from agent_core.context.context_bus import ContextBus
-from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
@@ -19,10 +17,7 @@ from agent_core.hosted_client import resolve_api_url
 from agent_monitoring import db as monitoring_db
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
-from agent_core.cli.reporting import (
-    _flush_doc_mirror_spool,
-    derive_and_report_baseline_section,
-)
+from agent_core.cli.reporting import _flush_doc_mirror_spool
 
 
 # How often the hosted parent re-reads the sandboxed child's progress file.
@@ -375,26 +370,25 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
             conn.close()
         persist()
 
-    # Unit D1 / ADR 0048 step 6a: the org-scoped invocation derives baseline
-    # sections 01/03/12; standalone CLI use (no org/connection to scope a baseline to)
-    # skips it, same as the persistence skip above.
-    derive_baseline = None
+    # Unit G4 / ADR 0135 §2: onboarding no longer derives baseline sections 01/03/12.
+    # They are the **product's** description, not this clone's, and are now derived once
+    # from stored inputs after the onboard completes (see the end of this function) —
+    # deriving them per repository is what made the product-scoped input digest unable to
+    # ever match, redrafting all three sections on every onboard or re-index.
     report_docs_mirror = None
     if org_id and connection_id:
-        def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
-            return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id, org_id)
-
-        # Unit D7 / ADR 0075: discover the repo's documentation file set from the same
+        # Unit D7 / ADR 0075: discover the repo's documentation file set from the
         # already-materialized clone and report it to the hosted mirror. Best-effort —
-        # standalone CLI use (no org/connection) skips it, same as the baseline step.
+        # standalone CLI use (no org/connection) skips it, same as the persistence skip
+        # above. This step stays exactly where it was: it is what puts each repository's
+        # README into the mirror the product-scoped derivation then reads.
         def report_docs_mirror(clone_dir: Path, codebase_map: dict) -> dict:
             return _discover_and_report_docs_mirror(clone_dir, connection_id, org_id)
 
     # Unit D6 / ADR 0071 + ADR 0077: after the map is built, run the onboarding
     # interview against the org's single product profile (org ≡ tenant, ADR 0067).
-    # Best-effort, exactly like `derive_baseline` — a resolution or LLM failure is
-    # reported as the `interview` step's state, never a failed onboard. Standalone CLI
-    # use (no org/connection) skips it.
+    # Best-effort — a resolution or LLM failure is reported as the `interview` step's
+    # state, never a failed onboard. Standalone CLI use (no org/connection) skips it.
     run_interview = None
     if org_id and connection_id:
         product_profile_id = _resolve_org_product_profile_id(
@@ -474,7 +468,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
             result = onboarder._finish(
                 materialized,
                 on_progress=on_progress,
-                derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
                 run_interview=run_interview,
                 draft_repo_profile=draft_repo_profile,
@@ -487,7 +480,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 scan_root=args.scan_root,
                 repo_profile=repo_profile,
                 on_progress=on_progress,
-                derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
                 run_interview=run_interview,
                 draft_repo_profile=draft_repo_profile,
@@ -511,18 +503,45 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
             shutil.rmtree(work_dir, ignore_errors=True)
     overall["status"] = "succeeded"
     persist()
+    product_sections_error = ""
     if org_id and connection_id and not report_over_http:
         # The customer runtime has no DB; `POST …/onboarding-state` stamps
         # `last_reindexed_at` on a `succeeded` report instead (unit X3).
+        from agent_core.agents.product_import import derive_product_sections_from_inputs
+        from agent_monitoring.api._helpers import _resolve_org_product_id
+
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
+            # unit G4 / ADR 0135 §2: **the** trigger point for a lone onboard and for a
+            # re-index — they are the same `onboard-repo` invocation (a re-index is this
+            # command with `--reindex`, enqueued by `enqueue_reindex_job`), so one call
+            # here covers both, and VD3's "one derivation path, always" holds without a
+            # second differently-shaped trigger. The ordered import has its own call at
+            # the end of `run_product_import`, into the same function.
+            #
+            # After `persist()` and after the mirror step, deliberately: the derivation
+            # reads this repository's freshly mirrored README out of the database, and a
+            # missing LLM credential must not retroactively fail an onboard that did
+            # succeed. It is still a loud failure, never best-effort (Review Note 4) —
+            # the command exits 1 with the error printed.
+            try:
+                product_id = _resolve_org_product_id(conn, org_id)
+                derive_product_sections_from_inputs(conn, org_id, product_id)
+            except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
+                product_sections_error = str(exc)
         finally:
             conn.close()
     print(json.dumps(
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,
     ))
+    if product_sections_error:
+        print(
+            f"error: product description (arc42 01/03/12) not derived: {product_sections_error}",
+            file=sys.stderr,
+        )
+        return 1
     return 0
 
 
@@ -784,9 +803,9 @@ def run_and_report_onboarding_interview(
 def _discover_and_report_docs_mirror(
     clone_dir: Path, repo_connection_id: str, org_id: Optional[str] = None
 ) -> dict:
-    """Onboarding's documentation-mirror step (unit D7, ADR 0075) — the
-    `_derive_onboarding_baseline_sections` sibling, but **best-effort**: it needs no LLM
-    credentials, and a transport failure spools rather than failing the onboard.
+    """Onboarding's documentation-mirror step (unit D7, ADR 0075), and since unit G4 the
+    only per-clone step that feeds the product description: it needs no LLM credentials,
+    and a transport failure spools rather than failing the onboard.
 
     Walks the recognized documentation roots of the just-materialized clone
     (`onboarding.discover_doc_mirror_files`) and reports the *complete* current file set
@@ -841,89 +860,6 @@ def _discover_and_report_docs_mirror(
     if reason:
         out["reason"] = reason
     return out
-
-
-def _read_first_file(root: Path, rel_paths: list) -> str:
-    for rel in rel_paths:
-        p = root / rel
-        if p.is_file():
-            try:
-                return p.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
-    return ""
-
-
-def _derive_onboarding_baseline_sections(
-    clone_dir: Path, codebase_map: dict, repo_connection_id: str, org_id: Optional[str] = None
-) -> dict:
-    """Onboarding's baseline-derivation step (unit D1, `tasks/01` step 6a / ADR 0048 §4).
-
-    Draws arc42 sections 01/03/12 through the input-gated `BaselineDeriver`. **Raises**
-    when no LLM credentials are configured — onboarding is expected to run a real model,
-    and a "successful" onboard with a silently empty baseline is the worse state
-    (Verified Decision D11), matching `cmd_open_dossier`'s section-11 hard-fail.
-    """
-    from agent_core.baseline_deriver import assemble_input_document, structural_artifacts
-
-    config = load_config(clone_dir, agent="baseline_deriver")
-    if not config_has_credentials(config):
-        raise RuntimeError(
-            "LLM API key not found in environment or config files — onboarding requires a "
-            "model to derive the baseline (ADR 0048 §4)"
-        )
-    llm_client = build_llm_client(config)
-
-    from agent_core.agents.onboarding import resolve_repo_profile_dir
-
-    # Unit D9 (tasks/06, ADR 0097 §3): retargeted from the old per-repo rules starter —
-    # by this point in `_finish`, materialize has already written the repo profile.
-    product_rules_text = _read_first_file(
-        clone_dir, [str((resolve_repo_profile_dir(clone_dir) / "AGENTS.md").relative_to(clone_dir))]
-    )
-    readme_text = _read_first_file(
-        clone_dir, ["README.md", "README.rst", "README.txt", "README", "readme.md"]
-    )
-
-    # Product Understanding is deterministic (no LLM call); with no modified files it
-    # drafts a whole-repo structured context. Best-effort — a failure here must not block
-    # derivation, which leans mainly on product-rules / README / the codebase map.
-    product_understanding = None
-    try:
-        pu_context = ContextBus(
-            git_diff="", modified_files=[], metadata={"repo_root": str(clone_dir)}
-        )
-        ProductUnderstandingAgent().execute(pu_context)
-        if pu_context.product_understanding is not None:
-            product_understanding = pu_context.product_understanding.model_dump()
-    except Exception as exc:  # noqa: BLE001 - best-effort structured input only
-        logger.warning("Product Understanding skipped during baseline derivation: %s", exc)
-
-    sections: dict = {}
-    for section in ("01", "03", "12"):
-        section_kwargs = dict(
-            product_understanding=product_understanding,
-            product_rules_text=product_rules_text,
-            readme_text=readme_text,
-            codebase_map=codebase_map,
-        )
-        doc = assemble_input_document(section, **section_kwargs)
-        outcome = derive_and_report_baseline_section(
-            section,
-            doc,
-            llm_client=llm_client,
-            repo_connection_id=repo_connection_id,
-            structural_paths=structural_artifacts(section, **section_kwargs),
-            org_id=org_id,
-        )
-        if outcome.get("skipped"):
-            sections[section] = "skipped"
-        elif outcome.get("spooled"):
-            sections[section] = "spooled"
-        else:
-            sections[section] = f"v{outcome.get('version')}"
-    spooled = [k for k, v in sections.items() if v == "spooled"]
-    return {"sections": sections, **({"spooled": spooled} if spooled else {})}
 
 
 def _draft_and_store_repo_profile(

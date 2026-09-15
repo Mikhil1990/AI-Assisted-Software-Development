@@ -355,6 +355,12 @@ def run_product_import(
         out["existing_blocks"] = monitoring_db.list_product_blocks(conn, org_id, product_id)
     elif repo_results and all(r["status"] in ("imported", "skipped_unknown_repository") for r in repo_results):
         _maybe_derive_section_05(conn, org_id, product_id)
+        # unit G4 / ADR 0135 §2: the product description (01/03/12) is derived **once**,
+        # here, after the whole import — not once per repository inside `RepoOnboarder`.
+        # Not swallowed the way §05 is: its missing-credential failure is the hard-fail
+        # that moved off the clone with it (Review Note 4), and one failure for the
+        # product is what ADR 0135's consequences record.
+        out["product_sections"] = derive_product_sections_from_inputs(conn, org_id, product_id)
     return out
 
 
@@ -377,6 +383,72 @@ def _load_roster(conn, org_id: str, product_id: str) -> dict:
         "blocks": monitoring_db.list_product_blocks(conn, org_id, product_id),
         "seams": monitoring_db.list_seams_with_consumers(conn, org_id, product_id),
         "realizations": monitoring_db.list_block_realizations(conn, org_id, product_id),
+    }
+
+
+# `doc_mirror_files.file_path` values that count as a repository's README-class prose
+# for the product-scoped 01/03/12 input document (ADR 0135 §1). Top-level only — the
+# mirror also stores `docs/**`, and pulling all of it in would make the document the
+# whole documentation set rather than each repository's self-description.
+_README_PREFIX = "readme"
+
+
+def _connection_readme_files(conn, org_id: str, repo_connection_id: str) -> List[Dict[str, Any]]:
+    """The top-level `README*` rows the D7 mirror holds for one connection (ADR 0075),
+    sorted by path. Returns `[]` — never a missing entry — for a connection that mirrored
+    no README (spec Review Note 3: omission reads to the model as "this repository does
+    not exist", which is the multi-repo failure this spec exists to fix)."""
+    out = []
+    for row in monitoring_db.get_doc_mirror_files(conn, org_id, repo_connection_id):
+        path = row.get("file_path") or ""
+        if "/" in path or not path.lower().startswith(_README_PREFIX):
+            continue
+        out.append({"path": path, "text": row.get("text") or ""})
+    return sorted(out, key=lambda f: f["path"])
+
+
+def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
+    """The product's stored inputs for sections 01/03/12, in the shape
+    `assemble_input_document` expects (ADR 0135 §1) — the `_load_roster` sibling.
+
+    Three product-scoped sources, none of them a working tree (ADR 0135 §1/§2):
+    the roster (`_load_roster`), every repo connection in the org with its mirrored
+    README-class files, and the org's product profile answers. Nothing here reads a
+    clone, and nothing here reads a codebase map — the map is deliberately not stored
+    hosted-side (ADR 0015; migration `0026_org_runtime_config`), which is the constraint
+    ADR 0135 §4 accepts rather than works around.
+
+    Every collection is sorted by a stable key here, at the loader, so the caller cannot
+    forget: `list_repo_connections` orders by `created_at DESC`, which would otherwise
+    move the input digest whenever a connection is added or removed (Review Note 2).
+    """
+    connections = []
+    for c in monitoring_db.list_repo_connections(conn, org_id):
+        connection_id = c.get("id")
+        connections.append(
+            {
+                "repo_connection_id": connection_id,
+                "remote_url": c.get("remote_url"),
+                "readme_files": _connection_readme_files(conn, org_id, connection_id),
+            }
+        )
+    connections.sort(key=lambda c: (c["repo_connection_id"] or ""))
+
+    answers = {}
+    for a in monitoring_db.get_profile_answers(conn, org_id, product_id):
+        key = a.get("field_key")
+        if not key:
+            continue
+        raw = a.get("value_json")
+        try:
+            answers[key] = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            answers[key] = raw
+
+    return {
+        "roster": _load_roster(conn, org_id, product_id),
+        "connections": connections,
+        "profile_answers": answers,
     }
 
 
@@ -473,3 +545,140 @@ def derive_section_05_from_roster(
         "version": row["version"],
         "skipped": False,
     }
+
+
+# The three arc42 sections that are product-scoped *descriptions* and are therefore
+# derived from the product's stored inputs (unit G4, ADR 0135 §1). Sections 11 and 10
+# carry dossier-run evidence and are deliberately **not** here — same structural
+# mismatch, different cause and different fix, recorded as gap G4b (ADR 0135 §5).
+PRODUCT_DESCRIPTION_SECTIONS = ("01", "03", "12")
+
+
+def _product_baseline_llm_client():
+    """The `LLMClient` the 01/03/12 derivation drafts with — and the **hard-fail** that
+    moved here out of onboarding's deleted per-clone baseline step when the
+    derivation left the clone with it (ADR 0135 §2 consequences, spec phase-d/28 Review
+    Note 4).
+
+    Deliberately not `_baseline_deriver_llm_client`, which is §05's: that one exists to be
+    swallowed by `_maybe_derive_section_05`, and reusing it here would read as though this
+    failure were best-effort too. It is not. A green run with a silently empty product
+    description is the worse state (phase-d/10 Verified Decision D11), and the credential
+    requirement is what ADR 0135 moved rather than removed — it is now a single failure
+    for the product instead of one per repository.
+    """
+    from pathlib import Path
+
+    from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
+
+    config = load_config(Path.cwd(), agent="baseline_deriver")
+    if not config_has_credentials(config):
+        raise RuntimeError(
+            "LLM API key not found in environment or config files — deriving the product "
+            "description (arc42 sections 01/03/12) requires a model (ADR 0048 §4)"
+        )
+    return build_llm_client(config)
+
+
+def derive_product_sections_from_inputs(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    llm_client=None,
+) -> dict:
+    """Draft arc42 §01, §03 and §12 from the product's **stored** inputs, DB-direct
+    (unit G4, ADR 0135 §1/§2/§3) — the `derive_section_05_from_roster` sibling, in its
+    shape, reusing every function it reuses **unmodified** (VD4).
+
+    Per section, exactly §05's four steps:
+
+    1. assemble the product input document (`assemble_input_document(section,
+       roster=…, connections=…, profile_answers=…)`, filled by `_load_product_inputs`)
+    2. compute its `input_digest` (`compute_input_digest`, that section's `prompt_version`)
+    3. if the stored `baseline_sections` row for `(section, product_id)` already carries
+       that digest → **skip**: no LLM call, no write, `version` untouched. This is the
+       whole point of the unit: before ADR 0135 the digest was stored at product scope and
+       computed at repository scope, so it could never match once a second repository
+       existed, and every onboard or re-index redrafted all three sections and staled every
+       signature (spec Review Note 1).
+    4. otherwise draft with `BaselineDeriver` and `upsert_baseline_section`, then run D3's
+       **unmodified** `recompute_section_staleness` when `version` actually moved.
+
+    **One path, always, including a single-repository org** (VD3): a lone repository's
+    product goes through exactly this function, with a one-block roster and a one-README
+    mirror. There is no per-clone path kept "for the simple case".
+
+    The LLM client is resolved **once, up front** — so a missing credential raises before
+    any section is looked at, exactly as the removed onboarding derivation did rather than
+    part-way through. Callers: `run_product_import` (the ordered import) and
+    `cli/onboard.py::cmd_onboard_repo` (a lone onboard and a re-index, which are the same
+    `onboard-repo` invocation). Both run hosted-worker-side with a live connection, which
+    is passed in; this never opens its own.
+    """
+    from agent_core.baseline_deriver import (
+        BaselineDeriver,
+        PRODUCED_BY,
+        assemble_input_document,
+        compute_input_digest,
+        load_section_prompt,
+    )
+
+    inputs = _load_product_inputs(conn, org_id, product_id)
+    deriver = BaselineDeriver(llm_client or _product_baseline_llm_client())
+
+    sections = []
+    for section in PRODUCT_DESCRIPTION_SECTIONS:
+        doc = assemble_input_document(
+            section,
+            roster=inputs["roster"],
+            connections=inputs["connections"],
+            profile_answers=inputs["profile_answers"],
+        )
+        _sys, _user, prompt_version = load_section_prompt(section)
+        digest = compute_input_digest(section, doc, prompt_version)
+
+        existing = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
+        if existing is not None and existing.get("input_digest") == digest:
+            sections.append({"arc42_section": section, "input_digest": digest, "skipped": True})
+            continue
+
+        derived = deriver.derive(section, doc)
+        prior_version = existing["version"] if existing else 0
+        row = monitoring_db.upsert_baseline_section(
+            conn,
+            org_id,
+            id=str(uuid.uuid4()),
+            product_id=product_id,
+            arc42_section=section,
+            text=derived.text,
+            produced_by=PRODUCED_BY[section],
+            input_digest=digest,
+        )
+        if row["version"] > prior_version:
+            try:
+                from agent_monitoring.staleness import recompute_section_staleness
+
+                # Unmodified (VD4), and called exactly as `derive_section_05_from_roster`
+                # calls it: `repo_connection_id` is the scoping key passed straight to
+                # `get_baseline_section`, which is `product_id`-keyed.
+                recompute_section_staleness(
+                    conn,
+                    org_id,
+                    repo_connection_id=product_id,
+                    arc42_section=section,
+                    current_version=row["version"],
+                )
+            except Exception as exc:  # noqa: BLE001 - surfaced-not-enforced, never fatal
+                logger.warning(
+                    "§%s staleness recompute skipped for product %s: %s", section, product_id, exc
+                )
+        sections.append(
+            {
+                "arc42_section": section,
+                "input_digest": digest,
+                "version": row["version"],
+                "skipped": False,
+            }
+        )
+    return {"product_id": product_id, "sections": sections}

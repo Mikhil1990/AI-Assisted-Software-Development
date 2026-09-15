@@ -21,22 +21,50 @@ _CMAP = {
 }
 
 
+# The product-scoped inputs 01/03/12 are assembled from (unit G4, ADR 0135 §1) — the
+# shape `product_import._load_product_inputs` returns.
+_PRODUCT_INPUTS = {
+    "roster": {
+        "blocks": [{"block_key": "acme-api", "name": "api", "purpose": "Realizes the backend."}],
+        "seams": [{"seam_key": "acme-api:GET:/users", "provider_block_key": "acme-api"}],
+        "realizations": [{"repo_connection_id": "rc1", "block_key": "acme-api", "path": "."}],
+    },
+    "connections": [
+        {
+            "repo_connection_id": "rc1",
+            "remote_url": "https://example.test/acme/api",
+            "readme_files": [{"path": "README.md", "text": "readme"}],
+        },
+        {"repo_connection_id": "rc2", "remote_url": "https://example.test/acme/web", "readme_files": []},
+    ],
+    "profile_answers": {"product_name": "Acme", "users": ["ops"]},
+}
+
+
+def _changed_readme(text: str) -> dict:
+    """The same product inputs with one mirrored README rewritten."""
+    connections = [dict(c, readme_files=list(c["readme_files"])) for c in _PRODUCT_INPUTS["connections"]]
+    connections[0]["readme_files"] = [{"path": "README.md", "text": text}]
+    return {**_PRODUCT_INPUTS, "connections": connections}
+
+
 def test_input_document_is_deterministic():
-    a = bd.assemble_input_document(
-        "03", product_rules_text="rules", readme_text="readme", codebase_map=_CMAP
-    )
-    # same inputs, dict keys supplied in a different order
-    shuffled = {k: _CMAP[k] for k in reversed(list(_CMAP))}
+    # 01/03/12 are product-scoped since unit G4 (ADR 0135 §1): the input is the stored
+    # connections + their mirrored READMEs + the profile answers + the roster, never a
+    # clone. Row order out of the database must not move the digest (spec phase-d/28
+    # Review Note 2).
+    a = bd.assemble_input_document("03", **_PRODUCT_INPUTS)
     b = bd.assemble_input_document(
-        "03", codebase_map=shuffled, readme_text="readme", product_rules_text="rules"
+        "03",
+        roster=_PRODUCT_INPUTS["roster"],
+        connections=list(reversed(_PRODUCT_INPUTS["connections"])),
+        profile_answers=dict(reversed(list(_PRODUCT_INPUTS["profile_answers"].items()))),
     )
     assert bd.canonical_json(a) == bd.canonical_json(b)
     assert bd.compute_input_digest("03", a, "1") == bd.compute_input_digest("03", b, "1")
 
     # a real change to one field moves the digest
-    c = bd.assemble_input_document(
-        "03", product_rules_text="rules v2", readme_text="readme", codebase_map=_CMAP
-    )
+    c = bd.assemble_input_document("03", **_changed_readme("rules v2"))
     assert bd.compute_input_digest("03", c, "1") != bd.compute_input_digest("03", a, "1")
 
 
@@ -129,9 +157,7 @@ def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
     )
 
     client = _CountingClient()
-    doc = bd.assemble_input_document(
-        "03", product_rules_text="rules", readme_text="readme", codebase_map=_CMAP
-    )
+    doc = bd.assemble_input_document("03", **_PRODUCT_INPUTS)
 
     r1 = cli.derive_and_report_baseline_section(
         "03", doc, llm_client=client, repo_connection_id="rc1"
@@ -145,9 +171,7 @@ def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
     assert r2.get("skipped") is True and client.calls == 1
 
     # a changed input document → a second LLM call
-    doc2 = bd.assemble_input_document(
-        "03", product_rules_text="rules CHANGED", readme_text="readme", codebase_map=_CMAP
-    )
+    doc2 = bd.assemble_input_document("03", **_changed_readme("readme CHANGED"))
     r3 = cli.derive_and_report_baseline_section(
         "03", doc2, llm_client=client, repo_connection_id="rc1"
     )

@@ -1010,8 +1010,8 @@ second resolver, no `repo_connections → product_profiles` FK — an `input_dig
 `get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
 (both backends, `org_id` a required positional — D10). **Not** a
 `Section`/staleness graph — a flat table of the 3–6 sections an agent can derive
-(01/03/12 at onboarding, 11/10 on the first dossier run, **05 from the block/seam roster** —
-unit D8 `tasks/05`), no placeholder rows for the rest.
+(01/03/12 product-scoped — unit G4, see below; 11/10 on the first dossier run, **05 from the
+block/seam roster** — unit D8 `tasks/05`), no placeholder rows for the rest.
 **§05 (unit D8, [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4):**
 `BASELINE_SECTIONS` gains `"05"` (`produced_by = "baseline-deriver:product-roster"`); its input
 document is the roster (`product_blocks` + `product_seams` with their `seam_consumers` + `block_realizations`,
@@ -1021,6 +1021,38 @@ ADR 0048 input gate. `agent_core.agents.product_import.derive_section_05_from_ro
 product_id)` is the DB-direct orchestrator — the ordered import calls it once at the end,
 `tasks/08`'s `seam_change` resolve will call it again; it re-runs D3's **unmodified**
 `recompute_section_staleness` after a version bump (no second staleness path — ADR 0092 §3).
+**§01/03/12's input document (gap G4, [ADR 0135](../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1/§4; spec [phase-d/28](../../specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md) `tasks/01`, 2026-09-15):**
+the three sections a product's description is drafted from are **product-scoped stored inputs**, not
+one clone — `{section, product_profile, repositories, blocks, seams, realizations}`, assembled by
+`baseline_deriver.assemble_input_document(section, roster=…, connections=…, profile_answers=…)` from
+`product_import._load_product_inputs(conn, org_id, product_id)`: the roster (projected by calling
+`_roster_input_document`, so §05's projection is the single implementation), every
+`repo_connections` row in the org with its top-level `README*` rows from `doc_mirror_files`
+(unit D7), and `product_profile_answers` (unit D6). **Every collection is sorted by a stable key**
+(`repo_connection_id`, `file_path`, `block_key`/`seam_key`) — row order out of the database must not
+move the `input_digest`, or the gate never holds. **A connection that mirrored no README is a named
+entry with an empty `readme_files`, never an omitted one.** The old keys — `product_rules`, `readme`,
+the `codebase_map` summary and §03's map-derived `dependencies` — are **gone**: no codebase map is
+stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
+instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **3** (§05 stays at `1`), a deliberate
+one-time re-derivation. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
+`structural_artifacts` still takes the old kwargs and is unchanged — and since `tasks/02` no section
+01/03/12 call reaches it at all (§05's template writes no `structural_paths`, and with no stored map
+there are none to write); its only remaining callers are `cli/dossier.py`'s 11/10. **Sections 11/10
+are deliberately untouched** — they carry the same mismatch from a different cause and are gap
+**G4b**, their own decision (ADR 0135 §5).
+**The trigger (`tasks/02`, 2026-09-15 — ADR 0135 §2):** `product_import.derive_product_sections_from_inputs(conn,
+org_id, product_id)` is the DB-direct orchestrator, `derive_section_05_from_roster`'s sibling in the
+same shape. `cli/onboard.py::_derive_onboarding_baseline_sections` and the `derive_baseline`
+onboarding callback are **deleted** — nothing derives these three from a clone any more. **One
+derivation path, always, including a single-repository org** (VD3), reached from exactly two call
+sites: the end of `run_product_import` (beside `_maybe_derive_section_05`) and the end of
+`cmd_onboard_repo`'s DB-direct `org_id`+`connection_id` branch, which covers a lone onboard *and* a
+re-index (the same `onboard-repo` invocation with `--reindex`). The D11 credential **hard-fail moved
+with it** — `_product_baseline_llm_client` raises, and `onboard-repo` exits 1 while the onboard itself
+is still recorded `succeeded`, because onboarding no longer needs a model. Verified 2026-09-15 against
+a real SQLite fixture: a second derivation with no input change returns `skipped: True` with `version`
+unchanged and no model call, for a two-connection *and* a one-connection product.
 **Persona validation on `POST /api/baseline/sections/{id}/ratification` (unit D8, ADR 0092 §5):**
 `api_open_section_ratification` now rejects `422` unless `body.persona` equals
 `_helpers.SECTION_ACCOUNTABLE_PERSONA[arc42_section]` (transcribed from

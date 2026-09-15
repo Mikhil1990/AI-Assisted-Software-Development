@@ -156,6 +156,64 @@ def _roster_input_document(roster: Optional[dict]) -> dict:
     return {"section": "05", "blocks": blocks, "seams": seams, "realizations": realizations}
 
 
+def _product_input_document(
+    section: str,
+    roster: Optional[dict],
+    connections: Optional[list],
+    profile_answers: Optional[dict],
+) -> dict:
+    """The 01/03/12 input document: the product's **stored** inputs, across every one of
+    its repositories (unit G4, ADR 0135 §1). The sibling of `_roster_input_document` —
+    same shape, same sorting discipline, same gate.
+
+    Three sources, none of them a working tree: the roster (projected exactly as §05
+    projects it — this calls `_roster_input_document` rather than re-deriving it, so the
+    two can never drift), each repo connection's mirrored `README`-class prose (unit D7,
+    ADR 0075), and the org's product profile answers (unit D6, ADR 0077).
+
+    Two rules this shape exists to hold:
+
+    - **Everything is sorted by a stable key.** Row order out of the database must not
+      move the input digest, or every run is a redraft — which is the bug ADR 0135 fixes,
+      arriving by another route (spec phase-d/28 Review Note 2).
+    - **A connection with no README is a named entry with an empty `readme_files`, never
+      an omitted one** (Review Note 3) — an absent entry reads as "this repository does
+      not exist".
+
+    The per-repository codebase-map summary (`entities`, endpoints, `file_count`) and
+    §03's map-derived `dependencies` are deliberately **not** here: no map is stored
+    hosted-side (ADR 0015), so §03 leans on the roster's seams and the mirror instead
+    (ADR 0135 §4 / VD5). Recovering them would be a new stored artifact and needs its own
+    ADR.
+    """
+    projected = _roster_input_document(roster)
+    repositories = sorted(
+        (
+            {
+                "repo_connection_id": c.get("repo_connection_id"),
+                "remote_url": c.get("remote_url"),
+                "readme_files": sorted(
+                    (
+                        {"path": f.get("path"), "text": f.get("text") or ""}
+                        for f in (c.get("readme_files") or [])
+                    ),
+                    key=lambda f: f["path"] or "",
+                ),
+            }
+            for c in (connections or [])
+        ),
+        key=lambda c: c["repo_connection_id"] or "",
+    )
+    return {
+        "section": section,
+        "product_profile": dict(sorted((profile_answers or {}).items())),
+        "repositories": repositories,
+        "blocks": projected["blocks"],
+        "seams": projected["seams"],
+        "realizations": projected["realizations"],
+    }
+
+
 def assemble_input_document(
     section: str,
     *,
@@ -167,41 +225,29 @@ def assemble_input_document(
     incident_records: Optional[list] = None,
     feature_build_evidence: Optional[dict] = None,
     roster: Optional[dict] = None,
+    connections: Optional[list] = None,
+    profile_answers: Optional[dict] = None,
 ) -> dict:
     """The deterministic per-section input document (ADR 0048 §2). Every field is derived
-    from an artifact a built agent already produces; nothing here calls a model."""
+    from an artifact a built agent already produces; nothing here calls a model.
+
+    Sections 01/03/12 and 05 are both **product**-scoped and both assembled from stored
+    rows — `connections`/`profile_answers`/`roster` — never from a clone (ADR 0135 §1);
+    `agent_core.agents.product_import._load_product_inputs` is the loader that fills
+    them. 11/10 still carry their dossier-run evidence (gap G4b, ADR 0135 §5)."""
     if section not in BASELINE_SECTIONS:
         raise BaselineDeriverError(f"section {section!r} is not agent-derivable")
 
     if section == "05":
         return _roster_input_document(roster)
 
-    cmap = codebase_map or {}
-    cmap_summary = {
-        "root": cmap.get("root"),
-        "entities": sorted(
-            f"{e.get('name')} ({e.get('file')})" for e in (cmap.get("entities") or [])
-        ),
-        "endpoints": sorted(
-            f"{ep.get('method', 'GET')} {ep.get('path')}" for ep in (cmap.get("endpoints") or [])
-        ),
-        "file_count": len(cmap.get("files") or []),
-    }
+    # No codebase-map summary is assembled any more: 01/03/12 are product-scoped and
+    # read no clone (ADR 0135 §1/§4), and 11/10 carry dossier-run evidence. The
+    # `codebase_map`/`readme_text`/`product_rules_text`/`product_understanding` kwargs
+    # stay for signature symmetry with `structural_artifacts`, which still reads them.
 
     if section in ("01", "03", "12"):
-        doc: dict = {
-            "section": section,
-            "product_rules": product_rules_text or "",
-            "readme": readme_text or "",
-            "codebase_map": cmap_summary,
-        }
-        if section == "03":
-            doc["dependencies"] = sorted(
-                {edge.get("to") for edge in (cmap.get("edges") or []) if edge.get("to")}
-            )
-        if product_understanding:
-            doc["product_understanding"] = product_understanding
-        return doc
+        return _product_input_document(section, roster, connections, profile_answers)
 
     if section == "11":
         return {

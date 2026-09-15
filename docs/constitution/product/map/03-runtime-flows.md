@@ -752,7 +752,11 @@ agent-cli import-product --org-id <id> [--order u1,u2,...] [--resolutions '{...}
    d. on conflict: STOP the whole import here — repositories already imported earlier in this call
       keep their writes; repositories after the stopped one are not attempted
 5. no conflict ⇒ §05 is derived ONCE, after the loop (tasks/05's deriver; tolerated absent until
-   then — Step 6, never per repository)
+   then — Step 6, never per repository), and then — gap G4 `tasks/02`, 2026-09-15, ADR 0135 §2 —
+   product_import.derive_product_sections_from_inputs derives arc42 §01/§03/§12 ONCE too, from the
+   product's stored inputs (roster + every connection's mirrored README + profile answers), through
+   the SAME unmodified ADR 0048 digest gate. Unlike §05's call this one is NOT swallowed: a missing
+   LLM credential raises (the D11 hard-fail that moved off the clone with the derivation)
 6. resume: call again with `resolutions = {block_key: {"action", "target_block_key"?}}` — the
    already-imported repositories re-propose identically and write nothing; the previously
    conflicting one applies the resolution and the loop continues past it
@@ -1236,3 +1240,55 @@ the in-process TestClient.
 **Not verified this session:** a live hosted deployment answering `get_compiled_skills` (the
 fetch was exercised against the in-process route, not a live hosted app); a real class-C model
 call producing a compiled body (the pass ran against a stub `LLMClient`); Postgres.
+
+## R21 — The product description is derived once, off the clone ✅ — [ADR 0135](../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1/§2/§3
+
+Gap **G4** · spec [phase-d/28](../../specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)
+`tasks/01`+`tasks/02`, 2026-09-15 · stream `agent-context`. **Replaces** unit D1's per-clone
+onboarding step (`cli/onboard.py::_derive_onboarding_baseline_sections` + the `derive_baseline`
+callback, both deleted). Arc42 **01/03/12** describe the *product*; before this they were drafted
+from whichever repository onboarded last, against a **product-scoped** stored `input_digest` that
+could therefore never match once a second repository existed — so every onboard or re-index of any
+repository redrafted all three, bumped `version`, and staled every signature through D3.
+
+```
+TRIGGER A: end of run_product_import (the ordered import) — beside _maybe_derive_section_05
+TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
+             covers BOTH a lone `agent-cli onboard-repo` AND a re-index, because a re-index
+             IS that same invocation with --reindex (enqueue_reindex_job / cmd_reindex_push)
+           ...both into ONE function. VD3: one derivation path, always, single-repo orgs included.
+
+  → agent_core.agents.product_import.derive_product_sections_from_inputs(conn, org_id, product_id)
+      0. resolve the LLMClient ONCE, up front — no credential ⇒ RAISE (the D11 hard-fail that
+         moved off the clone with the derivation; deliberately NOT §05's swallowed helper).
+         onboard-repo then exits 1 while the onboard itself stays `succeeded` — onboarding no
+         longer needs a model at all.
+      1. _load_product_inputs(conn, org_id, product_id)   — NO clone, NO codebase map (ADR 0015)
+           roster            = product_blocks + product_seams(+seam_consumers) + block_realizations
+           connections       = every repo_connections row, each with its top-level README* rows
+                               from doc_mirror_files (unit D7) — a README-less connection is a
+                               NAMED entry with empty prose, never omitted
+           profile_answers   = get_profile_answers (unit D6)
+         every collection key-sorted at the loader, so DB row order cannot move the digest
+      2. for section in ("01", "03", "12"):
+           assemble_input_document(section, roster=, connections=, profile_answers=)
+           compute_input_digest(section, doc, prompt_version)        [01/03/12 → prompt_version 3]
+           stored baseline_sections row carries that digest?  → SKIP: no model call, no write,
+                                                                 version untouched
+           else  BaselineDeriver.derive → upsert_baseline_section → (version moved?)
+                 D3's recompute_section_staleness       — all four reused UNMODIFIED (VD4)
+```
+
+Sections **11/10** are untouched: still derived per dossier open by `cli/dossier.py`, carrying the
+same structural mismatch from a different cause — gap **G4b**, its own decision (ADR 0135 §5).
+Section **05** keeps its own derivation, prompt and trigger, byte-unmodified (VD6).
+
+**Verified** (ad hoc, K7 — no new tests) against a real SQLite fixture, 2026-09-15: a two-connection
+product derives once (3 model calls, `version` 1/1/1), a second derivation with no input change
+returns `skipped: True` on all three with `version` unchanged and **0** further model calls, a
+re-index of one connection with no content change likewise skips, and a changed mirrored README
+redrafts with `version` +1 exactly. The same three checks pass on a **one**-connection fixture
+(VD3 / Review Note 6), and the credential hard-fail raises `RuntimeError` naming the missing key.
+
+**Not verified:** a live hosted onboard/re-index end-to-end against a real model and a real product
+with several connected repositories.
