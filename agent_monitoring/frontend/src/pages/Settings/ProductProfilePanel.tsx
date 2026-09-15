@@ -168,7 +168,7 @@ export function ProductProfilePanel({
                 ({inGroup.length})
               </span>
             </p>
-            <ul className="onboarding-checklist">
+            <ul className="onboarding-checklist profile-category-list">
               {inGroup.map(({ cat, st }) => {
                 const stats = completeness.by_category[cat.key];
                 const missing = missingLabels(cat.key);

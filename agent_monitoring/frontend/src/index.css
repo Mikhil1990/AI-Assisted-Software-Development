@@ -1385,7 +1385,8 @@ pre.report {
   padding: 0;
   font-size: 13px;
 }
-.onboarding-checklist li {
+/* Direct rows only — a list nested inside a row (the profile questions) keeps its own layout. */
+.onboarding-checklist > li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2465,6 +2466,17 @@ pre.report {
 
 /* ---------- Answering a profile question in place (unit U2, phase-b/40 VD5) ---------- */
 
+/* A category row: name, count and badge on one line; "still needed" and the
+   questions stacked full-width underneath. */
+.profile-category-list > li {
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.profile-category-list > li > div,
+.profile-category-list > li > details {
+  flex-basis: 100%;
+}
 .profile-questions {
   margin: 4px 0 0 20px;
 }
