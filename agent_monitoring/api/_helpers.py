@@ -3128,6 +3128,78 @@ def _proposed_persona_keys(dossier: dict) -> list:
     return [e["persona"] for e in dossier_required_personas(dossier)["proposed"] if e.get("persona")]
 
 
+def _build_run_report_text(conn, run_id: str) -> str:
+    """The Feature Build run's test-run evidence as readable text. `runs` stores only
+    `report_chars`, so the text itself comes out of that run's `context_snapshots` row —
+    the `feature_build` block (`agent_core.context.context_bus.FeatureBuildResult`).
+    Best-effort by construction: a missing or unparseable snapshot yields `""`, never an
+    exception, because a gate must still open."""
+    try:
+        raw = db.get_context_snapshot(conn, run_id)
+        build = (json.loads(raw) if raw else {}).get("feature_build") or {}
+    except Exception:  # noqa: BLE001 - display evidence, never a reason to block a gate
+        return ""
+    if not build:
+        return ""
+    lines = [f"Build status: {build.get('status') or 'unknown'}"]
+    if build.get("test_command"):
+        lines.append(f"Test command: {' '.join(build['test_command'])}")
+    if build.get("tests_passed") is not None:
+        lines.append(f"Tests passed: {build['tests_passed']}")
+    if build.get("test_output"):
+        lines.append(f"\nTest output:\n{build['test_output']}")
+    if build.get("self_check_report"):
+        lines.append(f"\nSelf-check report:\n{build['self_check_report']}")
+    return "\n".join(lines)
+
+
+def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> Optional[dict]:
+    """Gap **G4b** / ADR 0136 §2, spec phase-d/29
+    `tasks/03`: the Feature Build test-run evidence a `test_coverage` gate carries.
+
+    ADR 0073's shape exactly — evidence attaches to the gate's `patch_data`, never to a
+    section's text, and no new table or column. This is the same lookup
+    `cmd_open_dossier` does for the dossier's own `state["10"]` (the most recent
+    succeeded `action="build"` run for this org and PR number); `runs.repo` is not a
+    consistent identifier across call sites, so `pr_number` is the only reliable join key
+    without a schema change. `list_runs` orders by `started_at DESC`, so the first match
+    is the most recent.
+
+    The gate opens server-side at level-1 approval, where the dossier carries `pr_url`
+    but no `pr_number` — the number comes from the **existing**
+    `github_pr.parse_pr_url` (also used by `_github_pr_write` above), not a second parser.
+
+    **No match returns `None`**, so the gate carries no evidence key at all — not an
+    empty object that reads like evidence (the dossier already models this as
+    `state["10"] = "waiting_for_build"`). The auto-persona verdict then fails closed on
+    the absence (spec Review Note 8 / ADR 0053 §4)."""
+    if not pr_url:
+        return None
+    from agent_core.integrations.github_pr import parse_pr_url
+
+    try:
+        pr_number = parse_pr_url(pr_url).number
+    except ValueError:
+        return None
+    run = next(
+        (
+            r for r in db.list_runs(conn, org_id, status="succeeded", limit=200)
+            if r.get("action") == "build" and r.get("pr_number") == pr_number
+        ),
+        None,
+    )
+    if run is None:
+        return None
+    return {
+        "build_evidence": {
+            "run_id": run["run_id"],
+            "status": run["status"],
+            "pr_number": pr_number,
+            "report": _build_run_report_text(conn, run["run_id"]),
+        }
+    }
+
+
 def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: list) -> list:
     """Open one gate per persona in `ratified` (unit D10, ADR 0100 §3). **Reached only
     from `_approve_level_1_decision`** — the persona-set pass never self-applies (spec
@@ -3141,9 +3213,18 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
     for persona, gate_type in RATIFIED_PERSONA_APPROVAL_GATE.items():
         if persona not in ratified_set:
             continue
+        # Gap G4b / ADR 0136 §2 (spec phase-d/29 `tasks/03`): a `test_coverage` gate
+        # carries its own dossier's Feature Build evidence, attached in ADR 0073's shape.
+        # `None` for every other gate type, and for a `test_coverage` gate with no
+        # matched build run.
+        extra_patch_data = (
+            _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+            if gate_type == "test_coverage" else None
+        )
         approval_id = db.create_approval(
             conn, run_id, gate_type, dossier.get("pr_url"),
             persona=persona, assigned_to=persona_claims.get(persona),
+            extra_patch_data=extra_patch_data,
         )
         # unit S6 (ADR 0053): auto coverage narrows in *reach* (only a ratified persona),
         # not in mechanism — the same standing-delegation enqueue as before.

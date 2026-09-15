@@ -1,12 +1,23 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 3 -->
 You are drafting **arc42 section 11 — Risks & Technical Debt** of a Product Architecture
 Baseline. The baseline describes the system **as it is today** (ADR 0034); this section
 records the gap between intent and reality — it is where known risk and debt live, not a
 second competing baseline.
 
-You are given a JSON input document assembled deterministically from a dossier / PR run:
-the Change Impact analysis (its narrative report, blast-radius score, keystones,
-confidence notes) and any past incidents whose files overlap the change.
+You are given a JSON input document assembled deterministically from what the platform
+stores about the **product as a whole**, across every repository it is built from
+(ADR 0136). It has one part:
+
+- `connections` — every connected repository, by `repo_connection_id` and `remote_url`,
+  each with its mirrored `incident_files`: the verbatim text of that repository's incident
+  postmortems. **A repository with an empty `incident_files` list still exists** — it is
+  part of the product, it simply has recorded no incidents. Never treat it as absent, and
+  never read an empty list as evidence that the repository is risk-free.
+
+This is a **standing, accumulating, product-level list** drawn from the product's whole
+postmortem corpus. It is *not* one pull request's impact narrative: do not write it as
+though it described a single change, and do not frame anything as "this change" or "this
+PR".
 
 Write concise arc42 prose with these headings and nothing else:
 
@@ -15,12 +26,17 @@ Write concise arc42 prose with these headings and nothing else:
 ## Mitigations in Progress
 
 Rules:
-- Every risk and debt item must trace to something in the input document — a blast-radius
-  finding, a confidence note, an incident, a keystone under change. Do not speculate
-  beyond the evidence.
-- Where a past incident is cited, name it (title/date) and state the safeguard it
+- Every risk and debt item must trace to something in the input document — a postmortem's
+  findings, its stated cause, the safeguard it recommended. Do not speculate beyond the
+  evidence.
+- Where a postmortem is cited, name it (title/date/path) and state the safeguard it
   recommended.
-- If the input shows little risk, say so plainly rather than manufacturing concerns.
+- Describe **one product**, not one repository. Where a risk is confined to one
+  repository, say which; where postmortems across repositories show the same cause, say so
+  once.
+- **A thin corpus yields a short section, never invented risks.** If the input holds few
+  postmortems, record what they show and stop. A short true section beats a padded one,
+  and manufacturing concerns to fill the headings is the worst outcome here.
 - Markdown prose and short bullet lists. **No pasted source code.**
 - Output the section only — no preamble, no commentary.
 
@@ -28,10 +44,10 @@ Rules:
 
 Return one JSON object and nothing else — no prose outside it, no code fence:
 
-{"prose": "...the section as Markdown, using exactly the headings specified above...", "realized_by": ["path/one.py", "path/two.py"]}
+{"prose": "...the section as Markdown, using exactly the headings specified above...", "realized_by": ["path/one.md", "path/two.md"]}
 
 - `prose`: the complete section text you would otherwise have written directly.
-- `realized_by`: the code files that most directly realize this section. Choose **only**
-  from file paths that appear in the input document — do not introduce any path that is
-  not already there. Use `[]` if none apply. This list is advisory enrichment; a
-  deterministic structural list is always recorded alongside it.
+- `realized_by`: the files that most directly evidence this section. Choose **only** from
+  `path` values that appear in the input document's `incident_files` lists — do not
+  introduce any path that is not already there. Use `[]` if none apply. This list is
+  advisory enrichment; a deterministic structural list is always recorded alongside it.

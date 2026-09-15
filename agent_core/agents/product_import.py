@@ -407,6 +407,75 @@ def _connection_readme_files(conn, org_id: str, repo_connection_id: str) -> List
     return sorted(out, key=lambda f: f["path"])
 
 
+# The `doc_mirror_files.file_path` prefix that counts as a repository's incident
+# postmortem corpus for the product-scoped §11 input document (ADR 0136 §1). `incidents`
+# is one of `docs_bridge.DEFAULT_DOC_ROOTS`, so D7 already mirrors every repository's
+# `incidents/**` verbatim on every onboard — nothing here collects, walks or clones
+# (spec Review Note 4: this is emphatically *not* `IncidentLearningAgent`, which reads
+# the clone and filters to one PR's modified files).
+#
+# A path prefix, not a basename test: `discover_doc_mirror_files` stores
+# `path.relative_to(clone_dir).as_posix()`, so an incident postmortem is any mirrored row
+# under `incidents/`, at any depth.
+_INCIDENTS_PREFIX = "incidents/"
+
+
+def _connection_incident_files(conn, org_id: str, repo_connection_id: str) -> List[Dict[str, Any]]:
+    """The `incidents/**` rows the D7 mirror holds for one connection (ADR 0075), sorted
+    by path — the `_connection_readme_files` sibling, one level down.
+
+    Deliberately a second small explicit loader rather than a parameterized one shared
+    with `_connection_readme_files` (`tasks/01` ⚠️): the filters differ (top-level
+    `README*` vs. everything under `incidents/`) and the two digests must be able to move
+    independently — a changed README must not redraft §11, and a new postmortem must not
+    redraft 01/03/12.
+
+    Returns `[]` — never a missing entry — for a connection that mirrored no incidents
+    (spec Review Note 2: omission reads to the model as "this repository does not exist").
+    """
+    out = []
+    for row in monitoring_db.get_doc_mirror_files(conn, org_id, repo_connection_id):
+        path = row.get("file_path") or ""
+        if not path.startswith(_INCIDENTS_PREFIX):
+            continue
+        out.append({"path": path, "text": row.get("text") or ""})
+    return sorted(out, key=lambda f: f["path"])
+
+
+def _load_product_incident_inputs(conn, org_id: str, product_id: str) -> dict:
+    """The product's stored inputs for section 11, in the shape `assemble_input_document`
+    expects (ADR 0136 §1) — the `_load_product_inputs` sibling, and nothing else's.
+
+    One product-scoped source, and it is not a working tree: every repo connection in the
+    org paired with the `incidents/**` files D7 has mirrored for it — **the whole corpus,
+    never filtered to one PR's modified files** (VD2). The roster, the profile answers and
+    the README-class prose 01/03/12 read are deliberately absent: §11 is a standing risk
+    and technical-debt list drawn from postmortems, and folding the product description
+    into it would make an unrelated README change bump §11's version.
+
+    The reliability digest is **not** here and must not be added however product-scoped it
+    now looks (VD3, ADR 0073 stands): it attaches to the §11 ratification gate. Two
+    independently-cadenced triggers must not both be able to bump one section's version.
+
+    Every collection is sorted by a stable key here, at the loader, so the caller cannot
+    forget: `list_repo_connections` orders by `created_at DESC`, which would otherwise move
+    the input digest whenever any connection is added or removed — the whole bug arriving
+    by another route (spec Review Note 1).
+    """
+    connections = []
+    for c in monitoring_db.list_repo_connections(conn, org_id):
+        connection_id = c.get("id")
+        connections.append(
+            {
+                "repo_connection_id": connection_id,
+                "remote_url": c.get("remote_url"),
+                "incident_files": _connection_incident_files(conn, org_id, connection_id),
+            }
+        )
+    connections.sort(key=lambda c: (c["repo_connection_id"] or ""))
+    return {"connections": connections}
+
+
 def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
     """The product's stored inputs for sections 01/03/12, in the shape
     `assemble_input_document` expects (ADR 0135 §1) — the `_load_roster` sibling.
@@ -574,8 +643,9 @@ def _product_baseline_llm_client():
     config = load_config(Path.cwd(), agent="baseline_deriver")
     if not config_has_credentials(config):
         raise RuntimeError(
-            "LLM API key not found in environment or config files — deriving the product "
-            "description (arc42 sections 01/03/12) requires a model (ADR 0048 §4)"
+            "LLM API key not found in environment or config files — deriving the "
+            "product's baseline sections (arc42 01/03/12 and 11) requires a model "
+            "(ADR 0048 §4)"
         )
     return build_llm_client(config)
 
@@ -587,14 +657,33 @@ def derive_product_sections_from_inputs(
     *,
     llm_client=None,
 ) -> dict:
-    """Draft arc42 §01, §03 and §12 from the product's **stored** inputs, DB-direct
-    (unit G4, ADR 0135 §1/§2/§3) — the `derive_section_05_from_roster` sibling, in its
-    shape, reusing every function it reuses **unmodified** (VD4).
+    """Draft arc42 §01, §03, §12 **and §11** from the product's **stored** inputs,
+    DB-direct (unit G4, ADR 0135 §1/§2/§3; unit G4b, ADR 0136 §1) — the
+    `derive_section_05_from_roster` sibling, in its shape, reusing every function it
+    reuses **unmodified** (VD4).
+
+    Two input documents, one derivation path. 01/03/12 read the product description's
+    inputs (`_load_product_inputs`: roster + mirrored READMEs + profile answers); §11
+    reads the product's incident corpus (`_load_product_incident_inputs`: every repo
+    connection paired with its mirrored `incidents/**`), loaded separately and only when
+    it is needed. Both then go through the same `_derive_one` tail — one LLM client
+    resolved once, one skip/upsert/staleness rule. There is deliberately **no second
+    entry point** for §11 (ADR 0136 VD1/VD4).
+
+    §11 was, until gap G4b, derived once per dossier open from that PR's Change Impact
+    report and the incidents matched to its modified files, while the gate compared it
+    against a product-scoped digest — so two dossiers in one repository were enough for it
+    never to match, and every open redrafted §11 and staled the Tech Lead's signature
+    (ADR 0136 § Context). §10's dossier derivation is deleted outright in the same change
+    and gets no replacement here (ADR 0136 §2, VD5): it is hand-authored through
+    `POST /api/baseline/sections` (ADR 0076 §1). **Do not add a §10 branch below.**
 
     Per section, exactly §05's four steps:
 
     1. assemble the product input document (`assemble_input_document(section,
-       roster=…, connections=…, profile_answers=…)`, filled by `_load_product_inputs`)
+       roster=…, connections=…, profile_answers=…)` for 01/03/12, filled by
+       `_load_product_inputs`; `assemble_input_document("11", incident_connections=…)`
+       for §11, filled by `_load_product_incident_inputs`)
     2. compute its `input_digest` (`compute_input_digest`, that section's `prompt_version`)
     3. if the stored `baseline_sections` row for `(section, product_id)` already carries
        that digest → **skip**: no LLM call, no write, `version` untouched. This is the
@@ -608,6 +697,12 @@ def derive_product_sections_from_inputs(
     **One path, always, including a single-repository org** (VD3): a lone repository's
     product goes through exactly this function, with a one-block roster and a one-README
     mirror. There is no per-clone path kept "for the simple case".
+
+    §11 has one extra skip the description sections do not: a product whose every
+    connection mirrored **no** `incidents/**` file derives no §11 row at all — reported as
+    `reason="empty_corpus"`, distinct from `reason="digest_matched"` (ADR 0136
+    § Consequences, spec Review Note 3). A truthful absence beats a drafted "no known
+    risks".
 
     The LLM client is resolved **once, up front** — so a missing credential raises before
     any section is looked at, exactly as the removed onboarding derivation did rather than
@@ -627,21 +722,20 @@ def derive_product_sections_from_inputs(
     inputs = _load_product_inputs(conn, org_id, product_id)
     deriver = BaselineDeriver(llm_client or _product_baseline_llm_client())
 
-    sections = []
-    for section in PRODUCT_DESCRIPTION_SECTIONS:
-        doc = assemble_input_document(
-            section,
-            roster=inputs["roster"],
-            connections=inputs["connections"],
-            profile_answers=inputs["profile_answers"],
-        )
+    def _derive_one(section: str, doc: dict) -> dict:
+        """Steps 2-4 for one section — the shared tail (ADR 0136 §1: §11 reuses these
+        four steps *unmodified*, which means literally the same code, not a copy of it)."""
         _sys, _user, prompt_version = load_section_prompt(section)
         digest = compute_input_digest(section, doc, prompt_version)
 
         existing = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
         if existing is not None and existing.get("input_digest") == digest:
-            sections.append({"arc42_section": section, "input_digest": digest, "skipped": True})
-            continue
+            return {
+                "arc42_section": section,
+                "input_digest": digest,
+                "skipped": True,
+                "reason": "digest_matched",
+            }
 
         derived = deriver.derive(section, doc)
         prior_version = existing["version"] if existing else 0
@@ -673,12 +767,50 @@ def derive_product_sections_from_inputs(
                 logger.warning(
                     "§%s staleness recompute skipped for product %s: %s", section, product_id, exc
                 )
+        return {
+            "arc42_section": section,
+            "input_digest": digest,
+            "version": row["version"],
+            "skipped": False,
+        }
+
+    sections = [
+        _derive_one(
+            section,
+            assemble_input_document(
+                section,
+                roster=inputs["roster"],
+                connections=inputs["connections"],
+                profile_answers=inputs["profile_answers"],
+            ),
+        )
+        for section in PRODUCT_DESCRIPTION_SECTIONS
+    ]
+
+    # §11 — the risk and technical-debt section (gap G4b, ADR 0136 §1). A clearly named
+    # second block rather than a fourth entry in `PRODUCT_DESCRIPTION_SECTIONS`, because
+    # its input document is a different one (`_load_product_incident_inputs`, loaded here
+    # and only here, not with 01/03/12's inputs above) and it has a skip condition they do
+    # not have. It is **not** a second entry point (VD1/VD4): same function, same one
+    # up-front LLM client, same `_derive_one` tail.
+    incident_connections = _load_product_incident_inputs(conn, org_id, product_id)["connections"]
+    if not any(c["incident_files"] for c in incident_connections):
+        # Review Note 3 / ADR 0136 § Consequences: a product with no incident postmortems
+        # in any repository derives **no §11 row** — a truthful absence, which the Product
+        # location already renders as not-yet-drafted. No draft, no row, no model call, no
+        # exception, and deliberately reported with a reason distinct from a digest match:
+        # "we have nothing to say yet" and "nothing changed" are different facts, and the
+        # implementation log has to be able to tell them apart.
         sections.append(
             {
-                "arc42_section": section,
-                "input_digest": digest,
-                "version": row["version"],
-                "skipped": False,
+                "arc42_section": "11",
+                "skipped": True,
+                "reason": "empty_corpus",
             }
         )
+    else:
+        sections.append(
+            _derive_one("11", assemble_input_document("11", incident_connections=incident_connections))
+        )
+
     return {"product_id": product_id, "sections": sections}

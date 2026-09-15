@@ -513,8 +513,9 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
-            # unit G4 / ADR 0135 §2: **the** trigger point for a lone onboard and for a
-            # re-index — they are the same `onboard-repo` invocation (a re-index is this
+            # unit G4 / ADR 0135 §2, extended to §11 by unit G4b / ADR 0136 §1
+            # (**no new call site** — VD4): **the** trigger point for a lone onboard and
+            # for a re-index — they are the same `onboard-repo` invocation (a re-index is this
             # command with `--reindex`, enqueued by `enqueue_reindex_job`), so one call
             # here covers both, and VD3's "one derivation path, always" holds without a
             # second differently-shaped trigger. The ordered import has its own call at
@@ -538,7 +539,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     ))
     if product_sections_error:
         print(
-            f"error: product description (arc42 01/03/12) not derived: {product_sections_error}",
+            f"error: product baseline sections (arc42 01/03/12 and 11) not derived: {product_sections_error}",
             file=sys.stderr,
         )
         return 1

@@ -43,8 +43,14 @@ PRODUCED_BY = {
     "01": "baseline-deriver:product-understanding",
     "03": "baseline-deriver:product-understanding",
     "12": "baseline-deriver:product-understanding",
-    "11": "baseline-deriver:change-impact+incident-learning",
-    "10": "baseline-deriver:feature-build",
+    "11": "baseline-deriver:product-incidents",
+    # No "10": §10 (Quality Requirements) has **no agent producer** (ADR 0136 §2/§4,
+    # VD5/VD7). It stays a valid key in `BASELINE_SECTIONS` — the ingest and hand-authoring
+    # paths use it — but nothing derives it: it is authored through
+    # `POST /api/baseline/sections`, which stamps `authored:<email>` (ADR 0076 §1). It was
+    # previously written from one Feature Build run's test evidence, which is the category
+    # error ADR 0073 names: evidence attaches to the gate that needs it, it never merges
+    # into a section's text.
     "05": "baseline-deriver:product-roster",
 }
 
@@ -214,6 +220,49 @@ def _product_input_document(
     }
 
 
+def _product_incident_document(connections: Optional[list]) -> dict:
+    """The §11 input document: every repo connection in the product paired with its
+    mirrored `incidents/**` postmortems (ADR 0136 §1). The `_product_input_document`
+    sibling — same shape, same sorting discipline, same gate — filled by
+    `agent_core.agents.product_import._load_product_incident_inputs`.
+
+    **The whole corpus, never one PR's modified files** (VD2). This is what replaced the
+    dossier-scoped `change_impact` + `incident_records` document: that one was computed at
+    dossier scope while the gate compared it at product scope, so it could never match once
+    a second dossier existed, and every dossier open redrafted §11 and staled the Tech
+    Lead's signature (ADR 0136 § Context).
+
+    Two rules this shape exists to hold, both inherited from `_product_input_document`:
+
+    - **Everything is sorted by a stable key**, here and at the loader, so row order out of
+      the database cannot move the input digest (spec Review Note 1).
+    - **A connection with no incidents is a named entry with an empty `incident_files`,
+      never an omitted one** (Review Note 2). A *product* with no incidents anywhere is the
+      separate, legitimate case: the caller skips the derivation entirely rather than
+      drafting an empty section (Review Note 3).
+
+    The reliability digest is **not** part of this document (VD3, ADR 0073).
+    """
+    repositories = sorted(
+        (
+            {
+                "repo_connection_id": c.get("repo_connection_id"),
+                "remote_url": c.get("remote_url"),
+                "incident_files": sorted(
+                    (
+                        {"path": f.get("path"), "text": f.get("text") or ""}
+                        for f in (c.get("incident_files") or [])
+                    ),
+                    key=lambda f: f["path"] or "",
+                ),
+            }
+            for c in (connections or [])
+        ),
+        key=lambda c: c["repo_connection_id"] or "",
+    )
+    return {"section": "11", "connections": repositories}
+
+
 def assemble_input_document(
     section: str,
     *,
@@ -221,12 +270,10 @@ def assemble_input_document(
     product_rules_text: Optional[str] = None,
     readme_text: Optional[str] = None,
     codebase_map: Optional[dict] = None,
-    change_impact: Optional[dict] = None,
-    incident_records: Optional[list] = None,
-    feature_build_evidence: Optional[dict] = None,
     roster: Optional[dict] = None,
     connections: Optional[list] = None,
     profile_answers: Optional[dict] = None,
+    incident_connections: Optional[list] = None,
 ) -> dict:
     """The deterministic per-section input document (ADR 0048 §2). Every field is derived
     from an artifact a built agent already produces; nothing here calls a model.
@@ -234,15 +281,24 @@ def assemble_input_document(
     Sections 01/03/12 and 05 are both **product**-scoped and both assembled from stored
     rows — `connections`/`profile_answers`/`roster` — never from a clone (ADR 0135 §1);
     `agent_core.agents.product_import._load_product_inputs` is the loader that fills
-    them. 11/10 still carry their dossier-run evidence (gap G4b, ADR 0135 §5)."""
+    them.
+
+    Section 11 is product-scoped too (gap G4b, ADR 0136 §1), assembled from
+    `incident_connections` — every repo connection paired with its mirrored `incidents/**`
+    corpus, filled by `_load_product_incident_inputs`. Its dossier-scoped
+    `change_impact`/`incident_records` document is gone, and so are those kwargs.
+
+    **Every section this function assembles is now product-scoped.** Section 10 is not one
+    of them: it has no agent producer at all (ADR 0136 §2) and asking for its input
+    document raises — see below."""
     if section not in BASELINE_SECTIONS:
         raise BaselineDeriverError(f"section {section!r} is not agent-derivable")
 
     if section == "05":
         return _roster_input_document(roster)
 
-    # No codebase-map summary is assembled any more: 01/03/12 are product-scoped and
-    # read no clone (ADR 0135 §1/§4), and 11/10 carry dossier-run evidence. The
+    # No codebase-map summary is assembled any more: every section here is
+    # product-scoped and reads no clone (ADR 0135 §1/§4, ADR 0136 §1). The
     # `codebase_map`/`readme_text`/`product_rules_text`/`product_understanding` kwargs
     # stay for signature symmetry with `structural_artifacts`, which still reads them.
 
@@ -250,19 +306,14 @@ def assemble_input_document(
         return _product_input_document(section, roster, connections, profile_answers)
 
     if section == "11":
-        return {
-            "section": "11",
-            "change_impact": change_impact or {},
-            "incidents": [
-                dict(r) if not isinstance(r, dict) else r for r in (incident_records or [])
-            ],
-        }
+        return _product_incident_document(incident_connections)
 
-    # section == "10"
-    return {
-        "section": "10",
-        "feature_build_evidence": feature_build_evidence or {},
-    }
+    # section == "10" — a bug, and it fails loudly rather than returning a stale shape.
+    raise BaselineDeriverError(
+        "section '10' has no input document: §10 is no longer agent-derived (ADR 0136 §2) "
+        "— it is hand-authored through POST /api/baseline/sections (ADR 0076 §1). Its "
+        "Feature Build test evidence attaches to the test_coverage gate instead."
+    )
 
 
 def _cmap_paths(cmap: dict, *, include_dependencies: bool) -> list[str]:
@@ -299,9 +350,10 @@ def structural_artifacts(
     `assemble_input_document` reads — never a second walk of `codebase-map.json`, never
     a scan of drafted prose. Deterministic: deduped, sorted, empty strings dropped.
 
-    Takes the same kwargs as `assemble_input_document`. Sections 11/10 carry Change
-    Impact / test-run evidence rather than a codebase-map slice, so their structural set
-    is small or empty by design — the `llm` layer carries the weight there. Section 05's
+    Its 11/10 branches are **unreachable from production code** as of gap G4b (ADR 0136):
+    their only caller was `cmd_open_dossier`, and the product-scoped §11 derivation records
+    no structural set, the same as 01/03/12's since unit G4. Kept, not deleted — removing
+    them is a separate cleanup with its own reach check, not this spec's. Section 05's
     code join lives in `block_realizations` (unit D8, ADR 0093 §4), not in a
     correspondence edge, so its structural set here is the realization paths only."""
     if section not in BASELINE_SECTIONS:

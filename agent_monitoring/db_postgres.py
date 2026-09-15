@@ -355,16 +355,23 @@ def create_approval(
     pr_url: str,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    extra_patch_data: Optional[dict] = None,
 ) -> str:
+    """`extra_patch_data` — see db_sqlite.py's version of this function for the full
+    rationale (gap G4b / ADR 0136 §2, ADR 0073's attach shape), unchanged here."""
     approval_id = str(uuid.uuid4())
     tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
-            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s, %s, %s)
+            VALUES (%s, %s, %s, 'pending', %s, NULL, %s, %s, NULL, %s, %s, %s)
             """,
-            (approval_id, run_id, type_, pr_url, _now(), tenant_id, persona, assigned_to),
+            (
+                approval_id, run_id, type_, pr_url,
+                json.dumps(extra_patch_data) if extra_patch_data else None,
+                _now(), tenant_id, persona, assigned_to,
+            ),
         )
     conn.commit()
     return approval_id

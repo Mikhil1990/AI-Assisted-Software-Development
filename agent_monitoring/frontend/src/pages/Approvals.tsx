@@ -132,6 +132,26 @@ function ApprovalCard({
       }
     }
   }
+  // gap G4b (ADR 0136 §2, spec phase-d/29 tasks/03): a `test_coverage` gate carries its
+  // own dossier's Feature Build test-run evidence in `patch_data`, attached when the gate
+  // opened. Same shape as the D4 reliability attach below — evidence beside what you are
+  // signing, never merged into it (ADR 0073). A gate with no matched build run has no
+  // `build_evidence` key at all, and renders no panel.
+  const isTestCoverage = approval.type === "test_coverage";
+  let buildEvidence: {
+    run_id?: string;
+    status?: string;
+    pr_number?: number;
+    report?: string;
+  } | null = null;
+  if (isTestCoverage && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      buildEvidence = data.build_evidence ?? null;
+    } catch {
+      // patch_data wasn't valid JSON — render no evidence panel rather than crash
+    }
+  }
   let attachedReliabilityNarrative = "";
   // unit S7 (ADR 0113 §5/VD8): the fields `create_section_ratification_approval` writes
   // (agent_monitoring/db_sqlite.py:478) — which section, which version this gate opened
@@ -352,6 +372,24 @@ function ApprovalCard({
           record, and a fresh sign-off has been opened.
         </div>
       ) : null}
+
+      {isTestCoverage && buildEvidence && (
+        <div className="section-delta">
+          {/* gap G4b (ADR 0136 §2/§3): the Feature Build run behind this sign-off. */}
+          <p className="hint">
+            Feature Build evidence for this PR — run {buildEvidence.run_id ?? "?"} (
+            {buildEvidence.status ?? "?"}), PR #{buildEvidence.pr_number ?? "?"}. Background
+            for your sign-off.
+          </p>
+          {buildEvidence.report ? (
+            <Disclosure open={false} summary="Read the build report">
+              <Markdown>{buildEvidence.report}</Markdown>
+            </Disclosure>
+          ) : (
+            <p className="hint">The build run recorded no report text.</p>
+          )}
+        </div>
+      )}
 
       {isSectionRatification && attachedReliabilityNarrative && (
         <div className="section-delta">

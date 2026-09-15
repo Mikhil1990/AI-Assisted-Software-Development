@@ -280,11 +280,15 @@ Dossier and a model recommendation resolves its gates under the standing delegat
    The runtime `_enqueue_auto_decision_if_delegated` (`cli/dossier.py`) was removed with the
    dossier-creation gate opening.
 4. `JobWorkerPool` runs `agent-cli auto-persona-decision --dossier-id --persona --org-id --approval-id`
-   (`cmd_auto_persona_decision`). It loads the gate's arc42-section context, asks the configured
+   (`cmd_auto_persona_decision`). It loads the gate's context — the product baseline §01 for
+   `feature_scope`, §01+§03 for `feature_spec`, and for `test_coverage` **that gate's own
+   `patch_data.build_evidence`** (gap G4b, ADR 0136 §3, 2026-09-15 — never the product §10 row;
+   **raises** when no evidence is attached, so the gate stays `pending`) — asks the configured
    `LLMClient` (`load_config(agent="auto_persona_decision")` → `build_llm_client` — provider is config,
    ADR 0005) for a `VERDICT: APPROVE|REJECT` + rationale. An unparseable/hedged reply **raises**.
-5. It writes the `{auto, enabled_by, model, verdict, rationale, recommended_at}` payload to
-   `approvals.patch_data` (`db.update_approval_patch_data`) **then** resolves through
+5. It **merges** the `{auto, enabled_by, model, verdict, rationale, recommended_at}` payload into
+   `approvals.patch_data` (`db.update_approval_patch_data`; merged since gap G4b so `build_evidence`
+   survives) **then** resolves through
    `approve_approval` / `reject_approval` with a synthetic `Identity(user_id=enabled_by, org_id=…)` —
    so `_approve_dossier_gate`'s section-flip and `_maybe_open_closing_gate` behave exactly as for a
    human. `resolved_by = enabled_by`.
@@ -844,7 +848,7 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        set stored on the dossier (claims_json.__dossier_meta__.required_personas.proposed).
        _open_ratified_persona_gates opens ONE gate per ratified persona —
        business_stakeholder→feature_scope (§01), product_manager→feature_spec (§03),
-       qa_test_owner→test_coverage (§10), ux_designer→ux_intent (section-less),
+       qa_test_owner→test_coverage (§10; carries patch_data.build_evidence — G4b), ux_designer→ux_intent (section-less),
        security_compliance→security_review (section-less — unit D17, ADR 0109 §1); tech_lead /
        domain_expert ratify §11/§12 by status flip.  A section whose persona is NOT ratified
        is marked `not_required` so the close condition stays reachable.  Empty ratified set
@@ -1241,7 +1245,7 @@ the in-process TestClient.
 fetch was exercised against the in-process route, not a live hosted app); a real class-C model
 call producing a compiled body (the pass ran against a stub `LLMClient`); Postgres.
 
-## R21 — The product description is derived once, off the clone ✅ — [ADR 0135](../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1/§2/§3
+## R21 — The product description **and §11** are derived once, off the clone ✅ — [ADR 0135](../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1/§2/§3 + [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1/§2
 
 Gap **G4** · spec [phase-d/28](../../specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)
 `tasks/01`+`tasks/02`, 2026-09-15 · stream `agent-context`. **Replaces** unit D1's per-clone
@@ -1279,8 +1283,37 @@ TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
                  D3's recompute_section_staleness       — all four reused UNMODIFIED (VD4)
 ```
 
-Sections **11/10** are untouched: still derived per dossier open by `cli/dossier.py`, carrying the
-same structural mismatch from a different cause — gap **G4b**, its own decision (ADR 0135 §5).
+Section **11 joined this same flow on 2026-09-15** — gap **G4b**, [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1,
+spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/01`+`tasks/02`.
+It is a named second block **inside `derive_product_sections_from_inputs`**, not a second entry point
+(VD1/VD4): same trigger, same single up-front LLM client, same four-step tail. Only its input
+document differs, and it is loaded separately and lazily:
+
+```
+  _load_product_incident_inputs(conn, org_id, product_id)   [sorted by repo_connection_id at the loader]
+      every repo_connections row in the org
+        + its doc_mirror_files rows under `incidents/`      [sorted by file_path; D7/ADR 0075]
+      → {"connections": [{repo_connection_id, remote_url, incident_files: [...]}, ...]}
+           ^ a connection with no incidents is a NAMED entry with an empty list, never omitted
+
+  no incident file anywhere in the product?  → SKIP, reason="empty_corpus"
+                                               no draft, no row, no model call, no exception
+  else  assemble_input_document("11", incident_connections=…)   [prompt_version 3]
+        → the same compute_input_digest / skip-if-equal / derive / upsert /
+          recompute_section_staleness tail as 01/03/12, reused UNMODIFIED
+```
+
+The corpus is **never** filtered to one PR's modified files and **never** read through
+`IncidentLearningAgent` (that agent reads the *clone* and matches modified files — it is the
+dossier-scoped path being removed). The **reliability digest is not an input**: it attaches to the
+§11 ratification gate, and two independently-cadenced triggers must not both be able to bump one
+section's version (ADR 0073 stands).
+
+Section **10** is now derived by **nothing** ([ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §2): it has no agent producer, stays a
+valid `BASELINE_SECTIONS` key for the ingest and hand-authoring paths, and is authored through
+`POST /api/baseline/sections`. `assemble_input_document("10", …)` **raises** — asking for its input
+document is a bug and fails loudly rather than returning a stale shape.
+
 Section **05** keeps its own derivation, prompt and trigger, byte-unmodified (VD6).
 
 **Verified** (ad hoc, K7 — no new tests) against a real SQLite fixture, 2026-09-15: a two-connection

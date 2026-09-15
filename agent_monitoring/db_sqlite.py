@@ -334,14 +334,26 @@ def create_approval(
     pr_url: str,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    extra_patch_data: Optional[dict] = None,
 ) -> str:
+    """`extra_patch_data` (gap G4b, [ADR 0136] §2) attaches evidence to the gate in
+    exactly the shape `create_section_ratification_approval` already uses for unit D4
+    ([ADR 0073]): a property of the sign-off act, never of any section's text. Today the
+    only caller passing it is `_open_ratified_persona_gates`, attaching a Feature Build's
+    test-run evidence to a `test_coverage` gate under the `build_evidence` key. **No
+    match attaches nothing** — the caller passes `None` and `patch_data` stays NULL,
+    rather than an empty object that reads like evidence."""
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
         INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
-        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?, ?, ?)
+        VALUES (?, ?, ?, 'pending', ?, NULL, ?, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
+        (
+            approval_id, run_id, type_, pr_url,
+            json.dumps(extra_patch_data) if extra_patch_data else None,
+            _now(), _run_tenant_id(conn, run_id), persona, assigned_to,
+        ),
     )
     conn.commit()
     return approval_id

@@ -40,8 +40,16 @@ def _onboard_args(checkout: Path, **overrides):
 @pytest.fixture(autouse=True)
 def _isolated_spool(tmp_path, monkeypatch):
     monkeypatch.setattr(cli.onboard, "ONBOARDING_STATE_SPOOL_PATH", tmp_path / "onboarding-state.jsonl")
+    # Gap G4 (ADR 0135 §2) deleted `_derive_onboarding_baseline_sections`; the product
+    # sections are derived DB-direct at the end of `cmd_onboard_repo` instead, and that is
+    # what this suite stubs out. Imported lazily inside the command, so patching the
+    # module attribute is what reaches it.
+    from agent_core.agents import product_import
+    from agent_monitoring.api import _helpers
+
+    monkeypatch.setattr(_helpers, "_resolve_org_product_id", lambda conn, org_id: "prod-1")
     monkeypatch.setattr(
-        cli.onboard, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id, org_id=None: {}
+        product_import, "derive_product_sections_from_inputs", lambda conn, org_id, product_id, **_kw: {}
     )
 
     def fake_generate_map(self, clone_dir: Path, scan_root: str, **_kwargs) -> Path:

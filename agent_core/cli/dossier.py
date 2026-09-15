@@ -24,40 +24,6 @@ from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
-from agent_core.cli.reporting import derive_and_report_baseline_section
-
-
-def _derive_dossier_baseline_section(
-    section: str,
-    doc: dict,
-    *,
-    clone_dir: Path,
-    repo_connection_id: str,
-    produced_by: str,
-    org_id: str,
-    structural_paths: Optional[list] = None,
-) -> None:
-    """Best-effort baseline derivation for a dossier/PR section (unit D1 `tasks/02` step
-    6b, ADR 0048). `cmd_open_dossier` has already hard-failed without a model, so
-    credentials are present; a drafting or transport failure here is logged, not fatal
-    to opening the dossier — the input-gated fail-open spool is the retry mechanism."""
-    try:
-        llm_client = build_llm_client(load_config(clone_dir, agent="baseline_deriver"))
-        derive_and_report_baseline_section(
-            section,
-            doc,
-            llm_client=llm_client,
-            repo_connection_id=repo_connection_id,
-            produced_by=produced_by,
-            structural_paths=structural_paths,
-            org_id=org_id,
-        )
-    except Exception as exc:  # noqa: BLE001 - baseline derivation must not break dossier open
-        logger.warning(
-            "Baseline section %s derivation skipped during dossier open: %s", section, exc
-        )
-
-
 def cmd_open_dossier(args: argparse.Namespace) -> int:
     """Open a Feature Dossier (phase-d/06 task 02, D5/ADR 0022): ephemeral-clone the repo
     (D1/D2 — no durable server copy, regenerated fresh each time, matching
@@ -227,55 +193,19 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         finally:
             _fs_conn.close()
 
-        # Unit D1 (tasks/02 step 6b): capture section 11 into the Product Architecture
-        # Baseline from the Change Impact + Incident Learning output this run already
-        # produced — assembled into a deterministic input document, then the input-gated
-        # BaselineDeriver. Lands `observed`. Not a re-invocation of either agent.
-        from agent_core.baseline_deriver import assemble_input_document, structural_artifacts
-
-        # unit D8 (ADR 0094 §2): the dossier is product-scoped and no longer carries a
-        # `repo_connection_id`. The connection is now passed explicitly (`--connection-id`,
-        # set by `api_open_dossier`) and used only as the 404 auth check on the 11/10
-        # baseline ingest — the section rows themselves are product-scoped (unit D8
-        # `tasks/01`). Fall back to matching `--repo-url` for a direct CLI invocation.
-        repo_connection_id = getattr(args, "connection_id", None)
-        if not repo_connection_id:
-            conn = monitoring_db.get_connection()
-            try:
-                repo_connection_id = next(
-                    (
-                        c["id"]
-                        for c in monitoring_db.list_repo_connections(conn, org_id)
-                        if c.get("remote_url") == args.repo_url
-                    ),
-                    None,
-                )
-            finally:
-                conn.close()
-
-        if repo_connection_id:
-            _blast = (
-                context.product_understanding.blast_radius_score
-                if context.product_understanding
-                else None
-            )
-            _kw_11 = dict(
-                change_impact={
-                    "report": context.change_impact_report or "",
-                    "blast_radius_score": _blast.model_dump() if _blast else {},
-                },
-                incident_records=[r.model_dump() for r in context.past_incidents],
-            )
-            doc_11 = assemble_input_document("11", **_kw_11)
-            _derive_dossier_baseline_section(
-                "11",
-                doc_11,
-                clone_dir=clone_dir,
-                repo_connection_id=repo_connection_id,
-                produced_by="baseline-deriver:change-impact+incident-learning",
-                org_id=org_id,
-                structural_paths=structural_artifacts("11", **_kw_11),
-            )
+        # Sections 11 and 10 are **not** derived here any more (gap G4b, ADR 0136
+        # §1/§2). §11 is derived product-scoped from the product's mirrored `incidents/**`
+        # corpus at onboard/re-index time
+        # (`product_import.derive_product_sections_from_inputs`); §10 is no longer
+        # agent-derived at all and is hand-authored through `POST /api/baseline/sections`
+        # (ADR 0076 §1). Deriving them from one dossier wrote a product-scoped row from
+        # whichever dossier was opened last, and — because the gate compares a
+        # product-scoped stored digest against a dossier-scoped computed one — could never
+        # match, so every open redrafted both and staled the Tech Lead's signature.
+        #
+        # The dossier's own `state["11"]`/`state["10"]` section machine below is unrelated
+        # to the baseline rows and is unchanged (`dossiers.sections_json`): it is this
+        # dossier's per-PR work state, and `waiting_for_build` still means what it meant.
 
         # Section 10's evidence: an existing, successful Feature Build run against this
         # same PR — never re-invoked here (Before-you-start #6). Best-effort match on
@@ -292,29 +222,6 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             conn.close()
         state["10"] = "pending_review" if build_runs else "waiting_for_build"
         persist_state(state)
-
-        # Unit D1 (tasks/02 step 6b): section 10 from the matched Feature Build run's
-        # test-run evidence — never re-invoking Feature Build (Before-you-start #6).
-        if repo_connection_id and build_runs:
-            _ev = build_runs[0]
-            _kw_10 = dict(
-                feature_build_evidence={
-                    "run_id": _ev.get("run_id"),
-                    "status": _ev.get("status"),
-                    "report": _ev.get("report") or "",
-                    "pr_number": _ev.get("pr_number"),
-                },
-            )
-            doc_10 = assemble_input_document("10", **_kw_10)
-            _derive_dossier_baseline_section(
-                "10",
-                doc_10,
-                clone_dir=clone_dir,
-                repo_connection_id=repo_connection_id,
-                produced_by="baseline-deriver:feature-build",
-                org_id=org_id,
-                structural_paths=structural_artifacts("10", **_kw_10),
-            )
 
         report = context.change_impact_report or "No change impact report generated."
         finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
@@ -344,8 +251,7 @@ def _compute_and_store_required_personas(
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
     the existing `level_1_decision` gate.
 
-    **Best-effort**, the same fail-open posture as `_derive_dossier_baseline_section`: a
-    missing model or a transport error leaves an empty proposed set (the architect still
+    **Best-effort**: a missing model or a transport error leaves an empty proposed set (the architect still
     adds personas at the gate; re-running level-1 retries the pass) and never blocks
     opening the dossier. It opens **no** gate itself (spec Review Note 7).
 
@@ -415,10 +321,17 @@ def _compute_and_store_required_personas(
 
 # --- unit S6: admin-enabled auto persona coverage (ADR 0053 §4) --------------
 
+# `feature_scope` (§01) and `feature_spec` (§01+§03) read the *product* baseline, which is
+# product-scoped and correctly derived — unchanged by gap G4b.
+#
+# `test_coverage` is deliberately **absent**, not repointed at another section (VD6). It
+# read the product §10 row, which ADR 0136 §2 stopped deriving; its context now comes from
+# *that dossier's own* build evidence attached to the gate itself
+# (`_helpers._test_coverage_build_evidence`, ADR 0073's shape) — see
+# `_auto_persona_gate_context` below. Spec phase-d/29 `tasks/03`, 2026-09-15.
 _AUTO_PERSONA_GATE_SECTIONS = {
     "feature_scope": ("01",),
     "feature_spec": ("01", "03"),
-    "test_coverage": ("10",),
 }
 
 _AUTO_PERSONA_MANDATE = {
@@ -456,6 +369,33 @@ def _auto_persona_gate_context(conn, org_id: str, dossier: dict, approval: dict)
 
     sections = _AUTO_PERSONA_GATE_SECTIONS.get(approval["type"], ())
     parts: List[str] = []
+    if approval["type"] == "test_coverage":
+        # Gap G4b / ADR 0136 §3 (spec phase-d/29 `tasks/03`): this dossier's own Feature
+        # Build evidence, attached to this gate when it opened — never the product §10
+        # baseline row, which two dossiers would share and which nothing maintains.
+        #
+        # **Fail closed on absent evidence** (spec Review Note 8, ADR 0053 §4), in the
+        # same posture as `_parse_auto_verdict`'s unparseable reply: raising here leaves
+        # the gate `pending` for a human. "No evidence, therefore approve" is exactly the
+        # failure this gate exists to prevent.
+        try:
+            evidence = (json.loads(approval.get("patch_data") or "{}") or {}).get("build_evidence")
+        except (TypeError, ValueError):
+            evidence = None
+        if not evidence:
+            raise ValueError(
+                "no build evidence is attached to this test_coverage gate — refusing to "
+                "produce an auto-persona verdict (fail-closed, ADR 0053 §4 / ADR 0136 §3). "
+                "The dossier is waiting for a Feature Build run against this PR; a human "
+                "must sign this gate."
+            )
+        parts.append(
+            "## Feature Build test evidence for this PR\n"
+            f"run_id: {evidence.get('run_id')}\n"
+            f"status: {evidence.get('status')}\n"
+            f"pr_number: {evidence.get('pr_number')}\n\n"
+            f"{evidence.get('report') or '(the build run recorded no report text)'}"
+        )
     if sections:
         org = monitoring_db.get_org(conn, org_id)
         # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — the dossier's
@@ -554,7 +494,15 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
             "rationale": rationale,
             "recommended_at": datetime.now(timezone.utc).isoformat(),
         }
-        monitoring_db.update_approval_patch_data(conn, args.approval_id, json.dumps(payload))
+        # Merge, never overwrite: a `test_coverage` gate's `patch_data` already carries
+        # the attached `build_evidence` (gap G4b / ADR 0136 §2), and replacing the payload
+        # outright would destroy the very thing the card shows the signer.
+        try:
+            existing = json.loads(approval.get("patch_data") or "{}") or {}
+        except (TypeError, ValueError):
+            existing = {}
+        existing.update(payload)
+        monitoring_db.update_approval_patch_data(conn, args.approval_id, json.dumps(existing))
 
         from agent_monitoring.api import approve_approval, reject_approval
         from agent_monitoring.auth import Identity

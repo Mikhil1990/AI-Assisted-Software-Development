@@ -1010,8 +1010,8 @@ second resolver, no `repo_connections → product_profiles` FK — an `input_dig
 `get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
 (both backends, `org_id` a required positional — D10). **Not** a
 `Section`/staleness graph — a flat table of the 3–6 sections an agent can derive
-(01/03/12 product-scoped — unit G4, see below; 11/10 on the first dossier run, **05 from the
-block/seam roster** — unit D8 `tasks/05`), no placeholder rows for the rest.
+(01/03/12 **and 11** product-scoped — units G4/G4b, see below; **05 from the block/seam roster** —
+unit D8 `tasks/05`; **10 hand-authored only**), no placeholder rows for the rest.
 **§05 (unit D8, [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4):**
 `BASELINE_SECTIONS` gains `"05"` (`produced_by = "baseline-deriver:product-roster"`); its input
 document is the roster (`product_blocks` + `product_seams` with their `seam_consumers` + `block_realizations`,
@@ -1036,11 +1036,43 @@ the `codebase_map` summary and §03's map-derived `dependencies` — are **gone*
 stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
 instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **3** (§05 stays at `1`), a deliberate
 one-time re-derivation. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
-`structural_artifacts` still takes the old kwargs and is unchanged — and since `tasks/02` no section
-01/03/12 call reaches it at all (§05's template writes no `structural_paths`, and with no stored map
-there are none to write); its only remaining callers are `cli/dossier.py`'s 11/10. **Sections 11/10
-are deliberately untouched** — they carry the same mismatch from a different cause and are gap
-**G4b**, their own decision (ADR 0135 §5).
+`structural_artifacts` still takes the old kwargs and is unchanged, but **no production caller
+reaches it any more**: no 01/03/12 call did after G4's `tasks/02` (§05's template writes no
+`structural_paths`, and with no stored map there are none to write), and gap G4b `tasks/02` deleted
+its last callers — `cli/dossier.py`'s 11/10. Kept, not deleted; removing it is a separate cleanup
+with its own reach check.
+
+**§11's input document (gap G4b, [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1; spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/01`+`tasks/02`, 2026-09-15):**
+§11 is **no longer derived from a dossier**. Its input is product-scoped and stored:
+`{section: "11", connections: [{repo_connection_id, remote_url, incident_files: [{path, text}]}]}`,
+assembled by `baseline_deriver.assemble_input_document("11", incident_connections=…)` from
+`product_import._load_product_incident_inputs(conn, org_id, product_id)` — **every** `repo_connections`
+row in the org paired with **every** `doc_mirror_files` row under `incidents/` (unit D7, ADR 0075).
+`incidents` is already one of `docs_bridge.DEFAULT_DOC_ROOTS`, so the corpus is mirrored on every
+onboard and nothing is collected or cloned. **The whole corpus — never filtered to one PR's modified
+files, never read through `IncidentLearningAgent`** (VD2). **Every collection is sorted by a stable
+key at the loader** (`repo_connection_id`, then `file_path`) — `list_repo_connections` orders by
+`created_at DESC`, and unsorted rows would move the `input_digest` and make the gate never hold,
+which is the whole bug arriving by another route. **A connection that mirrored no incident is a named
+entry with an empty `incident_files`, never an omitted one.** A *product* with no incident file
+anywhere derives **no §11 row at all** (`reason="empty_corpus"`, distinct from
+`reason="digest_matched"`) — a truthful absence, rendered as not-yet-drafted. `prompt_version` for
+`11` is **3** and `PRODUCED_BY["11"]` is `baseline-deriver:product-incidents` (VD7). The
+**reliability digest is not an input** — it attaches to the §11 ratification gate (VD3,
+[ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)
+stands). The gate, the version rule and D3's recompute are **unmodified**. **No migration** —
+`baseline_sections` was already `UNIQUE(product_id, arc42_section)`; that product scope against a
+dossier-scoped input document was the defect (VD8).
+
+**§10 has no producer ([ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §2/§4, VD5/VD7):** `"10"` stays a valid `BASELINE_SECTIONS`
+key — the ingest and hand-authoring paths use it — but `PRODUCED_BY` no longer carries it and
+`assemble_input_document("10", …)` **raises**, naming ADR 0136 §2. §10 is authored through
+`POST /api/baseline/sections`, which stamps `authored:<email>`
+([ADR 0076](../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md) §1).
+A Feature Build's test-run evidence **attaches** to the `test_coverage` gate's `patch_data` instead
+(spec phase-d/29 `tasks/03`, **built 2026-09-15** — see the `test_coverage` payload in §4). **Existing §11 and §10 rows are left in place**, not
+deleted or reset (VD9): §11's next product-scoped derivation bumps it once, legitimately — the digest
+cannot match — and §10's row simply stops moving until a human authors it.
 **The trigger (`tasks/02`, 2026-09-15 — ADR 0135 §2):** `product_import.derive_product_sections_from_inputs(conn,
 org_id, product_id)` is the DB-direct orchestrator, `derive_section_05_from_roster`'s sibling in the
 same shape. `cli/onboard.py::_derive_onboarding_baseline_sections` and the `derive_baseline`
@@ -1572,9 +1604,38 @@ status='draft', payload_json={summary, [success_criteria], shape_review:{verdict
 source: 'Ticket.is_thin …'}})`, subject per the `--dossier-id` rule. Never signed here; drives the
 existing `shape_review_thin_or_missing` / `unsigned` yellow condition with no new yellow logic.
 
+**`type='test_coverage'` build-evidence payload** (gap **G4b** / [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §2/§3,
+spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/03`, built
+2026-09-15) — [ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)'s
+attach shape, the second user of it after D4's `audit_report_id`. **No migration, no new column, no
+new route.** Written by `_helpers._open_ratified_persona_gates` at gate-open (level-1 approval), via
+a new optional `extra_patch_data` argument on `db.create_approval` — the same argument
+`create_section_ratification_approval` already had, mirrored in **both** backends (ADR 0007):
+
+```json
+{"build_evidence": {"run_id": "<run id>", "status": "succeeded",
+                    "pr_number": 101, "report": "<test-run evidence text>"}}
+```
+
+The lookup is the one `cmd_open_dossier` already does for the dossier's own
+`sections_json["10"]` — the most recent succeeded `action='build'` run for this org and PR number
+(`runs.repo` is not a consistent identifier across call sites, so `pr_number` is the only reliable
+join key without a schema change). The number comes from the **existing**
+`agent_core.integrations.github_pr.parse_pr_url` on the dossier's `pr_url`, not a second parser and
+not a new column. `report` is assembled from that run's `context_snapshots` row (the `feature_build`
+block — `runs` stores only `report_chars`), best-effort: an unreadable snapshot yields `""` and never
+blocks the gate. **No matched run attaches nothing at all** — `patch_data` stays `NULL`, not an empty
+object that reads like evidence; the dossier already models that state as
+`sections_json["10"] = "waiting_for_build"`. Read by `Approvals.tsx` (the gate card's evidence panel,
+no route needed) and by `cli/dossier.py::_auto_persona_gate_context`, which **raises** when the key is
+absent — fail-closed exactly as `_parse_auto_verdict` does (ADR 0053 §4), never "no evidence,
+therefore approve".
+
 **auto-resolved dossier gate payload** (phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §5)
 — written onto a `feature_scope`/`feature_spec`/`test_coverage` approval by the
-`auto-persona-decision` job, **before** it resolves the approval:
+`auto-persona-decision` job, **before** it resolves the approval. Since gap G4b it is **merged into**
+the existing `patch_data`, never written over it — a `test_coverage` gate's `build_evidence` key must
+survive the auto decision that read it:
 
 ```json
 {"auto": true, "enabled_by": "<admin uid>", "model": "<model id used>",
