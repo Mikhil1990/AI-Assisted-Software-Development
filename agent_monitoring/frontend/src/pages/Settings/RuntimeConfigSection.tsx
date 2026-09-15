@@ -6,6 +6,7 @@ import {
   fetchRuntimeConfig,
   updateRuntimeConfig,
 } from "../../api";
+import { optionLabel } from "../../copy";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import { useIdentity } from "../../identity";
@@ -106,7 +107,7 @@ export function RuntimeConfigSection() {
       ) : !isAdmin ? (
         <table>
           <tbody>
-            <tr><td>Deployment model</td><td className="cell-muted">{config?.deployment_model}</td></tr>
+            <tr><td>Deployment model</td><td className="cell-muted">{config?.deployment_model ? optionLabel("deployment_model", config.deployment_model) : undefined}</td></tr>
             <tr><td>Cloud provider</td><td className="cell-muted">{config?.cloud_provider ?? "—"}</td></tr>
             <tr>
               <td>Secret-store binding</td>
@@ -126,9 +127,9 @@ export function RuntimeConfigSection() {
           <div className="settings-row">
             <label>Deployment model</label>
             <select className="select" value={deploymentModel} onChange={(e) => { setDeploymentModel(e.target.value); setSaved(false); }}>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="A-prime">A-prime</option>
+              {["A", "B", "A-prime"].map((v) => (
+                <option key={v} value={v}>{optionLabel("deployment_model", v)}</option>
+              ))}
             </select>
           </div>
           <div className="settings-row">

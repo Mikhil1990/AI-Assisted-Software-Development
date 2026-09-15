@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchOntology } from "../../api";
+import ErrorState from "../../components/ErrorState";
+import Loading from "../../components/Loading";
 import type {
   Ontology,
   OntologyCategory,
@@ -42,6 +44,10 @@ export function ProductProfilePanel({
 }) {
   const [ontology, setOntology] = useState<Ontology | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // Which categories the person has opened. Held here, not derived from progress, so a
+  // save (which re-renders with new completeness) never snaps a category shut or open
+  // under them. Every category starts closed; its summary says how much work is inside.
+  const [openCats, setOpenCats] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (!profile) return;
@@ -62,8 +68,14 @@ export function ProductProfilePanel({
     };
   }, [orgId, profile]);
 
-  if (error) return null;
-  if (!ontology || !completeness) return null;
+  if (error || !ontology || !completeness) {
+    return (
+      <section className="card">
+        <h2>Product profile</h2>
+        {error ? <ErrorState error={error} /> : <Loading />}
+      </section>
+    );
+  }
 
   const answerByKey = new Map(answers.map((a) => [a.field_key, a]));
   const overallPct = Math.round(completeness.overall * 100);
@@ -78,7 +90,7 @@ export function ProductProfilePanel({
     const allRatified = required.every((f) => answerByKey.get(f.key)?.status === "ratified");
     return allRatified
       ? { label: "signed off", cls: "badge badge-succeeded" }
-      : { label: "awaiting your signature", cls: "badge badge-failed" };
+      : { label: "awaiting your signature", cls: "badge badge-pending_approval" };
   }
 
   const missingLabels = (catKey: string) => {
@@ -117,11 +129,25 @@ export function ProductProfilePanel({
     return [...cat.fields].sort((a, b) => rank(a) - rank(b));
   }
 
+  // What a category's closed summary says is inside: unanswered questions and detected
+  // guesses waiting for a person, zeros left out.
+  function workload(cat: OntologyCategory): string {
+    let unanswered = 0;
+    let toConfirm = 0;
+    for (const f of cat.fields) {
+      const a = answerByKey.get(f.key);
+      if (!a) unanswered += 1;
+      else if (a.produced_by === "auto") toConfirm += 1;
+    }
+    const parts = [`${cat.fields.length} question${cat.fields.length === 1 ? "" : "s"}`];
+    if (unanswered > 0) parts.push(`${unanswered} unanswered`);
+    if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
+    return parts.join(" · ");
+  }
+
   return (
-    <div className="baseline-panel">
-      <p className="hint" style={{ margin: "10px 0 4px" }}>
-        Product profile — questions about your product
-      </p>
+    <section className="card">
+      <h2>Product profile</h2>
       {/* phase-b/39 VD8's disclaimer about answering from this screen is gone — unit U2
           `tasks/05` built the form below, so that sentence would now be untrue. */}
       <p className="hint" style={{ margin: "0 0 4px" }}>
@@ -173,8 +199,21 @@ export function ProductProfilePanel({
                         disclosure so the twelve-category overview stays readable —
                         the strip's *Review profile answers* scrolls to this panel. */}
                     {profile && (
-                      <details className="profile-questions" open={st.label !== "signed off"}>
-                        <summary className="hint">Answer these questions</summary>
+                      <details
+                        className="profile-questions"
+                        open={openCats.has(cat.key)}
+                        onToggle={(e) => {
+                          const isOpen = e.currentTarget.open;
+                          setOpenCats((prev) => {
+                            if (prev.has(cat.key) === isOpen) return prev;
+                            const next = new Set(prev);
+                            if (isOpen) next.add(cat.key);
+                            else next.delete(cat.key);
+                            return next;
+                          });
+                        }}
+                      >
+                        <summary className="hint">{workload(cat)}</summary>
                         <ul className="profile-question-list">
                           {questionOrder(cat).map((f) => (
                             <ProfileQuestion
@@ -196,6 +235,6 @@ export function ProductProfilePanel({
           </div>
         );
       })}
-    </div>
+    </section>
   );
 }

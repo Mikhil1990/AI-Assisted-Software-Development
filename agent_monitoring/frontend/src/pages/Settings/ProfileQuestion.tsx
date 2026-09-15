@@ -6,6 +6,7 @@
 // (Review Note 2, ADR 0035). Nothing on this page resolves an approval.
 import { useState } from "react";
 import { ApiError, postProfileAnswer } from "../../api";
+import { optionLabel } from "../../copy";
 import type { OntologyField, ProfileAnswer } from "../../types";
 
 // `agent_core/ontology/loader.py::UNKNOWN_ANSWER` — the stored sentinel for "I don't know".
@@ -196,7 +197,7 @@ export function ProfileQuestion({
         <select className="input" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })}>
           <option value="">Choose…</option>
           {field.enum_values.map((v) => (
-            <option key={v} value={v}>{v}</option>
+            <option key={v} value={v}>{optionLabel(field.key, v)}</option>
           ))}
         </select>
       );
@@ -212,6 +213,7 @@ export function ProfileQuestion({
   }
 
   const answered = answer != null && !isAuto && stored !== undefined;
+  const shown = (v: unknown) => (typeof v === "string" ? describeValue(optionLabel(field.key, v)) : describeValue(v));
 
   return (
     <li className="profile-question">
@@ -220,23 +222,23 @@ export function ProfileQuestion({
           {field.label}
           {field.required && <span className="hint" style={{ margin: "0 0 0 4px" }}>required</span>}
         </span>
-        {answered && <span className="hint" style={{ margin: 0 }}>{describeValue(stored)}</span>}
+        {answered && <span className="hint" style={{ margin: 0 }}>{shown(stored)}</span>}
       </div>
       <p className="hint" style={{ margin: "0 0 4px" }}>{field.question}</p>
 
       {readOnly ? (
         <p className="hint" style={{ margin: 0 }}>
-          {stored !== undefined && <>{describeValue(stored)} · </>}An admin answers this one.
+          {stored !== undefined && <>{shown(stored)} · </>}An admin answers this one.
         </p>
       ) : isAuto && !editing ? (
         // VD5: a detected guess is shown as a proposal, not an answer. Confirming it
         // posts the *same value* as this person's own answer — it approves nothing.
         <div className="settings-row">
-          <span>Suggested: <em>{describeValue(stored)}</em></span>
+          <span>Suggested: <em>{shown(stored)}</em></span>
           <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => save(stored)}>
             {busy ? "Saving…" : "Confirm"}
           </button>
-          <button className="btn btn-sm" disabled={busy} onClick={() => setEditing(true)}>
+          <button className="link-button" disabled={busy} onClick={() => setEditing(true)}>
             Change
           </button>
         </div>
@@ -251,11 +253,12 @@ export function ProfileQuestion({
             >
               {busy ? "Saving…" : "Save"}
             </button>
-            <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => save(null, true)}>
+            {/* "I don't know" is a way out, not a peer of Save — a text link, not a button. */}
+            <button className="link-button" disabled={busy} onClick={() => save(null, true)}>
               I don't know
             </button>
             {editing && (
-              <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setEditing(false)}>
+              <button className="link-button" disabled={busy} onClick={() => setEditing(false)}>
                 Cancel
               </button>
             )}
@@ -264,7 +267,7 @@ export function ProfileQuestion({
       ) : (
         <div className="settings-row">
           <button
-            className="btn btn-sm"
+            className="link-button"
             onClick={() => {
               setDraft(initialDraft(field, stored));
               setEditing(true);

@@ -2457,6 +2457,8 @@ pre.report {
 .stage-step .step-icon.done { color: var(--green); }
 .stage-step .step-icon.warn { color: var(--yellow); }
 .stage-step .step-icon.todo { color: var(--text-faint); }
+.stage-step .step-icon.current,
+.stage-step.stage-current .stage-state { color: var(--accent-text, var(--accent)); }
 .stage-step.stage-done { border-color: var(--green); }
 .stage-step.stage-current { border-color: var(--accent, var(--border)); }
 .stage-step.stage-failed { border-color: var(--yellow); }

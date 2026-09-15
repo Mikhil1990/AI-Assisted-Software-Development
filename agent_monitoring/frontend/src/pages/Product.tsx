@@ -8,7 +8,7 @@
 // already exist — no new API field, route or migration (Review Note 9).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, CircleDashed, Loader2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot } from "lucide-react";
 import {
   ensureOrgProductProfile,
   fetchApprovals,
@@ -186,7 +186,9 @@ function ProductVisionLinks({ orgId, repos }: { orgId: string; repos: RepoConnec
 // colours apart.
 const STAGE_MARKER: Record<Stage["state"], { icon: JSX.Element; word: string; cls: string }> = {
   done: { icon: <CheckCircle2 size={15} />, word: "done", cls: "done" },
-  current: { icon: <Loader2 size={15} />, word: "in progress", cls: "todo" },
+  // A static marker, not a spinner: a current stage is often waiting on a person for days,
+  // and a spinner says the machine is busy.
+  current: { icon: <CircleDot size={15} />, word: "in progress", cls: "current" },
   todo: { icon: <CircleDashed size={15} />, word: "not started", cls: "todo" },
   failed: { icon: <AlertTriangle size={15} />, word: "failed", cls: "warn" },
 };
@@ -316,10 +318,22 @@ function conflictRowKey(row: ImportConflictRow): string {
   return row.block_key ?? row.seam_key ?? "";
 }
 
-function conflictRowLabel(row: ImportConflictRow): string {
+function conflictRowLabel(row: ImportConflictRow): JSX.Element {
   const existingName = typeof row.existing.name === "string" ? row.existing.name : conflictRowKey(row);
   const proposedName = typeof row.proposed.name === "string" ? row.proposed.name : conflictRowKey(row);
-  return `${conflictRowKey(row)} — what's there: "${existingName}", the new one: "${proposedName}"`;
+  const noun = row.kind === "seam" ? "connection" : "part";
+  return (
+    <>
+      A {noun} called <strong>{existingName}</strong> already exists. The new scan found{" "}
+      <strong>{proposedName}</strong>.
+    </>
+  );
+}
+
+// `new_block` takes a name; the server stores it as a block key, so the key is derived
+// from the name rather than asking a person to invent one.
+function keyFromName(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
 // unit U2 (`tasks/06` Step 3, ADR 0134 §3, VD8): the product import, admin-only on the
@@ -330,17 +344,22 @@ function ImportPanel({
   productId,
   isAdmin,
   repositoriesAnswered,
+  blocks,
   onImported,
 }: {
   productId: string;
   isAdmin: boolean;
   repositoriesAnswered: boolean;
+  blocks: ProductBlock[];
   onImported: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [conflicts, setConflicts] = useState<ImportConflictRow[] | null>(null);
   const [choices, setChoices] = useState<Record<string, { action: string; target_block_key: string }>>({});
+  // The parts a merge can land on: the import's own list when it returns one, else the
+  // roster the page already read.
+  const [mergeTargets, setMergeTargets] = useState<ProductBlock[]>([]);
   // The import is idempotent and re-runnable (it re-derives everything fresh on every
   // call, ADR 0095 §2) — gating on the server's `hasBlocks` alone would hide the panel
   // the moment a conflict's *other*, non-conflicting repos write their blocks, stranding
@@ -359,6 +378,7 @@ function ImportPanel({
       const result = await importProduct(productId, resolutions ? { resolutions } : {});
       if (result.conflicts.length > 0) {
         setConflicts(result.conflicts);
+        setMergeTargets(result.existing_blocks ?? blocks);
         const next: Record<string, { action: string; target_block_key: string }> = {};
         for (const row of result.conflicts) next[conflictRowKey(row)] = { action: row.options[0], target_block_key: "" };
         setChoices(next);
@@ -381,9 +401,8 @@ function ImportPanel({
       const choice = choices[key];
       if (!choice) continue;
       resolutions[key] = { action: choice.action };
-      if (choice.action === "merge" || choice.action === "new_block") {
-        resolutions[key].target_block_key = choice.target_block_key.trim();
-      }
+      if (choice.action === "merge") resolutions[key].target_block_key = choice.target_block_key;
+      if (choice.action === "new_block") resolutions[key].target_block_key = keyFromName(choice.target_block_key);
     }
     runImport(resolutions);
   }
@@ -416,6 +435,7 @@ function ImportPanel({
               return (
                 <li key={key}>
                   <p>{conflictRowLabel(row)}</p>
+                  {row.error && <p className="hint">{row.error}</p>}
                   <div className="settings-row">
                     <select
                       className="select"
@@ -430,10 +450,27 @@ function ImportPanel({
                         </option>
                       ))}
                     </select>
-                    {needsTarget && (
+                    {needsTarget && choice.action === "merge" && (
+                      <select
+                        className="select"
+                        aria-label="Combine into"
+                        value={choice.target_block_key}
+                        onChange={(e) =>
+                          setChoices((prev) => ({ ...prev, [key]: { ...choice, target_block_key: e.target.value } }))
+                        }
+                      >
+                        <option value="">Combine into…</option>
+                        {mergeTargets.map((b) => (
+                          <option key={b.block_key} value={b.block_key}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {needsTarget && choice.action === "new_block" && (
                       <input
                         className="input"
-                        placeholder="Name for this part"
+                        placeholder="Name for the new part"
                         value={choice.target_block_key}
                         onChange={(e) =>
                           setChoices((prev) => ({ ...prev, [key]: { ...choice, target_block_key: e.target.value } }))
@@ -757,6 +794,7 @@ export default function Product() {
           productId={productId}
           isAdmin={isAdmin}
           repositoriesAnswered={repositoriesAnswered}
+          blocks={blocks}
           onImported={() => reloadRoster(productId)}
         />
       )}

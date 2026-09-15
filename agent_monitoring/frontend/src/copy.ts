@@ -376,3 +376,21 @@ export const UI_REVIEW = {
     "We could not summarise this change for you. That is our problem, not a reason to hold " +
     "the work — the files below are what changed, and the draft has the full detail.",
 } as const;
+
+/**
+ * Plain words for a stored option value, keyed by the question's `field_key`. The stored
+ * value never changes (`agent_core/models/tenant.py::TenantConfig.deployment_model`,
+ * glossary "Model A / Model B / Model A′") — only what a person reads. A value with no
+ * entry renders as itself.
+ */
+export const OPTION_LABEL: Record<string, Record<string, string>> = {
+  deployment_model: {
+    A: "Your own infrastructure",
+    B: "VyomGrid-hosted",
+    "A-prime": "Started by you, run on VyomGrid",
+  },
+};
+
+export function optionLabel(fieldKey: string, value: string): string {
+  return OPTION_LABEL[fieldKey]?.[value] ?? value;
+}

@@ -1301,3 +1301,34 @@ narration; this session changed only how the frontend renders an unchanged `onbo
 shape — no surface, contract, module edge, or API field changed, so none needed an edit.
 
 K7 (no new tests), K8 (uncommitted, not pushed, no deploy), N18 (on `main`, no branch).
+
+## 2026-09-16 — Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)
+
+Builds §5 items 1–7 of the 2026-09-16 Product tab review. Presentation only — `understanding.ts`,
+the ontology files and every API call are untouched (phase-b/40 Review Note 1).
+
+1. **Option labels:** new `copy.ts::OPTION_LABEL` / `optionLabel`; `deployment_model` shows "Your own
+   infrastructure" / "VyomGrid-hosted" / "Started by you, run on VyomGrid" in `ProfileQuestion.tsx`
+   and in `RuntimeConfigSection.tsx` (same leak). Stored values stay `A`/`B`/`A-prime`; no v3 ontology.
+2. **Profile panel is a card:** `ProductProfilePanel.tsx` renders `<section class="card"><h2>Product
+   profile</h2>`; the undefined `.baseline-panel` class is gone; loading/error show inside the card
+   instead of `null`.
+3. **Categories start closed:** open state lives in component state (`openCats`) synced by `onToggle`,
+   so a save no longer snaps a category open/shut; the summary reads "N questions · X unanswered · Y
+   to confirm".
+4. **"awaiting your signature"** uses the yellow `badge-pending_approval`, not red `badge-failed`.
+5. **Strip:** the `current` stage uses a static `CircleDot` in the accent colour (new `.step-icon.current`
+   rule), not a grey spinner.
+6. **Import conflicts:** "A part called **X** already exists. The new scan found **Y**."; *Combine them*
+   picks from a dropdown of existing parts (`existing_blocks` from the import, else the page's roster);
+   *Keep both* takes a plain name the key is derived from; a server `error` on the row is shown.
+7. **Button density:** "I don't know", "Cancel" and "Change" are text links (`link-button`); Save and
+   Confirm stay buttons.
+
+**Verified:** `npx tsc --noEmit` exit 0; `npx vitest run` 8 files / 60 tests passed. No Python touched,
+so `pytest` was not re-run (baseline 669 unaffected). **Not verified:** the page was not opened in a
+browser. There is still no test covering `Product.tsx` or the profile panel, and none added (K7).
+
+**Docs:** `map/05-surface-map.md` profile-question paragraph notes `optionLabel`.
+**Next:** review §5.13–15 (P2) need a Mode A / ADR session: `persona_owners`, the four required but
+unconsumed fields, per-repo vision links.

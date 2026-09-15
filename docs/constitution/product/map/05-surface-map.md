@@ -272,7 +272,8 @@ needs to …" instead of a disabled button. Onboarding is polled while any conne
 field type (`string`, enum `select`, `list` one-per-line, `record_list` as repeatable item rows,
 `secret_ref`), "I don't know" posting `unknown: true`, and an `auto` guess rendered as
 "Suggested: *value*" with **Confirm** (posts the same value as `produced_by: "interview"`) and
-**Change**. **Confirming approves nothing** — the category's `profile_ratification` is still signed in
+**Change**. An enum's stored value is shown through `copy.ts::optionLabel` (e.g. `deployment_model`
+`A`/`B` → "Your own infrastructure"/"VyomGrid-hosted"); the stored value is unchanged. **Confirming approves nothing** — the category's `profile_ratification` is still signed in
 the Inbox ([ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md));
 there is no `approveApproval` call anywhere on Product. A `writes_through_to == "org_runtime_config"`
 question is read-only for members with "An admin answers this one.", and the server's 403 renders as
