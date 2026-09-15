@@ -18,7 +18,9 @@
 (project notes unreviewed), [0082](../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
 and phase-b/32 / R14 (visual precedent).
 
-**Status:** `decisions-closed` · 2026-09-15 · unit U2 · decisions closed 2026-09-15; ready to schedule · stream `frontend-ux` ·
+**Status:** `built` · 2026-09-15 · unit U2 · built 2026-09-15 (sessions A + B + C, all six task files) ·
+`npm run build`/`tsc --noEmit` exit 0 in every session; `uv run pytest` and `npx vitest run` counts
+owed by the user (not run in-session, by instruction) · stream `frontend-ux` ·
 [ADR 0134](../../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md), VD1–VD12 · six task files in three named sessions, one migration (session A).
 
 ---

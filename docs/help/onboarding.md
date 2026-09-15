@@ -77,7 +77,7 @@ one thing.
 
 ### What onboarding creates
 
-By the time you approve that profile, the platform holds:
+By the time you've confirmed it, the platform holds:
 
 - your **organization** — the private boundary everything else lives in;
 - a **first-draft architecture description**, written by an agent from a structural map of your

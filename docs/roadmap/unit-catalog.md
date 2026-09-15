@@ -78,7 +78,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
 | **S7** | [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) | ✅ Built |
 | **U1** | [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md) | ✅ Built |
-| **U2** | [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) | 🟡 Decisions closed |
+| **U2** | [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 

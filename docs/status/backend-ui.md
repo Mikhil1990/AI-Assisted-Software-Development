@@ -23,11 +23,11 @@
 
 ### Entry index — newest first
 
-17 entries, 656 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 666 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–686 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–696 |
 | 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
 | 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
 | 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
@@ -683,4 +683,14 @@ Sections* left the row; the connect form collapses behind "Connect another repo"
 `_onboarding_prerequisites` copy reads "default settings, no cloud connected" / "custom settings".
 Visible renames (display-only): Feature Dossier → **Feature**, Vision sections → **Product vision**,
 baseline `observed`/`ratified` → **draft**/**signed**, arc42 § chips removed. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-15 — Product gains a four-stage understanding journey with one human review
+entry point per stage (unit U2, spec phase-b/40, ADR 0134). BUILT — all three sessions.**
+Product now shows Connected → Scanned → Drafted → Confirmed by your team, derived client-side
+from reads that already exist, with one next action; the profile's questions are answerable and
+confirmable in place; and — `tasks/06` — each architecture-description row carries *Ask for
+sign-off*/*Re-sign* (with a "signing as substitute for <persona>" note the Inbox repeats), an
+admin-only product import with a plain-word conflict screen, and a read-only parts/connections
+roster once one exists. No new API route, field or migration in sessions B/C. Full detail:
 [phase-b-implementation-log.md](phase-b-implementation-log.md).
