@@ -1,0 +1,243 @@
+{
+  "version": 3,
+  "categories": [
+    {
+      "key": "product",
+      "label": "Product",
+      "fields": [
+        {
+          "key": "product_name",
+          "label": "Product name",
+          "question": "What is this product called?",
+          "type": "string",
+          "required": true,
+          "consumed_by": "baseline drafting §01/§03/§12 (ADR 0135)"
+        },
+        {
+          "key": "product_description",
+          "label": "Product description",
+          "question": "In a sentence or two, what does this product do and who is it for?",
+          "type": "string",
+          "required": true,
+          "consumed_by": "baseline drafting §01/§03/§12 (ADR 0135)"
+        }
+      ]
+    },
+    {
+      "key": "parts",
+      "label": "Parts",
+      "fields": [
+        {
+          "key": "parts",
+          "label": "Parts",
+          "question": "What are the parts of this product — each repository's URL, the path inside it (blank for a whole repository), its role, and the commands that build and test it?",
+          "type": "record_list",
+          "required": true,
+          "consumed_by": "agent_core.agents.onboarding (import order); unit D9 (repo profile)",
+          "item_fields": [
+            {
+              "key": "repo_url",
+              "label": "Repository URL",
+              "question": "What is this part's repository URL?",
+              "type": "string",
+              "required": true
+            },
+            {
+              "key": "path",
+              "label": "Path",
+              "question": "What path inside that repository is this part (blank for the whole repository)?",
+              "type": "string",
+              "required": false
+            },
+            {
+              "key": "role",
+              "label": "Role",
+              "question": "Is this part a backend, frontend, database, or other?",
+              "type": "enum",
+              "enum_values": ["backend", "frontend", "database", "other"],
+              "required": true
+            },
+            {
+              "key": "build_command",
+              "label": "Build command",
+              "question": "What command builds this part from a clean checkout?",
+              "type": "string",
+              "required": false
+            },
+            {
+              "key": "test_command",
+              "label": "Test command",
+              "question": "What command runs this part's automated test suite?",
+              "type": "string",
+              "required": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "cloud_and_deployment",
+      "label": "Cloud & deployment",
+      "fields": [
+        {
+          "key": "cloud_provider",
+          "label": "Cloud provider",
+          "question": "Which cloud provider hosts this product, if any?",
+          "type": "enum",
+          "enum_values": ["azure", "aws", "gcp", "other", "none"],
+          "required": true,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "deployment_model",
+          "label": "Deployment model",
+          "question": "Should agent runs execute in your own infrastructure, or in ours?",
+          "type": "enum",
+          "enum_values": ["A", "B", "A-prime"],
+          "option_labels": {
+            "A": "Your infrastructure",
+            "B": "VyomGrid-hosted",
+            "A-prime": "Hybrid"
+          },
+          "required": true,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "repo_access_model",
+          "label": "Repository access model",
+          "question": "How do we get access to your code — a public repo, a personal access token, a GitHub App install, or Azure DevOps?",
+          "type": "enum",
+          "enum_values": ["public", "personal_access_token", "github_app", "azure_devops", "other"],
+          "required": false,
+          "asked": false,
+          "consumed_by": "agent_core.git_credentials"
+        },
+        {
+          "key": "cloud_secret_binding",
+          "label": "Secret-store reference",
+          "question": "What is the reference to your secret store (a Key Vault URI, a Secrets Manager ARN, or a GCP project id) — never a credential itself?",
+          "type": "secret_ref",
+          "required": false,
+          "asked": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "github_installation_id",
+          "label": "GitHub App installation id",
+          "question": "If you installed our GitHub App, what is the installation id?",
+          "type": "string",
+          "required": false,
+          "asked": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "ado_organization",
+          "label": "Azure DevOps organization",
+          "question": "If you use Azure DevOps, what is your organization name?",
+          "type": "string",
+          "required": false,
+          "asked": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "ado_project",
+          "label": "Azure DevOps project",
+          "question": "If you use Azure DevOps, what is the project name?",
+          "type": "string",
+          "required": false,
+          "asked": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        }
+      ]
+    },
+    {
+      "key": "observability_and_ticketing",
+      "label": "Observability & ticketing",
+      "fields": [
+        {
+          "key": "observability_provider",
+          "label": "Observability provider",
+          "question": "Where do your application logs, errors, and alerts go today?",
+          "type": "enum",
+          "enum_values": [
+            "app_insights", "cloudwatch", "gcp_error_reporting", "supabase",
+            "sentry", "datadog", "pagerduty", "opsgenie", "new_relic", "none"
+          ],
+          "required": true,
+          "consumed_by": "agent_core.integrations.observability"
+        },
+        {
+          "key": "alerting_channel",
+          "label": "Alerting channel",
+          "question": "Where should incident alerts be delivered (a Slack channel, an email address, or similar)?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations.observability"
+        },
+        {
+          "key": "ticketing_system",
+          "label": "Ticketing system",
+          "question": "What system tracks your tickets and work items?",
+          "type": "enum",
+          "enum_values": ["azure_devops", "jira", "github_issues", "linear", "none"],
+          "required": true,
+          "consumed_by": "agent_core.agents (change-impact / feature-planning)"
+        }
+      ]
+    },
+    {
+      "key": "team_and_tools",
+      "label": "Team & tools",
+      "fields": [
+        {
+          "key": "primary_language",
+          "label": "Primary language",
+          "question": "What is the main programming language of this codebase?",
+          "type": "string",
+          "required": false,
+          "detectable": true,
+          "consumed_by": "agent_core.context.codebase_map_project"
+        },
+        {
+          "key": "slack_workspace",
+          "label": "Slack workspace",
+          "question": "What Slack workspace should we post notifications to, if any?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations.slack"
+        },
+        {
+          "key": "notification_channel",
+          "label": "Preferred notification channel",
+          "question": "How would you like to be notified of approvals awaiting you — email, Slack, or in-app only?",
+          "type": "enum",
+          "enum_values": ["email", "slack", "in_app_only"],
+          "required": false,
+          "consumed_by": "agent_monitoring.notifications"
+        },
+        {
+          "key": "confluence_space",
+          "label": "Confluence space",
+          "question": "What Confluence space, if any, holds documentation for this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations (confluence)"
+        },
+        {
+          "key": "notion_workspace",
+          "label": "Notion workspace",
+          "question": "What Notion workspace or page, if any, holds documentation for this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations (notion)"
+        }
+      ]
+    }
+  ]
+}

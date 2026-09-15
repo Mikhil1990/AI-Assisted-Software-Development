@@ -24,6 +24,7 @@ import type {
   Ontology,
   ProductBenchmark,
   ProductProfile,
+  ProductQuestion,
   ProfileAnswer,
   ProfileCompleteness,
   Org,
@@ -265,6 +266,17 @@ export function updateRuntimeConfig(
   });
 }
 
+// unit U3 (ADR 0139 VD1): its own route, not folded into `updateRuntimeConfig` — that
+// PUT is a full replace submitted by the (separate) cloud runtime-config form, which
+// doesn't carry this field and would null it out on every unrelated save.
+export function updateExpectedRepoCount(orgId: string, count: number): Promise<RuntimeConfig> {
+  return request<RuntimeConfig>(`/orgs/${orgId}/expected-repo-count`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ expected_repo_count: count }),
+  });
+}
+
 // --- Customer-granted cloud access (unit R12, spec phase-b/30, ADR 0078) ----------
 //
 // Six calls, one per route. Note the asymmetry that is NOT a mistake: listing grants
@@ -467,6 +479,41 @@ export function postProfileAnswer(body: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, produced_by: "interview" }),
   });
+}
+
+// unit U3 (ADR 0140 §2, VD9): the AI-led interview's open clarifying questions — the
+// "Questions for you" queue on Product. Any org member may read (ADR 0037).
+export function fetchProductQuestions(
+  productId: string,
+  status: string = "open",
+): Promise<ProductQuestion[]> {
+  return request<ProductQuestion[]>(
+    `/products/${productId}/questions?status=${encodeURIComponent(status)}`,
+  );
+}
+
+// unit U3 (VD8/VD9): answer or dismiss one question. A `fact_key` question writes
+// through `ingest_profile_answer` server-side, so a member answering one that changes
+// workspace settings still gets that route's 403 — the question stays `open` when it
+// does (Review Note 5). `unknown` is "I don't know"; `dismiss` is a person's decision
+// too, never the AI's.
+export function answerProductQuestion(
+  productId: string,
+  questionId: string,
+  body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
+): Promise<ProductQuestion> {
+  return request<ProductQuestion>(`/products/${productId}/questions/${questionId}/answer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// unit U3 (ADR 0141 §3, VD9/VD12): the click that re-runs the cross-repo pass and the
+// product derivation. Admin-only on the server (403 otherwise); enqueues a job and
+// reads nothing — a push never reaches this (ADR 0141 §2).
+export function startUnderstanding(productId: string): Promise<{ id: string; status: string }> {
+  return request(`/products/${productId}/understand`, { method: "POST" });
 }
 
 export function fetchProductBenchmark(productId: string): Promise<ProductBenchmark> {

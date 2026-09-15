@@ -155,6 +155,44 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     return files, stats
 
 
+# Folder report (unit U3, ADR 0141 §1, spec phase-b/41 VD13). Depth 1-2 from the
+# checkout, deterministic, no LLM — feeds the Product parts tree's pre-labeling and
+# `run_repo_pass`'s evidence. Skipped names mirror `discover_doc_mirror_files`'s
+# `.sdlc-agent*` exclusion plus the common vendored/build directories VD13 names.
+FOLDER_REPORT_MAX_DEPTH = 2
+FOLDER_REPORT_MAX_ENTRIES = 200
+_FOLDER_REPORT_SKIP_NAMES = {
+    "node_modules", "vendor", "dist", "build", "target", "__pycache__", ".venv",
+}
+
+
+def build_folder_report(clone_dir: Path) -> list:
+    """`[{"path": <repo-relative posix>, "depth": 1|2}, ...]`, at most
+    `FOLDER_REPORT_MAX_ENTRIES`, skipping hidden folders (name starts with `.`) and
+    `_FOLDER_REPORT_SKIP_NAMES`. A folder that fails to list (permissions, a symlink
+    loop) is silently skipped — this is a display aid, never a step failure."""
+    out: list = []
+
+    def _walk(dir_path: Path, depth: int) -> None:
+        if len(out) >= FOLDER_REPORT_MAX_ENTRIES:
+            return
+        try:
+            children = sorted(p for p in dir_path.iterdir() if p.is_dir())
+        except OSError:
+            return
+        for child in children:
+            if len(out) >= FOLDER_REPORT_MAX_ENTRIES:
+                return
+            if child.name.startswith(".") or child.name in _FOLDER_REPORT_SKIP_NAMES:
+                continue
+            out.append({"path": child.relative_to(clone_dir).as_posix(), "depth": depth})
+            if depth < FOLDER_REPORT_MAX_DEPTH:
+                _walk(child, depth + 1)
+
+    _walk(clone_dir, 1)
+    return out[:FOLDER_REPORT_MAX_ENTRIES]
+
+
 def _saved_step_outcome(detail: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
     """`(status, detail)` for a step whose output must reach the database. Output that was
     only spooled (`spooled`) or refused (`not_saved`) is **not** `done` — the checklist
@@ -356,6 +394,7 @@ class RepoOnboarder:
             "edges": len(map_data.get("edges", [])),
             "endpoints": len(map_data.get("endpoints", [])),
             "entities": len(map_data.get("entities", [])),
+            "folders": build_folder_report(clone_dir),
         }
         if map_detail["files"] == 0:
             # G6, corrected: `scan_root` is stored per-connection metadata (Layer 2) but

@@ -167,6 +167,7 @@ def _product_input_document(
     roster: Optional[dict],
     connections: Optional[list],
     profile_answers: Optional[dict],
+    clarifications: Optional[list] = None,
 ) -> dict:
     """The 01/03/12 input document: the product's **stored** inputs, across every one of
     its repositories (unit G4, ADR 0135 §1). The sibling of `_roster_input_document` —
@@ -191,6 +192,12 @@ def _product_input_document(
     hosted-side (ADR 0015), so §03 leans on the roster's seams and the mirror instead
     (ADR 0135 §4 / VD5). Recovering them would be a new stored artifact and needs its own
     ADR.
+
+    `clarifications` (unit U3, ADR 0140 §2/§4, VD9) is every **answered** non-fact
+    `product_questions` row — a question the AI-led interview asked that had no
+    `fact_key` of its own, so its answer lives only here, never in
+    `product_profile_answers`. Sorted by question text, same stable-key discipline as
+    every other collection this document assembles.
     """
     projected = _roster_input_document(roster)
     repositories = sorted(
@@ -210,6 +217,13 @@ def _product_input_document(
         ),
         key=lambda c: c["repo_connection_id"] or "",
     )
+    clarifications_sorted = sorted(
+        (
+            {"question": c.get("question"), "answer": c.get("answer")}
+            for c in (clarifications or [])
+        ),
+        key=lambda c: c["question"] or "",
+    )
     return {
         "section": section,
         "product_profile": dict(sorted((profile_answers or {}).items())),
@@ -217,6 +231,7 @@ def _product_input_document(
         "blocks": projected["blocks"],
         "seams": projected["seams"],
         "realizations": projected["realizations"],
+        "clarifications": clarifications_sorted,
     }
 
 
@@ -274,6 +289,7 @@ def assemble_input_document(
     connections: Optional[list] = None,
     profile_answers: Optional[dict] = None,
     incident_connections: Optional[list] = None,
+    clarifications: Optional[list] = None,
 ) -> dict:
     """The deterministic per-section input document (ADR 0048 §2). Every field is derived
     from an artifact a built agent already produces; nothing here calls a model.
@@ -303,7 +319,7 @@ def assemble_input_document(
     # stay for signature symmetry with `structural_artifacts`, which still reads them.
 
     if section in ("01", "03", "12"):
-        return _product_input_document(section, roster, connections, profile_answers)
+        return _product_input_document(section, roster, connections, profile_answers, clarifications)
 
     if section == "11":
         return _product_incident_document(incident_connections)

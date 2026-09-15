@@ -24,12 +24,12 @@ _ALLOWED_TYPES = frozenset({"string", "enum", "list", "bool", "secret_ref", "rec
 # ADR 0095 §1).
 _ALLOWED_ITEM_TYPES = _ALLOWED_TYPES - {"record_list"}
 
-# The version a *new* product profile pins to (unit D8, ADR 0095 §4 — "new profiles pin
-# ontology_version = 2"). `load_ontology()` with no argument keeps resolving to v1 (the
-# artifact-loader's own long-standing default, still relied on where no profile exists
-# yet) — this constant is for the specific call sites that provision a profile or drive
-# a live interview, not a change to that default.
-CURRENT_ONTOLOGY_VERSION = 2
+# The version a *new* product profile pins to (unit D8, ADR 0095 §4; unit U3, ADR 0140
+# §1). `load_ontology()` with no argument keeps resolving to v1 (the artifact-loader's
+# own long-standing default, still relied on where no profile exists yet) — this
+# constant is for the specific call sites that provision a profile or drive a live
+# interview, not a change to that default.
+CURRENT_ONTOLOGY_VERSION = 3
 
 # The stored answer value that means "the admin does not know" — a first-class,
 # terminal answer state (spec Risks & Open Questions) that leaves the field unanswered
@@ -77,6 +77,14 @@ class Field:
     detectable: bool = False
     writes_through_to: Optional[str] = None
     item_fields: Optional[list] = None
+    # unit U3 (ADR 0140 §1): the plain-language label for each `enum_values` option, read
+    # by the SPA's `optionLabel` instead of a hard-coded map. Never set for a field with
+    # no `enum_values` — validated below.
+    option_labels: Optional[dict] = None
+    # unit U3 (ADR 0140 §1): false for the five connect-flow fields the interview must
+    # never ask about — they are written only by the connect flows (repo access, cloud
+    # binding, GitHub/ADO ids). Defaults true (every other field is askable).
+    asked: bool = True
 
     def to_dict(self) -> dict:
         return {
@@ -91,6 +99,8 @@ class Field:
             "detectable": self.detectable,
             "writes_through_to": self.writes_through_to,
             "item_fields": [f.to_dict() for f in self.item_fields] if self.item_fields else None,
+            "option_labels": self.option_labels,
+            "asked": self.asked,
         }
 
 
@@ -212,6 +222,21 @@ def _parse(raw: dict) -> Ontology:
             if ftype == "record_list":
                 item_fields = _parse_item_fields(key, f_raw.get("item_fields"))
 
+            enum_values = f_raw.get("enum_values")
+            option_labels = f_raw.get("option_labels")
+            if option_labels is not None:
+                if not isinstance(option_labels, dict):
+                    raise ValueError(f"field {key!r} option_labels must be an object")
+                bad = set(option_labels) - set(enum_values or [])
+                if bad:
+                    raise ValueError(
+                        f"field {key!r} option_labels has keys not in enum_values: {sorted(bad)}"
+                    )
+
+            asked = f_raw.get("asked", True)
+            if not isinstance(asked, bool):
+                raise ValueError(f"field {key!r} 'asked' must be a boolean")
+
             fields.append(
                 Field(
                     key=key,
@@ -220,11 +245,13 @@ def _parse(raw: dict) -> Ontology:
                     type=ftype,
                     required=bool(f_raw.get("required", False)),
                     consumed_by=consumed_by,
-                    enum_values=f_raw.get("enum_values"),
+                    enum_values=enum_values,
                     help=f_raw.get("help"),
                     detectable=bool(f_raw.get("detectable", False)),
                     writes_through_to=f_raw.get("writes_through_to"),
                     item_fields=item_fields,
+                    option_labels=option_labels,
+                    asked=asked,
                 )
             )
         categories.append(Category(key=cat_raw["key"], label=cat_raw.get("label", cat_raw["key"]), fields=fields))

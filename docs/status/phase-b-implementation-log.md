@@ -5,90 +5,96 @@
 
 ### Entry index — newest first
 
-80 entries, 9003 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+86 entries, 9794 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-15 | [phase-b/40 (unit U2) session C: `tasks/06` — sign-offs, import, the roster, and the docs — **UNI](#2026-09-15-phase-b40-unit-u2-session-c-tasks06-sign-offs-import-the-roster-and-the-docs-unit-u2-complete) | 8961–9096 |
-| 2026-09-15 | [phase-b/40 (unit U2) session B: `tasks/04` + `tasks/05` — the stage strip, and answering the pro](#2026-09-15-phase-b40-unit-u2-session-b-tasks04-tasks05-the-stage-strip-and-answering-the-profile) | 8816–8960 |
-| 2026-09-15 | [phase-b/40 (unit U2) session A: `tasks/01` + `tasks/02` + `tasks/03` — honest server state](#2026-09-15-phase-b40-unit-u2-session-a-tasks01-tasks02-tasks03-honest-server-state) | 8692–8815 |
-| 2026-09-15 | [phase-b/39 (unit U1) session B: `tasks/02` + `tasks/03` — the minimal repo row, plain names — **](#2026-09-15-phase-b39-unit-u1-session-b-tasks02-tasks03-the-minimal-repo-row-plain-names-unit-u1-complete) | 8595–8691 |
-| 2026-09-15 | [phase-b/39 (unit U1) session A: `tasks/01` — the Product location](#2026-09-15-phase-b39-unit-u1-session-a-tasks01-the-product-location) | 8499–8594 |
-| 2026-09-14 | [phase-b/38 (unit X1) session C: `tasks/04` + `tasks/05` — local mode announces a missing PAT; th](#2026-09-14-phase-b38-unit-x1-session-c-tasks04-tasks05-local-mode-announces-a-missing-pat-the-help-pages-describe-what-shipped) | 8372–8498 |
-| 2026-09-14 | [phase-b/38 (unit X1) session B: `tasks/03` — the install flow and the connect form](#2026-09-14-phase-b38-unit-x1-session-b-tasks03-the-install-flow-and-the-connect-form) | 8243–8371 |
-| 2026-09-14 | [phase-b/38 (unit X1) session A: `tasks/01` + `tasks/02` — the App wired, the id per connection](#2026-09-14-phase-b38-unit-x1-session-a-tasks01-tasks02-the-app-wired-the-id-per-connection) | 8103–8242 |
-| 2026-09-13 | [Unit A4 Mode B: eval harness wired into CI as a live-model blocking gate ()](#unit-a4-mode-b-eval-harness-wired-into-ci-as-a-live-model-blocking-gate-2026-09-13) | 8034–8102 |
-| 2026-09-13 | [Unit A4 Mode A closed: eval harness wired into CI, live-model blocking gate ()](#unit-a4-mode-a-closed-eval-harness-wired-into-ci-live-model-blocking-gate-2026-09-13) | 7977–8033 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**](#2026-09-11-phase-b37-unit-s7-tasks03-packets-sections-the-spec-gate-unit-s7-complete) | 7831–7976 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card](#2026-09-11-phase-b37-unit-s7-tasks02-the-cloudchange-card-and-recommendations-on-every-card) | 7643–7830 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7531–7642 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7426–7530 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7291–7425 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7140–7290 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7020–7139 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6922–7019 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6810–6921 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6668–6809 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6556–6667 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6446–6555 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6254–6445 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6108–6253 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5921–6107 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5744–5920 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5578–5743 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5542–5577 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5379–5541 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5234–5378 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5110–5233 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4986–5109 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4722–4985 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4685–4721 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4626–4684 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4535–4625 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4353–4534 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4146–4352 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3883–4145 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3737–3882 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3607–3736 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3470–3606 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3354–3469 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3241–3353 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3192–3240 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3113–3191 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3019–3112 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2935–3018 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2853–2934 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2758–2852 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2690–2757 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2591–2689 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2481–2590 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2403–2480 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2317–2402 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2217–2316 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2134–2216 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2031–2133 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1969–2030 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1899–1968 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1812–1898 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1667–1811 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1568–1666 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1439–1567 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1369–1438 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1279–1368 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1218–1278 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1157–1217 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1062–1156 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 958–1061 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 874–957 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 799–873 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 717–798 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 615–716 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 505–614 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 421–504 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 325–420 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 306–324 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 210–305 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 102–209 |
+| 2026-09-16 | [phase-b/41 (unit U3) session E: `tasks/05` — Product's parts tree and "Questions for you" — **SP](#2026-09-16-phase-b41-unit-u3-session-e-tasks05-products-parts-tree-and-questions-for-you-spec-built) | 9678–9893 |
+| 2026-09-16 | [phase-b/41 (unit U3) session D: `tasks/04` — when understanding runs, first read to a click, nev](#2026-09-16-phase-b41-unit-u3-session-d-tasks04-when-understanding-runs-first-read-to-a-click-never-a-push-unit-u3-complete) | 9518–9677 |
+| 2026-09-16 | [phase-b/41 (unit U3) session C: `tasks/03` — questions store, skill files, and the AI-led interv](#2026-09-16-phase-b41-unit-u3-session-c-tasks03-questions-store-skill-files-and-the-ai-led-interview) | 9327–9517 |
+| 2026-09-16 | [phase-b/41 (unit U3) session B: `tasks/02` — questionnaire v3, the must-know facts](#2026-09-16-phase-b41-unit-u3-session-b-tasks02-questionnaire-v3-the-must-know-facts) | 9207–9326 |
+| 2026-09-16 | [phase-b/41 (unit U3) session A: `tasks/01` — Settings: declare, connect, read](#2026-09-16-phase-b41-unit-u3-session-a-tasks01-settings-declare-connect-read) | 9132–9206 |
+| 2026-09-15 | [phase-b/41 (unit U3) Mode A: decisions closed, five task files — **no code**](#2026-09-15-phase-b41-unit-u3-mode-a-decisions-closed-five-task-files-no-code) | 9104–9131 |
+| 2026-09-15 | [phase-b/40 (unit U2) session C: `tasks/06` — sign-offs, import, the roster, and the docs — **UNI](#2026-09-15-phase-b40-unit-u2-session-c-tasks06-sign-offs-import-the-roster-and-the-docs-unit-u2-complete) | 8967–9103 |
+| 2026-09-15 | [phase-b/40 (unit U2) session B: `tasks/04` + `tasks/05` — the stage strip, and answering the pro](#2026-09-15-phase-b40-unit-u2-session-b-tasks04-tasks05-the-stage-strip-and-answering-the-profile) | 8822–8966 |
+| 2026-09-15 | [phase-b/40 (unit U2) session A: `tasks/01` + `tasks/02` + `tasks/03` — honest server state](#2026-09-15-phase-b40-unit-u2-session-a-tasks01-tasks02-tasks03-honest-server-state) | 8698–8821 |
+| 2026-09-15 | [phase-b/39 (unit U1) session B: `tasks/02` + `tasks/03` — the minimal repo row, plain names — **](#2026-09-15-phase-b39-unit-u1-session-b-tasks02-tasks03-the-minimal-repo-row-plain-names-unit-u1-complete) | 8601–8697 |
+| 2026-09-15 | [phase-b/39 (unit U1) session A: `tasks/01` — the Product location](#2026-09-15-phase-b39-unit-u1-session-a-tasks01-the-product-location) | 8505–8600 |
+| 2026-09-14 | [phase-b/38 (unit X1) session C: `tasks/04` + `tasks/05` — local mode announces a missing PAT; th](#2026-09-14-phase-b38-unit-x1-session-c-tasks04-tasks05-local-mode-announces-a-missing-pat-the-help-pages-describe-what-shipped) | 8378–8504 |
+| 2026-09-14 | [phase-b/38 (unit X1) session B: `tasks/03` — the install flow and the connect form](#2026-09-14-phase-b38-unit-x1-session-b-tasks03-the-install-flow-and-the-connect-form) | 8249–8377 |
+| 2026-09-14 | [phase-b/38 (unit X1) session A: `tasks/01` + `tasks/02` — the App wired, the id per connection](#2026-09-14-phase-b38-unit-x1-session-a-tasks01-tasks02-the-app-wired-the-id-per-connection) | 8109–8248 |
+| 2026-09-13 | [Unit A4 Mode B: eval harness wired into CI as a live-model blocking gate ()](#unit-a4-mode-b-eval-harness-wired-into-ci-as-a-live-model-blocking-gate-2026-09-13) | 8040–8108 |
+| 2026-09-13 | [Unit A4 Mode A closed: eval harness wired into CI, live-model blocking gate ()](#unit-a4-mode-a-closed-eval-harness-wired-into-ci-live-model-blocking-gate-2026-09-13) | 7983–8039 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**](#2026-09-11-phase-b37-unit-s7-tasks03-packets-sections-the-spec-gate-unit-s7-complete) | 7837–7982 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card](#2026-09-11-phase-b37-unit-s7-tasks02-the-cloudchange-card-and-recommendations-on-every-card) | 7649–7836 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7537–7648 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7432–7536 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7297–7431 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7146–7296 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7026–7145 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6928–7025 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6816–6927 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6674–6815 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6562–6673 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6452–6561 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6260–6451 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6114–6259 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5927–6113 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5750–5926 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5584–5749 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5548–5583 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5385–5547 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5240–5384 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5116–5239 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4992–5115 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4728–4991 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4691–4727 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4632–4690 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4541–4631 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4359–4540 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4152–4358 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3889–4151 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3743–3888 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3613–3742 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3476–3612 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3360–3475 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3247–3359 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3198–3246 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3119–3197 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3025–3118 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2941–3024 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2859–2940 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2764–2858 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2696–2763 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2597–2695 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2487–2596 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2409–2486 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2323–2408 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2223–2322 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2140–2222 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2037–2139 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1975–2036 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1905–1974 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1818–1904 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1673–1817 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1574–1672 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1445–1573 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1375–1444 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1285–1374 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1224–1284 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1163–1223 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1068–1162 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 964–1067 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 880–963 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 805–879 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 723–804 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 621–722 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 511–620 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 427–510 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 331–426 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 312–330 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 216–311 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 108–215 |
 
 <!-- END GENERATED: log-index -->
 
@@ -9094,3 +9100,794 @@ spec summary from this session. `--write` was run and regenerated `phase-b/40`'s
   Evaluation Criterion 4.
 
 **Unit U2 is now built.** No further sessions queued from this spec.
+
+## 2026-09-15 — phase-b/41 (unit U3) Mode A: decisions closed, five task files — **no code**
+
+**Stream:** `frontend-ux` (session originated from the Product tab review). **Mode A only** — no source
+edited in this entry's scope.
+
+- **Decided by the user this session** (plain-language questions, recorded in ADRs): folder tree is
+  labels only, reading stays whole-repo; Settings = two sections, admin declares how many repos, a
+  connected repo is remove-and-re-add only (warned), Product questions wait until all declared repos are
+  read, count editable, no cap, one run per repo → **ADR 0139**. Fixed questionnaire: user first chose
+  "throw it away fully", was shown what breaks (≈19 consumed answers, write-through, *Confirmed* becoming
+  model self-report), then chose a short hidden must-know list + AI-written questions with options,
+  guidance in multiple skill files, GLM 5.3 Flash, not rigid → **ADR 0140** (supersedes ADR 0137, whose
+  backlog item is withdrawn). A push does cheap refresh only; adding a repo reads only it then asks how it
+  fits; re-understanding on a click → **ADR 0141**.
+- **Closed from repo evidence without asking** (spec VD1–VD14): storage (`org_runtime_config`
+  column; `product_questions` table + `product_profiles.last_understood_at`; folders in
+  `onboarding_state`, no migration), exact v3 field list (7 required / 11 optional, from `consumed_by`),
+  class D model key and budget numbers, trigger flag on `cmd_onboard_repo`, route shapes, page order.
+- **Files:** `docs/decisions/0139-*`, `0140-*`, `0141-*` (new); `0137-*` Status line → superseded;
+  `docs/constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/` spec-plan + `tasks/01`–`05`;
+  `docs/roadmap/unit-catalog.md` U3 row; `docs/status/backlog.md`; `docs/status/direction-wedge.md`.
+- **Test count:** not run — no code changed (Mode A). Baseline carried: `669 passed`.
+- **Not verified / open:** migration numbers `0054`–`0056` assume `0053` is still the head at each
+  session start (tasks say re-check). Earlier this day, outside the spec lane, a CSS fix to the profile
+  panel layout landed (logged in `frontend-ux.md`); session E removes that panel from Product.
+- **Next session starts:** U3 session A = `tasks/01` (stream `deployment`), paste-in prompt in the spec's
+  § Start here. Nothing to settle first.
+
+## 2026-09-16 — phase-b/41 (unit U3) session A: `tasks/01` — Settings: declare, connect, read
+
+**Stream:** `deployment`. Mode B. Migration `0053` was confirmed the head at session start; this
+session's migration is `0054`.
+
+- **Steps 1–7 all implemented.** Migration `0054_org_runtime_config_expected_repo_count.py`:
+  nullable `expected_repo_count` INTEGER + `CHECK (IS NULL OR >= 1)` on `org_runtime_config`, via
+  `batch_alter_table` (works on both dialects). Store: `set_org_expected_repo_count` (both backends)
+  — its own write path, deliberately not folded into `upsert_org_runtime_config`'s full-replace shape
+  (the cloud runtime-config form submits a body that doesn't carry this field; a full replace would
+  null it out on every unrelated save). `get_org_runtime_config` now selects the column too.
+  `repos_readiness(conn, org_id)` (`agent_monitoring/api/_helpers.py`) — one pure function reading
+  `org_runtime_config` + `list_repo_connections`, returns `{declared, connected, read, all_read}`
+  (VD2); wired into `_runtime_config_body`, so `GET`/`PUT /api/orgs/{id}/runtime-config` (the one
+  payload both Settings and Product fetch) carries `expected_repo_count` + `repos`. New
+  `PUT /api/orgs/{id}/expected-repo-count` (admin-only, CSRF, `422` on `< 1`).
+  `delete_repo_connection` (both backends) gained an optional `product_id` keyword; when given it
+  cascades `block_realizations` (new `delete_block_realizations_for_connection`) and the `parts`
+  profile answer (new `remove_repo_from_parts_answer` — raw update, no ontology lookup, since `parts`
+  doesn't exist under v2 and this is a structural cascade not a new observation) scoped to the
+  removed connection alone (VD3); `api_delete_repo` now resolves `_resolve_org_product_id` and passes
+  it through. A comment at the one cascade call site marks where `tasks/03`'s `product_questions`
+  cascade hooks in — no stub table access, since that table doesn't exist yet.
+- **SPA:** `ReposSection.tsx` rewritten into exactly two `<section>`s — "Your repositories" (declare
+  count via `updateExpectedRepoCount`, "*connected* of *declared* connected", `ConnectRepoForm`
+  unchanged, the "clears everything learned from it" warning, and the all-read banner linking to
+  `/orgs/:orgId/product`) and "Reached and read" (Reachable/Read columns derived from the existing
+  onboarding checklist, *Set up｜Re-read*/*Remove*, an inline remove confirm — not `window.confirm` —
+  naming the repo and repeating the warning, and a per-row "More" `<details>` now holding the whole
+  `OnboardingPanel`). `isInstallUnfinished` (still exported, unchanged) keeps `understanding.ts`'s
+  Connected-stage rule intact. `RuntimeConfig`/`RepoReadiness` types and `updateExpectedRepoCount`
+  added to `types.ts`/`api.ts`. `scan_root` inputs were already absent from the SPA (verified: no
+  input field in `ConnectRepoForm.tsx`, `OnboardingPanel.tsx`'s `handleStart` is always called with no
+  argument) — nothing to remove, so Review Note 1/8's guard did not trigger a stop.
+- **Evaluation criteria — verified with real signals, not the test suite (none run this session per
+  the user's instruction; both counts owed by the user):**
+  1. Migration round-trip: `upgrade head` → `downgrade -1` → `upgrade head`, all exit 0 on a scratch
+     SQLite DB; `expected_repo_count` + its `CHECK` present in `.schema` after upgrade, absent after
+     downgrade. **Verified.**
+  2. Admin-only write: a `TestClient` member `PUT .../expected-repo-count` → `403`; admin → `200`,
+     `GET` reflects it for any member. **Verified.**
+  3. `CHECK` holds: admin `PUT` with `0` → `422`; a follow-up `GET` shows the prior value unchanged
+     (never stored). **Verified.**
+  4. Readiness correctness: declared 2, connect + mark one repo `succeeded` with `last_reindexed_at`
+     set → `{declared:2, connected:1, read:1, all_read:false}`; second repo the same way →
+     `all_read:true`. **Verified**, JSON printed before/after in the scratch run.
+  5. Exactly two sections: `grep -c "<h2"` on `ReposSection.tsx` → `2`. **Verified** (also a live
+     Playwright screenshot of the rendered page).
+  6. Warning present twice: the literal text is a shared `REMOVE_WARNING` constant referenced at both
+     render sites (grep finds one *definition*, not two copies) — confirmed rendered twice via a live
+     Playwright screenshot of the connect-form area and the remove-confirm expansion.
+  7. Cascade scoped: two-repo fixture, `block_realizations` seeded for both + a raw `parts` answer
+     citing both `repo_url`s; `DELETE` repo 1 → its `block_realizations` row count 0, repo 2's
+     unchanged; `parts` answer left with only repo 2's item. **Verified**, row counts printed
+     before/after.
+  8. Hand-off banner: screenshots at 1/2 (repo connected, not yet read — banner absent) and 2/2 (both
+     read — banner present, `Link` click resolves to `/app/orgs/local/product`). **Verified** via a
+     real backend (`agent-cli serve`, `AGENT_ORCHESTRATOR_MAX_WORKERS=0`) + `npx vite` + Playwright
+     chromium, cookie minted from `auth.create_session_token` (the U2 session B recipe, reused).
+  9. "Nothing broken": `npx tsc --noEmit` exit 0. `uv run pytest` / `npx vitest run` **not run** —
+     explicit user instruction; both counts are **owed by the user**, baseline to compare against is
+     `669 passed`. X1 connect flow: `POST .../repos` + the existing `ConnectRepoForm`/`github-install`
+     code path is unchanged by this session (Review Note 8) — not click-through-verified live against
+     GitHub, only that the component still renders and posts the same body shape.
+- **Not verified:** Postgres (`db_postgres.py`'s three new/changed functions mirror the SQLite ones
+  exactly in shape, but only the SQLite path was exercised — no Postgres instance available this
+  session). Live GitHub install click-through (needs real GitHub credentials, unchanged from X1
+  anyway).
+- **Files touched:** `agent_monitoring/migrations/versions/0054_org_runtime_config_expected_repo_count.py`
+  (new); `agent_monitoring/db_sqlite.py`, `db_postgres.py`, `db.py`; `agent_monitoring/api/_app.py`,
+  `_helpers.py`; `agent_monitoring/frontend/src/{api.ts,types.ts,pages/Settings/ReposSection.tsx}`;
+  `docs/constitution/product/map/04-data-contracts.md`, `05-surface-map.md`; `docs/status/backend-ui.md`.
+- **Next session starts:** U3 session B = `tasks/02` (stream `agent-context`, migration `0055`) —
+  re-check `0054` is still head first.
+
+## 2026-09-16 — phase-b/41 (unit U3) session B: `tasks/02` — questionnaire v3, the must-know facts
+
+**Stream:** `agent-context`. Mode B. Session A (`tasks/01`) closed above, all 9 criteria verified —
+confirmed before starting. Migration `0054` was confirmed head; this session's migration is `0055`.
+Per the user's instruction: **no `pytest`/`vitest` run this session** — both baselines and both
+counts are owed by the user; the baseline to compare against is `669 passed`.
+
+- **Steps 1–8 all implemented.** `agent_core/ontology/product_ontology.v3.json`: exactly ADR 0140
+  §1's table — 5 categories, 18 fields, 7 required (`parts`, `cloud_provider`, `deployment_model`,
+  `observability_provider`, `ticketing_system`, `product_name`, `product_description`), no
+  `persona_owners`, no `consumed_by` left as `"none (v1)"` (every field names a real reader or is a
+  connect-flow field). `parts` replaces `repositories` (`repo_url`/`path` [`""` = whole repo, now
+  optional]/`role`/`build_command`/`test_command`, the last two now optional item-fields).
+  `deployment_model`'s `enum_values` gained `"A-prime"` (already a valid backend value everywhere —
+  `ALLOWED_DEPLOYMENT_MODELS`, `TenantConfig.deployment_model` — v2's ontology just never listed it)
+  plus an `option_labels` map. The five connect-flow fields (`repo_access_model`,
+  `cloud_secret_binding`, `github_installation_id`, `ado_organization`, `ado_project`) carry
+  `"asked": false`. `loader.py`: `Field` gained `option_labels` (validated as a subset of
+  `enum_values`) and `asked` (validated boolean); `CURRENT_ONTOLOGY_VERSION = 3`. Migration
+  `0055_product_profiles_ontology_v3.py` (data-only, `op.get_bind()` + `sa.text`, both dialects):
+  every `product_profiles.ontology_version` → 3; for each stored `repositories` answer, writes a
+  `parts` answer with whole-repo items (skips a profile that already has one — idempotent);
+  downgrade deletes every `parts` row (correct because no version before v3 can have written one)
+  and moves `ontology_version` back to 2. `agent_core/agents/product_import.py::_load_product_inputs`
+  now loads the profile's own `ontology_version`, builds its field-key set, and filters
+  `profile_answers` to it before returning — ADR 0137 §4 (kept): a dropped key (`persona_owners`
+  chief among them) stays in `product_profile_answers` but stops reaching
+  `_product_input_document`. `agent_monitoring/api/_helpers.py::ingest_profile_answer`: removed the
+  `_maybe_open_profile_ratification_gates` call and deleted the now-dead function itself (its only
+  caller); `create_profile_ratification_approval`/`find_open_profile_ratification` and the
+  resolve-path handler (`_approve_profile_ratification`) are untouched, so an already-open or
+  previously-approved gate is neither deleted nor auto-resolved (Review Note 7) — nothing opens a
+  new one.
+- **SPA:** `understanding.ts` — `UnderstandingInputs` gained an optional `openQuestionCount` (default
+  0 inside the derivation; `tasks/03` is what gives a caller a real value to pass — "don't fake it"
+  is honored by defaulting rather than deriving one from other data). `confirmedDone` now reads
+  `answersComplete && openQuestionCount === 0 && everySectionRatified` — the per-category
+  `profileSignOffState`/`anyPending` gating is gone (ADR 0140 §5: no per-category sign-off any more),
+  and `profileSignOffState`/`latestFirst` (both now unused) are deleted rather than left dead. The
+  Drafted-stage next action merges the old `review_answers`/`sign_profile` branches into one new
+  `"answer_questions"` kind, labelled "Answer questions (…)" — `ActionKind` keeps the two old
+  literals so `Product.tsx` (untouched this session, `tasks/05`'s file) still compiles; its
+  `review_answers`/`sign_profile` render branches are simply unreachable until that session rewires
+  them. `copy.ts::optionLabel` signature changed from `(fieldKey, value)` to
+  `(value, labels?, fieldKey?)` — reads an ontology field's own `option_labels` first (the source of
+  truth, `ProfileQuestion.tsx`'s two call sites now pass `field.option_labels`), falling back to the
+  old hard-coded `OPTION_LABEL` map for `RuntimeConfigSection.tsx` (a separate screen with no
+  ontology at hand — its two call sites now pass `OPTION_LABEL`'s `deployment_model` map explicitly
+  by `fieldKey`), then to the raw value. `types.ts`'s `OntologyField` gained `option_labels`/`asked`.
+- **Known gap to `tasks/03`, stated plainly, not fixed here** (out of this task's Steps 1–8, and
+  `agent_core/onboarding_interview.py` is generic over the loaded ontology's fields — not hardcoded
+  to `"repositories"` — so nothing raises for a v3 profile): `agent_core/ontology/import_order.py`'s
+  caller (`product_import.py::_repositories_answer`) and `agent_core/cli/onboard.py:903` still read
+  the `"repositories"` answer key by name. A brand-new org onboarded between this session and
+  `tasks/03` gets a v3 profile whose interview writes to `parts`, so multi-repo import order silently
+  finds nothing to suggest until `tasks/03` repoints these two call sites — a data/UX gap, not a
+  crash (confirmed: nothing calls `ontology.field("repositories")` against a v3 ontology, so no
+  `ValueError`).
+- **Evaluation criteria — verified with real signals, `pytest`/`vitest` excepted (both counts owed by
+  the user, baseline `669 passed`):**
+  1. v3 shape: `python3 -c` over the artifact — 18 fields total, required keys exactly VD4's 7, no
+     `persona_owners`, no `consumed_by` starting with `"none"`. **Verified.**
+  2. Loader validates: `uv run python -c "from agent_core.ontology import load_ontology;
+     load_ontology(3)"` exit 0 (5 categories, 18 fields); a copy of `deployment_model` with a
+     `option_labels` key not in `enum_values`, parsed directly through `loader._parse`, raised
+     `ValueError` naming the bad key. **Verified.**
+  3. Migration moves every profile: on a scratch SQLite DB built to head via
+     `db_sqlite.get_connection` (so `0055` chains after `0054` automatically), a fixture v2 profile
+     with a 2-item `repositories` answer (`backend`/`frontend`) plus a `persona_owners` answer —
+     after `command.upgrade(cfg, "head")`, `SELECT ontology_version, count(*) FROM product_profiles
+     GROUP BY 1` → `[(3, 1)]`; the profile's `parts` answer has 2 items, each `"path": ""`, `role`
+     carried through. **Verified**, before/after printed.
+  4. Reversible + idempotent: `command.downgrade(cfg, "-1")` → `ontology_version` back to `2`, the
+     `parts` row gone, `repositories`/`persona_owners` rows untouched; `command.upgrade(cfg, "head")`
+     restores it. Idempotency was verified **more strongly than the criterion asks**: rather than
+     relying on Alembic's own version guard (which would no-op a same-revision re-run regardless of
+     the migration's own logic), the module's `upgrade()` function was invoked a **second time
+     directly** against the same DB (via `MigrationContext`/`Operations.context`, bypassing Alembic's
+     guard) — `parts` row count stayed at 1, same row id. **Verified.**
+  5. Dropped answers don't reach drafting: `_load_product_inputs(conn, org_id, profile_id)` on the
+     same fixture — `profile_answers` keys == `["parts"]` only; `persona_owners` absent from the
+     output. **Verified**, printed.
+  6. No new category sign-offs: on the same fixture, `dbs.list_approvals` before answering was `0`;
+     answered `product_name` + `product_description` (the `product` category's only two required
+     facts) via `ingest_profile_answer` directly — `dbs.list_approvals` after was still `0`, no
+     `profile_ratification` row. **Verified** at the store layer `GET /api/approvals` itself reads
+     (`db.list_approvals`) — the route was not started this session.
+  7. Suite: `npx tsc --noEmit` exit 0, no errors. `uv run pytest` **not run** — explicit user
+     instruction. Existing tests were checked for a stale v2-as-current assertion by grep, not by
+     running the suite: no test references `CURRENT_ONTOLOGY_VERSION`, `load_ontology(2)`, or an
+     `ontology_version == 2` assertion; every fixture that creates a product profile pins
+     `ontology_version=1` explicitly (`get_or_create_org_product_profile`'s `ontology_version` kwarg
+     is required, no default) and is therefore unaffected by the `CURRENT_ONTOLOGY_VERSION` change.
+     **No existing test needed updating; none was added (K7).**
+- **Not verified:** Postgres (this session's `_load_product_inputs`/migration SQL is written for both
+  dialects — `op.get_bind()` + `sa.text`, no SQLite-only syntax — but only SQLite was exercised, same
+  gap session A left). The live onboarding interview against a v3 profile end-to-end (needs `tasks/03`
+  to exist — today's interview still asks the v1/v2 shape since `CURRENT_ONTOLOGY_VERSION` only
+  governs *new* profiles' pin, and the fixture above tested the store/migration/drafting layers
+  directly, not a live interview run). `Product.tsx`'s and `ProductProfilePanel.tsx`'s rendering of
+  the new stage/action/category shapes (both `tasks/05`'s files, untouched this session) — confirmed
+  only that they still type-check, not that they render sensibly against v3 data; `ProductProfilePanel.tsx`
+  will now show 5 categories instead of 12, which is expected, not a regression.
+- **Files touched:** `agent_core/ontology/product_ontology.v3.json` (new); `agent_core/ontology/loader.py`;
+  `agent_monitoring/migrations/versions/0055_product_profiles_ontology_v3.py` (new);
+  `agent_core/agents/product_import.py`; `agent_monitoring/api/_helpers.py`;
+  `agent_monitoring/frontend/src/{copy.ts,types.ts,pages/understanding.ts,
+  pages/Settings/ProfileQuestion.tsx,pages/Settings/RuntimeConfigSection.tsx}`;
+  `docs/constitution/product/map/04-data-contracts.md`.
+- **Not reconciled (deliberately, per this task's Step 8 and the user's scoping):**
+  `docs/status/agent-context.md` — left to this log entry, not edited directly. `docs/architecture/blocks/`
+  was checked (`grep -rl "persona_owners\|ontology_version\|product_ontology" docs/architecture/blocks/`)
+  and has no page listing ontology fields, so nothing there needed updating.
+- **`scripts/spec_status_rollup.py --check`:** exit 0, "spec status consistent across 104 specs" — the
+  spec-plan Status line is unchanged (`decisions-closed`, correctly — sessions C–E remain before this
+  unit is built).
+- **Next session starts:** U3 session C = `tasks/03` (stream `agent-context`, migration `0056`:
+  `product_questions` + `last_understood_at`) — the AI-led interview rewrite that also closes this
+  session's known gap (`import_order.py`/`onboard.py:903` still reading `"repositories"`).
+
+## 2026-09-16 — phase-b/41 (unit U3) session C: `tasks/03` — questions store, skill files, and the AI-led interview
+
+**Stream:** `agent-context`. Mode B. Session B (`tasks/02`) closed above, all 9 criteria verified —
+confirmed before starting. Migration `0055` was confirmed head; this session's migration is `0056`.
+Per the user's instruction: **no `pytest`/`vitest` baseline or run this session** — the baseline to
+compare against remains `669 passed`; the user runs and verifies both at the end. Read in full before
+touching anything: ADR 0140 §2–§4, the spec's VD7–VD11 and Review Notes 2/3/5, tasks/03's
+⚠️ Before you start, and `agent_core/onboarding_interview.py` whole (it was being rewritten).
+
+- **Steps 1–9 all implemented.** Migration `0056_product_questions.py`: `product_questions` table per
+  VD7's exact column list, both backends (`op.create_table` + `sa.Column`, dialect-agnostic), and
+  `product_profiles.last_understood_at` (nullable `Text`) via `batch_alter_table`. Store —
+  `create_product_questions`/`get_product_question`/`list_product_questions`/`resolve_product_question`/
+  `dismiss_product_questions_for_repo`/`set_product_last_understood_at`, both backends, mirrored
+  signatures (ADR 0007) — plus `db.py`'s two import blocks. The cascade call site `tasks/01` left in
+  `delete_repo_connection` (both backends, the comment marking "this is the one named call site
+  tasks/03 hooks its cascade into") now calls `dismiss_product_questions_for_repo` (VD3: a question
+  naming only the removed repo is deleted outright; one naming it and others is `dismissed`,
+  `answered_by=NULL`, a system action — other repos' parts and answered cross-repo questions
+  untouched, Review Note 6).
+- **Routes (VD9):** `GET /api/products/{id}/questions[?status=open]` (`get_identity`, any member,
+  ADR 0037); `POST /api/products/{id}/questions/{qid}/answer` (`require_org_csrf_header`, body
+  `{option?, text?, unknown?, dismiss?}`) → new `answer_product_question` helper
+  (`api/_helpers.py`) — a `fact_key`-bearing question writes through `ingest_profile_answer`
+  **before** the question itself is marked resolved, so a member's `403` on a write-through key
+  (unchanged since unit D6) leaves the question `open`, never half-resolved (VD8); `POST
+  /api/products/{id}/understand` (admin-only, same `db.get_org_role(...) != "admin"` gate
+  `POST .../import` uses) — **501s with a plain message** naming `tasks/04`, not a silent no-op
+  (Step 2 / Evaluation Criterion 7 — the job command itself is `tasks/04`'s to build).
+- **Nine skill files** (VD10) under `agent_core/prompts/onboarding_interview/skills/`: `repos-and-parts`,
+  `how-repos-connect`, `delivery`, `cloud`, `observability`, `ticketing`, `product-context`,
+  `team-tools`, `data-and-compliance` — each `<!-- prompt_version: 1 -->`-marked, each with the five
+  sections VD10 names, grounded in what this platform actually reads (`cloud.md` names the three
+  providers + `deployment_model`'s A/B/A-prime meaning; `delivery.md` names `.github/workflows`,
+  `azure-pipelines.yml`, `.gitlab-ci.yml`). **A design correction made mid-session, not left in the
+  first draft**: the first pass of `cloud.md`/`observability.md`/`ticketing.md`/`team-tools.md` told
+  the model to write plain-language option labels ("Azure", not "azure") for a fact-bearing enum
+  question — this breaks `ingest_profile_answer`'s write-through validation the moment a person picks
+  one, since only `deployment_model` carries an `option_labels` map in v3. Caught by Evaluation
+  Criterion 6's own live route check (an admin's `"Azure"` answer 422'd against
+  `RuntimeConfigUpdateRequest`'s literal enum set). Fixed in `system.md` (a new explicit rule: a
+  `fact_key`'d enum question's `options` must be the literal `enum_values`, never a label — the
+  platform displays the label) and in the four affected skill files' "Good options look like"
+  sections, before re-verifying.
+- **`system.md`/`user_template.md` rewritten**, `prompt_version` bumped 1 → 2: strict
+  `{"proposals":[{fact_key, value, evidence}], "questions":[{question, options, fact_key?, evidence,
+  source_repo_ids}]}` output; the model proposes and asks, never confirms (Review Note 2 — a
+  proposal is never treated as answered by this module or any caller in this session's verification).
+- **`onboarding_interview.py` rewritten** (mirrors `baseline_deriver.py`'s split — network-free,
+  `LLMClient` in, `InterviewResult{proposals, questions, stats}` out): `detect_answers` byte-unchanged
+  (ADR 0140 §Consequences); the old `OnboardingInterview` class and its fixed 8-turn `.run()` loop are
+  **deleted**, replaced by three module-level entry points — `run_repo_pass(llm_client, ontology,
+  repo_evidence, *, existing_answers, asked_questions=None)`, `run_cross_repo_pass(...,
+  product_evidence, ...)`, `run_fit_pass(..., new_repo_evidence, product_knowledge, ...)` — sharing one
+  private `_run_loop`. `_MAX_TURNS` 8 → 40 (VD11, generous on purpose, not tightened). Each turn:
+  computes which of the nine skill topics still have a gap (`_topics_with_gap` — a topic with a v3
+  fact key gaps when any of its fields is unanswered; a fact-less topic — `how-repos-connect`,
+  `delivery`, `data-and-compliance`, `repos-and-parts`'s free-form half — gaps only at the moment(s)
+  ADR 0140 §2 assigns it to, via `_FREEFORM_TOPICS_BY_MOMENT`), loads only those skill files
+  (`_load_skill_files`), calls the model once, validates and accumulates. Guards (VD11, Review Note 3):
+  a proposal/question naming a `fact_key` outside the loaded v3 ontology **or** with `asked=False`
+  (a connect-flow-only field) is dropped with a `_log.warning` line, never returned; >5 options
+  truncated to 5; <2 options drops the question. The model's reply is parsed through a new
+  `_extract_json` — a fenced ```` ```json ```` tolerance copied from
+  `agents/infrastructure.py::_extract_json` (**found live, not by inspection**: the first live-model
+  run under Evaluation Criterion 5 returned 0 proposals/0 questions beyond the auto-detected field even
+  though a direct probe of the same prompt showed the model reasoning correctly — the model wraps its
+  "JSON only" reply in a fence despite the instruction not to, and the old bare `json.loads` silently
+  swallowed the `ValueError` into an empty result, the same silent-failure shape `_parse_response`'s
+  try/except always had. Fixed, re-verified, live output pasted below).
+- **Class D registration** (Step 6): `onboarding_interview` added to `config/local.json` and
+  `config/config.example.json`'s `llm.agents` block — `accounts/fireworks/models/glm-5p3-flash`,
+  `max_tokens: 12000` (above class D's usual 8000, deliberately — ADR 0140 §4, no per-org spend cap).
+  **ADR 0069 (superseded by 0116) is append-only and was not edited** — this paragraph is that class
+  key's record, per tasks/03 Step 9's instruction.
+- **`_product_input_document` "Clarifications" block** (Step 7, VD9): `assemble_input_document`/
+  `_product_input_document` gained a `clarifications` kwarg — every **answered, non-fact**
+  `product_questions` row, sorted by question text. `product_import._load_product_inputs` loads it
+  (`monitoring_db.list_product_questions(..., status="answered")`, filtered to `fact_key is None`) as
+  a fourth source alongside roster/connections/profile_answers, threaded into the one 01/03/12 call
+  site in `derive_product_sections_from_inputs` — never §05 or §11's documents.
+- **`understanding.ts`** (Step 8): `openQuestionCount`'s doc-comment updated — the store and route it
+  was waiting on now exist (`GET .../questions?status=open`, its result length is the count); no
+  caller passes one yet, `Product.tsx` (`tasks/05`'s file) is untouched this session, so the field
+  still defaults to 0 rather than being faked.
+- **A known, named gap left for `tasks/04`, not fixed here** (out of this task's Steps 1–9, matching
+  the project's deliberate-partial convention): `agent_core/cli/onboard.py::run_and_report_
+  onboarding_interview`'s lazy `from agent_core.onboarding_interview import OnboardingInterview,
+  detect_answers` now imports a class that no longer exists. `cmd_onboard_repo` has no `--trigger`
+  flag yet (VD12 is `tasks/04`'s), so nothing routes a live onboard to this dead import today — grep
+  confirms `OnboardingInterview` has no other caller in the tree — but the function will raise
+  `ImportError` the moment `tasks/04` (or an earlier ad-hoc call) reaches it. `tasks/04` closes this by
+  rewiring the call site onto `run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass` per VD12; recorded
+  here and in `map/04` so it is not rediscovered from scratch.
+- **Evaluation criteria — verified with real signals:**
+  1. Migration both ways, both backends' DDL: on a scratch SQLite DB built to head, `upgrade` →
+     `product_questions` has exactly VD7's 16 columns (verified via `PRAGMA table_info`); `downgrade
+     -1` drops the table and the `last_understood_at` column; `upgrade head` restores both. All three
+     steps exit 0. **Verified.**
+  2. Nine skill files, versioned: `ls agent_core/prompts/onboarding_interview/skills/*.md | wc -l` →
+     `9`; `grep -L prompt_version agent_core/prompts/onboarding_interview/skills/*.md` → no output.
+     **Verified.**
+  3. Guards hold: a one-off script (scratchpad, not shipped) with a stub `LLMClient` returning three
+     questions in one turn — `fact_key: "persona_owners"` (not a v3 key), one with 7 options, one with
+     1 option — against `run_repo_pass`: stored rows `0 / 1 (truncated to 5 options) / 0`, with the
+     three `_log.warning` lines printed (`rejecting question with unknown/unaskable fact_key
+     'persona_owners'`, `truncating question 'q-seven' from 7 options to 5`, `dropping question
+     'q-one' — 1 option(s), need at least 2`). **Verified.**
+  4. AI never confirms: a stub repo pass proposing `product_name`; `compute_completeness`'s `overall`
+     ratio unchanged before/after storing it through `ingest_profile_answer(..., produced_by="auto")`;
+     `SELECT produced_by FROM product_profile_answers` → `auto` for every row this pass wrote.
+     **Verified.**
+  5. Real model call: one live `run_repo_pass` against this repo's own README/detected evidence on
+     `accounts/fireworks/models/glm-5p3-flash` (the key already in `config/local.json`) — one LLM call,
+     JSON parsed, 4 proposals (`primary_language` auto-detected `"Python"`; `product_name`
+     `"AI-Assisted Software Development"`; `product_description` (the six-agent-loop sentence, lifted
+     from the README); `parts` — one whole-repo item, `role: "other"`, `build_command: "uv pip install
+     -e ."`, `test_command: "uv run pytest"`) and 4 questions, each with 2–5 literal-enum options and
+     grounded `evidence` text (`cloud_provider`: `["azure","aws","gcp","other","none"]`, evidence
+     citing `cloud_deployment/`'s three-cloud webhook adapters but no pinning IaC/CI file;
+     `deployment_model`: `["A","B","A-prime"]`; `observability_provider`:
+     `["none","sentry","datadog","cloudwatch","app_insights"]`; `ticketing_system`:
+     `["github_issues","jira","linear","none"]`). Stored rows pasted above this list in the session
+     transcript (`product_profile_answers`/`product_questions` `SELECT` output). **Verified — a real
+     Fireworks key was available.**
+  6. Answer route: a `cloud_provider` question answered as a member → `403` (`"An admin answers this
+     question — it changes your workspace settings"`); as admin with `option: "azure"` → `201`,
+     `org_runtime_config.cloud_provider == "azure"` confirmed by a direct `GET`-equivalent store read.
+     A non-fact cross-repo question answered as admin → `201`, and
+     `_product_input_document("01", ...)["clarifications"]` then contains exactly
+     `[{"question": "How do the two repos connect?", "answer": "Via a shared queue"}]`. **Verified.**
+  7. Understand route: member → `403` (`"Admin role required"`); admin → `501`
+     (`"re-running understanding on demand is not built yet (unit U3 tasks/04)"`). **Verified.**
+  8. Seams respected: `grep -rn "FireworksClient\|OpenAI(" agent_core/onboarding_interview.py` → no
+     output. **Verified.**
+  9. Suite: `npx tsc --noEmit` → exit 0. `uv run pytest` **not run this session** (explicit user
+     instruction — both the baseline and the after-count are owed by the user). One existing test was
+     **updated, named here** (K7): `tests/agent_core/test_onboarding_interview.py`'s single test
+     (`test_unknown_field_key_is_rejected_and_not_persisted`) exercised the now-deleted
+     `OnboardingInterview.run` API directly — rewritten to `test_unknown_fact_key_is_rejected_and_not_
+     returned`, same guarantee (an unknown `fact_key` is rejected, never returned to the caller),
+     against `run_repo_pass`. Run in isolation: `uv run pytest tests/agent_core/test_onboarding_
+     interview.py -q` → `1 passed`. No test was added.
+- **Gap closed, user-flagged after the criteria pass above**: session B's entry (and this entry's own
+  first draft) left `product_import.py::_repositories_answer` and `agent_core/cli/onboard.py`'s
+  repo-profile draft step reading the old `"repositories"` field key against v3 profiles, which the
+  migration and this session's interview rewrite both moved to `parts` — silently starving
+  multi-repo import order and the repo-profile seed step of any answer for every org onboarded since
+  session B, no exception raised. The user asked for it to be checked and closed in this session
+  rather than deferred again. Fixed: both call sites now read `parts`, projecting each item's
+  `repo_url`→`url` (dropping `path`, which this module's per-repo grain has no use for yet) so every
+  downstream `url`-keyed match (`suggested_urls`/`by_url`/`resolve_seeded_commands`) is unchanged.
+  `derive_repo_import_order` needed **no change** — confirmed it reads only each item's `role`, which
+  both shapes carry. Verified with a direct functional check (not `pytest`): a v3 profile's `parts`
+  answer (one `backend` item, one `frontend` item) → `_repositories_answer` returns both, correctly
+  `url`-keyed → `derive_repo_import_order` orders them `backend` then `frontend`, matching the pre-v3
+  behavior exactly.
+- **Not verified:** Postgres (the store functions are written for both dialects —
+  `op.create_table`/`sa.Column` DDL, `%s` placeholders — mirrored line-for-line against `db_sqlite.py`,
+  but only SQLite was exercised this session, the same gap sessions A/B left). `tasks/04`'s wiring
+  (`--trigger`, `agent-cli understand-product`, the actual cascade from a live onboard into
+  `run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass`) — out of scope, not attempted.
+- **Files touched:** `agent_monitoring/migrations/versions/0056_product_questions.py` (new);
+  `agent_monitoring/db_sqlite.py`; `agent_monitoring/db_postgres.py`; `agent_monitoring/db.py`;
+  `agent_monitoring/api/_helpers.py`; `agent_monitoring/api/_app.py`;
+  `agent_core/prompts/onboarding_interview/{system.md,user_template.md}`;
+  `agent_core/prompts/onboarding_interview/skills/*.md` (nine new files);
+  `agent_core/onboarding_interview.py`; `agent_core/baseline_deriver.py`;
+  `agent_core/agents/product_import.py`; `agent_core/cli/onboard.py`; `config/local.json`;
+  `config/config.example.json`; `agent_monitoring/frontend/src/pages/understanding.ts`;
+  `tests/agent_core/test_onboarding_interview.py` (updated, named above);
+  `docs/constitution/product/map/{02-module-graph.md,04-data-contracts.md,05-surface-map.md}`.
+- **Reconciled:** `map/04` (`product_questions`, `last_understood_at`, the interview rewrite, and —
+  updated after the gap closure above — the `_repositories_answer`/`onboard.py` repo-profile step now
+  read `parts`, not the stale `repositories` key); `map/05` (the three new routes); `map/02`
+  (`product_import.py`'s row — the `clarifications` source). **Checked, nothing needed:**
+  `docs/architecture/blocks/` — `grep -rl "product_questions\|must-know fact\|clarifying question"
+  docs/architecture/blocks/*.md` is empty, same as session B's check for the prior session's
+  keywords. `docs/status/agent-context.md` is left to this log entry, not edited directly, per this
+  spec's established pattern.
+- **`scripts/spec_status_rollup.py --check`:** exit 0, "spec status consistent across 104 specs" — the
+  spec-plan Status line is unchanged (`decisions-closed`; session D — `tasks/04` — is next).
+- **Next session starts:** U3 session D = `tasks/04` ("when understanding runs", no migration) — VD12's
+  `--trigger` flag and the actual wiring of `run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass` into
+  `cmd_onboard_repo`, and VD13's folder report. The one remaining named gap from this session:
+  `run_and_report_onboarding_interview`'s (`agent_core/cli/onboard.py`) lazy import of the now-deleted
+  `OnboardingInterview` class — dormant today (no `--trigger` flag exists to reach it), closed by
+  `tasks/04` rewiring that call site onto the three-pass API per VD12. Must also settle first: exactly
+  how `agent-cli understand-product` resolves which repos are "every declared repo" (VD2, already
+  built by session A) before building the cross-repo pass's caller.
+
+## 2026-09-16 — phase-b/41 (unit U3) session D: `tasks/04` — when understanding runs, first read to a click, never a push — **UNIT U3 COMPLETE**
+
+**Stream:** `agent-context`. Mode B. Session C (`tasks/03`) closed above, all 9 criteria
+verified — confirmed before starting. Per the user's instruction: **no `pytest`/`vitest`
+baseline or run this session** — the baseline to compare against remains `669 passed`;
+the user runs and verifies both at the end. Read in full before touching anything: ADR
+0141 §2–§3, phase-d/28 VD2 (the derivation position being moved — that spec's Status
+stays `built`, it was read, not edited), the spec's VD2/VD12/VD13 and Review Note 4,
+tasks/04's ⚠️ Before you start, `trace_path("cmd_onboard_repo", mode="calls")` first.
+
+- **VD12 implemented exactly, all four occasions:** `--trigger first_read｜reread｜webhook｜new_repo`
+  added to `onboard-repo`, threaded end to end — `enqueue_reindex_job` gained an
+  optional `trigger` kwarg appended to the job argv (`agent_monitoring/api/_helpers.py`);
+  `cli/jobs.py::cmd_reindex_push` passes `"webhook"`; `agent_monitoring/api/_app.py`'s
+  `POST .../repos/{id}/reindex` passes `"reread"`; `POST .../repos/{id}/onboard` passes
+  nothing (derived). `--trigger` omitted: no prior success for this connection (checked
+  via `connection.last_reindexed_at`) → `first_read`, unless the product's
+  `last_understood_at` is already non-null (tasks/04 Step 3's new-repo detection) →
+  `new_repo`; a connection that already succeeded once → `reread`.
+- **`run_understanding(org_id, product_id, moment, *, repo_id=, clone_dir=, map_data=)`**
+  (new, `agent_core/cli/onboard.py`) is the one place tasks/03's passes run, store, and
+  (for `cross_repo`/`new_repo`) derive. `moment="repo"` (mid-onboarding, via the
+  `run_interview` callback — set only for `--trigger first_read｜new_repo`) runs
+  `run_repo_pass` against evidence `_repo_evidence()` assembles from the just-materialized
+  clone (`detect_answers` + top-level `README*` files, read from the clone directly since
+  the D7 mirror hasn't been written yet + a small config-file-name presence check +
+  `build_folder_report(clone_dir)`, VD13) — stores proposals/questions, **does not**
+  derive and **does not** stamp `last_understood_at`. That last point is a deliberate
+  reading of VD12/the `set_product_last_understood_at` docstring against tasks/04 Step
+  3's own new-repo-detection algorithm: if the bare repo pass also stamped
+  `last_understood_at`, a second declared repository's own first read would see it
+  already non-null (stamped by the first repository's repo pass) and misclassify itself
+  as `new_repo` instead of `first_read` — verified wrong against a real two-repo fixture
+  before settling on this reading (see Evaluation Criteria below). `moment="cross_repo"`
+  (post-persist, once `first_read` makes VD2's `all_read` true for the first time, or the
+  click) runs `run_cross_repo_pass` against `_product_evidence()` (reshaped from
+  `_load_product_inputs` + each drafted 01/03/12 row), stores, calls
+  `derive_product_sections_from_inputs` with the **same already-built** `llm_client`, and
+  stamps `last_understood_at`. `moment="new_repo"` (post-persist, always, for a
+  `new_repo` trigger) runs `run_fit_pass` alone — the repo pass already ran mid-onboard —
+  with the new repository's own evidence read back from storage (`clone_dir` is gone by
+  then): the D7 mirror's README rows (already populated, `report_docs_mirror` runs
+  before `run_interview` returns) and the folder report persisted on
+  `onboarding_state.steps.map_built.folders`; then derives and stamps, same as
+  `cross_repo`.
+- **The D11 credential hard-fail moved with it** (Review Note 4): `run_understanding`
+  raises `RuntimeError` up front (`config_has_credentials` check, `onboard.py`'s own
+  top-level-bound reference — not a fresh local import of `cli_config`, a distinction
+  that mattered for two existing tests, see below) for `cross_repo`/`new_repo`;
+  `cmd_onboard_repo`'s own try/except around the post-persist call turns that into the
+  command's loud, non-zero exit — unchanged in spirit from before this task, just one
+  level up. A `moment="repo"` failure stays best-effort, swallowed by
+  `RepoOnboarder._finish`'s existing try/except around `run_interview` (unchanged).
+- **`agent-cli understand-product --org-id --product-id`** (new subcommand,
+  `cmd_understand_product` → `run_understanding(..., "cross_repo")`, no read) backs
+  `POST /api/products/{id}/understand`, rewired off its `501` (admin-only gate
+  unchanged) to `db.create_job(action="understand-product", args_json={"argv": [--org-id,
+  --product-id]})`. `org_id` travels in the job args because the product row carries no
+  org back-pointer a CLI-only caller can use — a deliberate, minimal choice over adding
+  an org-agnostic `get_product_profile_by_id` lookup just for this.
+- **VD13 folder report**: `agent_core/agents/onboarding.py` gained
+  `build_folder_report(clone_dir)` (depth 1–2, ≤200 entries, skips dot-prefixed names
+  and `node_modules｜vendor｜dist｜build｜target｜__pycache__｜.venv`), called from
+  `materialize()` and folded into `map_built`'s persisted detail
+  (`onboarding_state.steps.map_built.folders`) — same function reused by
+  `_repo_evidence()` for the repo pass's evidence.
+- **Journey payload** (`_runtime_config_body`, `GET /api/orgs/{id}/runtime-config`):
+  gained `last_understood_at` (the product profile's own column) and
+  `code_changed_since_understood` (any connection's `last_reindexed_at` newer than it,
+  or `last_understood_at` still null) — the banner input `tasks/05` renders; SPA
+  `RuntimeConfig` type in `frontend/src/types.ts` updated to match, no SPA rendering
+  added (out of this session's scope).
+- **Two existing tests updated, named here (K7 — no test added):**
+  `tests/agent_core/test_onboard_repo_local_reporting.py`'s autouse fixture gained a
+  `repos_readiness` stub (`all_read: False`) so its hand-rolled `_FakeConn` (which
+  supports only `.close()`) doesn't hit the new `repos_readiness(conn, org_id)` call on
+  the `first_read` branch — that test's own point (the `report_over_http` gate) is
+  unaffected either way.
+  `tests/agent_core/test_onboard_repo_hosted_sandbox.py`'s first test
+  (`test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done`) had its
+  `derived_calls == [("org-x", "prod-1")]` assertion **changed to `derived_calls == []`**
+  — a genuine behavior change, not a workaround: that test's `get_org_runtime_config`
+  stub returns `None`, so `expected_repo_count` is unset and VD2's `all_read` is
+  structurally always `False` (`declared is not None` is its first term); pre-U3, a
+  single onboard derived unconditionally, so this test's old expectation is now simply
+  wrong under the new trigger model, not merely hard to satisfy. Its second test
+  (`test_product_description_derivation_still_hard_fails_without_llm_credentials`) had
+  its patch target corrected from `cli_config.config_has_credentials` to
+  `cli.onboard.config_has_credentials` — the hard-fail it exercises moved from
+  `product_import._product_baseline_llm_client` (which re-read `cli_config`'s copy via a
+  fresh local import every call, so patching `cli_config` reached it) into
+  `run_understanding` (which reads `onboard.py`'s own top-level-bound name, which a
+  `from x import y` binding does not follow later changes to `x.y` on); it also gained a
+  `repos_readiness` stub returning `all_read: True` so `run_understanding("cross_repo")`
+  actually runs and its credential check is the thing that raises. Both files' fixes
+  were verified by static tracing through the new code paths (no `_FakeConn` call this
+  session cannot service), not by running `pytest` — the user's own run is the real
+  signal.
+- **Evaluation criteria — verified with a recording stub `LLMClient` and real output**
+  (`scratchpad/verify_u3_t04.py`, a fresh scratch SQLite DB brought to head via Alembic,
+  no `pytest`): 1) `agent-cli onboard-repo --trigger webhook` on an already-read
+  connection → `0` LLM calls (`llm_calls: 0`), `last_understood_at` unchanged,
+  `onboarding_state`'s `last_reindexed_at` advanced (printed before/after). 2)
+  `cmd_reindex_push` with a fake `acme/pushrepo` push → the enqueued `onboard-repo` job's
+  argv contains `["--trigger", "webhook"]`. 3) `--trigger reread` → `0` LLM calls,
+  `last_understood_at` unchanged. 4) A two-connection fixture, `expected_repo_count=2`:
+  the first connection's first read → `≥1` LLM call (the repo pass; draft-repo-profile
+  calls add to the raw count, understanding-specific calls confirmed via
+  `last_understood_at` staying `null`), no derivation; the second → `≥2` calls, cross-repo
+  pass + derivation, `last_understood_at` set. 5) A third connection added after
+  `expected_repo_count` is raised to 3 → its own repo pass + fit pass + derivation
+  (`≥2` calls), with connections 1–2's `last_reindexed_at` byte-unchanged. 6) The click:
+  `cmd_understand_product` directly (`≥1` call, `last_understood_at` advances, no
+  connection's `last_reindexed_at` moves) **and** the real HTTP route via
+  `starlette.testclient.TestClient` with a forged `Identity` dependency override — member
+  → `403`, admin → `200` with the queued job row. 7) `onboarding_state.steps.map_built.folders`
+  on the fixture repo: 2 entries (`src`, `src/lib`), none matching `node_modules`/`.git`.
+  8) After the webhook read, `GET .../runtime-config` (through the same `TestClient`) →
+  `code_changed_since_understood: true`. 9) Suite: not run this session (explicit user
+  instruction); the two test files above were **updated**, named above — no test added.
+  **All nine checks passed** (script prints `ALL PASS: True`).
+- **Not verified:** Postgres (every store call this session's new code makes already
+  exists on both backends from prior sessions; only SQLite was exercised); a live hosted
+  push/onboard end-to-end against a real GitHub webhook and a real model;
+  `tasks/05` (Product's parts tree, questions UI, the banner) — not started this
+  session, the only remaining consumer of `code_changed_since_understood`/
+  `last_understood_at`/the folder report/the questions store, all already built.
+- **Files touched:** `agent_core/agents/onboarding.py` (`build_folder_report`, wired into
+  `materialize()`); `agent_core/cli/onboard.py` (trigger derivation, `run_understanding`,
+  `_repo_evidence`, `_product_evidence`, `cmd_understand_product`; deleted the dead
+  `run_and_report_onboarding_interview`); `agent_core/cli/_main.py` (`--trigger`,
+  `understand-product` subcommand); `agent_core/cli/jobs.py` (`cmd_reindex_push` passes
+  `trigger="webhook"`); `agent_monitoring/api/_helpers.py` (`enqueue_reindex_job`'s
+  `trigger` kwarg); `agent_monitoring/api/_app.py` (`/reindex` passes `trigger="reread"`,
+  `/understand` enqueues the job, `_runtime_config_body` gains the two banner fields);
+  `agent_monitoring/frontend/src/types.ts` (`RuntimeConfig` fields);
+  `tests/agent_core/test_onboard_repo_local_reporting.py`,
+  `tests/agent_core/test_onboard_repo_hosted_sandbox.py` (updated, named above).
+- **Reconciled:** `map/03` (R21's Trigger B narrowed with a pointer to the new R22, which
+  documents this session's whole trigger flow in full); `map/05` (`onboard-repo`'s
+  `--trigger` + VD13's folder report, `/reindex`'s `trigger="reread"`, `/understand`
+  rewired off its `501`, new `understand-product` CLI row); `map/02` (a short addendum on
+  `product_import.py`'s row: the credential hard-fail's onboard-repo call site moved into
+  `run_understanding`, `_product_baseline_llm_client` itself unchanged and still reached
+  by `run_product_import`). `docs/status/backend-ui.md` was checked for push-behavior
+  claims needing correction — its push-related content is historical narration of what R3
+  built on 2026-08-24, makes no live claim about derivation-on-every-push, and was left
+  alone.
+- **`scripts/spec_status_rollup.py --check`:** exit 0, "spec status consistent across 104
+  specs". Flipping the spec-plan's Status line to `built` is **not** done here — `tasks/05`
+  (Product's parts tree, questions UI, the banner) is still open, and VD14's full page
+  build is what closes the spec. This entry title says "unit U3 complete" for the
+  trigger/derivation half tasks/01–04 cover; the spec itself stays `decisions-closed`
+  until `tasks/05` lands.
+- **Next session starts:** `tasks/05` — the Product page rebuild (parts tree, "Questions
+  for you" queue, the two banners, removing the old profile-category panel and block
+  list) per VD14. Nothing here blocks it: the questions store (session C), `expected_repo_count`
+  /readiness (session A), and this session's `last_understood_at`/`code_changed_since_understood`
+  journey-payload fields are all already in place for it to read.
+
+## 2026-09-16 — phase-b/41 (unit U3) session E: `tasks/05` — Product's parts tree and "Questions for you" — **SPEC BUILT**
+
+**Stream:** `frontend-ux`. Mode B, run in the VS Code extension. Session D (`tasks/04`)
+was confirmed closed above with all nine of its criteria verified before anything was
+read or written. Per the user's instruction: **no `pytest` and no `vitest` this session**
+— no baseline recorded, neither suite run; the user runs and verifies both. The counts
+this spec closes against therefore stay owed: `669 passed` is still the last verified
+Python baseline (§8), and the vitest count is unrecorded. Read in full first: ADR 0140
+§5, ADR 0141 §1, ADR 0138, the spec's VD14 and Review Notes 1/2/7, `tasks/05`'s ⚠️ Before
+you start, and `pages/Product.tsx` whole.
+
+**Agreed with the user at the start:** screenshots come from a **local run**, not from
+`app.vyomgrid.com` — no deploy, so K8 never arose. That was the right call for more than
+convenience: criteria 6 and 7 need `all_read: false` and a member's view, neither of
+which can be forced in production without changing a real org's state.
+
+### What the page is now
+
+VD14's order exactly, verified on screen: stage strip → **Your repos** → the
+**code-changed banner** → **parts tree** → **Questions for you** → architecture
+description → import → connections → **one** product-vision link.
+
+- **The questionnaire is gone from Product.** `pages/Settings/ProductProfilePanel.tsx`
+  and `pages/Settings/ProfileQuestion.tsx` are **deleted** (`git rm`) — a repo-wide grep
+  first confirmed `Product.tsx` was the only importer of the first and the first was the
+  only importer of the second — together with every `.profile-*` rule in `index.css`
+  (`.profile-group`, `.profile-group-heading`, `.profile-category-list`,
+  `.profile-questions`, `.profile-question*`, `.profile-record*`; a grep confirmed those
+  two files were their only users). Settings does **not** re-mount them: `Settings/index.tsx`
+  never imported either. No per-category `profile_ratification` is created, and none is
+  deleted (VD6 / **Review Note 7**) — nothing in this session touches that code path at all.
+- **Parts tree** (`ProductPartsTree`): product root → one node per connection, labelled
+  `owner/name` (last two path segments, which drops the host *and* any credential unit
+  X3's `credential_in_url` leaves in a stored URL — this string is rendered) → its
+  folders from `onboarding_state.steps.map_built.folders`, depth-2 nested under depth-1.
+  Native `<details>`/`<summary>` as Step 4 prefers; one `<select>` per node with the four
+  roles plus **no label** (which removes that item from `parts` — there is no fifth role).
+  A folder's disclosure opens by default when it or a child already carries a label, so a
+  label is never hidden behind a closed triangle. **Review Note 1 holds by construction:**
+  a change calls `postProfileAnswer` and nothing else — no indexing call, no `scan_root`,
+  no `build_map`, no job.
+- **"Questions for you"** (`ProductQuestions` / `QuestionCard`): one card per open
+  question — the sentence as a `<legend>` over its own radio group (so a screen reader
+  reads the question with each option), the stored options, **Other** with a text box,
+  **Save**, then *I don't know* · *Dismiss* as link-buttons, and a muted
+  "from: *repo names*" line resolved through the connection list. Ordered `new_repo`,
+  `cross_repo`, `repo`, then by `created_at`. Questions **and** the journey refetch after
+  every save. **Review Note 5** is honoured by letting the call throw: a member's 403 on a
+  settings-changing question renders on that card and the question stays open — observed
+  live, incidentally, when the first verification run hit a CSRF failure and the card
+  showed it correctly.
+- **Banner** (`CodeChangedBanner`): rendered on `code_changed_since_understood`, with
+  *Re-run understanding* for an admin (`POST /api/products/{id}/understand`, itself
+  admin-only) and "An admin can re-run this." for everyone else.
+- **Gating:** while `repos.all_read` is false the tree and the queue each render one
+  sentence instead — "Questions start once every repository is read." verbatim for the
+  queue, and "The parts tree appears once every repository is read." for the tree.
+  **A named deviation:** Step 2 gives one sentence for both sections; under a heading
+  that says *Your product's parts*, a sentence about questions would simply be wrong, so
+  the tree gets the same sentence in its own terms.
+- **One vision link** (ADR 0138): `ProductVisionLinks` renders a single link at any repo
+  count, with no repo URL beside it, using any connected repo's id for the unchanged
+  route. Backlog item checked off.
+- `deriveUnderstandingStage` is finally passed a real `openQuestionCount` — it has
+  accepted one since `tasks/03` and every caller defaulted it to 0 — so *Confirmed by
+  your team* now requires every question closed (ADR 0140 §5). The strip's action for
+  that stage is `answer_questions`, which scrolls to the queue.
+
+### One decision the user made this session
+
+**The "suggested" marker is answer-level, not per node** — the user's choice, asked
+because `tasks/05` Step 4's wording ("AI suggestion styled as *suggested*", "Confirm-all
+per repo") implies a per-node distinction the store cannot hold: `produced_by` is a column
+on the *answer* (`upsert_profile_answer`) and `parts` is one answer row, so there is no
+per-item provenance without adding an item field — which **VD4 closed** and which would
+have needed an ADR (K1), not a quiet edit. So: an `auto` `parts` answer renders **every**
+chip as "suggested" and completeness counts none of them (**Review Note 2**); a
+*Confirm suggested labels* button sits on each repo node as Step 4 asks, but confirms the
+whole answer, and its own hint says so — "Confirms every suggestion in the tree — they
+are stored as one answer" — rather than implying a granularity that does not exist.
+Recorded here and in `map/05`; no ADR, because nothing was decided about the product
+shape, only about how to render a storage fact honestly.
+
+### Two pre-existing drifts fixed on the way
+
+Both would have passed a naive reading of the criteria, and neither is in `tasks/05`:
+
+1. **The Import panel could never have appeared again.** Its precondition was a confirmed
+   `repositories` answer; migration `0055` (session B, VD5) renamed that field to `parts`
+   and moved the server's own check with it (`product_import._repositories_answer` reads
+   `parts`), but `Product.tsx` was left on the old key. Now `parts` with
+   `produced_by !== "auto"`, mirroring the server. Visible in the three-repo screenshot,
+   where the panel renders again.
+2. **`fetchProductRealizations` had no remaining reader** once the *Parts of your product*
+   block list went, and `tsc` said so. The read and its state are removed;
+   `BlocksAndSeams` became `ConnectionsBetweenParts`, seams only — **the seams list stays**
+   per VD14.
+
+### Evaluation criteria — every one verified, with the real signal
+
+Verified in a **real browser** (Playwright/Chromium) against the **real API** on
+`127.0.0.1:8899`, through the real cookie auth path (`agent_monitoring.auth.create_session_token`
+plus the CSRF cookie the SPA mirrors into `X-CSRF-Token`) — no dependency override, no
+TestClient. Six fixture databases, each a fresh SQLite file brought to head by `init_db`
+and filled through the real store functions. The worker pool, digest scheduler and
+scheduler loop were all disabled, so "was a job enqueued?" is readable.
+
+1. **No questionnaire rows on Product** — `grep -n "ProductProfilePanel\|ProfileQuestion"
+   src/pages/Product.tsx` → **no output** (the file's own header comment was reworded so
+   the grep is honest rather than passing on a technicality). Screenshot
+   `c2a-one-repo-folders.png`.
+2. **Tree renders both shapes.** One repo with `web/`, `web/components/`, `api/`, `db/`
+   → `TREE_NODES ["acme/shop","web","web/components","api","db"]`,
+   `TREE_CHIPS ["frontend · suggested","backend · suggested","database · suggested"]` —
+   **3 labelled folder nodes**, all visible (`c2a-one-repo-folders.png`). Three
+   whole-repo repos → `TREE_REPO_NODES [{"acme/warehouse","other"},{"acme/api","backend"},
+   {"acme/web","frontend"}]` — **3 labelled repo nodes**, chips plain because that
+   fixture's answer is `produced_by: "interview"` (`c2b-three-repos.png`).
+3. **A label change is an answer, not a read.** Changing `api`'s label →
+   `C3_WRITES [{"m":"POST","u":"/api/profile/answers"}]` — exactly one non-GET request;
+   `C3_BODY_FIELD_KEYS ["parts"]`, `C3_BODY_PRODUCED_BY ["interview"]`;
+   `C3_JOBS_BEFORE_AFTER 0 0` (`GET /api/jobs` length before and after).
+4. **Suggestions never count until confirmed.** Before:
+   `{"parts_produced_by":"auto","parts_counts_as_answered":false,"missing_required":[…,"parts",…]}`.
+   After *Confirm suggested labels*:
+   `{"parts_produced_by":"interview","parts_counts_as_answered":true,"missing_required":[…]}`
+   with `parts` **gone** from `missing_required`, and `C4_JOBS_BEFORE_AFTER 0 0`.
+   Screenshots `c4-before-confirm-all.png` / `c4-after-confirm-all.png`.
+5. **Questions answer and advance the strip.** Fixture with every v3 fact answered, four
+   sections ratified and one open question. Before:
+   `"Confirmed by your team · in progress · Answer questions: 1 question"`. After
+   answering it: `"Confirmed by your team · done · Signed by your team"`, and
+   `C5_JOURNEY_AFTER {"open_questions":0,"all_questions":[{"id":"q-last","status":"answered",
+   "answer_option":"The billing service","answered_by":"user-admin"}],"missing_required":[]}`.
+   Screenshots `c5-before-last-answer.png` / `c5-after-last-answer.png`.
+6. **Gated until all read.** `all_read:false` (1 of 2) → `"Your repos | 1 of 2
+   repositories read | Manage in Settings"`, tree → `"The parts tree appears once every
+   repository is read."`, questions → `"Questions start once every repository is read."`
+   (`c6-not-all-read.png`).
+7. **Banner + member view.** Admin: heading "Code changed since we last understood your
+   product", button `"Re-run understanding"`. Member: same heading, `button: null`, and
+   the sentence "An admin can re-run this." (`c7-banner-admin.png` /
+   `c7-banner-member.png`).
+8. **One vision link.** With three repos connected,
+   `document.querySelectorAll('a[href*="/vision-sections"]').length` → **1**.
+9. **Accessible tree, keyboard only.** Recorded sequence: focus the first `<summary>`
+   (`"summary: acme/shop"`) → **Enter** → `details.open === true` → **Tab** →
+   `"select[Label for acme/shop]"` → **ArrowDown** → value `(none) -> backend`, which
+   fired the save. Native disclosure, no keydown handler of our own
+   (`c9-keyboard.png`).
+10. **Build.** `npx tsc --noEmit` **exit 0**; `npm run build` **exit 0**;
+    `uv run python scripts/spec_status_rollup.py --check` **exit 0** ("spec status
+    consistent across 104 specs") after the Status flip;
+    `uv run python scripts/render_help_docs.py --check` **exit 0**. `npx vitest run` —
+    **not run, by instruction**; owed by the user.
+
+Extra check, not a criterion: the queue's ordering, on a three-question fixture →
+`new_repo` ("Is the warehouse service part of this product?", from: acme/api), then
+`cross_repo` (from: acme/web, acme/api), then `repo` — with the "from:" line resolving
+real repo names.
+
+### Tests
+
+**None added** (K7 — the user's yes was not sought and not given). **None updated
+either:** a grep over **all eight** frontend test files (`format`, `api`, `App`,
+`components/Nav`, `pages/Help`, `pages/Approvals`, `pages/Dossier`,
+`components/ConnectCloud/CloudGrantCard`) found no assertion naming the deleted panels,
+the removed "Parts of your product" list, the vision links, or any help copy this session
+changed — so the allowance for updating an existing assertion to
+new copy went unused. Both suites are owed by the user.
+
+### Files touched
+
+`agent_monitoring/frontend/src/pages/Product.tsx` (the rebuild: `YourRepos`,
+`CodeChangedBanner`, `ProductPartsTree` + `PartLabel`, `ProductQuestions` +
+`QuestionCard`, `ConnectionsBetweenParts` replacing `BlocksAndSeams`, one-link
+`ProductVisionLinks`, the `parts` import precondition, the three handlers, the VD14
+order); `api.ts` (`fetchProductQuestions`, `answerProductQuestion`, `startUnderstanding`);
+`types.ts` (`ProductFolder`, `PartItem`, `ProductQuestion`, `OnboardingStep.folders`);
+`index.css` (`.profile-*` removed, `.parts-*` / `.question-*` / `.product-banner` added);
+**deleted** `pages/Settings/ProductProfilePanel.tsx`, `pages/Settings/ProfileQuestion.tsx`;
+`helpContent.generated.ts` (regenerated, never hand-edited).
+
+### Docs reconciled
+
+`docs/help/connect-your-repo-and-cloud.md` — the profile-row sections replaced by "What
+are the parts of my product?", "How do I answer the questions?" and "Why does it say my
+code changed?", plus the *Drafted* / *Confirmed* stage wording and the "what gets
+uploaded" line; regenerated with `render_help_docs.py --write` then `--check` (exit 0).
+`map/05` — a new unit-U3 block for the whole page, and four passages describing the
+deleted panels marked superseded in place rather than removed (they still record how
+answering worked, and their rules still hold on the new cards). `map/01` — the Product
+UI row rewritten around the tree and the queue. `map/04` — the `ProductProfilePanel`
+mention marked deleted. `docs/status/backend-ui.md` — a dated Product entry.
+`docs/status/backlog.md` — the ADR 0138 one-vision-link item checked off.
+The spec-plan's **Status** line → `built · 2026-09-16`, and the rollup regenerated
+`specs/README.md`, `not-built.md`, `unit-catalog.md` and CLAUDE.md §8.
+
+### Not verified
+
+`pytest` and `vitest` (both by instruction — owed by the user; **if either fails, this
+entry's criteria stand but the spec's `built` line is ahead of the evidence**). Postgres
+— the SPA is backend-agnostic and no store call changed, but only SQLite was exercised.
+`app.vyomgrid.com` — nothing was deployed and nothing committed (K8, N18: all work is on
+`main`, uncommitted). A real LLM-written question: every question in these fixtures was
+seeded by hand, so the *rendering* of options/evidence/source repos is proven and the
+*interview's* output shape is only as good as `tasks/03`'s own verification.
+
+### Next session starts
+
+**Nothing in this spec — unit U3 is complete, all five task files built.** Before picking
+up anything new: run `uv sync --extra dev --extra monitoring && uv run pytest` and
+`npx vitest run` in `agent_monitoring/frontend`, and record the two counts here; the
+`669 passed` baseline in §8 has now gone five sessions without a verified run, and the
+next spec should not inherit it as if it were checked. Then take the top unchecked
+`frontend-ux` item in [backlog.md](backlog.md).

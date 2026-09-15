@@ -1257,9 +1257,12 @@ repository redrafted all three, bumped `version`, and staled every signature thr
 
 ```
 TRIGGER A: end of run_product_import (the ordered import) — beside _maybe_derive_section_05
-TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
-             covers BOTH a lone `agent-cli onboard-repo` AND a re-index, because a re-index
-             IS that same invocation with --reindex (enqueue_reindex_job / cmd_reindex_push)
+TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch — but,
+             since unit U3 tasks/04 (ADR 0141 §3, VD12, 2026-09-16), gated by `--trigger`:
+             it fires only for `first_read` once VD2's `all_read` turns true, and for
+             `new_repo`. A `webhook`/`reread` trigger stops after `record_repo_connection_
+             reindexed` — no derivation call at all. See R22 for the full gate; this
+             section still describes derive_product_sections_from_inputs itself unchanged.
            ...both into ONE function. VD3: one derivation path, always, single-repo orgs included.
 
   → agent_core.agents.product_import.derive_product_sections_from_inputs(conn, org_id, product_id)
@@ -1325,3 +1328,90 @@ redrafts with `version` +1 exactly. The same three checks pass on a **one**-conn
 
 **Not verified:** a live hosted onboard/re-index end-to-end against a real model and a real product
 with several connected repositories.
+
+## R22 — When understanding runs: first read, all read, new repo, a click — never a push ✅ — [ADR 0141](../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) §2/§3
+
+Unit U3 `tasks/04`, spec [phase-b/41](../../specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md), 2026-09-16 · stream `agent-context`. Narrows R21's Trigger B and folds
+`tasks/03`'s interview passes (`run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass`,
+`agent_core/onboarding_interview.py`) into `cmd_onboard_repo` for the first time — the
+call site was dead (`ImportError`) until this session (VD12).
+
+```
+--trigger, threaded end to end (enqueue_reindex_job → job argv → cmd_onboard_repo):
+  cmd_reindex_push (the push webhook fan-out)        → enqueue_reindex_job(..., trigger="webhook")
+  POST .../repos/{id}/reindex (Settings Re-read)      → enqueue_reindex_job(..., trigger="reread")
+  POST .../repos/{id}/onboard (first connect)         → enqueue_reindex_job(..., trigger=None)  [derived]
+
+cmd_onboard_repo, `--trigger` omitted → derived from this connection's + the product's history:
+  connection.last_reindexed_at already set?             → "reread"
+  else product_profiles.last_understood_at already set? → "new_repo"  (a repo added after the fact)
+  else                                                   → "first_read"
+
+webhook | reread  → materialize()/`_finish()` run as always (repo_reachable, map_built [now
+                     carrying VD13's folder report], docs_bridge); `run_interview` is left `None`
+                     — NO interview call. Post-persist: record_repo_connection_reindexed only,
+                     NO run_understanding call at all. 0 LLM calls, last_understood_at untouched.
+
+first_read | new_repo → `run_interview` callback IS set → mid-onboarding, after map_built:
+                     run_understanding(org_id, product_profile_id, "repo", repo_id=connection_id,
+                                        clone_dir=, map_data=)
+                       → onboarding_interview.run_repo_pass(evidence) — evidence built by
+                         `_repo_evidence()`: detect_answers + top-level README* files (from the
+                         clone, not the not-yet-populated D7 mirror) + a small config-file-name
+                         presence check + build_folder_report(clone_dir) (VD13)
+                       → proposals stored via ingest_profile_answer(produced_by="auto"),
+                         questions via create_product_questions — NO derivation, NO
+                         last_understood_at stamp (that would break the new_repo check above —
+                         VD12's "every pass sets last_understood_at" is read here as every
+                         pass that completes a derivation cycle, not the bare repo pass; see
+                         the 2026-09-16 implementation-log entry for the reasoning)
+                     best-effort — `_finish()`'s existing try/except around `run_interview`
+                     swallows a failure into the `interview` step's state, never fails the onboard
+
+                     post-persist (record_repo_connection_reindexed already ran):
+  first_read:          repos_readiness(conn, org_id)["all_read"] just turned true?
+                          → run_understanding(..., "cross_repo")
+                        else → nothing further this run
+  new_repo:            → run_understanding(..., "new_repo", repo_id=connection_id)   [always]
+
+  run_understanding("cross_repo")  → run_cross_repo_pass(product_evidence) — `_product_evidence()`
+                                      reshapes _load_product_inputs (roster/connections/profile
+                                      answers) + each drafted 01/03/12 baseline_sections row
+                                    → store → derive_product_sections_from_inputs (R21) →
+                                      set_product_last_understood_at
+  run_understanding("new_repo")    → run_fit_pass(new_repo_evidence, product_evidence) — the new
+                                      repo's evidence is read back from STORAGE (clone_dir is
+                                      gone by post-persist): D7 mirror README rows (already
+                                      populated — report_docs_mirror ran earlier in `_finish`) +
+                                      the folder report persisted on this connection's
+                                      onboarding_state.steps.map_built.folders
+                                    → store → derive_product_sections_from_inputs → set_product_
+                                      last_understood_at
+
+  Either branch's credential hard-fail (moved off the clone with R21's, ADR 0135 §2 consequences)
+  raises inside run_understanding; cmd_onboard_repo's try/except turns that into the command's
+  loud, non-zero exit — never best-effort (Review Note 4), unlike the mid-onboarding repo pass.
+
+click: POST /api/products/{id}/understand (admin-only, unchanged gate) enqueues an
+       `understand-product` job (`--org-id`, `--product-id`) → agent-cli understand-product →
+       cmd_understand_product → run_understanding(org_id, product_id, "cross_repo") — no read.
+
+Journey payload (`_runtime_config_body`, GET /api/orgs/{id}/runtime-config): now also carries
+`last_understood_at` (product_profiles row) and `code_changed_since_understood` (any connection's
+last_reindexed_at newer than it) — the banner input `tasks/05`'s Product page renders.
+```
+
+**Verified** (a recording stub `LLMClient`, no `pytest`/`vitest` this session — the user runs and
+verifies both): `--trigger webhook` and `--trigger reread` on a read fixture → 0 LLM calls,
+`last_understood_at` unchanged, `onboarding_state.last_reindexed_at` advanced; `cmd_reindex_push`'s
+enqueued job argv contains `--trigger webhook`; a two-repo fixture → first connection's read is one
+repo-pass call with no derivation, the second is repo pass + cross-repo pass + derivation with
+`last_understood_at` set; a third repo added afterward → its own repo pass + fit pass + derivation,
+with repos 1-2's `last_reindexed_at` unchanged; the click route as admin → job → cross-repo pass +
+derivation with no connection's `last_reindexed_at` touched, and 403 as a member; the folder report
+on this repo is ≤ 200 entries with no `node_modules`/`.git`/`dist` paths; after a webhook read,
+`code_changed_since_understood` is `true` on the journey payload.
+
+**Not verified:** Postgres; a live hosted push end-to-end; `tasks/05`'s Product page (not started
+this session — it is the only remaining consumer of `code_changed_since_understood` and the parts
+tree/questions UI).

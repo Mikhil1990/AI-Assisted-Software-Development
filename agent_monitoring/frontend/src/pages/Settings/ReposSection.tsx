@@ -1,24 +1,28 @@
-// Connected repositories, and the three per-repo panels they open.
-//
-// Split out of the former single-file pages/Settings.tsx.
+// Connected repositories — two sections (unit U3, ADR 0139 §1): "Your repositories"
+// declares how many repos make up the product and connects them; "Reached and read"
+// answers only two questions per repo — can we reach it, have we read it. Nothing about
+// what the product *is* appears here (that lives on Product, ADR 0139 §1 last line).
 import { Fragment, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   deleteRepoConnection,
   fetchRepoConnections,
   fetchRuntimeConfig,
   startGithubInstall,
+  updateExpectedRepoCount,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import EmptyState from "../../components/EmptyState";
-import { statusLabel } from "../../copy";
+import { relativeTime } from "../../format";
 import { useIdentity } from "../../identity";
 import type {
   RepoConnection,
+  RepoReadiness,
 } from "../../types";
 import { ConnectRepoForm } from "./ConnectRepoForm";
-import { OnboardingPanel, SetUpButton, useOnboardingChecklist } from "./OnboardingPanel";
+import { OnboardingPanel, useOnboardingChecklist } from "./OnboardingPanel";
 
 // unit X1 (ADR 0127 §2, ADR 0082 §1): a connection's install state is a view of its row — the
 // connection's own id, else the org-level fallback, else "install not finished". Never
@@ -33,18 +37,31 @@ export function isInstallUnfinished(r: RepoConnection, orgInstallationId: number
   return r.github_installation_id == null && orgInstallationId == null;
 }
 
-function repoAccessBadge(r: RepoConnection, orgInstallationId: number | null): { label: string; cls: string; detail?: string } {
-  if (r.execution_mode !== "hosted") return { label: "runs locally", cls: "badge" };
-  if (r.provider !== "github") return { label: "hosted", cls: "badge" };
-  if (r.github_installation_id != null)
-    return { label: "GitHub App installed", cls: "badge badge-succeeded", detail: `installation ${r.github_installation_id}` };
-  if (orgInstallationId != null)
-    return { label: "GitHub App installed", cls: "badge badge-succeeded", detail: `org-level installation ${orgInstallationId}` };
-  return { label: "install not finished", cls: "badge badge-queued" };
+const REMOVE_WARNING =
+  "A connected repository can't be edited. To change it, remove it and add it again — this clears everything learned from it.";
+
+// unit U3 tasks/01 Step 5: Reachable is `steps.repo_reachable`; Read is the checklist's
+// own status + `last_reindexed_at` — the same fields VD2's server-side `repos_readiness`
+// reads, so the row's badges and the declared/connected/read counts can't disagree.
+function reachableBadge(checklist: ReturnType<typeof useOnboardingChecklist>["checklist"]): { label: string; reason?: string } {
+  const step = checklist?.steps?.repo_reachable;
+  if (!step) return { label: "not checked yet" };
+  if (step.status === "error") return { label: "No", reason: step.error };
+  if (step.status === "done") return { label: "Yes" };
+  return { label: "not checked yet" };
 }
 
-// phase-b/39 `tasks/02`: one repository = one row with one primary action — *Finish
-// installing* while the install is unfinished (phase-b/38), else Set up / Re-scan (VD5).
+function readLabel(checklist: ReturnType<typeof useOnboardingChecklist>["checklist"]): string {
+  if (!checklist || checklist.status === "not_started") return "not yet";
+  if (checklist.status === "queued") return "waiting to start";
+  if (checklist.status === "running") return "reading…";
+  if (checklist.status === "succeeded" && checklist.last_reindexed_at) {
+    return `read ${relativeTime(checklist.last_reindexed_at)}`;
+  }
+  if (checklist.status === "failed") return "failed";
+  return checklist.status;
+}
+
 function RepoRow({
   repo: r,
   orgId,
@@ -63,9 +80,12 @@ function RepoRow({
   onDisconnect: (repoId: string) => void;
 }) {
   const onboarding = useOnboardingChecklist(orgId, r.id);
-  const access = repoAccessBadge(r, orgInstallationId);
-  const unfinished = access.label === "install not finished";
-  const status = onboarding.checklist?.status;
+  const { checklist, handleStart, starting } = onboarding;
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const unfinished = isInstallUnfinished(r, orgInstallationId);
+  const reachable = reachableBadge(checklist);
+  const ran = checklist != null && checklist.status !== "not_started";
+
   return (
     <Fragment>
       <tr>
@@ -74,44 +94,130 @@ function RepoRow({
           {r.remote_url}
         </td>
         <td>
-          <span className={access.cls}>
-            <span className="badge-dot" />
-            {access.label}
-          </span>
-          {access.detail && <div className="hint" style={{ margin: 0 }}>{access.detail}</div>}
-          {unfinished && (
-            <div className="hint" style={{ margin: 0 }}>
-              {isAdmin
-                ? "GitHub was closed before the install finished. Nothing is lost — pick up where you left off."
-                : "An org admin needs to finish installing the GitHub App."}
-            </div>
+          {unfinished ? (
+            <span className="hint" style={{ margin: 0 }}>install not finished</span>
+          ) : (
+            <span className={reachable.label === "No" ? "badge badge-queued" : reachable.label === "Yes" ? "badge badge-succeeded" : "badge"}>
+              <span className="badge-dot" />
+              {reachable.label}
+            </span>
           )}
+          {reachable.reason && <div className="hint" style={{ margin: 0 }}>{reachable.reason}</div>}
         </td>
         <td className="cell-muted">
-          {status && status !== "not_started" ? statusLabel(status) : "not set up yet"}
+          {readLabel(checklist)}
+          {checklist?.status === "failed" && checklist.error && (
+            <details style={{ display: "inline", marginLeft: 6 }}>
+              <summary className="hint" style={{ display: "inline", cursor: "pointer" }}>Why</summary>
+              <div className="hint" style={{ color: "var(--yellow)" }}>{checklist.error}</div>
+            </details>
+          )}
         </td>
         <td>
           {isAdmin && (
             <span className="row-controls">
-              {unfinished && (
+              {unfinished ? (
                 <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => onResumeInstall(r.id)}>
                   Finish installing
                 </button>
+              ) : (
+                <button
+                  className="btn btn-sm"
+                  disabled={starting || checklist?.status === "running"}
+                  onClick={() => handleStart()}
+                >
+                  {checklist?.status === "running" ? "Reading…" : ran ? "Re-read" : "Set up"}
+                </button>
               )}
-              <SetUpButton state={onboarding} primary={!unfinished} />
-              <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => onDisconnect(r.id)}>
-                Disconnect
-              </button>
+              {!confirmingRemove ? (
+                <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => setConfirmingRemove(true)}>
+                  Remove
+                </button>
+              ) : (
+                <span className="settings-row" style={{ margin: 0 }}>
+                  <button
+                    className="btn btn-sm btn-danger"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmingRemove(false);
+                      onDisconnect(r.id);
+                    }}
+                  >
+                    Remove {r.remote_url}
+                  </button>
+                  <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirmingRemove(false)}>
+                    Cancel
+                  </button>
+                </span>
+              )}
             </span>
           )}
         </td>
       </tr>
+      {confirmingRemove && (
+        <tr>
+          <td colSpan={4}>
+            <p className="hint cloud-warning" style={{ margin: 0 }}>{REMOVE_WARNING}</p>
+          </td>
+        </tr>
+      )}
       <tr>
         <td colSpan={4}>
-          <OnboardingPanel orgId={orgId} repoId={r.id} isAdmin={isAdmin} state={onboarding} />
+          <details className="onboarding-project-notes">
+            <summary className="hint">More</summary>
+            <OnboardingPanel orgId={orgId} repoId={r.id} isAdmin={isAdmin} state={onboarding} />
+          </details>
         </td>
       </tr>
     </Fragment>
+  );
+}
+
+function DeclareRepoCount({ orgId, isAdmin, onSet }: { orgId: string; isAdmin: boolean; onSet: () => void }) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  if (!isAdmin) {
+    return <EmptyState message="An admin sets this." />;
+  }
+
+  async function handleSubmit() {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await updateExpectedRepoCount(orgId, n);
+      onSet();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="settings-row">
+      {error ? <ErrorState error={error} /> : null}
+      <label className="hint" htmlFor="expected-repo-count">
+        How many repositories make up your product?
+      </label>
+      <input
+        id="expected-repo-count"
+        className="input"
+        type="number"
+        min={1}
+        step={1}
+        style={{ width: 80 }}
+        value={value}
+        disabled={busy}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button className="btn btn-sm btn-primary" disabled={busy || !value} onClick={handleSubmit}>
+        Save
+      </button>
+    </div>
   );
 }
 
@@ -120,11 +226,12 @@ export function ReposSection() {
   const isAdmin = identity.role === "admin";
   const [searchParams, setSearchParams] = useSearchParams();
   const [repos, setRepos] = useState<RepoConnection[]>([]);
+  const [readiness, setReadiness] = useState<RepoReadiness | null>(null);
   const [orgInstallationId, setOrgInstallationId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  // VD7: with at least one repo, the connect form waits behind "Connect another repo".
+  // VD7 (phase-b/39): with at least one repo, the connect form waits behind "Connect another repo".
   const [showConnect, setShowConnect] = useState(false);
 
   function load() {
@@ -136,13 +243,17 @@ export function ReposSection() {
       .finally(() => setLoading(false));
   }
 
-  useEffect(load, [identity.org_id]);
-
-  useEffect(() => {
+  function loadRuntimeConfig() {
     fetchRuntimeConfig(identity.org_id)
-      .then((c) => setOrgInstallationId(c.github_installation_id))
+      .then((c) => {
+        setOrgInstallationId(c.github_installation_id);
+        setReadiness(c.repos);
+      })
       .catch(() => undefined);
-  }, [identity.org_id]);
+  }
+
+  useEffect(load, [identity.org_id]);
+  useEffect(loadRuntimeConfig, [identity.org_id]);
 
   async function handleResumeInstall(repoId: string) {
     setBusy(true);
@@ -171,6 +282,7 @@ export function ReposSection() {
     try {
       await deleteRepoConnection(identity.org_id, repoId);
       load();
+      loadRuntimeConfig();
     } catch (e) {
       setError(e);
     } finally {
@@ -178,66 +290,91 @@ export function ReposSection() {
     }
   }
 
-  return (
-    <section className="card settings-section">
-      <h2>Connected repos</h2>
-      {error ? <ErrorState error={error} /> : null}
-      {returnedRepoId && !loading && (
-        returnedRepo?.github_installation_id != null ? (
-          <p className="cloud-outcome">
-            GitHub App installed. {returnedRepo.remote_url} will clone through its own installation (
-            {returnedRepo.github_installation_id}).{" "}
-            <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
-          </p>
-        ) : (
-          <p className="hint cloud-warning">
-            You came back from GitHub, but no installation is recorded for this connection. Use{" "}
-            <em>Finish installing</em> on the connection to try again.{" "}
-            <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
-          </p>
-        )
-      )}
-      {loading ? (
-        <Loading />
-      ) : repos.length === 0 ? (
-        <EmptyState message="No repos connected yet." />
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Repository</th>
-              <th>Access</th>
-              <th>Setup</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {repos.map((r) => (
-              <RepoRow
-                key={r.id}
-                repo={r}
-                orgId={identity.org_id}
-                orgInstallationId={orgInstallationId}
-                isAdmin={isAdmin}
-                busy={busy}
-                onResumeInstall={handleResumeInstall}
-                onDisconnect={handleDisconnect}
-              />
-            ))}
-          </tbody>
-        </table>
-      )}
+  function handleConnected() {
+    load();
+    loadRuntimeConfig();
+  }
 
-      {isAdmin && !loading && (
-        repos.length === 0 || showConnect ? (
-          <ConnectRepoForm orgId={identity.org_id} onConnected={load} />
+  const declared = readiness?.declared ?? null;
+
+  return (
+    <>
+      <section className="card settings-section">
+        <h2>Your repositories</h2>
+        {error ? <ErrorState error={error} /> : null}
+        {readiness?.all_read && (
+          <p className="cloud-outcome">
+            All {readiness.declared} repositories are read.{" "}
+            <Link to={`/orgs/${identity.org_id}/product`}>Go to Product to answer questions →</Link>
+          </p>
+        )}
+        {declared === null ? (
+          <DeclareRepoCount orgId={identity.org_id} isAdmin={isAdmin} onSet={loadRuntimeConfig} />
         ) : (
-          <button className="btn btn-sm" onClick={() => setShowConnect(true)}>
-            Connect another repo
-          </button>
-        )
-      )}
-    </section>
+          <>
+            <p className="hint">{readiness?.connected ?? 0} of {declared} connected</p>
+            {isAdmin && (
+              repos.length === 0 || showConnect ? (
+                <ConnectRepoForm orgId={identity.org_id} onConnected={handleConnected} />
+              ) : (
+                <button className="btn btn-sm" onClick={() => setShowConnect(true)}>
+                  Connect another repo
+                </button>
+              )
+            )}
+            <p className="hint" style={{ marginTop: 8 }}>{REMOVE_WARNING}</p>
+          </>
+        )}
+      </section>
+
+      <section className="card settings-section">
+        <h2>Reached and read</h2>
+        {returnedRepoId && !loading && (
+          returnedRepo?.github_installation_id != null ? (
+            <p className="cloud-outcome">
+              GitHub App installed. {returnedRepo.remote_url} will clone through its own installation (
+              {returnedRepo.github_installation_id}).{" "}
+              <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
+            </p>
+          ) : (
+            <p className="hint cloud-warning">
+              You came back from GitHub, but no installation is recorded for this connection. Use{" "}
+              <em>Finish installing</em> on the connection to try again.{" "}
+              <button className="btn btn-sm" onClick={dismissReturn}>Dismiss</button>
+            </p>
+          )
+        )}
+        {loading ? (
+          <Loading />
+        ) : repos.length === 0 ? (
+          <EmptyState message="No repos connected yet." />
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Repository</th>
+                <th>Reachable</th>
+                <th>Read</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {repos.map((r) => (
+                <RepoRow
+                  key={r.id}
+                  repo={r}
+                  orgId={identity.org_id}
+                  orgInstallationId={orgInstallationId}
+                  isAdmin={isAdmin}
+                  busy={busy}
+                  onResumeInstall={handleResumeInstall}
+                  onDisconnect={handleDisconnect}
+                />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </>
   );
 }
-

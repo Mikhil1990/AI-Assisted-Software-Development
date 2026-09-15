@@ -2095,19 +2095,6 @@ pre.report {
   margin-bottom: 8px;
 }
 
-/* The product-profile categories, grouped by how far each has got. */
-.profile-group + .profile-group {
-  margin-top: 10px;
-}
-.profile-group-heading {
-  margin: 0 0 2px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-faint, var(--text));
-}
-
 /* ---------- Progressive disclosure ---------- */
 
 /* Raw payloads (diffs, specs, JSON, digests) are evidence, not the decision. They stay
@@ -2464,64 +2451,90 @@ pre.report {
 .stage-step.stage-current { border-color: var(--accent, var(--border)); }
 .stage-step.stage-failed { border-color: var(--yellow); }
 
-/* ---------- Answering a profile question in place (unit U2, phase-b/40 VD5) ---------- */
+/* ---------- The parts tree and the question queue (unit U3, phase-b/41 tasks/05) ----------
+   ADR 0140 §5 removed the profile questionnaire from Product, so the `.profile-*` rules
+   that styled its categories, per-field forms and `record_list` rows went with it. What
+   a person touches here now is a tree of labels and a queue of cards. */
 
-/* A category row: name, count and badge on one line; "still needed" and the
-   questions stacked full-width underneath. */
-.profile-category-list > li {
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-.profile-category-list > li > div,
-.profile-category-list > li > details {
-  flex-basis: 100%;
-}
-.profile-questions {
-  margin: 4px 0 0 20px;
-}
-.profile-questions > summary {
-  cursor: pointer;
-}
-.profile-question-list {
+.parts-tree,
+.parts-tree ul {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 0;
   padding: 0;
 }
-.profile-question {
-  padding: 8px 0;
-  border-top: 1px solid var(--border);
-  font-size: 13px;
+.parts-tree ul {
+  margin-left: 16px;
+  border-left: 1px solid var(--border);
+  padding-left: 10px;
 }
-.profile-question-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px;
-}
-.profile-question-label {
+.parts-root {
   font-weight: 600;
 }
-.profile-question-form .input,
-.profile-question .input {
-  max-width: 420px;
+.parts-tree summary {
+  cursor: pointer;
+  padding: 2px 0;
 }
-/* A record_list ("repositories") is repeatable rows of its item fields — they wrap to
-   one column on a narrow screen rather than overflowing the card. */
-.profile-record-row {
+.parts-body {
+  padding: 2px 0 4px 4px;
+}
+.parts-leaf {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px dashed var(--border);
+  padding: 2px 0;
 }
-.profile-record-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 150px;
+.parts-name {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px;
 }
-.profile-record-cell .input {
-  max-width: 220px;
+/* The chip and its select sit on one line and wrap together on a narrow screen. */
+.parts-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.parts-label .select {
+  max-width: 160px;
+}
+
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.question-card {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.question-card:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+/* A fieldset is the radio group's own grouping, and the legend is the question — so a
+   screen reader reads the question with each option rather than five bare words. */
+.question-options {
+  border: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.question-text {
+  padding: 0;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+.question-option {
+  display: block;
+  padding: 2px 0;
+}
+.question-card .input {
+  max-width: 420px;
+  margin-top: 4px;
+}
+
+/* ADR 0141 §2's "code changed" notice — attention, not alarm: nothing is broken and
+   nothing is blocked, so it borrows the warning edge and none of the red. */
+.product-banner {
+  border-left: 3px solid var(--yellow);
 }

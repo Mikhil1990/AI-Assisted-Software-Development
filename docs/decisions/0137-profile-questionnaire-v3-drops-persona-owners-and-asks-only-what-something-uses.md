@@ -1,6 +1,6 @@
 # 0137. Profile questionnaire v3 drops `persona_owners` and requires only what something uses
 
-**Status:** Accepted
+**Status:** Superseded by [0140](0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md) — its v3 (v2 minus `persona_owners`) was never built; 0140 defines a smaller v3. **§4 (drafting reads only answers in the profile's own version) and §5 (persona owners come only from slot assignments) survive** into 0140.
 **Date:** 2026-09-16
 **Builds on:** [ADR 0077](0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)
 (one product profile per org), [ADR 0095](0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md) §4

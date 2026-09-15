@@ -1,18 +1,24 @@
-"""Unit D6 tasks/02 (ADR 0071 §2, VD1) — the interview validates every model answer
-against the loaded ontology before persisting. Only the one test the Evaluation
-Criteria name for this behavior ships here (K7): an unknown `field_key` is rejected and
-never reaches the persistence hook.
+"""Unit U3 tasks/03 (ADR 0140 §2/§4, VD11) — the AI-led interview validates every model
+proposal/question against the loaded v3 ontology before returning it. Only the one test
+the Evaluation Criteria name for this behavior ships here (K7): a proposal for a
+`fact_key` the v3 ontology has never heard of is rejected and never reaches the
+caller.
+
+Updated from unit D6's original assertion (`OnboardingInterview.run`, the fixed
+questionnaire loop) to match the AI-led interview's replacement API
+(`run_repo_pass`) — the fixed-questionnaire class this test exercised no longer
+exists (unit U3 tasks/03 rewrote `onboarding_interview.py`).
 """
 
 import json
 
 from agent_core.ontology import load_ontology
-from agent_core.onboarding_interview import OnboardingInterview
+from agent_core.onboarding_interview import run_repo_pass
 
 
 class _StubLLMClient:
-    """Returns one valid answer and one answer for a field_key the ontology has never
-    heard of, in a single turn, then nothing more (so the loop terminates)."""
+    """Returns one valid proposal and one proposal for a fact_key the ontology has
+    never heard of, in a single turn, then nothing more (so the loop terminates)."""
 
     def __init__(self):
         self.calls = 0
@@ -22,29 +28,29 @@ class _StubLLMClient:
         if self.calls == 1:
             return json.dumps(
                 {
-                    "answers": [
-                        {"field_key": "product_name", "value": "Acme Widgets", "unknown": False},
-                        {"field_key": "totally_made_up_field", "value": "x", "unknown": False},
-                    ]
+                    "proposals": [
+                        {"fact_key": "product_name", "value": "Acme Widgets", "evidence": "README title"},
+                        {"fact_key": "totally_made_up_field", "value": "x", "evidence": "nowhere"},
+                    ],
+                    "questions": [],
                 }
             )
-        return json.dumps({"answers": []})
+        return json.dumps({"proposals": [], "questions": []})
 
 
-def test_unknown_field_key_is_rejected_and_not_persisted():
-    ontology = load_ontology()
+def test_unknown_fact_key_is_rejected_and_not_returned():
+    ontology = load_ontology(version=3)
     client = _StubLLMClient()
-    interview = OnboardingInterview(client, ontology)
-    reported = []
 
-    stats = interview.run(
+    result = run_repo_pass(
+        client, ontology,
+        {"repo_connection_id": "r1", "remote_url": "https://example/r1", "detected": {},
+         "readmes": [], "config_file_names": [], "folders": []},
         existing_answers={},
-        detected={},
-        report_answer=lambda field_key, value, produced_by: reported.append((field_key, value, produced_by)),
     )
 
-    reported_keys = {field_key for field_key, _, _ in reported}
-    assert "product_name" in reported_keys
-    assert "totally_made_up_field" not in reported_keys
-    assert stats["rejected_unknown_field"] == 1
-    assert stats["answered"] == 1
+    proposed_keys = {p["fact_key"] for p in result.proposals}
+    assert "product_name" in proposed_keys
+    assert "totally_made_up_field" not in proposed_keys
+    assert result.stats["rejected_unknown_fact_key"] == 1
+    assert result.stats["proposed"] == 1

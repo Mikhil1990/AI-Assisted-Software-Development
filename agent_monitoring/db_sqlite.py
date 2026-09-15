@@ -1540,7 +1540,9 @@ def get_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: st
     return dict(row) if row else None
 
 
-def delete_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
+def delete_repo_connection(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, *, product_id: Optional[str] = None
+) -> bool:
     # doc_mirror_files' durable-copy custody promise (ADR 0075 Decision 4) is
     # conditional on this cascade — the mirror must not outlive the connection it
     # was mirrored for. Same transaction as the connection delete.
@@ -1548,6 +1550,14 @@ def delete_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id:
         "DELETE FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ?",
         (connection_id, org_id),
     )
+    # unit U3 (ADR 0139 VD3): a connection is never edited, only removed and re-added —
+    # everything learned from it is cleared, scoped to this connection alone.
+    if product_id is not None:
+        repo = get_repo_connection(conn, org_id, connection_id)
+        delete_block_realizations_for_connection(conn, org_id, product_id, connection_id)
+        if repo is not None:
+            remove_repo_from_parts_answer(conn, org_id, product_id, repo["remote_url"])
+        dismiss_product_questions_for_repo(conn, org_id, product_id, connection_id)
     cur = conn.execute(
         "DELETE FROM repo_connections WHERE id = ? AND org_id = ?", (connection_id, org_id)
     )
@@ -1915,11 +1925,34 @@ def get_org_runtime_config(conn: sqlite3.Connection, org_id: str) -> Optional[di
     row = conn.execute(
         "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
         "secrets_manager_arn, secret_manager_project, github_installation_id, "
-        "ado_organization, ado_project, updated_at, updated_by "
+        "ado_organization, ado_project, updated_at, updated_by, expected_repo_count "
         "FROM org_runtime_config WHERE org_id = ?",
         (org_id,),
     ).fetchone()
     return dict(row) if row else None
+
+
+def set_org_expected_repo_count(
+    conn: sqlite3.Connection, org_id: str, expected_repo_count: int, updated_by: Optional[str] = None
+) -> None:
+    """Set `expected_repo_count` alone (unit U3, ADR 0139 VD1) — its own write path,
+    deliberately not routed through `upsert_org_runtime_config`'s full-replace shape:
+    the cloud runtime-config form submits its whole body without this field, and a
+    full replace would null it out on every unrelated save. Creates the row (with the
+    table's other defaults) if this org has never configured runtime routing."""
+    now = _now()
+    conn.execute(
+        """
+        INSERT INTO org_runtime_config (org_id, updated_at, updated_by, expected_repo_count)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(org_id) DO UPDATE SET
+            expected_repo_count = excluded.expected_repo_count,
+            updated_at = excluded.updated_at,
+            updated_by = excluded.updated_by
+        """,
+        (org_id, now, updated_by, expected_repo_count),
+    )
+    conn.commit()
 
 
 def upsert_org_runtime_config(
@@ -2966,6 +2999,155 @@ def find_open_profile_ratification(
     return dict(rows[0]) if rows else None
 
 
+# --- Product questions (unit U3, ADR 0140 §2/§4, spec phase-b/41 tasks/03) ----
+#
+# The AI-led interview's clarifying questions, across the three moments
+# `repo｜cross_repo｜new_repo` (ADR 0140 §2). A `fact_key`-bearing question is answered
+# through `ingest_profile_answer` at the API layer (VD8) — this store never writes
+# `product_profile_answers` itself.
+
+
+def create_product_questions(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    *,
+    questions: List[dict],
+) -> List[dict]:
+    """Insert a batch of freshly-asked questions from one interview pass (`moment`,
+    `question`, `options`, `fact_key`, `source_repo_ids`, `evidence`, `prompt_version` —
+    already validated and guard-applied by `agent_core.onboarding_interview`, VD11: this
+    store trusts its caller and writes exactly what it is given, one row per question."""
+    now = _now()
+    rows = []
+    for q in questions:
+        row_id = q.get("id") or str(uuid.uuid4())
+        conn.execute(
+            """
+            INSERT INTO product_questions
+                (id, tenant_id, product_id, moment, question, options_json, fact_key,
+                 source_repo_ids_json, evidence, status, answer_option, answer_text,
+                 answered_by, prompt_version, created_at, answered_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', NULL, NULL, NULL, ?, ?, NULL)
+            """,
+            (
+                row_id, org_id, product_id, q["moment"], q["question"],
+                json.dumps(q["options"]), q.get("fact_key"),
+                json.dumps(q.get("source_repo_ids") or []), q.get("evidence"),
+                q["prompt_version"], now,
+            ),
+        )
+        rows.append(row_id)
+    conn.commit()
+    return [get_product_question(conn, org_id, product_id, row_id) for row_id in rows]
+
+
+def get_product_question(conn: sqlite3.Connection, org_id: str, product_id: str, question_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM product_questions WHERE id = ? AND product_id = ? AND tenant_id = ?",
+        (question_id, product_id, org_id),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def list_product_questions(
+    conn: sqlite3.Connection, org_id: str, product_id: str, *, status: Optional[str] = None
+) -> List[dict]:
+    if status:
+        rows = conn.execute(
+            "SELECT * FROM product_questions WHERE product_id = ? AND tenant_id = ? AND status = ? "
+            "ORDER BY created_at",
+            (product_id, org_id, status),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM product_questions WHERE product_id = ? AND tenant_id = ? ORDER BY created_at",
+            (product_id, org_id),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def resolve_product_question(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    question_id: str,
+    *,
+    status: str,
+    answer_option: Optional[str] = None,
+    answer_text: Optional[str] = None,
+    answered_by: Optional[str] = None,
+) -> Optional[dict]:
+    """Move one question to `answered` or `dismissed` (VD8) — the one write path for
+    both a person's answer and a person's dismiss. "I don't know" is `answered` with
+    both `answer_option` and `answer_text` left `NULL` (VD8); a `repo removed` cascade
+    dismissal (VD3) calls this too, with `answered_by=None` marking it a system action
+    rather than a person's."""
+    if status not in ("answered", "dismissed"):
+        raise ValueError(f"resolve_product_question: status must be 'answered' or 'dismissed', got {status!r}")
+    now = _now()
+    cur = conn.execute(
+        """
+        UPDATE product_questions
+           SET status = ?, answer_option = ?, answer_text = ?, answered_by = ?, answered_at = ?
+         WHERE id = ? AND product_id = ? AND tenant_id = ? AND status = 'open'
+        """,
+        (status, answer_option, answer_text, answered_by, now, question_id, product_id, org_id),
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        return None
+    return get_product_question(conn, org_id, product_id, question_id)
+
+
+def dismiss_product_questions_for_repo(
+    conn: sqlite3.Connection, org_id: str, product_id: str, repo_connection_id: str
+) -> dict:
+    """VD3's cascade on repo removal: a question whose `source_repo_ids` names **only**
+    this repo is deleted outright (it can no longer mean anything — the repo it was
+    about is gone); a question naming this repo **and** others is dismissed, not
+    deleted, `answered_by=None` (a system action, Review Note 6 — other repos' parts
+    and answered cross-repo questions are never touched by this cascade)."""
+    rows = conn.execute(
+        "SELECT id, source_repo_ids_json FROM product_questions "
+        "WHERE product_id = ? AND tenant_id = ? AND status = 'open'",
+        (product_id, org_id),
+    ).fetchall()
+    deleted = 0
+    dismissed = 0
+    for row in rows:
+        try:
+            source_ids = json.loads(row["source_repo_ids_json"]) or []
+        except (TypeError, ValueError):
+            source_ids = []
+        if repo_connection_id not in source_ids:
+            continue
+        if set(source_ids) == {repo_connection_id}:
+            conn.execute("DELETE FROM product_questions WHERE id = ?", (row["id"],))
+            deleted += 1
+        else:
+            resolve_product_question(
+                conn, org_id, product_id, row["id"], status="dismissed", answered_by=None,
+            )
+            dismissed += 1
+    conn.commit()
+    return {"deleted": deleted, "dismissed": dismissed}
+
+
+def set_product_last_understood_at(conn: sqlite3.Connection, org_id: str, product_id: str) -> Optional[dict]:
+    """Stamp `product_profiles.last_understood_at` = now (VD7/VD12) — every interview
+    pass (repo, cross-repo, fit) calls this once it finishes, whether or not it
+    produced any proposal or question, so the "code changed since we last understood
+    your product" comparison (VD14) has a real timestamp to compare against."""
+    now = _now()
+    conn.execute(
+        "UPDATE product_profiles SET last_understood_at = ?, updated_at = ? WHERE id = ? AND tenant_id = ?",
+        (now, now, product_id, org_id),
+    )
+    conn.commit()
+    return get_product_profile(conn, org_id, product_id)
+
+
 # --- Documentation mirror (unit D7, ADR 0075) ---------------------------------
 #
 # The verbatim, content-hash-versioned copy of a repo's documentation files. No
@@ -3441,6 +3623,50 @@ def delete_block_realization(
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+def delete_block_realizations_for_connection(
+    conn: sqlite3.Connection, org_id: str, product_id: str, repo_connection_id: str
+) -> int:
+    """Removing a repo cascades to every `block_realizations` row it contributed (unit
+    U3, ADR 0139 VD3) — a block realized by other repos too keeps its rows for them."""
+    cur = conn.execute(
+        "DELETE FROM block_realizations "
+        "WHERE tenant_id = ? AND product_id = ? AND repo_connection_id = ?",
+        (org_id, product_id, repo_connection_id),
+    )
+    conn.commit()
+    return cur.rowcount
+
+
+def remove_repo_from_parts_answer(
+    conn: sqlite3.Connection, org_id: str, product_profile_id: str, repo_url: str
+) -> int:
+    """Removing a repo strips its items out of the `parts` profile answer (unit U3,
+    ADR 0139 VD3) — items belonging to another repo are untouched. Field key is
+    literally `parts` (ontology v3, unit U3 tasks/02); on a v2-only profile (this
+    session) no such answer exists yet and this is a no-op. A raw update, not
+    `upsert_profile_answer`: this is a structural cascade, not a new observation, so
+    it must not bump `version` or touch `status`/`produced_by`."""
+    row = conn.execute(
+        "SELECT id, value_json FROM product_profile_answers "
+        "WHERE product_profile_id = ? AND field_key = 'parts' AND tenant_id = ?",
+        (product_profile_id, org_id),
+    ).fetchone()
+    if row is None:
+        return 0
+    items = json.loads(row["value_json"]) or []
+    if not isinstance(items, list):
+        return 0
+    kept = [item for item in items if not (isinstance(item, dict) and item.get("repo_url") == repo_url)]
+    removed = len(items) - len(kept)
+    if removed:
+        conn.execute(
+            "UPDATE product_profile_answers SET value_json = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(kept), _now(), row["id"]),
+        )
+        conn.commit()
+    return removed
 
 
 # --- Dossier touches & hand-offs (unit D8, ADR 0094 §2/§3) ------------------

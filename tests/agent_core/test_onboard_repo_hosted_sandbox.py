@@ -91,6 +91,19 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
         lambda conn, org, product_id: derived_calls.append((org, product_id))
         or {"product_id": product_id, "sections": []},
     )
+    # Unit U3 tasks/04 (ADR 0141 §3, VD12) — updated, named here (K7): a single onboard no
+    # longer derives unconditionally. With `expected_repo_count` unset (this test's
+    # `get_org_runtime_config` stub returns `None`), `repos_readiness`'s `all_read` is
+    # structurally always `False` (VD2: `declared is not None` is the first term), so
+    # `--trigger first_read` (the derived default for a first-ever connection) never
+    # reaches the cross-repo pass or the derivation this run. Stubbing `repos_readiness`
+    # directly, rather than growing `_FakeConn` a real `execute()` for
+    # `list_repo_connections`, keeps this test's point (the sandboxed span + direct-DB
+    # persistence) unchanged.
+    monkeypatch.setattr(
+        api_helpers, "repos_readiness",
+        lambda conn, org: {"declared": None, "connected": 1, "read": 1, "all_read": False},
+    )
 
     rc = cli.cmd_onboard_repo(_hosted_args(source))
 
@@ -104,8 +117,10 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     assert steps["repo_profile"]["status"] == "done"
     assert steps["docs_bridge"]["status"] == "done"
     assert "derive_baseline" not in steps  # unit G4: no per-clone baseline step
-    # the product description was derived exactly once, after the onboard, product-scoped.
-    assert derived_calls == [("org-x", "prod-1")]
+    # Unit U3 tasks/04 — updated, named here (K7): no admin has declared how many repos
+    # make this product, so `all_read` can never be true and this run's `first_read`
+    # never continues into the cross-repo pass + derivation (was unconditional pre-U3).
+    assert derived_calls == []
 
 
 def test_product_description_derivation_still_hard_fails_without_llm_credentials(tmp_path, monkeypatch):
@@ -121,13 +136,24 @@ def test_product_description_derivation_still_hard_fails_without_llm_credentials
 
     # This dev tree's own config/local.json carries a real Fireworks key (for the
     # agent's own use), so the ambient environment always "has credentials" — force the
-    # gate `_product_baseline_llm_client` actually checks, independent of what happens to
-    # be configured on this machine.
-    import agent_core.cli_config as cli_config
+    # gate the check actually reads, independent of what happens to be configured on
+    # this machine. Unit U3 tasks/04 (ADR 0141 §3, VD12) — updated, named here (K7): the
+    # hard-fail moved from `product_import._product_baseline_llm_client` (which re-read
+    # `cli_config.config_has_credentials` via a fresh local import every call) into
+    # `onboard.run_understanding`, which reads `onboard.py`'s own top-level-bound
+    # `config_has_credentials` instead — patching `cli_config`'s copy no longer reaches
+    # it, since a `from x import y` binding does not follow later changes to `x.y`.
     import agent_monitoring.api._helpers as api_helpers
 
-    monkeypatch.setattr(cli_config, "config_has_credentials", lambda config: False)
+    monkeypatch.setattr(cli.onboard, "config_has_credentials", lambda config: False)
     monkeypatch.setattr(api_helpers, "_resolve_org_product_id", lambda conn, org: "prod-1")
+    # Unlike the sibling test above, this one needs `run_understanding` to actually run
+    # (moment="cross_repo") so its credential check is the thing that raises — declare
+    # this the product's one and only repo so `all_read` is true the moment it is read.
+    monkeypatch.setattr(
+        api_helpers, "repos_readiness",
+        lambda conn, org: {"declared": 1, "connected": 1, "read": 1, "all_read": True},
+    )
 
     persisted_states = []
     monkeypatch.setattr(cli.monitoring_db, "get_connection", lambda: _FakeConn())

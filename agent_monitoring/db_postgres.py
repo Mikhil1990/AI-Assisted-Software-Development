@@ -1511,7 +1511,7 @@ def get_repo_connection(conn, org_id: str, connection_id: str) -> Optional[dict]
     return dict(row) if row else None
 
 
-def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
+def delete_repo_connection(conn, org_id: str, connection_id: str, *, product_id: Optional[str] = None) -> bool:
     with conn.cursor() as cur:
         # doc_mirror_files' durable-copy custody promise (ADR 0075 Decision 4) is
         # conditional on this cascade — the mirror must not outlive the connection it
@@ -1520,6 +1520,15 @@ def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
             "DELETE FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s",
             (connection_id, org_id),
         )
+    # unit U3 (ADR 0139 VD3): a connection is never edited, only removed and re-added —
+    # everything learned from it is cleared, scoped to this connection alone.
+    if product_id is not None:
+        repo = get_repo_connection(conn, org_id, connection_id)
+        delete_block_realizations_for_connection(conn, org_id, product_id, connection_id)
+        if repo is not None:
+            remove_repo_from_parts_answer(conn, org_id, product_id, repo["remote_url"])
+        dismiss_product_questions_for_repo(conn, org_id, product_id, connection_id)
+    with conn.cursor() as cur:
         cur.execute("DELETE FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id))
         changed = cur.rowcount > 0
     conn.commit()
@@ -2138,6 +2147,138 @@ def find_open_profile_ratification(conn, org_id: str, product_profile_id: str, c
     return dict(rows[0]) if rows else None
 
 
+# --- Product questions (unit U3, ADR 0140 §2/§4, spec phase-b/41 tasks/03) ----
+# Mirror of `db_sqlite` — same contract, ADR 0007.
+
+
+def create_product_questions(conn, org_id: str, product_id: str, *, questions: List[dict]) -> List[dict]:
+    """See `db_sqlite.create_product_questions` for the contract."""
+    now = _now()
+    rows = []
+    with conn.cursor() as cur:
+        for q in questions:
+            row_id = q.get("id") or str(uuid.uuid4())
+            cur.execute(
+                """
+                INSERT INTO product_questions
+                    (id, tenant_id, product_id, moment, question, options_json, fact_key,
+                     source_repo_ids_json, evidence, status, answer_option, answer_text,
+                     answered_by, prompt_version, created_at, answered_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'open', NULL, NULL, NULL, %s, %s, NULL)
+                """,
+                (
+                    row_id, org_id, product_id, q["moment"], q["question"],
+                    json.dumps(q["options"]), q.get("fact_key"),
+                    json.dumps(q.get("source_repo_ids") or []), q.get("evidence"),
+                    q["prompt_version"], now,
+                ),
+            )
+            rows.append(row_id)
+    conn.commit()
+    return [get_product_question(conn, org_id, product_id, row_id) for row_id in rows]
+
+
+def get_product_question(conn, org_id: str, product_id: str, question_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_questions WHERE id = %s AND product_id = %s AND tenant_id = %s",
+            (question_id, product_id, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_product_questions(conn, org_id: str, product_id: str, *, status: Optional[str] = None) -> List[dict]:
+    with conn.cursor() as cur:
+        if status:
+            cur.execute(
+                "SELECT * FROM product_questions WHERE product_id = %s AND tenant_id = %s AND status = %s "
+                "ORDER BY created_at",
+                (product_id, org_id, status),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM product_questions WHERE product_id = %s AND tenant_id = %s ORDER BY created_at",
+                (product_id, org_id),
+            )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def resolve_product_question(
+    conn,
+    org_id: str,
+    product_id: str,
+    question_id: str,
+    *,
+    status: str,
+    answer_option: Optional[str] = None,
+    answer_text: Optional[str] = None,
+    answered_by: Optional[str] = None,
+) -> Optional[dict]:
+    """See `db_sqlite.resolve_product_question` for the contract."""
+    if status not in ("answered", "dismissed"):
+        raise ValueError(f"resolve_product_question: status must be 'answered' or 'dismissed', got {status!r}")
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE product_questions
+               SET status = %s, answer_option = %s, answer_text = %s, answered_by = %s, answered_at = %s
+             WHERE id = %s AND product_id = %s AND tenant_id = %s AND status = 'open'
+            """,
+            (status, answer_option, answer_text, answered_by, now, question_id, product_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    if not changed:
+        return None
+    return get_product_question(conn, org_id, product_id, question_id)
+
+
+def dismiss_product_questions_for_repo(conn, org_id: str, product_id: str, repo_connection_id: str) -> dict:
+    """See `db_sqlite.dismiss_product_questions_for_repo` for the contract (VD3)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, source_repo_ids_json FROM product_questions "
+            "WHERE product_id = %s AND tenant_id = %s AND status = 'open'",
+            (product_id, org_id),
+        )
+        rows = cur.fetchall()
+    deleted = 0
+    dismissed = 0
+    for row in rows:
+        try:
+            source_ids = json.loads(row["source_repo_ids_json"]) or []
+        except (TypeError, ValueError):
+            source_ids = []
+        if repo_connection_id not in source_ids:
+            continue
+        if set(source_ids) == {repo_connection_id}:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM product_questions WHERE id = %s", (row["id"],))
+            deleted += 1
+        else:
+            resolve_product_question(
+                conn, org_id, product_id, row["id"], status="dismissed", answered_by=None,
+            )
+            dismissed += 1
+    conn.commit()
+    return {"deleted": deleted, "dismissed": dismissed}
+
+
+def set_product_last_understood_at(conn, org_id: str, product_id: str) -> Optional[dict]:
+    """See `db_sqlite.set_product_last_understood_at` for the contract (VD7/VD12)."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE product_profiles SET last_understood_at = %s, updated_at = %s WHERE id = %s AND tenant_id = %s",
+            (now, now, product_id, org_id),
+        )
+    conn.commit()
+    return get_product_profile(conn, org_id, product_id)
+
+
 # --- Documentation mirror (unit D7, ADR 0075) ---------------------------------
 # Mirror of `db_sqlite` — same contract, ADR 0007.
 
@@ -2611,7 +2752,46 @@ def delete_block_realization(
         deleted = cur.rowcount > 0
     conn.commit()
     return deleted
-    return [dict(r) for r in rows]
+
+
+def delete_block_realizations_for_connection(conn, org_id: str, product_id: str, repo_connection_id: str) -> int:
+    """Removing a repo cascades to every `block_realizations` row it contributed (unit
+    U3, ADR 0139 VD3) — a block realized by other repos too keeps its rows for them."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM block_realizations "
+            "WHERE tenant_id = %s AND product_id = %s AND repo_connection_id = %s",
+            (org_id, product_id, repo_connection_id),
+        )
+        removed = cur.rowcount
+    conn.commit()
+    return removed
+
+
+def remove_repo_from_parts_answer(conn, org_id: str, product_profile_id: str, repo_url: str) -> int:
+    """See `db_sqlite.remove_repo_from_parts_answer` — same contract, ADR 0139 VD3. A
+    v2-only profile (this session) carries no `parts` answer yet and this is a no-op."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, value_json FROM product_profile_answers "
+            "WHERE product_profile_id = %s AND field_key = 'parts' AND tenant_id = %s",
+            (product_profile_id, org_id),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return 0
+        items = json.loads(row["value_json"]) or []
+        if not isinstance(items, list):
+            return 0
+        kept = [item for item in items if not (isinstance(item, dict) and item.get("repo_url") == repo_url)]
+        removed = len(items) - len(kept)
+        if removed:
+            cur.execute(
+                "UPDATE product_profile_answers SET value_json = %s, updated_at = %s WHERE id = %s",
+                (json.dumps(kept), _now(), row["id"]),
+            )
+    conn.commit()
+    return removed
 
 
 def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:
@@ -2774,12 +2954,36 @@ def get_org_runtime_config(conn, org_id: str) -> Optional[dict]:
         cur.execute(
             "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
             "secrets_manager_arn, secret_manager_project, github_installation_id, "
-            "ado_organization, ado_project, updated_at, updated_by "
+            "ado_organization, ado_project, updated_at, updated_by, expected_repo_count "
             "FROM org_runtime_config WHERE org_id = %s",
             (org_id,),
         )
         row = cur.fetchone()
     return dict(row) if row else None
+
+
+def set_org_expected_repo_count(
+    conn, org_id: str, expected_repo_count: int, updated_by: Optional[str] = None
+) -> None:
+    """Set `expected_repo_count` alone (unit U3, ADR 0139 VD1) — its own write path,
+    deliberately not routed through `upsert_org_runtime_config`'s full-replace shape:
+    the cloud runtime-config form submits its whole body without this field, and a
+    full replace would null it out on every unrelated save. Creates the row (with the
+    table's other defaults) if this org has never configured runtime routing."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_runtime_config (org_id, updated_at, updated_by, expected_repo_count)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (org_id) DO UPDATE SET
+                expected_repo_count = EXCLUDED.expected_repo_count,
+                updated_at = EXCLUDED.updated_at,
+                updated_by = EXCLUDED.updated_by
+            """,
+            (org_id, now, updated_by, expected_repo_count),
+        )
+    conn.commit()
 
 
 def upsert_org_runtime_config(

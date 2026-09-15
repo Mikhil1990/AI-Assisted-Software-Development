@@ -51,6 +51,18 @@ def _isolated_spool(tmp_path, monkeypatch):
     monkeypatch.setattr(
         product_import, "derive_product_sections_from_inputs", lambda conn, org_id, product_id, **_kw: {}
     )
+    # Unit U3 tasks/04 (ADR 0141 §3, VD12): the DB-direct post-persist branch now also
+    # asks `repos_readiness` whether this `first_read` completed VD2's `all_read` before
+    # deciding to run the cross-repo pass. `test_hosted_worker_no_pat_env_persists_
+    # directly_to_db`'s `_FakeConn` supports only the calls this suite already stubbed;
+    # stubbing this too keeps that test's own point (the `report_over_http` gate, not
+    # the understanding trigger) unchanged rather than growing `_FakeConn` a real
+    # `execute()`. `all_read: False` means no pass runs, matching this suite's existing
+    # `derive_product_sections_from_inputs` stub never being asked to do anything either.
+    monkeypatch.setattr(
+        _helpers, "repos_readiness",
+        lambda conn, org_id: {"declared": None, "connected": 0, "read": 0, "all_read": False},
+    )
 
     def fake_generate_map(self, clone_dir: Path, scan_root: str, **_kwargs) -> Path:
         map_path = clone_dir / "codebase-map.json"

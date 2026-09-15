@@ -424,6 +424,13 @@ class RuntimeConfigUpdateRequest(BaseModel):
     ado_project: Optional[str] = None
 
 
+class ExpectedRepoCountUpdateRequest(BaseModel):
+    """PUT /api/orgs/{org_id}/expected-repo-count body (unit U3, ADR 0139 VD1) — how
+    many repositories the admin says make up this product. No cap, no maximum."""
+
+    expected_repo_count: int
+
+
 class CloudGrantCreateRequest(BaseModel):
     """POST /api/orgs/{org_id}/cloud-grants body (unit R12, ADR 0078 §5, spec phase-b/30
     `tasks/01`). An admin connects one cloud and ticks the feature scopes it may read.
@@ -708,6 +715,19 @@ class ProductImportRequest(BaseModel):
 
     order: Optional[List[str]] = None
     resolutions: Optional[Dict[str, dict]] = None
+
+
+class ProductQuestionAnswerRequest(BaseModel):
+    """POST /api/products/{product_id}/questions/{qid}/answer body (unit U3, ADR 0140
+    §2/§4, VD8/VD9). Exactly one of `option`/`text`/`unknown`/`dismiss` is meaningful at
+    a time — the route enforces that, not this shape. `unknown=True` is "I don't know"
+    (a first-class answered state, not an empty answer); `dismiss=True` is a person
+    setting the question aside without answering it."""
+
+    option: Optional[str] = None
+    text: Optional[str] = None
+    unknown: bool = False
+    dismiss: bool = False
 
 
 def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]:
@@ -2268,6 +2288,32 @@ def _validate_binding_reference(field: str, value: str) -> None:
 # (ADR 0131). `tenant_id` is always the caller's resolved org, never a body field.
 
 
+def repos_readiness(conn, org_id: str) -> dict:
+    """`{declared, connected, read, all_read}` (unit U3, ADR 0139 VD2) — one pure
+    function, computed here and returned on every payload that needs it, so the SPA
+    never recomputes it (Review Note — a stage/count read from two places can disagree).
+
+    `declared` is `org_runtime_config.expected_repo_count` (`None` until an admin
+    answers); `connected` is how many repos are connected; `read` is how many of those
+    have succeeded at least once — `onboarding_state.status == "succeeded"` **and**
+    `last_reindexed_at` is not null. `all_read` is true only once `declared` is set and
+    every connected repo is read and `connected >= declared`."""
+    runtime_config = db.get_org_runtime_config(conn, org_id) or {}
+    declared = runtime_config.get("expected_repo_count")
+    repos = db.list_repo_connections(conn, org_id)
+    connected = len(repos)
+    read = 0
+    for repo in repos:
+        if not repo.get("last_reindexed_at"):
+            continue
+        raw = repo.get("onboarding_state")
+        state = json.loads(raw) if raw else {}
+        if state.get("status") == "succeeded":
+            read += 1
+    all_read = declared is not None and connected >= declared and read >= declared
+    return {"declared": declared, "connected": connected, "read": read, "all_read": all_read}
+
+
 def _resolve_org_product_id(conn, org_id: str) -> str:
     """The org's single product profile id (ADR 0077; ADR 0092 §1 — the scope
     `baseline_sections` keys to). Get-or-created on first need, named after the org."""
@@ -2378,7 +2424,8 @@ def ingest_profile_answer(
     """Store one onboarding-interview answer (unit D6, ADR 0071 §2/§4). Raises
     `LookupError` for a profile that is not this org's and `ValueError` for an unknown
     `field_key` (never stored — VD1). A `writes_through_to` field is written through with
-    that surface's own validation; a completed category opens its ratification gate."""
+    that surface's own validation. No per-category ratification gate opens any more
+    (unit U3, ADR 0140 §5) — answering is itself the person's decision."""
     from agent_core.ontology import UNKNOWN_ANSWER, load_ontology
 
     profile = db.get_product_profile(conn, org_id, product_profile_id)
@@ -2418,10 +2465,6 @@ def ingest_profile_answer(
     if field.writes_through_to == "org_runtime_config" and produced_by != "auto" and not unknown:
         _write_through_org_runtime_config(conn, org_id, field_key, value, updated_by)
 
-    try:
-        _maybe_open_profile_ratification_gates(conn, org_id, profile, ontology)
-    except Exception:  # noqa: BLE001 - gate-opening is best-effort, never fatal
-        logger.exception("profile_ratification gate check failed for profile %s", profile["id"])
     return row
 
 
@@ -2474,36 +2517,66 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
         return
     db.upsert_org_runtime_config(conn, org_id, **kwargs)
 
-def _maybe_open_profile_ratification_gates(conn, org_id: str, profile: dict, ontology) -> None:
-    """A `profile_ratification` gate opens per category once that category's
-    required fields are all answered (unit D6, tasks/02 Step 5) — checked after
-    every answer, idempotent via `find_open_profile_ratification`. Best-effort: a
-    failure here must not fail the answer ingest that triggered it."""
-    from agent_core.ontology import compute_completeness
 
-    answers = db.get_profile_answers(conn, org_id, profile["id"])
-    answers_by_key = {a["field_key"]: a for a in answers}
-    completeness = compute_completeness(ontology, answers)
-    for cat in ontology.categories:
-        cat_required = [f for f in cat.fields if f.required]
-        if not cat_required:
-            continue
-        stats = completeness["by_category"][cat.key]
-        if stats["answered"] != stats["total"]:
-            continue
-        if db.find_open_profile_ratification(conn, org_id, profile["id"], cat.key):
-            continue
-        target_versions = {
-            f.key: answers_by_key[f.key]["version"]
-            for f in cat_required
-            if f.key in answers_by_key
-        }
-        if target_versions:
-            db.create_profile_ratification_approval(
-                conn, org_id,
-                product_profile_id=profile["id"], category=cat.key,
-                target_versions=target_versions,
-            )
+class ProductQuestionResolved(RuntimeError):
+    """Raised for `answer_product_question` against a question that is not `open` any
+    more — a stale-arrival refusal, the same shape as a stale ratification target."""
+
+
+def answer_product_question(
+    conn,
+    org_id: str,
+    product_id: str,
+    question_id: str,
+    *,
+    option: Optional[str] = None,
+    text: Optional[str] = None,
+    unknown: bool = False,
+    dismiss: bool = False,
+    answered_by: str,
+) -> dict:
+    """Answer or dismiss one open `product_questions` row (unit U3, ADR 0140 §2/§4,
+    VD8/VD9). A `fact_key`-bearing question is written through `ingest_profile_answer`
+    **first**, `produced_by='interview'` (a person's confirmed answer, never `'auto'` —
+    Review Note 2) — so its admin-only write-through check (unchanged since unit D6)
+    still fires, and fires **before** the question itself is marked answered: a
+    `PermissionError` there must leave the question `open`, not half-resolved. "I don't
+    know" is `answered` with both `answer_option`/`answer_text` left `None` and, for a
+    fact, posted to `ingest_profile_answer` as `unknown=True`. Dismiss never touches
+    `product_profile_answers` — it is a person setting the question aside, not
+    answering it."""
+    question = db.get_product_question(conn, org_id, product_id, question_id)
+    if not question:
+        raise LookupError("product question not found")
+    if question["status"] != "open":
+        raise ProductQuestionResolved(f"question {question_id!r} is already {question['status']}")
+
+    if dismiss:
+        resolved = db.resolve_product_question(
+            conn, org_id, product_id, question_id, status="dismissed", answered_by=answered_by,
+        )
+        return resolved
+
+    fact_key = question.get("fact_key")
+    if fact_key:
+        ingest_profile_answer(
+            conn, org_id,
+            product_profile_id=product_id,
+            field_key=fact_key,
+            value=option if option is not None else text,
+            produced_by="interview",
+            unknown=unknown,
+            updated_by=answered_by,
+        )
+
+    resolved = db.resolve_product_question(
+        conn, org_id, product_id, question_id,
+        status="answered",
+        answer_option=None if unknown else option,
+        answer_text=None if unknown else text,
+        answered_by=answered_by,
+    )
+    return resolved
 
 
 _SCP_LIKE_RE = re.compile(r"^[^@\s]+@[^:\s/]+:[^\s]+$")
@@ -2538,13 +2611,21 @@ def _repo_has_prior_onboard_attempt(repo: dict) -> bool:
     return bool(repo.get("onboarding_state"))
 
 
-def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Optional[str]:
+def enqueue_reindex_job(
+    conn, org_id: str, repo: dict, initiated_by: str, trigger: Optional[str] = None
+) -> Optional[str]:
     """The one onboard/reindex entry point — shared by the checklist onboard, the manual
     `/reindex` action, and the push-webhook fan-out (`cli.cmd_reindex_push`). Returns the
     queued job id for a `hosted` connection; for a `local` connection it enqueues **no**
     job (there is no hosted worker to run it — ADR 0070 §4), marks the reindex as awaited
     from the runtime, and returns `None`. Gating here rather than per-caller is
-    `tasks/03` Before-you-start #3."""
+    `tasks/03` Before-you-start #3.
+
+    `trigger` (unit U3, ADR 0141 §3, VD12) is threaded straight onto the job's `--trigger`
+    argv when given — the push fan-out passes `"webhook"`, Settings Re-read passes
+    `"reread"`; the checklist onboard's first connect passes nothing, letting
+    `cmd_onboard_repo` derive `first_read`/`new_repo` itself from this connection's and
+    the product's own history."""
     if (repo.get("execution_mode") or "local") == "local":
         _mark_reindex_awaited_from_runtime(conn, org_id, repo)
         return None
@@ -2569,6 +2650,8 @@ def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Opt
     ]
     if _repo_has_prior_onboard_attempt(repo):
         argv.append("--reindex")
+    if trigger:
+        argv += ["--trigger", trigger]
     job_id = db.create_job(
         conn,
         org_id,

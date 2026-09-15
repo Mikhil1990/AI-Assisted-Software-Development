@@ -78,7 +78,7 @@ def cmd_reindex_push(args: argparse.Namespace) -> int:
             # unit X3 / ADR 0070 §4: `enqueue_reindex_job` gates on `execution_mode` —
             # a `local` connection has no hosted worker, so it records that a reindex is
             # awaited from the runtime and returns None (tasks/03 Before-you-start #3).
-            job_id = enqueue_reindex_job(conn, org_id, connection, "github-webhook")
+            job_id = enqueue_reindex_job(conn, org_id, connection, "github-webhook", trigger="webhook")
             if job_id is None:
                 awaited_local.append({"org_id": org_id, "repo_connection_id": connection_id})
             else:

@@ -2,7 +2,8 @@
 (unit D8, spec phase-d/17 `tasks/04`, ADR 0095 §2, ADR 0093).
 
 Sequences the existing, **unmodified** `RepoOnboarder.run` (`agent_core.agents.
-onboarding`) once per repository named in the org's `repositories` ontology answer, in
+onboarding`) once per repository named in the org's `parts` ontology answer (unit U3,
+ADR 0140 §1 — `repositories` before it, migrated forward by `0055`), in
 the role-derived order (`agent_core.ontology.import_order.derive_repo_import_order`) —
 a **suggestion** the caller may override outright, never validated against. `run()`
 already returns the repo's freshly materialized `codebase_map` in its result, so the
@@ -267,12 +268,23 @@ def _default_onboard_repo(conn, org_id: str) -> Callable[[str, str], dict]:
 
 
 def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
-    """The `repositories` ontology answer's confirmed items — mirrors
+    """The `parts` ontology answer's confirmed items, projected to the `{url, role,
+    build_command, test_command}` shape this module's `url`-keyed matching
+    (`suggested_urls`/`by_url`/`resolve_seeded_commands`) has always used — mirrors
     `agent_core.ontology.loader.compute_completeness`'s own rule that a `produced_by ==
     "auto"` row is a detected-but-unconfirmed proposal, not a real answer (Review Note 4
-    there): the import must not run against a repo list nobody has confirmed."""
+    there): the import must not run against a repo list nobody has confirmed.
+
+    Unit U3 (ADR 0140 §1, spec phase-b/41): `repositories` was replaced by `parts` in
+    v3 (`repo_url`/`path`/`role`/`build_command`/`test_command` per item, `path` new).
+    Migration `0055` moved every stored `repositories` answer to `parts` and every
+    profile to `ontology_version=3`, and the AI-led interview (`tasks/03`) writes only
+    `parts` — so `parts` is the one answer key this function reads. `path` is dropped
+    here (this module's per-repo grain has no sub-path concept yet, ADR 0093 §2); a
+    part with no `repo_url` is skipped, the same as a `repositories` item with no `url`
+    always was."""
     for row in monitoring_db.get_profile_answers(conn, org_id, product_id):
-        if row["field_key"] != "repositories" or row.get("produced_by") == "auto":
+        if row["field_key"] != "parts" or row.get("produced_by") == "auto":
             continue
         value_json = row.get("value_json")
         if value_json is None:
@@ -281,8 +293,18 @@ def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
             value = json.loads(value_json)
         except (TypeError, ValueError):
             continue
-        if isinstance(value, list):
-            return value
+        if not isinstance(value, list):
+            continue
+        return [
+            {
+                "url": item.get("repo_url"),
+                "role": item.get("role"),
+                "build_command": item.get("build_command"),
+                "test_command": item.get("test_command"),
+            }
+            for item in value
+            if isinstance(item, dict) and item.get("repo_url")
+        ]
     return []
 
 
@@ -480,12 +502,14 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
     """The product's stored inputs for sections 01/03/12, in the shape
     `assemble_input_document` expects (ADR 0135 §1) — the `_load_roster` sibling.
 
-    Three product-scoped sources, none of them a working tree (ADR 0135 §1/§2):
-    the roster (`_load_roster`), every repo connection in the org with its mirrored
-    README-class files, and the org's product profile answers. Nothing here reads a
-    clone, and nothing here reads a codebase map — the map is deliberately not stored
-    hosted-side (ADR 0015; migration `0026_org_runtime_config`), which is the constraint
-    ADR 0135 §4 accepts rather than works around.
+    Four product-scoped sources, none of them a working tree (ADR 0135 §1/§2): the
+    roster (`_load_roster`), every repo connection in the org with its mirrored
+    README-class files, the org's product profile answers, and (unit U3, ADR 0140 §2/§4)
+    every answered non-fact `product_questions` row — the AI-led interview's
+    "Clarifications". Nothing here reads a clone, and nothing here reads a codebase
+    map — the map is deliberately not stored hosted-side (ADR 0015; migration
+    `0026_org_runtime_config`), which is the constraint ADR 0135 §4 accepts rather than
+    works around.
 
     Every collection is sorted by a stable key here, at the loader, so the caller cannot
     forget: `list_repo_connections` orders by `created_at DESC`, which would otherwise
@@ -503,10 +527,20 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
         )
     connections.sort(key=lambda c: (c["repo_connection_id"] or ""))
 
+    profile = monitoring_db.get_product_profile(conn, org_id, product_id)
+    from agent_core.ontology import load_ontology
+
+    ontology = load_ontology(version=profile["ontology_version"]) if profile else load_ontology()
+    valid_keys = {f.key for f in ontology.all_fields()}
+
     answers = {}
     for a in monitoring_db.get_profile_answers(conn, org_id, product_id):
         key = a.get("field_key")
-        if not key:
+        # ADR 0137 §4 (kept, ADR 0140 §1): a question a later ontology version drops —
+        # `persona_owners` chief among them — stops reaching drafting the same way any
+        # other dropped key does, with no special case per field. The row stays in the
+        # database; it is simply not in this profile's own version's field set.
+        if not key or key not in valid_keys:
             continue
         raw = a.get("value_json")
         try:
@@ -514,10 +548,17 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
         except (TypeError, ValueError):
             answers[key] = raw
 
+    clarifications = [
+        {"question": q["question"], "answer": q.get("answer_option") or q.get("answer_text")}
+        for q in monitoring_db.list_product_questions(conn, org_id, product_id, status="answered")
+        if not q.get("fact_key")
+    ]
+
     return {
         "roster": _load_roster(conn, org_id, product_id),
         "connections": connections,
         "profile_answers": answers,
+        "clarifications": clarifications,
     }
 
 
@@ -782,6 +823,7 @@ def derive_product_sections_from_inputs(
                 roster=inputs["roster"],
                 connections=inputs["connections"],
                 profile_answers=inputs["profile_answers"],
+                clarifications=inputs["clarifications"],
             ),
         )
         for section in PRODUCT_DESCRIPTION_SECTIONS

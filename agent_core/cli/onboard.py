@@ -6,10 +6,11 @@ import shutil
 import sys
 import tempfile
 import threading
+import uuid
 from pathlib import Path
 from typing import Optional, Tuple
 
-from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError
+from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report, discover_doc_mirror_files
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config
@@ -385,19 +386,45 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         def report_docs_mirror(clone_dir: Path, codebase_map: dict) -> dict:
             return _discover_and_report_docs_mirror(clone_dir, connection_id, org_id)
 
-    # Unit D6 / ADR 0071 + ADR 0077: after the map is built, run the onboarding
-    # interview against the org's single product profile (org ≡ tenant, ADR 0067).
-    # Best-effort — a resolution or LLM failure is reported as the `interview` step's
-    # state, never a failed onboard. Standalone CLI use (no org/connection) skips it.
+    # Unit U3 / ADR 0141 §2-§3, VD12: which of the four occasions this run is. Explicit
+    # for a push (`webhook`, threaded from `enqueue_reindex_job`'s job args) or a
+    # Settings "Re-read" (`reread`) — both read-only, never reaching the interview
+    # (Review Note 4). Omitted, it is derived from this connection's own history plus
+    # whether the product has ever been understood once (tasks/04 Step 3's new-repo
+    # detection): no prior success for this connection and the product has never been
+    # understood -> `first_read`; no prior success and the product *has* been understood
+    # once already -> `new_repo` (a repository connected after the fact); this
+    # connection already succeeded once before -> `reread`.
+    trigger = getattr(args, "trigger", None)
+
+    # Unit D6 / ADR 0071 + ADR 0077, rewired by unit U3 (tasks/04, VD12): after the map
+    # is built, run the per-repo interview pass against the org's single product profile
+    # (org ≡ tenant, ADR 0067) — but only for `first_read`/`new_repo`; `webhook`/`reread`
+    # leave `run_interview` `None`. Best-effort — a resolution or LLM failure is reported
+    # as the `interview` step's state, never a failed onboard (`_finish` wraps this call).
     run_interview = None
+    product_profile_id = None
     if org_id and connection_id:
         product_profile_id = _resolve_org_product_profile_id(
             org_id, api_url, pat, report_over_http
         )
-        if product_profile_id:
+        if not report_over_http and trigger is None:
+            if connection and connection.get("last_reindexed_at"):
+                trigger = "reread"
+            else:
+                product_row = None
+                if product_profile_id:
+                    conn = monitoring_db.get_connection()
+                    try:
+                        product_row = monitoring_db.get_product_profile(conn, org_id, product_profile_id)
+                    finally:
+                        conn.close()
+                trigger = "new_repo" if (product_row or {}).get("last_understood_at") else "first_read"
+        if not report_over_http and product_profile_id and trigger in ("first_read", "new_repo"):
             def run_interview(clone_dir: Path, codebase_map: dict) -> dict:
-                return run_and_report_onboarding_interview(
-                    clone_dir, codebase_map, org_id, product_profile_id
+                return run_understanding(
+                    org_id, product_profile_id, "repo",
+                    repo_id=connection_id, clone_dir=clone_dir, map_data=codebase_map,
                 )
 
     # Unit D9 (tasks/03, ADR 0096 §3): draft the repo profile once, guarded here on the
@@ -507,32 +534,41 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     if org_id and connection_id and not report_over_http:
         # The customer runtime has no DB; `POST …/onboarding-state` stamps
         # `last_reindexed_at` on a `succeeded` report instead (unit X3).
-        from agent_core.agents.product_import import derive_product_sections_from_inputs
-        from agent_monitoring.api._helpers import _resolve_org_product_id
+        from agent_monitoring.api._helpers import _resolve_org_product_id, repos_readiness
 
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
-            # unit G4 / ADR 0135 §2, extended to §11 by unit G4b / ADR 0136 §1
-            # (**no new call site** — VD4): **the** trigger point for a lone onboard and
-            # for a re-index — they are the same `onboard-repo` invocation (a re-index is this
-            # command with `--reindex`, enqueued by `enqueue_reindex_job`), so one call
-            # here covers both, and VD3's "one derivation path, always" holds without a
-            # second differently-shaped trigger. The ordered import has its own call at
-            # the end of `run_product_import`, into the same function.
-            #
-            # After `persist()` and after the mirror step, deliberately: the derivation
-            # reads this repository's freshly mirrored README out of the database, and a
-            # missing LLM credential must not retroactively fail an onboard that did
-            # succeed. It is still a loud failure, never best-effort (Review Note 4) —
-            # the command exits 1 with the error printed.
-            try:
-                product_id = _resolve_org_product_id(conn, org_id)
-                derive_product_sections_from_inputs(conn, org_id, product_id)
-            except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
-                product_sections_error = str(exc)
+            # unit G4 / ADR 0135 §2, extended to §11 by unit G4b / ADR 0136 §1: **the**
+            # trigger point for a lone onboard and for a re-index (a re-index is this
+            # command with `--reindex`, enqueued by `enqueue_reindex_job`). Unit U3
+            # (ADR 0141 §3, VD12) narrows *when* it continues: `webhook`/`reread` stop
+            # here (Review Note 4) — the read + `onboarding_state` write is everything
+            # they do. `first_read` only continues once it makes VD2's `all_read` true
+            # for the first time; `new_repo` always runs the fit pass + derivation.
+            product_id = _resolve_org_product_id(conn, org_id)
+            understand_moment = None
+            if trigger == "new_repo":
+                understand_moment = "new_repo"
+            elif trigger == "first_read" and repos_readiness(conn, org_id)["all_read"]:
+                understand_moment = "cross_repo"
         finally:
             conn.close()
+
+        if understand_moment is not None:
+            # After `persist()` and after the mirror step, deliberately: the pass(es)
+            # and the derivation they feed read this repository's freshly mirrored
+            # README out of the database, and a missing LLM credential must not
+            # retroactively fail an onboard that did succeed. It is still a loud
+            # failure, never best-effort (Review Note 4) — the command exits 1 with the
+            # error printed.
+            try:
+                run_understanding(
+                    org_id, product_id, understand_moment,
+                    repo_id=connection_id if understand_moment == "new_repo" else None,
+                )
+            except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
+                product_sections_error = str(exc)
     print(json.dumps(
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,
@@ -713,92 +749,198 @@ def _resolve_org_product_profile_id(
         return None
 
 
-def run_and_report_onboarding_interview(
-    clone_dir: Path, codebase_map: dict, org_id: str, product_profile_id: str
+def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_url: Optional[str]) -> dict:
+    """`run_repo_pass`'s `repo_evidence` shape (unit U3 tasks/03), assembled from the
+    just-materialized clone: `detect_answers`, the top-level `README*` files (the same
+    walk `discover_doc_mirror_files` does for the D7 mirror, filtered to just the
+    README-class rows — the mirror itself is written by a sibling callback that has not
+    necessarily run yet), a small named-config-file presence check, and VD13's folder
+    report."""
+    from agent_core.onboarding_interview import detect_answers
+
+    detected = detect_answers(clone_dir, map_data)
+    doc_files, _stats = discover_doc_mirror_files(clone_dir)
+    readmes = [f for f in doc_files if Path(f["path"]).name.lower().startswith("readme")]
+    config_names = [
+        name for name in (
+            "pyproject.toml", "package.json", "Makefile", "Dockerfile",
+            "docker-compose.yml", "requirements.txt", "go.mod", "Cargo.toml",
+            "azure-pipelines.yml", ".gitlab-ci.yml",
+        )
+        if (clone_dir / name).exists()
+    ]
+    if (clone_dir / ".github" / "workflows").is_dir():
+        config_names.append(".github/workflows")
+    return {
+        "repo_connection_id": connection_id,
+        "remote_url": remote_url,
+        "detected": detected,
+        "readmes": readmes,
+        "config_file_names": config_names,
+        "folders": build_folder_report(clone_dir),
+    }
+
+
+def _product_evidence(conn, org_id: str, product_id: str) -> dict:
+    """`run_cross_repo_pass`'s `product_evidence` (and `run_fit_pass`'s
+    `product_knowledge`) shape — reshaped from `_load_product_inputs` (unit G4, ADR 0135
+    §1), the same product-scoped loader the 01/03/12 derivation reads, so the interview
+    and the derivation never see two different pictures of the product."""
+    from agent_core.agents.product_import import _load_product_inputs
+
+    inputs = _load_product_inputs(conn, org_id, product_id)
+    drafted_sections = {}
+    for section in ("01", "03", "12"):
+        row = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
+        if row and row.get("text"):
+            drafted_sections[section] = row["text"]
+    return {
+        "repos": [
+            {
+                "repo_connection_id": c["repo_connection_id"],
+                "remote_url": c["remote_url"],
+                "readmes": c["readme_files"],
+            }
+            for c in inputs["connections"]
+        ],
+        "blocks": inputs["roster"]["blocks"],
+        "seams": inputs["roster"]["seams"],
+        "drafted_sections": drafted_sections,
+    }
+
+
+def run_understanding(
+    org_id: str,
+    product_id: str,
+    moment: str,
+    *,
+    repo_id: Optional[str] = None,
+    clone_dir: Optional[Path] = None,
+    map_data: Optional[dict] = None,
 ) -> dict:
-    """Onboarding's interview step (unit D6, tasks/02 Step 6) — the `_derive_onboarding_
-    baseline_sections` sibling. Unlike baseline derivation, this is **best-effort**: no
-    LLM credentials configured means the interview is skipped, not a failed onboard
-    (`RepoOnboarder._finish` also treats it as best-effort, Review Note 7).
+    """The one place tasks/03's interview passes get run, stored, and — for `cross_repo`
+    and `new_repo` — turned into a derived product description (unit U3, ADR 0140 §2,
+    ADR 0141 §3, VD12). DB-direct hosted-worker path only, matching the sibling
+    derivation this replaces (the customer runtime has no `product_questions` table to
+    write to — out of this session's scope, Before-you-start).
 
-    Loads the ontology + the profile's existing answers (resumability), runs the
-    detection pass and the LLM turn loop, and reports each accepted answer through the
-    same fail-open ingest + spool discipline `derive_and_report_baseline_section` uses.
-    Returns the interview's instrumentation stats plus wall-clock (spec §Risks — required
-    for the implementation log)."""
-    import time
+    `moment` is one of ADR 0140 §2's three: `"repo"` (this connection's first read —
+    `run_repo_pass`, stores proposals/questions, **no** derivation and **no**
+    `last_understood_at` stamp — VD12's "all_read for the first time"/new-repo detection
+    both key off `last_understood_at`, which a bare repo pass must therefore leave
+    alone); `"cross_repo"` (every declared repo has been read, or an admin's on-demand
+    re-run — `run_cross_repo_pass`, then the derivation, then the stamp); `"new_repo"` (a
+    repository connected after the product was already understood once — `run_fit_pass`
+    alone; `moment="repo"` already ran for this connection's own evidence during
+    onboarding, so this is the fit pass on top of it, then the derivation, then the
+    stamp — matching tasks/04 Step 3/VD12's "repo pass -> fits-the-product pass ->
+    derivation").
 
-    from agent_core.onboarding_interview import OnboardingInterview, detect_answers
-    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION, load_ontology
+    The LLM credential hard-fail moved here from the deleted per-clone baseline step
+    (ADR 0135 §2 consequences) — raises, never best-effort, for `cross_repo`/`new_repo`
+    (Review Note 4); the caller's own try/except is what turns that into the command's
+    loud, non-zero exit. A `moment="repo"` failure is instead swallowed by
+    `RepoOnboarder._finish`'s existing best-effort wrapper around `run_interview`."""
+    from agent_core.agents.product_import import derive_product_sections_from_inputs
+    from agent_core.onboarding_interview import run_repo_pass, run_cross_repo_pass, run_fit_pass
+    from agent_core.ontology import load_ontology
+    from agent_monitoring.api._helpers import ingest_profile_answer
 
-    config = load_config(clone_dir, agent="onboarding_interview")
+    if moment not in ("repo", "cross_repo", "new_repo"):
+        raise ValueError(f"run_understanding: unknown moment {moment!r}")
+
+    config = load_config(Path.cwd(), agent="onboarding_interview")
     if not config_has_credentials(config):
-        return {"skipped": True, "reason": "no LLM credentials configured"}
+        raise RuntimeError(
+            "LLM API key not found in environment or config files — understanding your "
+            "product (unit U3) requires a model"
+        )
     llm_client = build_llm_client(config)
 
-    api_url = resolve_api_url()
-    pat = os.environ.get("AGENT_PLATFORM_PAT")
-
-    # The interview asks whatever this *profile* is actually pinned to — never forced
-    # to the current authored version (unit D8, ADR 0095 §4: "no backfill, no forced
-    # re-interview"). Falls back to CURRENT_ONTOLOGY_VERSION only when the profile's own
-    # version can't be read (a fresh profile, or a resolution failure).
-    ontology_version = CURRENT_ONTOLOGY_VERSION
-    existing_answers: dict = {}
-    if api_url and pat:
-        try:
-            from agent_core.hosted_client import get_profile
-
-            profile_data = get_profile(
-                api_url=api_url, pat=pat, org_id=org_id, product_profile_id=product_profile_id
-            )
-            existing_answers = {a["field_key"]: a.get("value_json") for a in profile_data.get("answers", [])}
-            ontology_version = profile_data.get("profile", {}).get("ontology_version", ontology_version)
-        except Exception:  # noqa: BLE001 - resumability best-effort, never blocks a fresh run
-            existing_answers = {}
-    else:
-        conn = monitoring_db.get_connection()
-        try:
-            profile = monitoring_db.get_product_profile(conn, org_id, product_profile_id)
-            if profile:
-                ontology_version = profile["ontology_version"]
-            existing_answers = {
-                a["field_key"]: json.loads(a["value_json"]) if a["value_json"] is not None else None
-                for a in monitoring_db.get_profile_answers(conn, org_id, product_profile_id)
-            }
-        finally:
-            conn.close()
-
-    ontology = load_ontology(ontology_version)
-
-    detected = detect_answers(clone_dir, codebase_map)
-
-    flush_error = ""
-    if api_url and pat:
-        _f, _p, flush_error = _flush_profile_answer_spool(api_url, pat)
-
-    not_saved: list = []
-
-    def report_answer(field_key: str, value, produced_by: str) -> None:
-        body = {
-            "product_profile_id": product_profile_id,
-            "field_key": field_key,
-            "value": value,
-            "produced_by": produced_by,
+    conn = monitoring_db.get_connection()
+    try:
+        profile = monitoring_db.get_product_profile(conn, org_id, product_id)
+        ontology = load_ontology(profile["ontology_version"]) if profile else load_ontology()
+        existing_answers = {
+            a["field_key"]: json.loads(a["value_json"]) if a["value_json"] is not None else None
+            for a in monitoring_db.get_profile_answers(conn, org_id, product_id)
         }
-        if _post_or_spool_profile_answer(
-            body, api_url=api_url, pat=pat, flush_error=flush_error, org_id=org_id
-        ) is None:
-            not_saved.append(field_key)
+        open_questions = monitoring_db.list_product_questions(conn, org_id, product_id, status="open")
 
-    started = time.monotonic()
-    interview = OnboardingInterview(llm_client, ontology)
-    stats = interview.run(existing_answers=existing_answers, detected=detected, report_answer=report_answer)
-    stats["wall_clock_seconds"] = round(time.monotonic() - started, 3)
-    stats["skipped"] = False
-    if not_saved:
-        stats["not_saved"] = not_saved
-    return stats
+        def _store(result) -> None:
+            for p in result.proposals:
+                ingest_profile_answer(
+                    conn, org_id, product_profile_id=product_id,
+                    field_key=p["fact_key"], value=p["value"], produced_by="auto", updated_by=None,
+                )
+            if result.questions:
+                monitoring_db.create_product_questions(conn, org_id, product_id, questions=result.questions)
+
+        if moment == "repo":
+            evidence = _repo_evidence(clone_dir, map_data or {}, repo_id, None)
+            result = run_repo_pass(
+                llm_client, ontology, evidence,
+                existing_answers=existing_answers, asked_questions=open_questions,
+            )
+            _store(result)
+            return result.stats
+
+        if moment == "cross_repo":
+            product_evidence = _product_evidence(conn, org_id, product_id)
+            result = run_cross_repo_pass(
+                llm_client, ontology, product_evidence,
+                existing_answers=existing_answers, asked_questions=open_questions,
+            )
+            _store(result)
+            derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
+            monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
+            return result.stats
+
+        # moment == "new_repo": the repo pass already ran (mid-onboarding, via
+        # `run_interview`); this is the fit pass alone, on top of it. `clone_dir` is gone
+        # by the time this runs (post-persist, after `shutil.rmtree`), so the new
+        # repository's own evidence comes from what is already stored: the D7 mirror
+        # (already populated — `report_docs_mirror` ran before this point in `_finish`)
+        # and VD13's folder report, persisted on the connection's `onboarding_state`.
+        repo_row = monitoring_db.get_repo_connection(conn, org_id, repo_id) if repo_id else None
+        state = json.loads((repo_row or {}).get("onboarding_state") or "{}")
+        folders = ((state.get("steps") or {}).get("map_built") or {}).get("folders") or []
+        product_evidence = _product_evidence(conn, org_id, product_id)
+        new_repo_evidence = {
+            "repo_connection_id": repo_id,
+            "remote_url": (repo_row or {}).get("remote_url"),
+            "detected": {},
+            "readmes": next(
+                (r["readmes"] for r in product_evidence["repos"] if r["repo_connection_id"] == repo_id), []
+            ),
+            "config_file_names": [],
+            "folders": folders,
+        }
+        result = run_fit_pass(
+            llm_client, ontology, new_repo_evidence, product_evidence,
+            existing_answers=existing_answers, asked_questions=open_questions,
+        )
+        _store(result)
+        derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
+        monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
+        return result.stats
+    finally:
+        conn.close()
+
+
+def cmd_understand_product(args: argparse.Namespace) -> int:
+    """`agent-cli understand-product --org-id --product-id` (unit U3, ADR 0141 §3,
+    VD12): the cross-repo pass + derivation, on demand, no read. Backs the Product
+    page's admin-only "Re-run understanding" button, enqueued by `POST
+    /api/products/{id}/understand` (`org_id` travels in the job args because the
+    product's own row carries no org back-pointer a CLI-only caller can use)."""
+    try:
+        run_understanding(args.org_id, args.product_id, "cross_repo")
+    except Exception as exc:
+        print(f"error: product understanding not derived: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps({"product_id": args.product_id, "moment": "cross_repo"}, indent=2))
+    return 0
 
 
 def _discover_and_report_docs_mirror(
@@ -872,16 +1014,19 @@ def _draft_and_store_repo_profile(
     product_profile_id: str,
 ) -> dict:
     """Onboarding's repo-profile drafting step (unit D9, `tasks/03`, ADR 0096 §3) — the
-    `run_and_report_onboarding_interview` sibling, but **best-effort**: no LLM
+    `run_interview`/`run_understanding` sibling, but **best-effort**: no LLM
     credentials configured, or no product-profile answers yet, skips this step rather
     than failing the onboard (`RepoOnboarder._finish` treats it the same way, matching
     the interview and doc-mirror steps). The caller only wires this in when the
     connection's stored `repo_profile` is already known to be empty (Step 7's "drafted
     once" guard); this function does not re-check that.
 
-    Seeds section 1 from the `repositories` ontology answer (ADR 0095 §2/§3, matched by
-    this connection's `remote_url`, falling back to the product-level `build_command`/
-    `test_command` answer), subtracts against the just-discovered doc mirror, and stores
+    Seeds section 1 from the `parts` ontology answer (unit U3, ADR 0140 §1 — the
+    `repositories` answer ADR 0095 §2/§3 originally named, migrated forward by `0055`;
+    matched by this connection's `remote_url` against each part's `repo_url`, falling
+    back to the product-level `build_command`/`test_command` answer, which v3 no longer
+    writes — the product-level fallback is now always empty, unchanged behavior for a
+    v3-only profile), subtracts against the just-discovered doc mirror, and stores
     the result via `set_repo_connection_repo_profile` — it does **not** touch the
     working tree (materialization is the existing path, next run onward)."""
     from agent_core.agents.onboarding import discover_doc_mirror_files
@@ -900,7 +1045,17 @@ def _draft_and_store_repo_profile(
     finally:
         conn.close()
 
-    repositories_answer = answers.get("repositories")
+    parts_answer = answers.get("parts")
+    repositories_answer = [
+        {
+            "url": item.get("repo_url"),
+            "role": item.get("role"),
+            "build_command": item.get("build_command"),
+            "test_command": item.get("test_command"),
+        }
+        for item in (parts_answer or [])
+        if isinstance(item, dict) and item.get("repo_url")
+    ]
     product_level = {
         "build_command": answers.get("build_command"),
         "test_command": answers.get("test_command"),

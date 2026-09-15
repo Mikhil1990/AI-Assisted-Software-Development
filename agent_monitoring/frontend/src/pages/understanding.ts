@@ -37,6 +37,7 @@ export type ActionKind =
   | "rescan"
   | "review_answers"
   | "sign_profile"
+  | "answer_questions"
   | "ask_for_signoff"
   | "connect_repo"
   | "none";
@@ -65,6 +66,14 @@ export interface UnderstandingInputs {
   approvals: Approval[] | null;
   /** Resolves a user id to a name for "Waiting for sign-off by …". */
   nameFor: (userId: string) => string;
+  /**
+   * Open `product_questions` rows (unit U3, ADR 0140 §2/§5) — a real input, not derived
+   * here. `tasks/03` built the store and `GET /api/products/{id}/questions?status=open`
+   * (its result length is the count) — no caller passes one yet (`Product.tsx`,
+   * `tasks/05`'s file, is untouched this session), so this still defaults to 0 rather
+   * than being faked from other data.
+   */
+  openQuestionCount?: number;
 }
 
 export interface UnderstandingJourney {
@@ -82,31 +91,6 @@ function patchData(a: Approval): Record<string, unknown> {
     // whole page renders from.
     return {};
   }
-}
-
-function latestFirst(a: Approval, b: Approval): number {
-  return (b.created_at ?? "").localeCompare(a.created_at ?? "");
-}
-
-/** VD1: every category that has a `profile_ratification` — its most recent, and whether any is pending. */
-export function profileSignOffState(approvals: Approval[]): { allSigned: boolean; anyPending: boolean; any: boolean } {
-  const gates = approvals.filter((a) => a.type === "profile_ratification");
-  if (gates.length === 0) return { allSigned: true, anyPending: false, any: false };
-  const byCategory = new Map<string, Approval[]>();
-  for (const a of gates) {
-    const category = String(patchData(a).category ?? "");
-    byCategory.set(category, [...(byCategory.get(category) ?? []), a]);
-  }
-  let allSigned = true;
-  for (const list of byCategory.values()) {
-    const latest = [...list].sort(latestFirst)[0];
-    if (latest.status !== "approved") allSigned = false;
-  }
-  return {
-    allSigned,
-    anyPending: gates.some((a) => a.status === "pending"),
-    any: true,
-  };
 }
 
 /**
@@ -147,6 +131,7 @@ function pluralRepos(n: number): string {
 export function deriveUnderstandingStage(inputs: UnderstandingInputs): UnderstandingJourney {
   const { repos, orgInstallationId, onboarding, completeness, answers, baseline, nameFor } = inputs;
   const approvals = inputs.approvals ?? [];
+  const openQuestionCount = inputs.openQuestionCount ?? 0;
 
   // --- Connected ---------------------------------------------------------
   const unfinished = repos.filter((r) => isInstallUnfinished(r, orgInstallationId));
@@ -170,13 +155,15 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
   const draftedDone = scannedDone && rows.length > 0;
 
   // --- Confirmed ---------------------------------------------------------
+  // unit U3 (ADR 0140 §5): every v3 required fact answered/confirmed by a person, no
+  // clarifying question left open, every drafted section signed. No per-category
+  // profile sign-off any more (Review Note 7) — answering *is* the person's decision.
   const { toConfirm, unanswered } = answerWork(completeness, answers);
   const answersComplete = (completeness?.missing_required.length ?? 1) === 0;
-  const profileSignOff = profileSignOffState(approvals);
   const openGates = openSectionGates(approvals);
   const everySectionRatified = rows.length > 0 && rows.every((r) => r.status === "ratified");
   const confirmedDone =
-    draftedDone && answersComplete && profileSignOff.allSigned && !profileSignOff.anyPending && everySectionRatified;
+    draftedDone && answersComplete && openQuestionCount === 0 && everySectionRatified;
   const needsReSigning = rows.some((r) => r.has_stale_ratification);
 
   // --- Stage rows --------------------------------------------------------
@@ -222,10 +209,10 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
     confirmedDetail = needsReSigning ? "Signed — one section has changed since" : "Signed by your team";
   } else if (draftedDone) {
     const parts: string[] = [];
-    if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
     if (unanswered > 0) parts.push(`${unanswered} unanswered`);
-    if (parts.length > 0) confirmedDetail = `Profile questions: ${parts.join(", ")}`;
-    else if (profileSignOff.anyPending) confirmedDetail = "The profile is waiting for a signature";
+    if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
+    if (openQuestionCount > 0) parts.push(`${openQuestionCount} question${openQuestionCount === 1 ? "" : "s"}`);
+    if (parts.length > 0) confirmedDetail = `Answer questions: ${parts.join(", ")}`;
     else if (!everySectionRatified) confirmedDetail = "The architecture description is waiting for a signature";
   }
 
@@ -279,14 +266,12 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
     if (!draftedDone) {
       return { kind: "none", label: "", adminOnly: false };
     }
-    if (toConfirm > 0 || unanswered > 0) {
+    if (toConfirm > 0 || unanswered > 0 || openQuestionCount > 0) {
       const parts: string[] = [];
-      if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
       if (unanswered > 0) parts.push(`${unanswered} unanswered`);
-      return { kind: "review_answers", label: `Review profile answers (${parts.join(", ")})`, adminOnly: false };
-    }
-    if (profileSignOff.anyPending) {
-      return { kind: "sign_profile", label: "Sign the profile", adminOnly: false };
+      if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
+      if (openQuestionCount > 0) parts.push(`${openQuestionCount} question${openQuestionCount === 1 ? "" : "s"}`);
+      return { kind: "answer_questions", label: `Answer questions (${parts.join(", ")})`, adminOnly: false };
     }
     // Every drafted section that nobody has signed and nobody has been asked to sign.
     const unsignedNoGate = rows.filter((r) => r.status !== "ratified" && !openGates.has(r.id));

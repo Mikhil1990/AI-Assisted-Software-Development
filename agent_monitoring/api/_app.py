@@ -588,11 +588,28 @@ def create_app(
         finally:
             conn.close()
 
-    def _runtime_config_body(row: Optional[dict]) -> dict:
+    def _runtime_config_body(conn, org_id: str, row: Optional[dict]) -> dict:
         """Shape `GET /api/orgs/{id}/runtime-config` returns — the stored row, or the
         defaults for an org an admin has not configured yet. Every field here is a
-        reference or a routing value; there is no credential to withhold (ADR 0015)."""
+        reference or a routing value; there is no credential to withhold (ADR 0015).
+
+        unit U3 (ADR 0139 VD2): `repos` is computed here, not read from a second row —
+        this is the one payload both Settings → Connected repos and the Product page
+        fetch, so the readiness count can never disagree between the two screens.
+
+        unit U3 tasks/04 (ADR 0141 §2-§3, VD14): `last_understood_at` and
+        `code_changed_since_understood` are computed here too, for the same reason —
+        any connection's `last_reindexed_at` newer than the product's
+        `last_understood_at` means a push refreshed the code map since the last time
+        the product was understood."""
         row = row or {}
+        product_id = _resolve_org_product_id(conn, org_id)
+        profile = db.get_product_profile(conn, org_id, product_id)
+        last_understood_at = (profile or {}).get("last_understood_at")
+        code_changed_since_understood = any(
+            r.get("last_reindexed_at") and (not last_understood_at or r["last_reindexed_at"] > last_understood_at)
+            for r in db.list_repo_connections(conn, org_id)
+        )
         return {
             "deployment_model": row.get("deployment_model", "B"),
             "cloud_provider": row.get("cloud_provider"),
@@ -605,6 +622,10 @@ def create_app(
             "updated_at": row.get("updated_at"),
             "updated_by": row.get("updated_by"),
             "configured": bool(row),
+            "expected_repo_count": row.get("expected_repo_count"),
+            "repos": repos_readiness(conn, org_id),
+            "last_understood_at": last_understood_at,
+            "code_changed_since_understood": code_changed_since_understood,
         }
 
     @app.get("/api/orgs/{org_id}/runtime-config")
@@ -615,7 +636,30 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
-            return _runtime_config_body(db.get_org_runtime_config(conn, org_id))
+            return _runtime_config_body(conn, org_id, db.get_org_runtime_config(conn, org_id))
+        finally:
+            conn.close()
+
+    @app.put("/api/orgs/{org_id}/expected-repo-count")
+    def api_put_expected_repo_count(
+        org_id: str,
+        body: ExpectedRepoCountUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Admin states how many repositories make up this product (unit U3, ADR 0139
+        VD1). Its own route, not folded into `PUT .../runtime-config`: that endpoint's
+        body is a full replace submitted by the (separate) cloud runtime-config form,
+        which does not carry this field — reusing it would null the count out on every
+        unrelated cloud-config save."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if body.expected_repo_count < 1:
+                raise HTTPException(status_code=422, detail="expected_repo_count must be >= 1")
+            db.set_org_expected_repo_count(
+                conn, org_id, body.expected_repo_count, updated_by=identity.user_id
+            )
+            return _runtime_config_body(conn, org_id, db.get_org_runtime_config(conn, org_id))
         finally:
             conn.close()
 
@@ -675,7 +719,7 @@ def create_app(
                 ado_project=body.ado_project or None,
                 updated_by=identity.user_id,
             )
-            return _runtime_config_body(db.get_org_runtime_config(conn, org_id))
+            return _runtime_config_body(conn, org_id, db.get_org_runtime_config(conn, org_id))
         finally:
             conn.close()
 
@@ -1732,7 +1776,8 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
-            if not db.delete_repo_connection(conn, org_id, repo_id):
+            product_id = _resolve_org_product_id(conn, org_id)
+            if not db.delete_repo_connection(conn, org_id, repo_id, product_id=product_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             return {"ok": True}
         finally:
@@ -1912,7 +1957,10 @@ def create_app(
             if body and body.scan_root:
                 db.update_repo_connection_scan_root(conn, org_id, repo_id, body.scan_root)
                 repo = db.get_repo_connection(conn, org_id, repo_id)
-            job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            # unit U3 (ADR 0141 §3, VD12): a manual Re-read is read-only — it never
+            # re-runs the interview or the product derivation, only `onboard`'s bare
+            # `--trigger` (omitted) is left to derive first_read/reread/new_repo itself.
+            job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown", trigger="reread")
             if job_id is None:
                 return {"execution_mode": "local", "command": local_onboard_command(org_id, repo)}
             return db.get_job(conn, org_id, job_id)
@@ -2818,6 +2866,75 @@ def create_app(
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
+        finally:
+            conn.close()
+
+    @app.get("/api/products/{product_id}/questions")
+    def api_list_product_questions(
+        product_id: str, status: Optional[str] = None, identity: Identity = Depends(get_identity)
+    ):
+        """The AI-led interview's stored questions (unit U3, ADR 0140 §2/§4, VD9) — any
+        org member may read (ADR 0037). `?status=open` is what Product's "Questions for
+        you" queue reads; omit it for the full history."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.list_product_questions(conn, identity.org_id, product_id, status=status)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/questions/{qid}/answer", status_code=201)
+    def api_answer_product_question(
+        product_id: str,
+        qid: str,
+        body: ProductQuestionAnswerRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Answer or dismiss one open question (unit U3, ADR 0140 §2/§4, VD8/VD9). A
+        `fact_key`-bearing question writes through `ingest_profile_answer` first — a
+        member answering a question that changes workspace settings (e.g.
+        `cloud_provider`) still gets the 403 unit D6 already enforces there, and the
+        question is left `open` when that happens."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            try:
+                return answer_product_question(
+                    conn, identity.org_id, product_id, qid,
+                    option=body.option, text=body.text, unknown=body.unknown, dismiss=body.dismiss,
+                    answered_by=identity.user_id,
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except ProductQuestionResolved as exc:
+                raise HTTPException(status_code=409, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc))
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/understand")
+    def api_understand_product(
+        product_id: str, identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Re-run the cross-repo pass + product derivation on demand (unit U3, ADR 0140
+        §2, ADR 0141 §3, VD9/VD12) — admin-only, the same gate `POST .../import` uses.
+        Enqueues `agent-cli understand-product` (`tasks/04`) — no read, never the fit
+        pass (that only ever runs for a genuinely new repository, from `onboard-repo`
+        itself)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            if db.get_org_role(conn, identity.org_id, identity.user_id) != "admin":
+                raise HTTPException(status_code=403, detail="Admin role required")
+            job_id = db.create_job(
+                conn, identity.org_id, action="understand-product",
+                args_json=json.dumps({"argv": ["--org-id", identity.org_id, "--product-id", product_id]}),
+                initiated_by=identity.email or "unknown",
+            )
+            return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
 

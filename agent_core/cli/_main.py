@@ -4,7 +4,7 @@
 import argparse
 
 from agent_core.cli.review import cmd_review
-from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product
+from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product, cmd_understand_product
 from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
@@ -73,6 +73,12 @@ def main() -> int:
     onboard_repo_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
     )
+    onboard_repo_parser.add_argument(
+        "--trigger", choices=["first_read", "reread", "webhook", "new_repo"],
+        help="Which of the four occasions this run is (unit U3, ADR 0141 §3, VD12); "
+             "omitted, it is derived from this connection's and the product's history. "
+             "`webhook`/`reread` never run the interview or the product derivation.",
+    )
     onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
 
     import_product_parser = subparsers.add_parser(
@@ -87,6 +93,14 @@ def main() -> int:
         "--resolutions", help='JSON object resuming past a conflict: {"<block_key>": {"action": "keep_existing|take_proposed|merge|new_block", "target_block_key": "..."}}'
     )
     import_product_parser.set_defaults(func=cmd_import_product)
+
+    understand_product_parser = subparsers.add_parser(
+        "understand-product",
+        help="Re-run the cross-repo understanding pass + product derivation on demand, no read (unit U3, ADR 0141 §3, VD12)",
+    )
+    understand_product_parser.add_argument("--org-id", required=True, help="Org owning the product (org ≡ tenant, ADR 0067)")
+    understand_product_parser.add_argument("--product-id", required=True, help="product_profiles.id to re-understand")
+    understand_product_parser.set_defaults(func=cmd_understand_product)
 
     # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
     # `_run_materialize_sandboxed` as the command run inside `agent_core/sandbox.py` for a

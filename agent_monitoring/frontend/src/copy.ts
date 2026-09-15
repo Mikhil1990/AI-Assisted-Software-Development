@@ -378,10 +378,11 @@ export const UI_REVIEW = {
 } as const;
 
 /**
- * Plain words for a stored option value, keyed by the question's `field_key`. The stored
- * value never changes (`agent_core/models/tenant.py::TenantConfig.deployment_model`,
- * glossary "Model A / Model B / Model A′") — only what a person reads. A value with no
- * entry renders as itself.
+ * Fallback plain words for a stored option value, for a screen with no ontology field at
+ * hand to read `option_labels` from (`RuntimeConfigSection.tsx`, which edits
+ * `org_runtime_config` directly, outside the profile interview). The stored value never
+ * changes (`agent_core/models/tenant.py::TenantConfig.deployment_model`, glossary
+ * "Model A / Model B / Model A′") — only what a person reads.
  */
 export const OPTION_LABEL: Record<string, Record<string, string>> = {
   deployment_model: {
@@ -391,6 +392,16 @@ export const OPTION_LABEL: Record<string, Record<string, string>> = {
   },
 };
 
-export function optionLabel(fieldKey: string, value: string): string {
-  return OPTION_LABEL[fieldKey]?.[value] ?? value;
+/**
+ * A stored option value as a person should read it (unit U3, ADR 0140 §1). `labels` is
+ * an ontology field's own `option_labels` (`OntologyField.option_labels`) where one is at
+ * hand — the source of truth, since the wording lives with the question that offers the
+ * option — falling back to `OPTION_LABEL` above, then to the raw value.
+ */
+export function optionLabel(
+  value: string,
+  labels?: Record<string, string> | null,
+  fieldKey?: string,
+): string {
+  return labels?.[value] ?? (fieldKey ? OPTION_LABEL[fieldKey]?.[value] : undefined) ?? value;
 }

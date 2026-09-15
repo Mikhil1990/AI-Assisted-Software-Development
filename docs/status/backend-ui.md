@@ -23,11 +23,11 @@
 
 ### Entry index — newest first
 
-17 entries, 666 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 705 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–696 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–735 |
 | 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
 | 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
 | 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
@@ -693,4 +693,43 @@ confirmable in place; and — `tasks/06` — each architecture-description row c
 sign-off*/*Re-sign* (with a "signing as substitute for <persona>" note the Inbox repeats), an
 admin-only product import with a plain-word conflict screen, and a read-only parts/connections
 roster once one exists. No new API route, field or migration in sessions B/C. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-16 — Settings → Connected repos becomes declare, connect, read; two sections, not one
+(unit U3, spec phase-b/41 `tasks/01`, ADR 0139). Session A only.** `ReposSection.tsx` splits into
+**"Your repositories"** (an admin states how many repos make up the product —
+`PUT /api/orgs/{id}/expected-repo-count`, migration `0054`, no cap — then the same `ConnectRepoForm`;
+a "*connected* of *declared* connected" line and a "clears everything learned from it" warning under
+the form) and **"Reached and read"** (one row per repo: Reachable / Read / *Set up｜Re-read* /
+*Remove*, with an inline remove confirm — no `window.confirm` — repeating the same warning; local
+command, project notes and the onboarding checklist moved behind a per-row "More" disclosure). A
+banner — "All *N* repositories are read. Go to Product to answer questions →" — appears only once
+`GET .../runtime-config`'s new `repos: {declared, connected, read, all_read}` (`repos_readiness`,
+one server-side function, never recomputed by the SPA) says so. Removing a repo now also cascades
+its `block_realizations` rows and its items in the `parts` profile answer (scoped to that connection
+alone); `product_questions`' own cascade is `tasks/03`'s. `scan_root` inputs were already absent from
+the SPA (2026-09-15 decision) — nothing to remove. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-16 — Product loses its questionnaire and gains a parts tree and a question queue (unit U3,
+spec phase-b/41 `tasks/05`, ADR 0140 §5 / ADR 0141 §1 / ADR 0138). Session E, SPA only — no route,
+field or migration.** `ProductProfilePanel.tsx` and `ProfileQuestion.tsx` are **deleted** (nothing
+else imported them) along with their `.profile-*` CSS, and Settings does not re-mount them: **there
+are no questionnaire rows on Product any more.** In VD14's order the page is now the stage strip →
+**Your repos** (the server's own `repos` readiness, plus *Manage in Settings* while not all read) →
+the **"Code changed since we last understood your product"** banner (*Re-run understanding* for an
+admin, "An admin can re-run this." for a member) → the **parts tree** (product → each repo as
+`owner/name` → its folders from `onboarding_state.steps.map_built.folders`, native
+`<details>`/`<summary>`, one select per node with the four roles plus *no label*) → **Questions for
+you** (one card per open question: sentence, radio options, *Other*, Save, *I don't know* ·
+*Dismiss*, a muted "from: *repo names*" line; ordered `new_repo`, `cross_repo`, `repo`) →
+architecture description → import → connections → **one** product-vision link (ADR 0138 — the
+per-repo links all opened the same product-wide page). Changing a label posts the whole `parts`
+answer through the existing `POST /api/profile/answers` as `produced_by: "interview"` and enqueues
+**no job**; an `auto` `parts` answer renders every chip as "suggested" and counts for nothing until a
+person confirms. The *Confirmed by your team* stage now also requires every clarifying question
+closed. Two pre-existing drifts fixed on the way: the Import panel gated on a confirmed
+`repositories` answer, which migration `0055` had renamed to `parts` (it would never have shown again
+on a v3 profile), and the block-realization read had no remaining reader once the *Parts of your
+product* block list went — the seams list stays. Full detail:
 [phase-b-implementation-log.md](phase-b-implementation-log.md).

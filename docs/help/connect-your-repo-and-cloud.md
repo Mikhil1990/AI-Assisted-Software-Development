@@ -102,8 +102,8 @@ answer.
 
 ### What actually gets uploaded?
 
-The first-draft architecture description, a draft repository profile, your questionnaire answers,
-run progress, and a **word-for-word copy of your existing documentation** — text files under `docs/`,
+The first-draft architecture description, a draft repository profile, the answers and labels you
+give on Product, run progress, and a **word-for-word copy of your existing documentation** — text files under `docs/`,
 `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE
 files — which is kept until you disconnect the repository. **Never your source code or your
 secrets.** The structural map of your code is built during the run and not kept. In hosted mode your code is cloned into a
@@ -111,23 +111,31 @@ temporary sandbox for the run and wiped straight afterwards; it is never stored.
 
 ### What if our product spans several repositories?
 
-That's normal and supported. You're asked to list them all up front — each one's URL, its role
-(backend, frontend, database or other), and how it builds and tests — and then they're connected in
-turn. A single-repo product just answers with a one-item list.
+That's normal and supported. An admin first says how many repositories make up the product — under
+**"Your repositories"**, no cap, editable any time — then connects them one at a time; progress
+reads "*N* of *M* connected". A single-repo product just answers `1`.
 
 ### What happens after I connect?
 
-Each repository gets one row in **Settings → Connected repos** with one main button: **Set up** the
-first time, **Re-scan** after that (or **Finish installing**, if the GitHub install wasn't finished).
-Set up reads your repository and drafts a first description of your product; it takes a few minutes.
+**Settings → Connected repos** has two sections. **"Your repositories"** is where you declare the
+count and connect each one. **"Reached and read"** shows one row per connected repository, answering
+two questions: can we reach it, and have we read it. **Set up** runs the first time, **Re-read** after
+that (or **Finish installing**, if the GitHub install wasn't finished). Set up reads your repository
+and drafts a first description of your product; it takes a few minutes. Once every declared
+repository has been read, a banner appears: **"Go to Product to answer questions."**
 
-The row's checklist has two groups:
+The full checklist, the local command, and your project notes sit behind that row's **More**
+disclosure:
 
 - **Needed** — we can reach your repository, your code has been read, and your architecture
   description was drafted. If one of these fails, setup fails, and a **Why did this fail?** link shows
   what to check.
 - **Extras — never block setup** — your documentation, your project notes, and a few checks on them.
   An extra that fails is shown, but setup still succeeds.
+
+A connected repository can't be edited — to change one, remove it and connect it again. Removing
+clears everything learned from that repository, and the app warns you twice: once under the connect
+form, once in the remove confirmation.
 
 What setup produces lives in **Product**, in the left sidebar: your Product Profile, the architecture
 description (each part marked *draft* or *signed*), and, once features have finished, the rework
@@ -205,20 +213,40 @@ stages, one after another:
 
 1. **Connected** — a repository is linked.
 2. **Scanned** — we've read your code.
-3. **Drafted** — a first description of your product, and a plain-language profile, are ready — but
-   nobody has confirmed any of it yet.
-4. **Confirmed by your team** — every required profile question has a human answer, and every part of
-   the description has been signed by someone.
+3. **Drafted** — a first description of your product is ready, along with what we worked out about
+   its parts — but nobody has confirmed any of it yet.
+4. **Confirmed by your team** — everything we need to know has a human answer, no question is left
+   open, and every part of the description has been signed by someone.
 
 Product always shows which stage you're at and the one thing to do next.
 
-### How do I answer or confirm the profile questions?
+### What are the parts of my product?
 
-Some answers come from what setup detected and are shown as a suggestion until a person confirms
-them — confirming one counts as your answer, it doesn't just accept the guess silently. On the
-Product page, answer or confirm each question yourself, or say **I don't know** if it doesn't apply.
-Once a group of questions is fully answered, it's sent for a signature: open **Inbox** to sign it
-yourself, or ask whoever it's waiting on.
+Product shows a tree: your product, each repository under it, and the folders inside each
+repository. Each one can be labelled **backend**, **frontend**, **database** or **other**. Where we
+could work a label out from your code we suggest one, marked *suggested*, and it stays a suggestion
+until a person confirms it — **Confirm suggested labels** accepts them all in one go, or change any
+one from its dropdown.
+
+Labels never change what we read. The whole repository is always read whatever the tree says; the
+labels only tell us what each part *is*.
+
+### How do I answer the questions?
+
+There is no long form to fill in. As your code is read we work out what we can and ask about what we
+genuinely can't — each question appears on Product as its own card with a few options to choose
+from, a box for an answer of your own, and **I don't know** if it doesn't apply. If a question isn't
+worth answering, **Dismiss** it. Each card says which repositories prompted it.
+
+Answering is your decision — nothing goes to a separate signature step. Questions appear once every
+repository you declared has been read.
+
+### Why does it say my code changed?
+
+A push re-reads your code so impact checks on pull requests stay current, but it deliberately does
+**not** redo the whole understanding of your product — that would re-ask questions you have already
+answered. When your code has moved on since the last time we worked out what the product is, Product
+says so, and an admin can click **Re-run understanding** when it's worth doing.
 
 ### How do I sign off on the architecture description?
 

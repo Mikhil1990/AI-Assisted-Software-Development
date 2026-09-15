@@ -372,6 +372,17 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
+`expected_repo_count` (added by revision `0054`, unit U3 / [ADR 0139](../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)
+VD1) — nullable `INTEGER`, DB `CHECK (expected_repo_count IS NULL OR expected_repo_count >= 1)`.
+`NULL` until an admin answers "how many repositories make up your product?"; no cap, no maximum.
+Written **only** by its own dedicated `PUT /api/orgs/{id}/expected-repo-count` (admin-only) through
+`set_org_expected_repo_count` — deliberately not folded into `upsert_org_runtime_config`'s
+full-replace shape, since the cloud runtime-config form submits its whole body without this field
+and a full replace would null it out on every unrelated save. `GET .../runtime-config` returns it
+alongside a server-computed `repos: {declared, connected, read, all_read}` (VD2, `repos_readiness`
+in `agent_monitoring/api/_helpers.py`) — one pure function, so Settings and the Product page can
+never disagree on the count.
+
 **`org_cloud_grants`** — **✅ built, revisions `0031` + `0032` + `0033` + `0034` + `0035` + `0038`, units R12 + R13 + R14 + R16**
 (R12 `tasks/01`, `tasks/04`, 2026-09-03; R13 `tasks/01`, 2026-09-03; R14 `tasks/01` + `tasks/02`, 2026-09-04;
 R14 `tasks/03` adds response-only derived evidence fields, no migration, 2026-09-04;
@@ -1145,23 +1156,46 @@ rows, the single implementation of the unknown-consumer serialization rule.
 [ADR 0071](../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md),
 spec [phase-d/13](../../specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/01`)
 — the onboarding interview's answer store, against the authored ontology
-`agent_core/ontology/product_ontology.v{1,2}.json` (`agent_core.ontology.load_ontology(version)`,
+`agent_core/ontology/product_ontology.v{1,2,3}.json` (`agent_core.ontology.load_ontology(version)`,
 cached per version, fails loudly on a malformed artifact). **v2** (unit D8, [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md),
 spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) `tasks/02`)
-adds a `record_list` field type (a list of objects with a declared per-item schema, `_ALLOWED_ITEM_TYPES`
+added a `record_list` field type (a list of objects with a declared per-item schema, `_ALLOWED_ITEM_TYPES`
 — no nested `record_list`) and one field, `repositories` (`url`/`role` [`backend｜frontend｜database｜other`]
-/`build_command`/`test_command` per item), demoting the v1 product-level `build_command`/`test_command`/
-`package_manager`/`primary_language` to optional monorepo shorthand — the per-repository answer wins
-where both are present. `agent_core.ontology.CURRENT_ONTOLOGY_VERSION` (`2`) is what a *new* profile
-pins to (`get_or_create_org_product_profile`'s callers). **All profiles are v2 from revision `0053`
-on** (unit U2, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)
-§4, phase-b/40 VD9, 2026-09-15): a data migration `UPDATE product_profiles SET ontology_version = 2
-WHERE ontology_version = 1`, no answer rows touched (every v1 `field_key` exists in v2), gates not
-re-opened by the migration, no-op downgrade. `product_ontology.v1.json` stays on disk unchanged.
+/`build_command`/`test_command` per item). **v3** (unit U3, [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)
+§1, spec [phase-b/41](../../specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)
+`tasks/02`) shrinks the ontology to **exactly 18 fields some code reads — 7 required, 11 optional** —
+and drops every other v2 field, including the whole `build_and_test`/`cicd_pipelines`/`environments`/
+`data_stores`/`compliance_and_constraints` categories and `persona_owners` ([ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)/[0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+own persona ownership now). `repositories` is replaced by `parts` (`repo_url`/`path` [`""` = whole
+repo]/`role`/`build_command`/`test_command` per item, the last two now optional). `Field` gained two
+attributes: `option_labels` (a `{enum value: label}` map the loader validates is a subset of
+`enum_values` — `deployment_model`'s `A｜B｜A-prime` → "Your infrastructure"/"VyomGrid-hosted"/"Hybrid",
+read by the SPA's `copy.ts::optionLabel` instead of its old hard-coded map) and `asked` (default
+`true`; `false` for the five connect-flow fields — `repo_access_model`, `cloud_secret_binding`,
+`github_installation_id`, `ado_organization`, `ado_project` — written only by the connect flows,
+never a question). Drafting (`agent_core.agents.product_import._load_product_inputs`) filters
+`profile_answers` to keys in the **profile's own `ontology_version`**'s field set ([ADR 0137](../../../decisions/0137-profile-questionnaire-v3-drops-persona-owners-and-asks-only-what-something-uses.md)
+§4, kept) — a dropped key's rows stay in the table (never deleted) and simply stop reaching
+`_product_input_document` the same way any future drop would, with no per-key special case.
+`agent_core.ontology.CURRENT_ONTOLOGY_VERSION` (`3`) is what a *new* profile pins to
+(`get_or_create_org_product_profile`'s callers). **All profiles are v3 from revision `0055` on**
+(unit U3, ADR 0140, 2026-09-16): a data migration moves every `product_profiles.ontology_version`
+to 3 and, for each stored `repositories` answer, writes a `parts` answer with one whole-repo item
+per entry (`path=""`, `role`/`build_command`/`test_command` copied) — idempotent (skips a profile
+that already has a `parts` row) and reversible (`parts` is a field no version before v3 defines, so
+every `parts` row was written by this migration; downgrade deletes them all and moves
+`ontology_version` back to 2). `product_ontology.v1.json`/`v2.json` stay on disk unchanged.
 `agent_core.ontology.derive_repo_import_order` is a pure helper (next to the loader, no DB, no API)
-turning a `repositories` answer into the suggested multi-repo import order — backends, then database,
-then frontend, then other, stable by answer order — consumed by unit D8 `tasks/04`'s import, never
-enforced. `product_profiles`: `id` PK · `tenant_id`/`org_id` (`NOT NULL`,
+turning a role-bearing item list into the suggested multi-repo import order — backends, then
+database, then frontend, then other, stable by answer order (it reads only each item's `role`, so it
+is shape-agnostic between `repositories` and `parts`) — consumed by unit D8 `tasks/04`'s import,
+never enforced. **Closed 2026-09-16** (unit U3 `tasks/03`, same session as the interview rewrite,
+user-flagged): `product_import._repositories_answer` and `agent_core/cli/onboard.py`'s repo-profile
+draft step now read the **`parts`** answer (every profile is v3 since migration `0055`), projecting
+each item's `repo_url`→`url` (dropping `path` — this module's per-repo grain has no sub-path concept
+yet) so every downstream `url`-keyed match (`suggested_urls`/`by_url`/`resolve_seeded_commands`) is
+unchanged. `product_profiles`: `id` PK ·
+`tenant_id`/`org_id` (`NOT NULL`,
 index) · `name` · `ontology_version` (which artifact version this profile answers against) ·
 `created_at`/`updated_at`. `product_profile_answers` mirrors `baseline_sections`' shape deliberately:
 `id` PK · `tenant_id` (index) · `product_profile_id` (`NOT NULL`, index; `UNIQUE(product_profile_id,
@@ -1175,8 +1209,9 @@ but `observed` — the same unit-invariant guard `upsert_baseline_section` uses)
 token-looking value through `agent_monitoring.secret_refs.reject_if_credential_shaped` (`HTTPException`
 422, same message class as `api._validate_binding_reference`). `db.compute_completeness`-equivalent
 logic lives in `agent_core.ontology.compute_completeness` — pure, no DB, never stored (`grep
-completeness agent_monitoring/migrations/` is empty by design). A `record_list` field (v2) counts as
-answered when its value is a list with ≥1 item and every item answers every `required` item-field;
+completeness agent_monitoring/migrations/` is empty by design). A `record_list` field (`repositories`
+in v2, `parts` in v3) counts as answered when its value is a list with ≥1 item and every item answers
+every `required` item-field;
 an incomplete item is reported per-item as `"<field_key>[<index>].<item_key>"` in `missing_required`
 rather than the bare field key. A field whose authoritative home is
 `org_runtime_config`/`repo_connections` still gets an answer row here (`writes_through_to` in the
@@ -1185,21 +1220,84 @@ it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org
 `GET /api/orgs/{org_id}/products/{product_id}/profile`,
 `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`. `POST /api/profile/answers`
 (unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer through
-`api/_helpers.py::ingest_profile_answer` (ontology check → upsert → write-through → gate opening),
-which the hosted worker also calls in-process when it has no PAT ([ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)) — see §*Approvals patch_data*
-`type='profile_ratification'` for the ratification-gate half and `agent_core/onboarding_interview.py`
+`api/_helpers.py::ingest_profile_answer` (ontology check → upsert → write-through), which the hosted
+worker also calls in-process when it has no PAT ([ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)).
+**No per-category `profile_ratification` gate opens any more** (unit U3, ADR 0140 §5, spec
+phase-b/41 `tasks/02`, 2026-09-16): `_maybe_open_profile_ratification_gates` and its call site are
+deleted — answering a field is itself the person's decision, the same rule ADR 0134 §3 already gave
+a *confirmed* guess. `db.create_profile_ratification_approval`/`find_open_profile_ratification` and
+the resolve-path handler (`_approve_profile_ratification`, §*Approvals patch_data*
+`type='profile_ratification'`) stay: an already-open or previously-approved gate is neither deleted
+nor auto-resolved, only never opened again. See `agent_core/onboarding_interview.py`
 for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) added the admin
-checklist surface (`Settings/ProductProfilePanel.tsx`) and closed the wiring gap:
+checklist surface (`Settings/ProductProfilePanel.tsx` — **deleted by unit U3 on 2026-09-16**, ADR
+0140 §5; Product shows a parts tree and a question queue instead, see `map/05`) and closed the
+wiring gap:
 **[ADR 0077](../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)**
 — **one product profile per org, auto-provisioned** (org ≡ tenant, ADR 0067); a conceptually separate
 second product is a separate org. `db.get_or_create_org_product_profile(conn, org_id, *, name,
 ontology_version)` (both backends) returns the org's single row, creating it named after the org;
 `POST /api/orgs/{org_id}/product-profile` exposes the same get-or-create (membership- or
-scoped-PAT-gated, idempotent). `cmd_onboard_repo` now builds a `run_interview` callback
+scoped-PAT-gated, idempotent). `cmd_onboard_repo` still builds a `run_interview` callback
 (`cli._resolve_org_product_profile_id` — DB on the hosted worker,
-`hosted_client.ensure_org_product_profile` over HTTP — → `run_and_report_onboarding_interview`),
-passed to `RepoOnboarder.run/_finish`, reported as the `interview` step, best-effort (never fails the
-onboard). No new migration — `0029` already had the tables.
+`hosted_client.ensure_org_product_profile` over HTTP — → `run_and_report_onboarding_interview`) — a
+**known gap** left by `tasks/03` (below): that function's lazy import of the now-deleted
+`OnboardingInterview` class breaks the moment a live onboard actually reaches it (no `--trigger` flag
+exists yet to route to the new three-pass API), closed by `tasks/04` (VD12) which rewires this call
+site onto `run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass`. No new migration for the profile
+tables themselves — `0029` already had them.
+
+**`product_questions`** (added by revision `0056`, unit U3 / [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)
+§2/§4, spec [phase-b/41](../../specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)
+`tasks/03`, 2026-09-16) — the AI-led interview's clarifying questions, replacing the fixed-questionnaire
+turn loop `agent_core/onboarding_interview.py` shipped for unit D6. `id` PK · `tenant_id`/`product_id`
+(`NOT NULL`, index; `product_profiles.id`) · `moment` (`repo｜cross_repo｜new_repo`, ADR 0140 §2) ·
+`question` · `options_json` (2–5 strings, truncated/dropped by the interview module itself before
+storage — VD11, not DB-enforced) · `fact_key` (nullable — a v3 ontology key when the question answers
+one, `NULL` for a free-form question) · `source_repo_ids_json` · `evidence` · `status`
+(`open｜answered｜dismissed`, default `open`) · `answer_option`/`answer_text` (nullable — both `NULL`
+for an "I don't know" answer) · `answered_by` (nullable — `NULL` for a system action, e.g. VD3's
+cascade dismiss) · `prompt_version` · `created_at`/`answered_at`. `product_profiles` gains
+`last_understood_at` (nullable, same migration) — stamped by every interview pass
+(`db.set_product_last_understood_at`), compared against each repo's `last_reindexed_at` for the
+"code changed since we last understood" banner (VD14, `tasks/04`'s job, not built here).
+
+Store (`db.create_product_questions`/`get_product_question`/`list_product_questions`/
+`resolve_product_question`/`dismiss_product_questions_for_repo`/`set_product_last_understood_at`,
+both backends): `answer_product_question` (`api/_helpers.py`) is the one write path for a person's
+answer or dismiss — a `fact_key`-bearing question writes through `ingest_profile_answer` **first**
+(`produced_by='interview'`, never `'auto'` — Review Note 2), so its existing admin-only write-through
+check still fires and, on a `PermissionError`, leaves the question `open` rather than half-resolved;
+only then is the question itself marked `answered`. Dismiss never touches
+`product_profile_answers`. `dismiss_product_questions_for_repo` is VD3's repo-removal cascade,
+wired into `delete_repo_connection` (both backends): a question naming **only** the removed repo is
+deleted outright, one naming it **and** others is `dismissed` (`answered_by=NULL`, a system action) —
+other repos' parts and answered cross-repo questions are never touched.
+
+Routes: `GET /api/products/{product_id}/questions[?status=open]` (any member, ADR 0037),
+`POST /api/products/{product_id}/questions/{qid}/answer` (`{option?, text?, unknown?, dismiss?}`,
+`require_org_csrf_header`) → `answer_product_question`, `POST /api/products/{product_id}/understand`
+(admin-only, same gate as `POST .../import`) — **501s with a plain message**, not a silent no-op:
+the job command (`agent-cli understand-product`) is `tasks/04`'s to build.
+
+The interview itself (`agent_core/onboarding_interview.py`, fully rewritten) is three entry points —
+`run_repo_pass`/`run_cross_repo_pass`/`run_fit_pass` — sharing one turn loop, network-free (an
+`LLMClient` in, `InterviewResult{proposals, questions, stats}` out; `detect_answers` unchanged from
+unit D6). Each turn loads only the skill files (`agent_core/prompts/onboarding_interview/skills/*.md`,
+nine files, one per ADR 0140 §3 topic, each `<!-- prompt_version -->`-marked) whose topic still has an
+unmet required field or is offered at that pass's moment; guards (VD11) drop a proposal/question
+naming a `fact_key` outside the loaded v3 ontology (logged, never stored), truncate >5 options to 5,
+and drop a question with <2. The model reply is parsed through the same fenced-```json tolerance
+`agents/infrastructure.py::_extract_json` uses — models routinely wrap "JSON only" output in a
+fence despite instructions not to. `system.md`/`user_template.md` (`prompt_version` 2) drive the
+strict `{"proposals":[...], "questions":[...]}` output; agent key `onboarding_interview` joined class
+D in `config/local.json`/`config.example.json` (`glm-5p3-flash`, `max_tokens` 12000 — above class D's
+usual 8000, deliberately, ADR 0140 §4) — ADR 0069/0116's class table itself is not edited (append-only;
+see the implementation log's 2026-09-16 U3 session C entry instead). `baseline_deriver
+.assemble_input_document`/`_product_input_document` gained a `clarifications` kwarg — every
+**answered, non-fact** `product_questions` row, loaded by `product_import._load_product_inputs`
+(a fourth source alongside roster/connections/profile_answers) and folded into the 01/03/12 input
+document as its own sorted `clarifications` list (never §05 or §11's documents).
 
 **`doc_mirror_files`** (added by revision `0028`, unit D7 / [ADR 0075](../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md),
 spec [phase-d/15](../../specs/phase-d/15-documentation-mirror/spec-plan.md)) — a durable, **verbatim**
@@ -1219,7 +1317,17 @@ ADR 0075 Decision 2/3). Written only via runtime → backend ingest (`POST /api/
 reported). `db.upsert_doc_mirror_file` / `replace_doc_mirror_files` / `get_doc_mirror_files` /
 `get_doc_mirror_file` (both backends, `org_id` a required positional). `db.delete_repo_connection`
 **cascades** to this table (ADR 0075 Decision 4 — a condition of the custody promise; it does *not*
-retroactively fix `baseline_sections`' own missing cascade). Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
+retroactively fix `baseline_sections`' own missing cascade). Unit U3 (ADR 0139 VD3, spec phase-b/41
+`tasks/01`) extends the same cascade — now scoped by an optional `product_id` keyword — to
+`block_realizations` (`delete_block_realizations_for_connection`, exact `repo_connection_id` match,
+another repo's rows untouched) and to the `parts` profile answer
+(`remove_repo_from_parts_answer`, filters out items whose `repo_url` matches; a raw update, not
+`upsert_profile_answer`, since this is a structural cascade, not a new observation, and must not
+bump `version`). `parts` exists from ontology v3 on (unit U3 `tasks/02`, built 2026-09-16, revision
+`0055`) — on a profile with no `parts` answer yet (a fresh v3 profile the interview has not reached
+yet, `tasks/03`'s gap) this is a no-op. `product_questions`' own cascade (`source_repo_ids_json`) is `tasks/03`'s — the one
+named call site is the comment inside `delete_repo_connection` itself, no stub table access.
+Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + top-level README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE*
 (the last two added unit D9, ADR 0096 §3, spec phase-d/18 `tasks/02`; the repo-profile folder itself,
 `.sdlc-agent*`, is excluded from the walk explicitly so our own materialized `AGENTS.md` is never

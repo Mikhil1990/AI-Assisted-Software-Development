@@ -244,6 +244,22 @@ export interface RuntimeConfig {
   updated_at: string | null;
   updated_by: string | null;
   configured: boolean;
+  // unit U3 (ADR 0139 VD1/VD2): how many repos make up this product (null until an
+  // admin answers), and the server-computed readiness the SPA never recomputes.
+  expected_repo_count: number | null;
+  repos: RepoReadiness;
+  // unit U3 tasks/04 (ADR 0141 §2-§3, VD14): when the product was last understood
+  // (cross-repo pass + derivation), and whether any connection's code was re-read
+  // since then — the banner input `tasks/05`'s Product page renders.
+  last_understood_at: string | null;
+  code_changed_since_understood: boolean;
+}
+
+export interface RepoReadiness {
+  declared: number | null;
+  connected: number;
+  read: number;
+  all_read: boolean;
 }
 
 // Phase D spec 06 (onboarding) — one checklist step's outcome. Fields beyond
@@ -279,6 +295,47 @@ export interface OnboardingStep {
   note?: string;
   contradictions?: { job: string; ours: string; theirs: string }[];
   repo_profile_version?: string | null;
+  // unit U3 tasks/04 (VD13): `map_built`'s folder report — depth 1-2, at most 200,
+  // hidden/vendored/build-output names skipped. The parts tree (`tasks/05`) is its
+  // only reader; a repo read before U3 simply has no `folders` key.
+  folders?: ProductFolder[];
+}
+
+export interface ProductFolder {
+  path: string;
+  depth: number;
+}
+
+// unit U3 (ADR 0140 §1, VD4): one item of the v3 `parts` answer. `path: ""` is the
+// whole repository. `produced_by` lives on the *answer*, not the item — an `auto`
+// `parts` answer means every label in it is still a suggestion (Review Note 2).
+export interface PartItem {
+  repo_url: string;
+  path: string;
+  role: string;
+  build_command?: string;
+  test_command?: string;
+}
+
+// unit U3 (ADR 0140 §2, VD7/VD9): one stored clarifying question. `GET
+// /api/products/{id}/questions?status=open` returns the table row as-is, so this is
+// the row's own shape — `options_json`/`source_repo_ids_json` arrive JSON-encoded.
+export interface ProductQuestion {
+  id: string;
+  product_id: string;
+  moment: "repo" | "cross_repo" | "new_repo" | string;
+  question: string;
+  options_json: string;
+  fact_key: string | null;
+  source_repo_ids_json: string;
+  evidence: string | null;
+  status: "open" | "answered" | "dismissed" | string;
+  answer_option: string | null;
+  answer_text: string | null;
+  answered_by: string | null;
+  prompt_version: string;
+  created_at: string;
+  answered_at: string | null;
 }
 
 // Unit D6 (phase-d/13 tasks/03 Step 3) — one hard prerequisite for a successful
@@ -348,6 +405,11 @@ export interface OntologyField {
   item_fields?: OntologyItemField[] | null;
   help?: string | null;
   detectable?: boolean;
+  // unit U3 (ADR 0140 §1): the label `copy.ts::optionLabel` reads for each `enum_values`
+  // option, and whether the interview may ask this field at all (false for the five
+  // connect-flow fields — written only by the connect flows, never asked).
+  option_labels?: Record<string, string> | null;
+  asked?: boolean;
 }
 export interface OntologyCategory {
   key: string;

@@ -107,7 +107,7 @@ export function RuntimeConfigSection() {
       ) : !isAdmin ? (
         <table>
           <tbody>
-            <tr><td>Deployment model</td><td className="cell-muted">{config?.deployment_model ? optionLabel("deployment_model", config.deployment_model) : undefined}</td></tr>
+            <tr><td>Deployment model</td><td className="cell-muted">{config?.deployment_model ? optionLabel(config.deployment_model, undefined, "deployment_model") : undefined}</td></tr>
             <tr><td>Cloud provider</td><td className="cell-muted">{config?.cloud_provider ?? "—"}</td></tr>
             <tr>
               <td>Secret-store binding</td>
@@ -128,7 +128,7 @@ export function RuntimeConfigSection() {
             <label>Deployment model</label>
             <select className="select" value={deploymentModel} onChange={(e) => { setDeploymentModel(e.target.value); setSaved(false); }}>
               {["A", "B", "A-prime"].map((v) => (
-                <option key={v} value={v}>{optionLabel("deployment_model", v)}</option>
+                <option key={v} value={v}>{optionLabel(v, undefined, "deployment_model")}</option>
               ))}
             </select>
           </div>
