@@ -52,7 +52,7 @@ import {
   type ProductBlock,
   type ProductSeam,
 } from "../api";
-import { ARC42_SECTION_LABEL, personaLabel, SECTION_RATIFICATION } from "../copy";
+import { ARC42_SECTION_LABEL, optionLabel, personaLabel, SECTION_RATIFICATION } from "../copy";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import { PageHeader } from "../components/ui";
@@ -1316,7 +1316,7 @@ function QuestionCard({
               disabled={busy}
               onChange={() => setChoice(option)}
             />{" "}
-            {option}
+            {optionLabel(option, undefined, question.fact_key ?? undefined)}
           </label>
         ))}
         <label className="question-option">

@@ -910,7 +910,12 @@ and a category state of `not started` / `in progress` / `awaiting your signature
 build sandbox — same wall as the D5 entry); `npm run build` + `tsc` + `pytest` pass.
 
 **Runtime routing config (unit P7 task 01, ADR 0065):** `Settings/RuntimeConfigSection.tsx` — the
-org's `GET｜PUT /api/orgs/{id}/runtime-config`. An admin sets `deployment_model`, `cloud_provider`,
+org's `GET｜PUT /api/orgs/{id}/runtime-config`. `deployment_model` is **derived, never asked**
+(ADR 0147): `api_create_repo` (`POST /api/orgs/{id}/repos`) writes `"A"` the first time a `local`
+connection is created for an org still at the default `"B"`, via
+`_helpers._derive_deployment_model_from_connect` → `_write_through_org_runtime_config`; an admin
+may still override it here (e.g. to `"A-prime"`), and an explicit override or an existing `"A"`
+is never clobbered by a later connection. An admin sets `cloud_provider`,
 the matching secret-store binding *reference*, and ADO org/project;
 a non-admin sees the same values read-only (ADR 0037). The form submits the whole config each save
 (full replace). task 02 wires the execution runtime to read this same endpoint over a scoped PAT.

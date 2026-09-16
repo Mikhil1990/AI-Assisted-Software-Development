@@ -109,6 +109,7 @@
             "A-prime": "Hybrid"
           },
           "required": true,
+          "asked": false,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         },

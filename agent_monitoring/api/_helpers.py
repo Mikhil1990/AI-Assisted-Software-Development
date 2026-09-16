@@ -2465,8 +2465,10 @@ def ingest_profile_answer(
 ) -> dict:
     """Store one onboarding-interview answer (unit D6, ADR 0071 §2/§4). Raises
     `LookupError` for a profile that is not this org's and `ValueError` for an unknown
-    `field_key` (never stored — VD1). A `writes_through_to` field is written through with
-    that surface's own validation. No per-category ratification gate opens any more
+    `field_key` (never stored — VD1) or a free-text answer to an enum field that matches no
+    option (ADR 0147 §4). A `writes_through_to` field is normalized (ADR 0147 §4) and
+    write-through-validated **before** anything is stored (ADR 0147 §5) — a rejected answer
+    never reaches `product_profile_answers`. No per-category ratification gate opens any more
     (unit U3, ADR 0140 §5) — answering is itself the person's decision."""
     from agent_core.ontology import UNKNOWN_ANSWER, load_ontology
 
@@ -2491,7 +2493,18 @@ def ingest_profile_answer(
     ):
         raise PermissionError("An admin answers this question — it changes your workspace settings")
 
+    if not unknown and field.enum_values and value not in field.enum_values:
+        value = _normalize_enum_free_text(field, value)
+
     value = UNKNOWN_ANSWER if unknown else value
+
+    # Write-through (Step 4): only a confirmed answer, never a bare 'auto' proposal
+    # (Review Note 4 — an auto value is proposed, not silently accepted), and never an
+    # "I don't know". ADR 0147 §5: validated **before** the answer is stored, so a
+    # rejected value never lands in `product_profile_answers` (no half-state to self-heal).
+    if field.writes_through_to == "org_runtime_config" and produced_by != "auto" and not unknown:
+        _write_through_org_runtime_config(conn, org_id, field_key, value, updated_by)
+
     row = db.upsert_profile_answer(
         conn, org_id,
         id=str(uuid.uuid4()),
@@ -2501,13 +2514,28 @@ def ingest_profile_answer(
         produced_by=produced_by,
     )
 
-    # Write-through (Step 4): only a confirmed answer, never a bare 'auto' proposal
-    # (Review Note 4 — an auto value is proposed, not silently accepted), and never an
-    # "I don't know".
-    if field.writes_through_to == "org_runtime_config" and produced_by != "auto" and not unknown:
-        _write_through_org_runtime_config(conn, org_id, field_key, value, updated_by)
-
     return row
+
+
+def _normalize_enum_free_text(field, value):
+    """A free-text ("Other") answer to an enum-backed fact is translated to one of that
+    field's `enum_values` before it can be stored or write through (ADR 0147 §4) — never a
+    raw string into a dispatch-grade field. Deterministic case-insensitive match against
+    each enum value and its `option_labels` text; an enum that offers `"other"` absorbs
+    anything unmatched, since `"other"` is itself a legitimate answer. Raises `ValueError`
+    (surfaced as a friendly `422`, never the raw allowed-values list) only when the field has
+    no `"other"` to fall back to."""
+    text = str(value).strip().lower()
+    for enum_value in field.enum_values:
+        label = (field.option_labels or {}).get(enum_value, enum_value)
+        if enum_value.lower() in text or label.lower() in text:
+            return enum_value
+    if "other" in field.enum_values:
+        return "other"
+    raise ValueError(
+        f"{value!r} doesn't match one of the options for this question — pick one of the "
+        "options, it changes your workspace settings"
+    )
 
 
 def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, updated_by: Optional[str]) -> None:
@@ -2558,6 +2586,23 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
     else:
         return
     db.upsert_org_runtime_config(conn, org_id, **kwargs)
+
+
+def _derive_deployment_model_from_connect(
+    conn, org_id: str, execution_mode: str, updated_by: Optional[str]
+) -> None:
+    """`deployment_model` is derived, never asked (ADR 0147): connecting a repository with
+    `execution_mode="local"` — agent-cli runs on the customer's own machine, ADR 0070's
+    local-first default — is evidence the org has our plugin. One-way and non-destructive:
+    it writes `"A"` only when the org's current `deployment_model` is unset or still the
+    default `"B"`, never downgrading an org already at `"A"` and never overriding an
+    explicit `"A-prime"` Settings override. A `hosted`-only org is left at the default."""
+    if execution_mode != "local":
+        return
+    existing = db.get_org_runtime_config(conn, org_id)
+    if existing is not None and existing.get("deployment_model") not in (None, "B"):
+        return
+    _write_through_org_runtime_config(conn, org_id, "deployment_model", "A", updated_by)
 
 
 class ProductQuestionResolved(RuntimeError):

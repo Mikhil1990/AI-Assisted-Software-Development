@@ -1189,9 +1189,12 @@ repo]/`role`/`build_command`/`test_command` per item, the last two now optional)
 attributes: `option_labels` (a `{enum value: label}` map the loader validates is a subset of
 `enum_values` — `deployment_model`'s `A｜B｜A-prime` → "Your infrastructure"/"VyomGrid-hosted"/"Hybrid",
 read by the SPA's `copy.ts::optionLabel` instead of its old hard-coded map) and `asked` (default
-`true`; `false` for the five connect-flow fields — `repo_access_model`, `cloud_secret_binding`,
-`github_installation_id`, `ado_organization`, `ado_project` — written only by the connect flows,
-never a question). Drafting (`agent_core.agents.product_import._load_product_inputs`) filters
+`true`; `false` for the connect-flow fields — `repo_access_model`, `cloud_secret_binding`,
+`github_installation_id`, `ado_organization`, `ado_project`, and (as of [ADR 0147](../../../decisions/0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md),
+2026-09-17) `deployment_model` — written only by the connect flows, never a question).
+`deployment_model` is derived at `POST /api/orgs/{id}/repos` from the new connection's
+`execution_mode` (`_helpers._derive_deployment_model_from_connect`), not proposed or asked by the
+interview. Drafting (`agent_core.agents.product_import._load_product_inputs`) filters
 `profile_answers` to keys in the **profile's own `ontology_version`**'s field set ([ADR 0137](../../../decisions/0137-profile-questionnaire-v3-drops-persona-owners-and-asks-only-what-something-uses.md)
 §4, kept) — a dropped key's rows stay in the table (never deleted) and simply stop reaching
 `_product_input_document` the same way any future drop would, with no per-key special case.

@@ -1767,6 +1767,7 @@ def create_app(
                 execution_mode=body.execution_mode,
                 scan_root=body.scan_root or "src",
             )
+            _derive_deployment_model_from_connect(conn, org_id, body.execution_mode, identity.user_id)
             return db.get_repo_connection(conn, org_id, connection_id)
         finally:
             conn.close()
