@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -46,6 +47,17 @@ DEFAULT_BINARY_CANDIDATES = (
 # Symbol-to-symbol relationships that mean "these two files are coupled". Projected onto
 # file pairs; CodebaseMap.trace_dependencies() walks them undirected and ignores the type.
 EDGE_TYPES = ("CALLS", "IMPORTS", "USAGE")
+
+# cbm exits 1 with this marker when no daemon accepted the client inside its internal 30 s
+# window, having touched nothing. On the hosted box that is the normal state: no daemon runs, so
+# each call starts a one-shot one that must claim `budget_mb=463` on a box with ~364 MB free and
+# needs ~25 s of the 30 s to do it — a `list_projects` against an *empty* store measured 29.9 s
+# there (agent-context.md § 2026-09-16). So the call after `index_repository` is the one that
+# fails: it asks while the index's own graph is still resident. A minute is chosen to outlast
+# that — the previous process exits and its memory comes back — not to ride out a millisecond
+# race. Retrying is the cheap half of the fix; the real fix is a warm daemon and more RAM.
+DAEMON_BUSY_MARKER = "could not accept this client"
+DAEMON_BUSY_BACKOFF = (60, 60)
 
 CODE_SUFFIXES = {".py", ".ts", ".tsx", ".js", ".jsx", ".go", ".rs", ".java", ".cs"}
 
@@ -129,36 +141,45 @@ def run_tool(binary: str, tool: str, timeout: int = 1800, **flags: str) -> Any:
     write-coordinator, so the isolated-per-job `HOME` override phase-d/06 D2 used is both
     unnecessary and refused by the daemon — see
     [ADR 0111](docs/decisions/0111-cbm-0-10-x-account-daemon-retires-onboarding-cache-isolation.md).
+
+    A refused accept (`DAEMON_BUSY_MARKER`) is retried on `DAEMON_BUSY_BACKOFF`; every other
+    failure raises on the first attempt, so a real error — a project that does not exist, a
+    query cbm rejects — still fails fast instead of waiting out two more backoffs.
     """
     cmd = [binary, "cli", tool]
     for key, value in flags.items():
         if value is None:
             continue
         cmd += ["--" + key.replace("_", "-"), str(value)]
-    try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
-        # A healthy call answers in ~1.5 s against a warm daemon and ~4-7 s when it has to
-        # start one (the hosted image); a watcher re-index of another project does not slow
-        # it (agent-context.md § 2026-09-15). A timeout therefore means cbm itself is stuck.
-        raise GeneratorError(
-            f"codebase-memory-mcp did not answer `cli {tool}` within {timeout} s — its "
-            "background daemon (`codebase-memory-mcp --cbm-daemon-internal`) looks stuck, "
-            "not busy. Restarting that daemon unblocks it, but it also serves every open "
-            "Claude session's graph tools on this machine."
-        ) from exc
-    for line in reversed((proc.stdout or "").strip().splitlines()):
+    for delay in (*DAEMON_BUSY_BACKOFF, None):
         try:
-            return json.loads(line)
-        except ValueError:
-            continue
-    table = _parse_row_table(proc.stdout or "")
-    if table is not None:
-        return table
-    raise GeneratorError(
-        f"no JSON result from `{' '.join(cmd)}` (exit {proc.returncode}): "
-        f"{(proc.stderr or proc.stdout or '').strip()[:400]}"
-    )
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired as exc:
+            # A healthy call answers in ~1.5 s against a warm daemon and ~4-7 s when it has to
+            # start one (the hosted image); a watcher re-index of another project does not slow
+            # it (agent-context.md § 2026-09-15). A timeout therefore means cbm itself is stuck
+            # — unlike a refused accept, waiting only spends the same window again.
+            raise GeneratorError(
+                f"codebase-memory-mcp did not answer `cli {tool}` within {timeout} s — its "
+                "background daemon (`codebase-memory-mcp --cbm-daemon-internal`) looks stuck, "
+                "not busy. Restarting that daemon unblocks it, but it also serves every open "
+                "Claude session's graph tools on this machine."
+            ) from exc
+        for line in reversed((proc.stdout or "").strip().splitlines()):
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+        table = _parse_row_table(proc.stdout or "")
+        if table is not None:
+            return table
+        detail = (proc.stderr or proc.stdout or "").strip()
+        if delay is None or DAEMON_BUSY_MARKER not in detail:
+            raise GeneratorError(
+                f"no JSON result from `{' '.join(cmd)}` (exit {proc.returncode}): "
+                f"{detail[:400]}"
+            )
+        time.sleep(delay)
 
 
 def server_running(binary: str) -> bool:
@@ -212,20 +233,28 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
             "imports": [],
         }
 
+    # All three types in one query, not one query per type. On the hosted box no cbm daemon is
+    # running, so every `rows()` call starts a one-shot daemon that claims the whole `budget_mb`
+    # and takes ~25 s of the 30 s a client gets to be accepted (prod evidence, agent-context.md
+    # § 2026-09-16). Two fewer calls is ~50 s and two fewer budget claims off every onboard.
     edges: Dict[tuple, Dict[str, str]] = {}
-    for edge_type in EDGE_TYPES:
-        query = (
-            f"MATCH (a)-[r:{edge_type}]->(b) "
-            "WHERE a.file_path IS NOT NULL AND b.file_path IS NOT NULL "
-            "RETURN a.file_path AS src, b.file_path AS dst"
-        )
-        for src, dst in rows(binary, project, query):
-            # Same-file coupling tells blast radius nothing — the file is already in the diff.
-            if src == dst or not is_mappable(src) or not is_mappable(dst):
-                continue
-            edges.setdefault((src, dst), {"from": src, "to": dst, "type": edge_type.lower()})
-            for path in (src, dst):
-                files.setdefault(path, {"path": path, "kind": "code", "exports": [], "imports": []})
+    precedence = {edge_type: i for i, edge_type in enumerate(EDGE_TYPES)}
+    query = (
+        f"MATCH (a)-[r:{'|'.join(EDGE_TYPES)}]->(b) "
+        "WHERE a.file_path IS NOT NULL AND b.file_path IS NOT NULL "
+        "RETURN type(r) AS type, a.file_path AS src, b.file_path AS dst"
+    )
+    for edge_type, src, dst in rows(binary, project, query):
+        # Same-file coupling tells blast radius nothing — the file is already in the diff.
+        if src == dst or not is_mappable(src) or not is_mappable(dst):
+            continue
+        # A pair coupled by several types is labelled by the first in EDGE_TYPES, as it was when
+        # this ran type by type — graph row order must not decide what the projection says.
+        current = edges.get((src, dst))
+        if current is None or precedence[edge_type] < precedence[current["type"].upper()]:
+            edges[(src, dst)] = {"from": src, "to": dst, "type": edge_type.lower()}
+        for path in (src, dst):
+            files.setdefault(path, {"path": path, "kind": "code", "exports": [], "imports": []})
 
     endpoints = []
     for route, method, file_path in rows(

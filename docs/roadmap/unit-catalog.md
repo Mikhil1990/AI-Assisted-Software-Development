@@ -834,6 +834,20 @@ restarting anything.
 
 ### Owed chores (not units — do them wherever they are cheap)
 
+- **Reclaim orphaned `tmp-onboard-sandbox-*` projects from the cbm store.** Onboarding's throwaway
+  clone deletes exactly its own project, but `_delete_project` is best-effort and swallows every
+  failure, and the delete is skipped outright after a timeout — so a failed onboard leaves a fully
+  indexed project behind. **Nothing reads them**: `find_project` matches on the exact resolved
+  `root_path` and a sandbox path never recurs. **Not prod's failure mode** — prod's cbm store sits
+  under `HOME=/root` in the ephemeral container layer and is wiped on every restart (2026-09-16), so
+  nothing accumulates there. This is for long-lived `HOME` setups: developer machines (14 projects on
+  this one), and prod itself once its cache moves to the persistent mount. Done when a maintenance
+  pass lists the store and deletes
+  projects whose `root_path` is gone from disk **or** carries the sandbox prefix, never touching a
+  kept checkout's project (a live session may be serving it — guardrails N2). Retrying the delete is
+  already handled: `_delete_project` goes through `run_tool`, which now retries a refused accept.
+  Sized as a chore, not a unit — it is hygiene, not the cause of the 2026-09-16 prod failure.
+
 - **`claude plugin validate --strict`** against `claude_plugin/` at version **0.6.11**. The plugin
   was bumped by [ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5
   (the `feature-planning` SKILL.md gained a generated rules bullet and a context-key line), but the

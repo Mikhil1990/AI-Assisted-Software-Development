@@ -120,7 +120,20 @@ multi-tenancy.
   `vyomgrid-dashboard-deploy`, trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main`) —
   no long-lived Azure secret stored in GitHub.
 - **Persistence**: SQLite file at `/home/data/agent_monitoring.db` — App Service's `/home` mount
-  survives restarts and redeploys; anywhere else on the container filesystem does not.
+  survives restarts and redeploys; anywhere else on the container filesystem does not. **The cbm
+  graph store joins it** at `/home/data/cbm-cache` (`CBM_CACHE_DIR`, set by `docker-entrypoint.sh`,
+  2026-09-16): it previously defaulted under `HOME=/root` in the container layer, so every restart
+  discarded the indexed graph of every connected repo and the next onboard paid a full clone +
+  index again.
+- **Startup**: `docker-entrypoint.sh` starts `sshd`, exports `CBM_CACHE_DIR`, then runs
+  `codebase-memory-mcp daemon start` to keep **one warm cbm daemon** before exec'ing uvicorn
+  (2026-09-16). Without it every `cli` call starts a throwaway daemon, which on the B1 takes ~25 s
+  of the 30 s a client gets to be accepted and claims the whole `budget_mb` — the mechanism behind
+  onboards failing at `codebase-map.json` (`docs/status/agent-context.md` § 2026-09-16). The daemon
+  start is bounded by `timeout 120` and best-effort: a daemon that will not start logs a warning and
+  the container still boots. **This trades memory for latency and the B1 has little to trade** —
+  `available` was 364 MB against a 463 MB budget, so the plan resize is the prerequisite that makes
+  it safe, and it is not yet done.
 - **Identity provider**: Auth0 tenant `vyomgrid` (EU region, issuer `https://vyomgrid.eu.auth0.com/`),
   application `vyomgrid-prod` (Regular Web Application, callback `https://app.vyomgrid.com/auth/callback`,
   logout `https://app.vyomgrid.com/`), generic OIDC per `agent_monitoring/auth.py` (issuer + client

@@ -1854,8 +1854,26 @@ re-indexed from the CLI (guardrails N2).
   and **never deletes** — it may be the project a live Claude session serves.
 
 Any `cli` timeout raises `GeneratorError` naming the stuck daemon, which the `map_built` step
-shows; the delete is skipped after a timeout. A healthy call answers in ~1.5–2.5 s against a warm
-daemon, ~4–7 s when it must start one (the hosted image).
+shows; the delete is skipped after a timeout. **A refused accept is not a timeout and is retried**
+(2026-09-16): cbm exits 1 with `could not accept this client` when its daemon is starting or is
+already serving one, having touched nothing, so `run_tool` retries twice at 60 s
+(`DAEMON_BUSY_MARKER` / `DAEMON_BUSY_BACKOFF`) before raising. Every other non-JSON exit still
+raises on the first attempt, so a project that does not exist or a query cbm rejects fails fast
+rather than waiting out two backoffs. **60 s is load-bearing:** on the hosted box no daemon is
+running, so each call starts a one-shot one that claims the whole `budget_mb` — a minute lets the
+previous call's process exit and its memory come back (`agent-context.md` § 2026-09-16).
+
+One map is **four** `query_graph` calls — files, edges, routes, classes — each a separate process
+the daemon has to accept, and on the hosted box each one is a fresh daemon start. The edge call
+asks for `CALLS|IMPORTS|USAGE` in one query and reads `type(r)` (2026-09-16); it was three calls,
+one per type. A pair coupled by more than one type is still labelled by the first in `EDGE_TYPES`,
+so graph row order cannot change the projection.
+
+A healthy call answers in ~1.5–2.5 s against a warm daemon. Starting one costs ~4–7 s on a machine
+with headroom — but **~25–30 s on the hosted B1**, where `available` memory (364 MB) is below cbm's
+own `budget_mb` (463 MB): a `list_projects` against an *empty* store there measured 29.9 s, against
+cbm's 30 s accept limit (2026-09-16). That is why the hosted path fails at `map_built` and a
+developer machine does not.
 
 `CodebaseMapData` = `files` + `edges` (`Edge`) + `endpoints` (`Endpoint`, with a `_coerce_route`
 validator) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,
