@@ -9,9 +9,11 @@ on:
       - "agent_human/**"
       - "Dockerfile"
       - ".dockerignore"
+      - "docker-entrypoint.sh"
       - "config/config.example.json"
       - "claude_plugin/skills/**"
       - ".github/workflows/deploy-dashboard.yml"
+  workflow_dispatch: {}
 
 permissions:
   id-token: write
