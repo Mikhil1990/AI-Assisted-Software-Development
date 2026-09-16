@@ -730,6 +730,24 @@ class ProductQuestionAnswerRequest(BaseModel):
     dismiss: bool = False
 
 
+# unit U5, ADR 0145 §2 (VD6): only these sections' input document reads
+# `clarifications` — §05/§11 say plainly what changes them instead.
+PRODUCT_NOTE_SECTIONS = frozenset({"01", "03", "12"})
+
+
+class ProductNoteCreateRequest(BaseModel):
+    """POST /api/products/{product_id}/notes body (unit U5, ADR 0145 §2, VD5/VD7)."""
+
+    arc42_section: str
+    text: str
+
+
+class ProductRenameRequest(BaseModel):
+    """PATCH /api/products/{product_id} body (unit U5, ADR 0146, VD14)."""
+
+    name: str
+
+
 def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]:
     """Shell out to the `gh` CLI. Isolated so tests can monkeypatch it."""
     try:
@@ -2329,6 +2347,11 @@ def _resolve_org_product_id(conn, org_id: str) -> str:
     return product["id"]
 
 
+class DerivedSectionOverwriteRejected(RuntimeError):
+    """Raised when a hand-write would overwrite a currently-derived baseline section
+    (ADR 0144 §1) — a row whose stored `produced_by` is neither empty nor `authored:*`."""
+
+
 def ingest_baseline_section(
     conn,
     org_id: str,
@@ -2338,10 +2361,17 @@ def ingest_baseline_section(
     text: str,
     produced_by: Optional[str],
     input_digest: Optional[str],
+    guard_against_derived_overwrite: bool = False,
 ) -> dict:
     """Store one derived arc42 baseline section (unit D1, ADR 0047). Idempotent on content
     hash; a real version bump recomputes staleness (unit D3). Raises `LookupError` when
-    the connection is not this org's."""
+    the connection is not this org's.
+
+    `guard_against_derived_overwrite=True` (ADR 0144 §1, cookie-session writes only) raises
+    `DerivedSectionOverwriteRejected` when the existing row's `produced_by` is neither empty
+    nor `authored:*` — a hand-write would silently convert an agent-derived section. Never
+    pass this for a PAT/bearer call: that path is the runtime reporting a real derivation,
+    and it must keep writing derived rows."""
     connection = db.get_repo_connection(conn, org_id, repo_connection_id)
     if not connection:
         raise LookupError(f"repo connection {repo_connection_id!r} not found")
@@ -2350,6 +2380,18 @@ def ingest_baseline_section(
     # one — but the row itself is keyed to the org's product profile.
     product_id = _resolve_org_product_id(conn, org_id)
     before = db.get_baseline_section(conn, org_id, product_id, arc42_section)
+    if (
+        guard_against_derived_overwrite
+        and before is not None
+        and before["produced_by"]
+        and not before["produced_by"].startswith("authored:")
+    ):
+        raise DerivedSectionOverwriteRejected(
+            f"section {arc42_section!r} already holds agent-derived content "
+            f"(produced_by={before['produced_by']!r}); re-run understanding to redraft it "
+            "from the repository, or use an instruction the model acts on (not yet built) "
+            "instead of overwriting it directly"
+        )
     row = db.upsert_baseline_section(
         conn,
         org_id,
@@ -3922,6 +3964,18 @@ def reject_approval(
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+        if approval["type"] == SECTION_RATIFICATION_GATE:
+            # unit U5, ADR 0145 §3, VD10 (Review Note 4): send-back withdraws every
+            # active note on this section, on the server, so it holds from the Inbox
+            # and from Product alike. A section with no active notes is a no-op; no
+            # job is enqueued. Runs only after the approver check and the resolve above.
+            payload = json.loads(approval["patch_data"] or "{}")
+            section = db.get_baseline_section_by_id(conn, org_id, payload.get("baseline_section_id"))
+            if section:
+                db.withdraw_product_notes(
+                    conn, org_id, section["product_id"],
+                    arc42_section=section["arc42_section"], withdrawn_by=resolved_by,
+                )
         return db.get_approval(conn, org_id, approval_id)
     if approval["type"] == LEVEL_1_DECISION_GATE:
         return _reject_level_1_decision(conn, approval, org_id, reason, resolved_by, identity)

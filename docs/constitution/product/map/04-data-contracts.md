@@ -1305,6 +1305,20 @@ wired into `delete_repo_connection` (both backends): a question naming **only** 
 deleted outright, one naming it **and** others is `dismissed` (`answered_by=NULL`, a system action) —
 other repos' parts and answered cross-repo questions are never touched.
 
+**A note is the same row, a different `moment`** (unit U5, [ADR 0145](../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md)
+§2, spec [phase-b/43](../../specs/phase-b/43-the-guided-product-flow/spec-plan.md) `tasks/01`,
+2026-09-17): `moment='note'`, `question='Note on section NN — <label>'` (the text the model reads),
+`evidence='arc42_section:NN'`, `options_json='[]'`, `source_repo_ids_json='[]'`, `fact_key` `NULL`,
+`status='answered'` **from the insert** (never `open` then answered in a second call — a note must
+never appear in `?status=open`), `answer_text` = the note, `answered_by` = the writer,
+`answered_at` = now, `prompt_version='note-v1'`. Only `01`/`03`/`12` — the sections whose input
+document reads `clarifications`. No new column, no migration; `db.create_product_note` (both
+backends) is the one insert path, `db.withdraw_product_notes` (`moment='note' AND status='answered'`
+→ `dismissed`, filtered so it never touches a real answered question) the one withdraw path — called
+either directly (`POST /api/products/{product_id}/notes/{note_id}/withdraw`) or from the
+`section_ratification` reject branch (`map/05` § `POST /api/approvals/{id}/reject`) for every active
+note on the rejected section.
+
 Routes: `GET /api/products/{product_id}/questions[?status=open]` (any member, ADR 0037),
 `POST /api/products/{product_id}/questions/{qid}/answer` (`{option?, text?, unknown?, dismiss?}`,
 `require_org_csrf_header`) → `answer_product_question`, `POST /api/products/{product_id}/understand`

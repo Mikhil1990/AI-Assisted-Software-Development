@@ -23,11 +23,11 @@
 
 ### Entry index — newest first
 
-17 entries, 723 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 747 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–753 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–777 |
 | 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
 | 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
 | 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
@@ -751,3 +751,27 @@ A real keyboard-only regression turned up during verification: `react-arborist`'
 a bare `Tab` and jumps focus past the whole tree, which would have broken U3 `tasks/05` criterion 9's
 promise that the label `<select>` is an ordinary focusable control; fixed with a custom `renderRow`
 that stops `Tab`'s propagation at the row itself. Full detail: [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-17 — Product becomes one five-step guided flow, and a derived section is corrected by a
+note the model reads, not an edit (unit U5, spec phase-b/43, ADR 0145 + ADR 0146). BUILT — all
+three sessions.** The four-stage strip above eight stacked cards (unit U2, ADR 0134 §1) is replaced
+by one ordered list — *Connect your repositories → Read the code → Answer our questions → Review what
+we drafted → Sign it off* — each with its own done/in progress/not started/blocked/failed state,
+still derived purely client-side (`understanding.ts::deriveUnderstandingStage`, no new route, field
+or migration). Session A (backend): two routes, `POST /api/products/{id}/notes` and
+`.../notes/{note_id}/withdraw`, store a note as an already-`answered` `product_questions` row
+(`moment='note'`) so it reaches drafting unchanged through the existing `clarifications` path;
+sending a `section_ratification` back now also withdraws every active note on that section, after the
+approver check; `PATCH /api/products/{id}` (admin-only) renames the product itself, a fact separate
+from the org's own name (ADR 0146). Session B (SPA): the stepper *is* the page now (`StepList`
+replaces `StageStrip`); *Skip the parts tree*, a link visible only on keyboard focus, moves real
+focus to step 3; the product name and its inline **Rename** sit above the list. Session C (SPA): step
+4 gets a **Suggest a change** note box on §01/§03/§12 only (§05/§11 get a sentence instead, never a
+box; never on `VisionSections.tsx`) and the "your draft is older than your answers or notes" signal
+(the newest answered-or-dismissed question later than `last_understood_at`) beside the same
+`RerunUnderstanding` component step 3 already used; step 5 gets one inline decision per section —
+*Sign it off* / *Send back* through the existing `approveApproval`/`rejectApproval` calls (never
+`resolveDecision`, never `Approvals.tsx`, which is untouched), a stale-on-arrival `409` showing **Ask
+again**, and a send-back-with-notes copy that says the note was withdrawn without claiming the old
+text came back (there is no text history). Tests deferred by the user throughout — `pytest`/`vitest`
+were not run in any of the three sessions. Full detail: [phase-b-implementation-log.md](phase-b-implementation-log.md).

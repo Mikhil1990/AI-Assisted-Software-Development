@@ -2408,95 +2408,145 @@ pre.report {
   }
 }
 
-/* ---------- The understanding stage strip (unit U2, phase-b/40 VD1) ---------- */
-
-/* Four stages across the top of Product. Each step carries an icon *and* its state in
-   words (`tasks/04` Step 3) — colour is never the only thing that distinguishes them,
-   so the strip reads the same in greyscale or to a colour-blind reader. Wraps to one
-   column on a narrow screen rather than squeezing four columns. */
-.stage-strip {
+/* ---------- The guided Product flow's step list (unit U5, ADR 0145 §1, VD1–VD4) ----------
+   Supersedes the four-stage strip above eight stacked cards (unit U2, phase-b/40 VD1) —
+   the stepper *is* the page now. Each row carries an icon *and* its state in words
+   (still true, `tasks/04` Step 3's rule) — colour is never the only thing that
+   distinguishes them. One open row at a time; its body renders below it. */
+.step-list {
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px;
   margin: 8px 0 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.stage-step {
-  display: grid;
-  grid-template-columns: 18px 1fr;
-  grid-template-areas:
-    "icon label"
-    "icon state"
-    ".    detail"
-    ".    badge";
-  gap: 1px 8px;
-  align-content: start;
-  padding: 8px 10px;
+.step-row {
   border: 1px solid var(--border);
   border-radius: 8px;
-  font-size: 13px;
 }
-.stage-step .step-icon { grid-area: icon; align-self: start; margin-top: 1px; }
-.stage-step .stage-label { grid-area: label; font-weight: 600; }
-.stage-step .stage-state { grid-area: state; font-size: 12px; }
-.stage-step .stage-detail { grid-area: detail; font-size: 12px; }
-.stage-step .badge { grid-area: badge; justify-self: start; }
-.stage-step .step-icon.done { color: var(--green); }
-.stage-step .step-icon.warn { color: var(--yellow); }
-.stage-step .step-icon.todo { color: var(--text-faint); }
-.stage-step .step-icon.current,
-.stage-step.stage-current .stage-state { color: var(--accent-text, var(--accent)); }
-.stage-step.stage-done { border-color: var(--green); }
-.stage-step.stage-current { border-color: var(--accent, var(--border)); }
-.stage-step.stage-failed { border-color: var(--yellow); }
+.step-row.step-done { border-color: var(--green); }
+.step-row.step-current { border-color: var(--accent, var(--border)); }
+.step-row.step-failed { border-color: var(--yellow); }
+.step-header {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px 18px 1fr auto;
+  grid-template-areas:
+    "number icon label state"
+    ".      .    detail detail"
+    ".      .    badge  badge";
+  gap: 2px 8px;
+  align-items: start;
+  padding: 10px 12px;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.step-header:disabled,
+.step-header[aria-disabled="true"] { cursor: default; opacity: 0.65; }
+.step-number { grid-area: number; font-weight: 600; color: var(--text-faint); }
+.step-header .step-icon { grid-area: icon; align-self: start; margin-top: 1px; }
+.step-label { grid-area: label; font-weight: 600; }
+.step-state { grid-area: state; font-size: 12px; justify-self: end; }
+.step-detail { grid-area: detail; font-size: 12px; }
+.step-header .badge { grid-area: badge; justify-self: start; }
+.step-header .step-icon.done { color: var(--green); }
+.step-header .step-icon.warn { color: var(--yellow); }
+.step-header .step-icon.todo { color: var(--text-faint); }
+.step-header .step-icon.current { color: var(--accent-text, var(--accent)); }
+.step-row.step-current .step-state { color: var(--accent-text, var(--accent)); }
+.step-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--border);
+}
+.step-body > * { margin-top: 10px; }
+
+/* A link that only takes space once it has keyboard focus (VD13, Review Note 9) — the
+   `Skip the parts tree` link is the first focusable element of the parts card, invisible
+   until tabbed to so it never displaces the layout for a mouse or touch user. */
+.skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.skip-link:focus {
+  position: static;
+  width: fit-content;
+  height: auto;
+  padding: 4px 8px;
+  margin: 0 0 8px;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  display: block;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface, #fff);
+}
 
 /* ---------- The parts tree and the question queue (unit U3, phase-b/41 tasks/05) ----------
    ADR 0140 §5 removed the profile questionnaire from Product, so the `.profile-*` rules
    that styled its categories, per-field forms and `record_list` rows went with it. What
    a person touches here now is a tree of labels and a queue of cards. */
 
-.parts-tree,
-.parts-tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.parts-tree ul {
-  margin-left: 16px;
-  border-left: 1px solid var(--border);
-  padding-left: 10px;
-}
 .parts-root {
   font-weight: 600;
-}
-.parts-tree summary {
-  cursor: pointer;
-  padding: 2px 0;
-}
-.parts-body {
-  padding: 2px 0 4px 4px;
-}
-.parts-leaf {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
 }
 .parts-name {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
-/* The chip and its select sit on one line and wrap together on a narrow screen. */
+/* P2: one fixed column for the control, right-aligned, so it doesn't sit at a different
+   x on every row. */
 .parts-label {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  flex: 0 0 auto;
+  margin-left: auto;
 }
 .parts-label .select {
   max-width: 160px;
+}
+.parts-ancestor-hint {
+  flex: 0 0 auto;
+  cursor: help;
+}
+/* D7 (narrow-width regression found while verifying): this text used to have no
+   truncation, so on a narrow row it refused to shrink and pushed the label control
+   off-screen instead of the row wrapping onto it. It shrinks like the name does now. */
+.parts-folder-count {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0 6px;
+}
+/* At phone width the row's worst case (a labelled, still-suggested repo root with a
+   labelled descendant) doesn't fit chevron + name + folder count + hint + chip +
+   select + Confirm on one line even fully truncated — dropping the two purely
+   informational pieces keeps the select and Confirm (the controls) on screen. */
+@media (max-width: 480px) {
+  .parts-folder-count,
+  .parts-ancestor-hint {
+    display: none;
+  }
 }
 
 /* unit U4 (ADR 0142 §5): the react-arborist row renderer. `.parts-row` lays out the
@@ -2509,12 +2559,16 @@ pre.report {
   flex: 1 1 200px;
   min-width: 0;
 }
+/* D7: this row sits in a fixed-height virtualized slot (react-arborist positions it
+   absolutely by `rowHeight`). Wrapping content onto a second line used to overlap the
+   row beneath it — the row must stay one line, and the name truncates instead. */
 .parts-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   height: 100%;
+  min-width: 0;
   border-bottom: 1px solid var(--border);
 }
 .parts-chevron,

@@ -13,18 +13,22 @@
 // on Product is label the parts tree and answer the AI's questions. The page order
 // is VD14's, exactly: strip → "Your repos" → the code-changed banner → parts tree →
 // Questions for you → architecture description → import → connections → vision.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, CircleDot } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, CircleDot, Lock } from "lucide-react";
 import { Tree, type NodeRendererProps, type RowRendererProps, type TreeApi } from "react-arborist";
 import {
   answerProductQuestion,
+  approveApproval,
+  ApiError,
+  createProductNote,
   ensureOrgProductProfile,
   fetchApprovals,
   fetchJob,
   fetchOnboarding,
   fetchOrgMembers,
   fetchProductBaseline,
+  fetchProductBaselineSection,
   fetchProductBlocks,
   fetchProductProfile,
   fetchProductQuestions,
@@ -36,9 +40,13 @@ import {
   openSectionRatification,
   postProfileAnswer,
   reindexRepo,
+  rejectApproval,
+  renameProduct,
   startGithubInstall,
   startOnboarding,
   startUnderstanding,
+  withdrawProductNote,
+  type BaselineSectionDetail,
   type BaselineSectionRow,
   type ImportConflictRow,
   type ProductBlock,
@@ -48,6 +56,7 @@ import { ARC42_SECTION_LABEL, personaLabel, SECTION_RATIFICATION } from "../copy
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import { PageHeader } from "../components/ui";
+import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
 import { memberName, membersById } from "../members";
 import type {
@@ -65,7 +74,14 @@ import type {
   RuntimeConfig,
 } from "../types";
 import { BenchmarkPanel } from "./Settings/BenchmarkPanel";
-import { deriveUnderstandingStage, openSectionGates, type Stage, type UnderstandingJourney } from "./understanding";
+import {
+  deriveUnderstandingStage,
+  openSectionGates,
+  type NextAction,
+  type Stage,
+  type StageKey,
+  type UnderstandingJourney,
+} from "./understanding";
 import { SECTION_OWNERSHIP } from "./VisionSections";
 
 // unit U1 (ADR 0129 VD3/VD6): the architecture description, read once for the whole
@@ -78,6 +94,127 @@ import { SECTION_OWNERSHIP } from "./VisionSections";
 // or "Waiting for <assignee>" once a gate is open, with a substitute note when the
 // section's accountable persona has no org-wide slot. `openGates` is the derivation's own
 // map (Review Note 1: one source, never a second scan of `approvals`).
+// D4 (Step 0 decision 3, ADR 0144 §3): a derived section's text is read-only here — no
+// route, no client function, and no edit control. `fetchProductBaselineSection` already
+// exists for the sign-off card (unit S7); this just calls it lazily, on open, instead of
+// only at signing time. Never offers a write — that is exactly what ADR 0144 §1 refuses.
+function SectionTextPanel({ productId, arc42Section }: { productId: string; arc42Section: string }) {
+  const [detail, setDetail] = useState<BaselineSectionDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    fetchProductBaselineSection(productId, arc42Section)
+      .then(setDetail)
+      .catch(setError)
+      .finally(() => setLoading(false));
+  }, [productId, arc42Section]);
+
+  if (loading) return <Loading />;
+  if (error) return <ErrorState error={error} />;
+  return (
+    <pre className="hint" style={{ whiteSpace: "pre-wrap", margin: "6px 0 0", fontFamily: "inherit" }}>
+      {detail?.text}
+    </pre>
+  );
+}
+
+// unit U5 (ADR 0145 §2, VD6): notes only ever reach these three drafted sections —
+// each has clarifications in its input document (`product_import.py::_load_product_inputs`).
+// §05 and §11 draft from documents that carry no clarifications, so they get a
+// sentence instead of a box (Review Note 6 of ADR 0145's own review, closed decision —
+// never a box on any other section, never in `VisionSections.tsx`).
+const NOTE_SECTIONS = new Set(["01", "03", "12"]);
+const SECTION_NOTE_HINT: Record<string, string> = {
+  "05": "Changes when you re-label parts in step 2.",
+  "11": "Changes when a repository gains an incident write-up.",
+};
+
+// unit U5 (ADR 0145 §2, VD5/VD7): one section's active notes plus the box that
+// writes a new one. Local busy/error state, like `ApprovalCard` — a rejected save
+// on one section's note must not blank the whole architecture description.
+function NoteBox({
+  productId,
+  section,
+  notes,
+  nameFor,
+  onChanged,
+}: {
+  productId: string;
+  section: string;
+  notes: ProductQuestion[];
+  nameFor: (userId: string) => string;
+  onChanged: () => Promise<void>;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function handleSave() {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await createProductNote(productId, section, trimmed);
+      setText("");
+      await onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleWithdraw(noteId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await withdrawProductNote(productId, noteId);
+      await onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="note-box" style={{ margin: "6px 0 0" }}>
+      {notes.map((n) => (
+        <p key={n.id} className="hint" style={{ margin: "2px 0" }}>
+          {n.answer_text}
+          {" — "}
+          {n.answered_by ? nameFor(n.answered_by) : "someone"}
+          {n.answered_at ? `, ${formatDateTime(n.answered_at)}` : ""}{" "}
+          <button className="btn btn-sm" disabled={busy} onClick={() => handleWithdraw(n.id)}>
+            Withdraw
+          </button>
+        </p>
+      ))}
+      <label className="hint" htmlFor={`note-text-${section}`} style={{ display: "block" }}>
+        Suggest a change
+      </label>
+      <textarea
+        id={`note-text-${section}`}
+        className="input"
+        rows={2}
+        maxLength={2000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        disabled={busy}
+      />
+      <div className="hint">{text.length}/2000</div>
+      <button className="btn btn-sm" disabled={busy || !text.trim()} onClick={handleSave}>
+        Save note
+      </button>
+      {error ? <ErrorState error={error} /> : null}
+    </div>
+  );
+}
+
 function ArchitectureDescription({
   rows,
   error,
@@ -85,6 +222,11 @@ function ArchitectureDescription({
   nameFor,
   busy,
   onAsk,
+  productId,
+  openSection,
+  onToggleSection,
+  notesBySection,
+  onNotesChanged,
 }: {
   rows: BaselineSectionRow[] | null;
   error: unknown;
@@ -92,6 +234,11 @@ function ArchitectureDescription({
   nameFor: (userId: string) => string;
   busy: boolean;
   onAsk: (sectionId: string, persona: string) => void;
+  productId: string | null;
+  openSection: string | null;
+  onToggleSection: (section: string | null) => void;
+  notesBySection: Map<string, ProductQuestion[]>;
+  onNotesChanged: () => Promise<void>;
 }) {
   function sectionAction(row: BaselineSectionRow) {
     const gate = openGates.get(row.id);
@@ -154,7 +301,28 @@ function ArchitectureDescription({
                   ⚠ stale — signed against v{s.ratified_against_version ?? "?"}, now v{s.version}
                 </span>
               )}
+              <button
+                className="btn btn-sm"
+                style={{ margin: "4px 0 0 6px" }}
+                onClick={() => onToggleSection(openSection === s.arc42_section ? null : s.arc42_section)}
+              >
+                {openSection === s.arc42_section ? "Hide" : "Read"}
+              </button>
               {sectionAction(s)}
+              {openSection === s.arc42_section && productId && (
+                <SectionTextPanel productId={productId} arc42Section={s.arc42_section} />
+              )}
+              {NOTE_SECTIONS.has(s.arc42_section) && productId ? (
+                <NoteBox
+                  productId={productId}
+                  section={s.arc42_section}
+                  notes={notesBySection.get(s.arc42_section) ?? []}
+                  nameFor={nameFor}
+                  onChanged={onNotesChanged}
+                />
+              ) : SECTION_NOTE_HINT[s.arc42_section] ? (
+                <p className="hint" style={{ margin: "4px 0 0" }}>{SECTION_NOTE_HINT[s.arc42_section]}</p>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -169,17 +337,234 @@ function ArchitectureDescription({
   );
 }
 
+// unit U5 (ADR 0145 §3, VD11): one section's inline sign-off decision — the same
+// `approve`/`reject` calls the Inbox uses, through the existing routes, never a new
+// approval type. Local state so a stale-on-arrival refusal (ADR 0047) or a send-back
+// on one section never disturbs another's row (Review Note 5/1).
+function SectionSignoffRow({
+  row,
+  gate,
+  isAdmin,
+  currentUserId,
+  nameFor,
+  hasNotes,
+  busy,
+  rerun,
+  onAsk,
+  onReadIt,
+  onReloaded,
+}: {
+  row: BaselineSectionRow;
+  gate: Approval | undefined;
+  isAdmin: boolean;
+  currentUserId: string | null;
+  nameFor: (userId: string) => string;
+  hasNotes: boolean;
+  busy: boolean;
+  rerun: JSX.Element;
+  onAsk: (sectionId: string, persona: string) => void;
+  onReadIt: (section: string) => void;
+  onReloaded: () => Promise<void>;
+}) {
+  const [reason, setReason] = useState("");
+  const [rowBusy, setRowBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
+  const [resolution, setResolution] = useState<{ kind: "approved" } | { kind: "rejected"; hadNotes: boolean } | null>(
+    null,
+  );
+
+  const slot = SECTION_OWNERSHIP.find((s) => s.key === row.arc42_section);
+  const label = ARC42_SECTION_LABEL[row.arc42_section] ?? `Section ${row.arc42_section}`;
+  // unit S7/D4 (ADR 0074): self-service for every persona except `sre_ops` — the
+  // server's own `_require_section_ratification_approver` — so the client hint that
+  // hides the buttons only applies to that one persona, and only for someone who is
+  // neither the assignee nor an org admin.
+  const waitingOnSomeoneElse =
+    !!gate && gate.persona === "sre_ops" && !!gate.assigned_to && gate.assigned_to !== currentUserId && !isAdmin;
+
+  async function handleApprove() {
+    if (!gate) return;
+    setRowBusy(true);
+    setError(null);
+    try {
+      await approveApproval(gate.id);
+      setResolution({ kind: "approved" });
+      await onReloaded();
+    } catch (e) {
+      const stale = e instanceof ApiError && e.status === 409;
+      setError({ message: e instanceof Error ? e.message : String(e), stale });
+    } finally {
+      setRowBusy(false);
+    }
+  }
+
+  async function handleReject() {
+    if (!gate || !reason.trim()) return;
+    setRowBusy(true);
+    setError(null);
+    const hadNotes = hasNotes;
+    try {
+      await rejectApproval(gate.id, reason.trim());
+      setReason("");
+      setResolution({ kind: "rejected", hadNotes });
+      await onReloaded();
+    } catch (e) {
+      setError({ message: e instanceof Error ? e.message : String(e), stale: false });
+    } finally {
+      setRowBusy(false);
+    }
+  }
+
+  function handleAskAgain() {
+    setError(null);
+    onAsk(row.id, slot?.persona ?? "");
+  }
+
+  return (
+    <li key={row.id}>
+      {label}{" "}
+      <button className="btn btn-sm" onClick={() => onReadIt(row.arc42_section)}>
+        Read it
+      </button>
+      {gate ? (
+        waitingOnSomeoneElse ? (
+          <p className="hint" style={{ margin: "4px 0 0" }}>
+            Waiting for sign-off by {gate.assigned_to ? nameFor(gate.assigned_to) : "nobody yet"}
+          </p>
+        ) : (
+          <div style={{ margin: "4px 0 0" }}>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={rowBusy || busy}
+              onClick={handleApprove}
+            >
+              Sign it off
+            </button>{" "}
+            <input
+              className="input"
+              style={{ display: "inline-block", width: "auto" }}
+              placeholder="Reason (required to send back)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={rowBusy || busy}
+            />{" "}
+            <button
+              className="btn btn-sm"
+              disabled={rowBusy || busy || !reason.trim()}
+              onClick={handleReject}
+            >
+              Send back
+            </button>
+          </div>
+        )
+      ) : row.status === "ratified" && !row.has_stale_ratification ? null : slot ? (
+        <button className="btn btn-sm" style={{ margin: "4px 0 0" }} disabled={busy} onClick={() => onAsk(row.id, slot.persona)}>
+          {row.has_stale_ratification ? "Re-sign" : "Ask for sign-off"}
+        </button>
+      ) : null}
+      {resolution?.kind === "approved" && (
+        <p className="hint" style={{ margin: "4px 0 0" }}>Signed off.</p>
+      )}
+      {resolution?.kind === "rejected" && (
+        <div style={{ margin: "4px 0 0" }}>
+          <p className="hint">
+            {resolution.hadNotes
+              ? "Sent back. Your note on this section was withdrawn — redraft to get a version without it."
+              : "Sent back."}
+          </p>
+          {resolution.hadNotes && rerun}
+        </div>
+      )}
+      {error && (
+        <div className="error-banner" style={{ margin: "4px 0 0" }}>
+          {error.message}
+          {error.stale && (
+            <>
+              {" "}
+              <button className="btn btn-sm" onClick={handleAskAgain}>Ask again</button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// unit U5 (ADR 0145 §3, VD11): step 5's inline decisions, one row per drafted
+// section — including a section with no open gate, which keeps today's *Ask for
+// sign-off* (VD11's own wording). `Approvals.tsx`'s Inbox card is not reused and
+// not edited; this calls the same `approve`/`reject` routes directly.
+function SectionSignoffList({
+  rows,
+  openGates,
+  isAdmin,
+  currentUserId,
+  nameFor,
+  notesBySection,
+  busy,
+  rerun,
+  onAsk,
+  onReadIt,
+  onReloaded,
+}: {
+  rows: BaselineSectionRow[] | null;
+  openGates: Map<string, Approval>;
+  isAdmin: boolean;
+  currentUserId: string | null;
+  nameFor: (userId: string) => string;
+  notesBySection: Map<string, ProductQuestion[]>;
+  busy: boolean;
+  rerun: JSX.Element;
+  onAsk: (sectionId: string, persona: string) => void;
+  onReadIt: (section: string) => void;
+  onReloaded: () => Promise<void>;
+}) {
+  if (!rows || rows.length === 0) {
+    return <p className="hint">Nothing drafted yet — sign-off opens once a section exists.</p>;
+  }
+  return (
+    <ul className="onboarding-checklist">
+      {rows.map((row) => (
+        <SectionSignoffRow
+          key={row.id}
+          row={row}
+          gate={openGates.get(row.id)}
+          isAdmin={isAdmin}
+          currentUserId={currentUserId}
+          nameFor={nameFor}
+          hasNotes={(notesBySection.get(row.arc42_section)?.length ?? 0) > 0}
+          busy={busy}
+          rerun={rerun}
+          onAsk={onAsk}
+          onReadIt={onReadIt}
+          onReloaded={onReloaded}
+        />
+      ))}
+    </ul>
+  );
+}
+
 // unit U1, narrowed by ADR 0138 (`tasks/05` Step 7): **one** link, whatever the repo
 // count. Every per-repo link opened the same product-wide page — the route resolves the
 // org's product and ignores which repo id got it there — so N links were N copies of one
 // page. The repo id is still in the path because the route keeps it; it is picked from
 // any connected repo and deliberately not shown, because the page it opens does not
 // belong to that repo.
-function ProductVisionLinks({ orgId, repos }: { orgId: string; repos: RepoConnection[] }) {
+function ProductVisionLinks({
+  orgId,
+  repos,
+  error,
+}: {
+  orgId: string;
+  repos: RepoConnection[];
+  error: unknown;
+}) {
   return (
     <section className="card">
       <h2>Product vision</h2>
-      {repos.length === 0 ? (
+      {error ? (
+        <ErrorState error={error} />
+      ) : repos.length === 0 ? (
         <p className="hint">
           Connect a repo in <Link to={`/orgs/${orgId}/settings`}>Settings → Connected repos</Link> to see
           its product vision.
@@ -187,7 +572,7 @@ function ProductVisionLinks({ orgId, repos }: { orgId: string; repos: RepoConnec
       ) : (
         <p style={{ margin: 0 }}>
           <Link to={`/orgs/${orgId}/repos/${repos[0].id}/vision-sections`}>
-            Product vision — for a product you haven't built yet
+            Product vision — all twelve arc42 sections, read or author
           </Link>
         </p>
       )}
@@ -212,7 +597,28 @@ function repoLabel(remoteUrl: string): string {
 // VD2's status line. `repos` is the server's own readiness (computed in
 // `_runtime_config_body`), never recomputed here — Settings and Product cannot disagree
 // about how many repositories are read.
-function YourRepos({ orgId, readiness }: { orgId: string; readiness: RepoReadiness | null }) {
+//
+// D1 (2026-09-17): a failed `GET .../runtime-config` used to take this card off the page
+// entirely, which reads as "there is nothing to say about your repos". Every panel on
+// this page that can render empty can now also render broken, told apart in the panel
+// that owns the read — the shape `ArchitectureDescription` already used.
+function YourRepos({
+  orgId,
+  readiness,
+  error,
+}: {
+  orgId: string;
+  readiness: RepoReadiness | null;
+  error: unknown;
+}) {
+  if (error) {
+    return (
+      <section className="card">
+        <h2>Your repos</h2>
+        <ErrorState error={error} />
+      </section>
+    );
+  }
   if (!readiness) return null;
   const total = readiness.declared ?? readiness.connected;
   return (
@@ -244,36 +650,55 @@ function rerunButtonLabel(jobStatus: string | null): string {
   return "Re-run understanding";
 }
 
-function CodeChangedBanner({
-  show,
+// D11 (2026-09-17, decided in the 2026-09-17 Step 0 entry): this banner used to be the
+// *only* control that could start an understanding run, and it renders on
+// `code_changed_since_understood` — a flag computed from code, never from answers. So a
+// person could answer every question and find no control that applied them. **The
+// Questions card owns the control now, unconditionally for an admin**, and this banner
+// keeps only what is its own: the statement that code moved on. One owner, so the two can
+// never render two buttons doing the same thing.
+function CodeChangedBanner({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <section className="card product-banner">
+      <h2>Code changed since we last understood your product</h2>
+      <p className="hint" style={{ margin: 0 }}>
+        Reading your code again keeps impact checks current; it does not re-read what the product
+        <em> is</em>. That happens when someone asks for it — <em>Re-run understanding</em>, under
+        Questions for you below.
+      </p>
+    </section>
+  );
+}
+
+// D11/D13: the one control that applies a person's answers, and the sentence that says
+// what it uses. Admin-only, matching the route's own 403 (`POST
+// /api/products/{id}/understanding`).
+function RerunUnderstanding({
   isAdmin,
   busy,
   jobStatus,
   onRerun,
 }: {
-  show: boolean;
   isAdmin: boolean;
   busy: boolean;
   jobStatus: string | null;
   onRerun: () => void;
 }) {
-  if (!show) return null;
+  if (!isAdmin) {
+    return <p className="hint" style={{ margin: "8px 0 0" }}>An admin can re-run this.</p>;
+  }
   const jobLive = jobStatus === "queued" || jobStatus === "running";
   return (
-    <section className="card product-banner">
-      <h2>Code changed since we last understood your product</h2>
-      <p className="hint">
-        Reading your code again keeps impact checks current; it does not re-read what the product
-        <em> is</em>. That happens when someone asks for it.
+    <div style={{ marginTop: 8 }}>
+      <button className="btn btn-sm btn-primary" disabled={busy || jobLive} onClick={onRerun}>
+        {rerunButtonLabel(jobStatus)}
+      </button>
+      <p className="hint" style={{ margin: "4px 0 0" }}>
+        Uses your answers and the current code to work out what your product is, and writes new
+        questions if any are left.
       </p>
-      {isAdmin ? (
-        <button className="btn btn-sm btn-primary" disabled={busy || jobLive} onClick={onRerun}>
-          {rerunButtonLabel(jobStatus)}
-        </button>
-      ) : (
-        <p className="hint" style={{ margin: 0 }}>An admin can re-run this.</p>
-      )}
-    </section>
+    </div>
   );
 }
 
@@ -342,11 +767,12 @@ function PartLabel({
 }) {
   return (
     <span className="parts-label">
-      {role && (
-        <span className={`badge ${auto ? "badge-queued" : "badge-succeeded"}`}>
+      {/* P1: the select already carries the value — the chip would just repeat it, so it
+          shows only for `auto`, where "suggested" is information the select doesn't carry. */}
+      {role && auto && (
+        <span className="badge badge-queued">
           <span className="badge-dot" />
-          {role}
-          {auto ? " · suggested" : ""}
+          {role} · suggested
         </span>
       )}
       <select
@@ -356,7 +782,7 @@ function PartLabel({
         disabled={busy}
         onChange={(e) => onChange(e.target.value)}
       >
-        <option value="">no label</option>
+        <option value="">{role ? "Remove label" : "no label"}</option>
         {PART_ROLES.map((r) => (
           <option key={r} value={r}>
             {r}
@@ -364,7 +790,12 @@ function PartLabel({
         ))}
       </select>
       {role && auto && (
-        <button className="btn btn-sm" disabled={busy} onClick={onConfirm}>
+        <button
+          className="btn btn-sm"
+          aria-label={`Confirm ${nodeName}`}
+          disabled={busy}
+          onClick={onConfirm}
+        >
           Confirm
         </button>
       )}
@@ -422,9 +853,33 @@ function buildFolderNodes(repoUrl: string, folders: ProductFolder[]): PartsTreeN
   return roots;
 }
 
+// D6: the tree's filter rule, named once — the zero-result message and react-arborist's
+// own `searchMatch` have to agree, or the tree can be empty while the page says it isn't.
+function folderMatches(node: PartsTreeNode, term: string): boolean {
+  return node.kind === "folder" && node.path.toLowerCase().includes(term.toLowerCase());
+}
+
+function countMatches(nodes: PartsTreeNode[] | undefined, term: string): number {
+  if (!nodes) return 0;
+  return nodes.reduce((n, node) => n + (folderMatches(node, term) ? 1 : 0) + countMatches(node.children, term), 0);
+}
+
 function countTreeNodes(nodes: PartsTreeNode[] | undefined): number {
   if (!nodes) return 0;
   return nodes.reduce((sum, n) => sum + 1 + countTreeNodes(n.children), 0);
+}
+
+// P3: the user's exact confusion — a labelled folder gives no sign that a folder below
+// it can carry its own (narrower) label. This only checks presence, never picks a
+// winner between an ancestor and a descendant label — that precedence is a product
+// decision nobody has made (Step 0 of the review), not something to invent here.
+function hasLabelledDescendant(node: PartsTreeNode, byNode: Map<string, PartItem>): boolean {
+  if (!node.children) return false;
+  return node.children.some(
+    (child) =>
+      (child.kind === "folder" && !!byNode.get(nodeKey(child.repoUrl, child.path))?.role) ||
+      hasLabelledDescendant(child, byNode),
+  );
 }
 
 // One row: the chevron (internal nodes only), the name, the per-repo "N folders · D
@@ -435,13 +890,15 @@ function PartsTreeRow({
   style,
   orgId,
   byNode,
-  busy,
+  savingKey,
   onLabelChange,
   onConfirm,
 }: NodeRendererProps<PartsTreeNode> & {
   orgId: string;
   byNode: Map<string, PartItem>;
-  busy: boolean;
+  // D8: the node currently being saved, not a tree-wide flag — saving one label used to
+  // disable every control on every row.
+  savingKey: string | null;
   onLabelChange: (repoUrl: string, path: string, role: string) => void;
   onConfirm: (repoUrl: string, path: string) => void;
 }) {
@@ -464,7 +921,9 @@ function PartsTreeRow({
     );
   }
 
-  const item = byNode.get(nodeKey(data.repoUrl, data.path));
+  const key = nodeKey(data.repoUrl, data.path);
+  const item = byNode.get(key);
+  const busy = savingKey === key;
   const nodeName = data.kind === "repo" ? data.name : `${repoLabel(data.repoUrl)}/${data.path}`;
 
   return (
@@ -485,10 +944,19 @@ function PartsTreeRow({
         {data.name}
       </span>
       {data.kind === "repo" && data.folderCount != null && (
-        <span className="hint" style={{ margin: "0 6px" }}>
+        <span className="hint parts-folder-count">
           {data.folderCount} {data.folderCount === 1 ? "folder" : "folders"} · {data.levelCount}{" "}
           {data.levelCount === 1 ? "level" : "levels"}
           {data.truncated ? ` · showing the first ${data.folderCount} of ${data.totalFolders} folders` : ""}
+        </span>
+      )}
+      {!!item?.role && hasLabelledDescendant(data, byNode) && (
+        <span
+          className="hint parts-ancestor-hint"
+          title="Folders below can carry their own label — that label is what applies to them."
+          aria-label="Folders below can carry their own label"
+        >
+          ⓘ
         </span>
       )}
       <PartLabel
@@ -537,20 +1005,31 @@ function ProductPartsTree({
   orgId,
   productName,
   repos,
+  reposError,
   onboarding,
+  onboardingErrors,
   partsAnswer,
-  busy,
   onSave,
+  onSkipTree,
 }: {
   orgId: string;
   productName: string;
   repos: RepoConnection[];
+  reposError: unknown;
   onboarding: Record<string, OnboardingChecklist | undefined>;
+  onboardingErrors: Record<string, unknown>;
   partsAnswer: ProfileAnswer | undefined;
-  busy: boolean;
-  onSave: (items: PartItem[]) => void;
+  onSave: (items: PartItem[]) => Promise<void>;
+  /** unit U5 (VD13, Review Note 9): moves focus past the tree to step 3's row — never
+   * just a scroll, so a keyboard user's focus doesn't stay stranded inside the tree. */
+  onSkipTree: () => void;
 }) {
   const [filter, setFilter] = useState("");
+  // D8: a save's outcome belongs in this card — `actionError` renders under the page
+  // header, four cards above a box that scrolls on its own, so a 403 or 422 on a label
+  // change was simply never seen.
+  const [saveError, setSaveError] = useState<unknown>(null);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
   const treeRef = useRef<TreeApi<PartsTreeNode> | undefined>(undefined);
 
   const items = useMemo(() => parsePartItems(partsAnswer), [partsAnswer]);
@@ -563,6 +1042,18 @@ function ProductPartsTree({
   // A label change *is* answering the `parts` fact (ADR 0141 §1), so it posts the whole
   // value — `parts` is one answer row, not a row per part (Review Note 2). "no label"
   // removes the item. unit U4 (VD5): a hand-set label is never a suggestion.
+  async function save(key: string, next: PartItem[]) {
+    setSavingKey(key);
+    setSaveError(null);
+    try {
+      await onSave(next);
+    } catch (e) {
+      setSaveError(e);
+    } finally {
+      setSavingKey(null);
+    }
+  }
+
   function setRole(repoUrl: string, path: string, role: string) {
     const key = nodeKey(repoUrl, path);
     const next = items.filter((i) => nodeKey(i.repo_url, i.path ?? "") !== key);
@@ -576,7 +1067,7 @@ function ProductPartsTree({
         produced_by: "human",
       });
     }
-    onSave(next);
+    save(key, next);
   }
 
   // unit U4 (VD5): confirms exactly the one item at this node — every other item's
@@ -586,7 +1077,7 @@ function ProductPartsTree({
     const next = items.map((i) =>
       nodeKey(i.repo_url, i.path ?? "") === key ? { ...i, produced_by: "human" as const } : i,
     );
-    onSave(next);
+    save(key, next);
   }
 
   const data = useMemo<PartsTreeNode[]>(
@@ -603,7 +1094,20 @@ function ProductPartsTree({
         let truncated: boolean | undefined;
         let totalFolders: number | undefined;
 
-        if (!read) {
+        if (checklist === undefined && onboardingErrors[repo.id] != null) {
+          // D1/D5: a checklist we could not read is not "not read yet" — that was the
+          // page stating a fact it had discarded the evidence for.
+          children = [
+            {
+              id: `${repo.id}::unreadable`,
+              kind: "message",
+              name: "",
+              repoUrl: repo.remote_url,
+              path: "",
+              message: "We couldn't check this repository — reload to try again.",
+            },
+          ];
+        } else if (!read) {
           children = [
             {
               id: `${repo.id}::not-read`,
@@ -660,7 +1164,7 @@ function ProductPartsTree({
           children,
         } satisfies PartsTreeNode;
       }),
-    [repos, onboarding],
+    [repos, onboarding, onboardingErrors],
   );
 
   const rowHeight = 30;
@@ -668,7 +1172,12 @@ function ProductPartsTree({
     () => data.reduce((sum, repoNode) => sum + 1 + countTreeNodes(repoNode.children), 0),
     [data],
   );
-  const treeHeight = Math.min(480, Math.max(rowHeight, nodeCount * rowHeight));
+  // P5: this box scrolls inside a page that already scrolls — raising the cap means a
+  // small-to-medium tree sizes to its own content instead of nesting a scrollbar. A cap
+  // stays because ADR 0142 allows up to 800 folders, where an uncapped tree is worse.
+  const treeHeight = Math.min(720, Math.max(rowHeight, nodeCount * rowHeight));
+  const term = filter.trim();
+  const noMatches = term.length > 0 && countMatches(data, term) === 0;
 
   return (
     <section className="card">
@@ -678,16 +1187,32 @@ function ProductPartsTree({
         description and product understanding are written. They never change what we read: the whole
         repository is always read.
       </p>
-      {repos.length === 0 ? (
+      {/* D8: the save's own outcome, in the card the save was made in. */}
+      {saveError ? <ErrorState error={saveError} /> : null}
+      {reposError ? (
+        <ErrorState error={reposError} />
+      ) : repos.length === 0 ? (
         <p className="hint" style={{ margin: 0 }}>No repository is connected yet.</p>
       ) : (
         <>
+          <a
+            href="#skip-parts-tree-target"
+            className="skip-link"
+            onClick={(e) => {
+              e.preventDefault();
+              onSkipTree();
+            }}
+          >
+            Skip the parts tree
+          </a>
           <span className="parts-root">{productName}</span>
           <div className="parts-chrome settings-row" style={{ margin: "8px 0" }}>
-            <button className="btn btn-sm" disabled={busy} onClick={() => treeRef.current?.openAll()}>
+            {/* D9: expanding and collapsing are view operations — they were gated on the
+                label-save flag, so a network write blocked them for no reason. */}
+            <button className="btn btn-sm" onClick={() => treeRef.current?.openAll()}>
               Expand all
             </button>
-            <button className="btn btn-sm" disabled={busy} onClick={() => treeRef.current?.closeAll()}>
+            <button className="btn btn-sm" onClick={() => treeRef.current?.closeAll()}>
               Collapse all
             </button>
             <input
@@ -698,6 +1223,9 @@ function ProductPartsTree({
               onChange={(e) => setFilter(e.target.value)}
             />
           </div>
+          {noMatches ? (
+            <p className="hint" style={{ margin: 0 }}>No folders match &ldquo;{term}&rdquo;.</p>
+          ) : (
           <Tree<PartsTreeNode>
             ref={treeRef}
             data={data}
@@ -712,21 +1240,20 @@ function ProductPartsTree({
             disableMultiSelection
             aria-label={`${productName} parts`}
             searchTerm={filter}
-            searchMatch={(node, term) =>
-              node.data.kind === "folder" && node.data.path.toLowerCase().includes(term.toLowerCase())
-            }
+            searchMatch={(node, searchTerm) => folderMatches(node.data, searchTerm)}
           >
             {(nodeProps) => (
               <PartsTreeRow
                 {...nodeProps}
                 orgId={orgId}
                 byNode={byNode}
-                busy={busy}
+                savingKey={savingKey}
                 onLabelChange={setRole}
                 onConfirm={confirmItem}
               />
             )}
           </Tree>
+          )}
         </>
       )}
     </section>
@@ -836,15 +1363,36 @@ function QuestionCard({
   );
 }
 
+// D13 (2026-09-17): "Questions start once every repository is read." used to be the one
+// sentence behind five distinguishable situations. All five are told apart here, from
+// reads the page already has — `repos.all_read`/`read`/`declared` and `last_understood_at`
+// both ride on `GET .../runtime-config`, so no new field and no new route (the "your
+// answers are newer than the last run" badge would need one, and is deliberately not
+// built — see the 2026-09-17 Step 0 entry).
+//
+// The two that share wording are "the pass never ran" and "the pass failed": nothing
+// stored tells them apart, and the honest thing to say is the same either way — we have
+// no questions for you yet, here is the control that works them out. A failed run of
+// *this* page's own making still surfaces its error through the job poll.
 function ProductQuestions({
   questions,
   repos,
-  allRead,
+  readiness,
+  readinessError,
+  lastUnderstoodAt,
+  error,
+  orgId,
+  rerun,
   onAnswer,
 }: {
   questions: ProductQuestion[] | null;
   repos: RepoConnection[];
-  allRead: boolean;
+  readiness: RepoReadiness | null;
+  readinessError: unknown;
+  lastUnderstoodAt: string | null;
+  error: unknown;
+  orgId: string;
+  rerun: JSX.Element;
   onAnswer: (
     id: string,
     body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
@@ -859,148 +1407,246 @@ function ProductQuestions({
     [questions],
   );
 
-  return (
-    <section className="card" id="product-questions">
-      <h2>Questions for you</h2>
-      {!allRead ? (
-        <p className="hint" style={{ margin: 0 }}>Questions start once every repository is read.</p>
-      ) : questions === null ? (
-        <Loading />
-      ) : ordered.length === 0 ? (
-        <p className="hint" style={{ margin: 0 }}>No open questions.</p>
-      ) : (
+  function body() {
+    // 1 — we could not read the queue. Never "No open questions."
+    if (error) return <ErrorState error={error} />;
+    // 1b — the readiness this card gates on is the one thing we could not read. Falling
+    // through to the gated branch below would print "0 of 0 repositories read", which is
+    // the same defect one step along: a count stated from a fetch that failed.
+    if (readinessError) {
+      return (
+        <p className="hint" style={{ margin: 0 }}>
+          We couldn&apos;t check which repositories are read — reload to try again.
+        </p>
+      );
+    }
+    if (!readiness) return <Loading />;
+    // 2 — gated: say which repositories, and where to fix the count that gates it.
+    if (!readiness.all_read) {
+      const total = readiness.declared ?? readiness.connected;
+      return (
+        <>
+          <p className="hint" style={{ margin: 0 }}>
+            {readiness.read} of {total} {total === 1 ? "repository" : "repositories"} read —
+            questions start once every repository is read.
+          </p>
+          <p style={{ margin: "6px 0 0" }}>
+            <Link to={`/orgs/${orgId}/settings`}>Connect or re-read repositories in Settings</Link>
+          </p>
+        </>
+      );
+    }
+    if (questions === null) return <Loading />;
+    if (ordered.length === 0) {
+      // 3/4 — read, but nothing has been worked out: either no run has happened or one
+      // failed. Same sentence, same control.
+      if (!lastUnderstoodAt) {
+        return (
+          <>
+            <p className="hint" style={{ margin: 0 }}>
+              Every repository is read — we haven't worked out any questions yet.
+            </p>
+            {rerun}
+          </>
+        );
+      }
+      // 5 — a run happened and legitimately had nothing to ask.
+      return (
+        <>
+          <p className="hint" style={{ margin: 0 }}>
+            Read and understood — no open questions.
+          </p>
+          {rerun}
+        </>
+      );
+    }
+    return (
+      <>
         <ul className="question-list">
           {ordered.map((q) => (
             <QuestionCard key={q.id} question={q} repos={repos} onAnswer={onAnswer} />
           ))}
         </ul>
-      )}
+        {rerun}
+      </>
+    );
+  }
+
+  return (
+    <section className="card" id="product-questions">
+      <h2>Questions for you</h2>
+      {body()}
     </section>
   );
 }
 
-// `tasks/04` Step 3: "Text and icons, not colour alone" — every marker carries an icon
-// *and* the state in words, so the strip reads the same to someone who cannot tell the
-// colours apart.
+// unit U5 (ADR 0145 §1, VD2): every marker carries an icon *and* the state in words, so
+// the list reads the same to someone who cannot tell the colours apart. `blocked` reuses
+// the pattern Steps 0–4 already used for the other four.
 const STAGE_MARKER: Record<Stage["state"], { icon: JSX.Element; word: string; cls: string }> = {
   done: { icon: <CheckCircle2 size={15} />, word: "done", cls: "done" },
-  // A static marker, not a spinner: a current stage is often waiting on a person for days,
+  // A static marker, not a spinner: a current step is often waiting on a person for days,
   // and a spinner says the machine is busy.
   current: { icon: <CircleDot size={15} />, word: "in progress", cls: "current" },
   todo: { icon: <CircleDashed size={15} />, word: "not started", cls: "todo" },
+  blocked: { icon: <Lock size={15} />, word: "blocked", cls: "todo" },
   failed: { icon: <AlertTriangle size={15} />, word: "failed", cls: "warn" },
 };
 
-// unit U2 (ADR 0134 §1/§2, VD1/VD4): the four stages and the one thing to do next.
-// Nothing here approves anything — *Review profile answers* scrolls to the form,
-// *Sign the profile* hands the decision to the Inbox (Review Note 2).
-function StageStrip({
-  journey,
+// unit U5 (VD4): one action per step, rendered inside that step's own body — the same
+// branches `StageStrip` used to render once for the whole page (ADR 0134 §3/VD8), now
+// called once per step that still has one (`review`'s is always `none` this session —
+// session C builds it, VD6).
+function StepAction({
+  action,
   orgId,
   isAdmin,
   busy,
   onAction,
-  onAnswerQuestions,
   onAskForSignoff,
 }: {
-  journey: UnderstandingJourney;
+  action: NextAction;
   orgId: string;
   isAdmin: boolean;
   busy: boolean;
   onAction: (kind: string, repoId?: string) => void;
-  onAnswerQuestions: () => void;
   onAskForSignoff: () => void;
 }) {
-  const navigate = useNavigate();
-  const { stages, nextAction } = journey;
-
-  function renderAction() {
-    if (nextAction.kind === "none") {
-      if (nextAction.waitingOn && nextAction.waitingOn.length > 0) {
-        return <p className="hint" style={{ margin: 0 }}>Waiting for sign-off by {nextAction.waitingOn.join(", ")}</p>;
-      }
-      return null;
+  if (action.kind === "none") {
+    if (action.waitingOn && action.waitingOn.length > 0) {
+      return <p className="hint" style={{ margin: "8px 0 0" }}>Waiting for sign-off by {action.waitingOn.join(", ")}</p>;
     }
-    // `tasks/06` Step 1: opens every drafted, unrequested section at once — the same
-    // `openSectionRatification` call each row's own button makes.
-    if (nextAction.kind === "ask_for_signoff") {
-      return (
-        <button className="btn btn-sm btn-primary" disabled={busy} onClick={onAskForSignoff}>
-          {nextAction.label}
-        </button>
-      );
-    }
-    if (nextAction.adminOnly && !isAdmin) {
-      return <p className="hint" style={{ margin: 0 }}>{nextAction.memberHint}</p>;
-    }
-    if (nextAction.kind === "local_command") {
-      // phase-b/38's command and its token mint live on the connection in Settings —
-      // reused, never re-implemented here (Review Note 3).
-      return (
-        <Link className="btn btn-sm btn-primary" to={`/orgs/${orgId}/settings`}>
-          Set up from your own machine
-        </Link>
-      );
-    }
-    if (nextAction.kind === "connect_repo") {
-      return (
-        <Link className="btn btn-sm btn-primary" to={`/orgs/${orgId}/settings`}>
-          Connect a repository
-        </Link>
-      );
-    }
-    // unit U3 (ADR 0140 §5): *Answer questions* is the one action here now — it scrolls
-    // to the queue below rather than opening anything. `review_answers` is the same
-    // gesture under its pre-U3 name, kept so an older derivation still lands somewhere.
-    if (nextAction.kind === "answer_questions" || nextAction.kind === "review_answers") {
-      return (
-        <button className="btn btn-sm btn-primary" onClick={onAnswerQuestions}>
-          {nextAction.label}
-        </button>
-      );
-    }
-    if (nextAction.kind === "sign_profile") {
-      return (
-        <button
-          className="btn btn-sm btn-primary"
-          onClick={() => navigate(`/orgs/${orgId}/approvals?type=profile_ratification`)}
-        >
-          Sign the profile
-        </button>
-      );
-    }
+    return null;
+  }
+  if (action.kind === "ask_for_signoff") {
     return (
-      <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => onAction(nextAction.kind, nextAction.repoId)}>
-        {nextAction.label}
+      <button className="btn btn-sm btn-primary" style={{ marginTop: 8 }} disabled={busy} onClick={onAskForSignoff}>
+        {action.label}
       </button>
     );
   }
+  if (action.adminOnly && !isAdmin) {
+    return <p className="hint" style={{ margin: "8px 0 0" }}>{action.memberHint}</p>;
+  }
+  if (action.kind === "local_command") {
+    // phase-b/38's command and its token mint live on the connection in Settings —
+    // reused, never re-implemented here (Review Note 3).
+    return (
+      <Link className="btn btn-sm btn-primary" style={{ marginTop: 8 }} to={`/orgs/${orgId}/settings`}>
+        Set up from your own machine
+      </Link>
+    );
+  }
+  if (action.kind === "connect_repo") {
+    return (
+      <Link className="btn btn-sm btn-primary" style={{ marginTop: 8 }} to={`/orgs/${orgId}/settings`}>
+        Connect a repository
+      </Link>
+    );
+  }
+  if (action.kind === "sign_profile") {
+    return (
+      <Link className="btn btn-sm btn-primary" style={{ marginTop: 8 }} to={`/orgs/${orgId}/approvals?type=profile_ratification`}>
+        Sign the profile
+      </Link>
+    );
+  }
+  return (
+    <button
+      className="btn btn-sm btn-primary"
+      style={{ marginTop: 8 }}
+      disabled={busy}
+      onClick={() => onAction(action.kind, action.repoId)}
+    >
+      {action.label}
+    </button>
+  );
+}
 
-  const action = renderAction();
+// unit U5 (ADR 0145 §1, VD4): the stepper **is** the page — one ordered list of five
+// rows, the open one rendering its body from today's reused components. Supersedes
+// `StageStrip`, the four-stage strip above eight stacked cards (ADR 0134 §1).
+function StepList({
+  journey,
+  activeKey,
+  onToggle,
+  stepRefs,
+  renderBody,
+  orgId,
+  isAdmin,
+  busy,
+  onAction,
+  onAskForSignoff,
+}: {
+  journey: UnderstandingJourney;
+  activeKey: StageKey | null;
+  onToggle: (key: StageKey) => void;
+  stepRefs: MutableRefObject<Partial<Record<StageKey, HTMLButtonElement | null>>>;
+  renderBody: (key: StageKey) => JSX.Element | null;
+  orgId: string;
+  isAdmin: boolean;
+  busy: boolean;
+  onAction: (kind: string, repoId?: string) => void;
+  onAskForSignoff: () => void;
+}) {
+  const { stages } = journey;
 
   return (
     <section className="card">
-      <h2>How well we understand your product</h2>
-      <ol className="stage-strip">
-        {stages.map((s) => {
+      <ol className="step-list">
+        {stages.map((s, idx) => {
           const marker = STAGE_MARKER[s.state];
+          const blocked = s.state === "blocked";
+          const isOpen = activeKey === s.key;
           return (
-            <li key={s.key} className={`stage-step stage-${s.state}`}>
-              <span className={`step-icon ${marker.cls}`}>{marker.icon}</span>
-              <span className="stage-label">{s.label}</span>
-              <span className="hint stage-state" style={{ margin: 0 }}>{marker.word}</span>
-              <span className="hint stage-detail" style={{ margin: 0 }}>{s.detail}</span>
-              {s.needsReSigning && (
-                <span className="badge badge-failed" style={{ margin: "2px 0 0" }}>
-                  <span className="badge-dot" />
-                  needs re-signing
-                </span>
+            <li key={s.key} className={`step-row step-${s.state}${isOpen ? " step-open" : ""}`}>
+              <button
+                type="button"
+                className="step-header"
+                aria-expanded={isOpen}
+                aria-disabled={blocked}
+                ref={(el) => {
+                  stepRefs.current[s.key] = el;
+                }}
+                onClick={() => {
+                  if (!blocked) onToggle(s.key);
+                }}
+              >
+                <span className="step-number">{idx + 1}</span>
+                <span className={`step-icon ${marker.cls}`}>{marker.icon}</span>
+                <span className="step-label">{s.label}</span>
+                <span className="hint step-state">{marker.word}</span>
+                <span className="hint step-detail">{s.detail}</span>
+                {s.needsReSigning && (
+                  <span className="badge badge-failed">
+                    <span className="badge-dot" />
+                    needs re-signing
+                  </span>
+                )}
+              </button>
+              {isOpen && (
+                <div className="step-body">
+                  {renderBody(s.key)}
+                  {/* unit U5 (VD11, tasks/03): `signoff`'s own body now renders every
+                      decision — Ask for sign-off, Sign it off, Send back, Waiting for —
+                      inline per section (`SectionSignoffList`), so the derivation's
+                      single global `action` would only ever duplicate the first one. */}
+                  {s.key !== "answer" && s.key !== "review" && s.key !== "signoff" && (
+                    <StepAction
+                      action={s.action}
+                      orgId={orgId}
+                      isAdmin={isAdmin}
+                      busy={busy}
+                      onAction={onAction}
+                      onAskForSignoff={onAskForSignoff}
+                    />
+                  )}
+                </div>
               )}
             </li>
           );
         })}
       </ol>
-      {action && <div className="settings-row" style={{ marginTop: 8 }}>{action}</div>}
     </section>
   );
 }
@@ -1200,7 +1846,17 @@ function ImportPanel({
 // parts a person cares about are the tree above, and the imported block roster said the
 // same thing a second, differently-shaped way. **The seams list stays**: connections
 // between parts are not in the tree and have no other home on this page.
-function ConnectionsBetweenParts({ seams }: { seams: ProductSeam[] }) {
+function ConnectionsBetweenParts({ seams, error }: { seams: ProductSeam[]; error: unknown }) {
+  // D1: no card when there is genuinely nothing (unchanged) — but a failed read is not
+  // "nothing", so it gets the card and says so.
+  if (error) {
+    return (
+      <section className="card">
+        <h2>Connections between parts</h2>
+        <ErrorState error={error} />
+      </section>
+    );
+  }
   if (seams.length === 0) return null;
   return (
     <section className="card">
@@ -1238,19 +1894,51 @@ export default function Product() {
   const [baseline, setBaseline] = useState<BaselineSectionRow[] | null>(null);
   const [baselineError, setBaselineError] = useState<unknown>(null);
   const [approvals, setApprovals] = useState<Approval[] | null>(null);
+  // D1 (2026-09-17): one error state per read, owned by the panel that renders that read.
+  // Before this, every one of these rejections was discarded and the panel went on to
+  // state a fact it had no basis for ("No open questions.", "No repository is connected
+  // yet."). `blocks` and `members` are deliberately still swallowed below — neither
+  // failure produces a claim a person could mistake for a fact.
+  const [profileError, setProfileError] = useState<unknown>(null);
+  const [reposError, setReposError] = useState<unknown>(null);
+  const [runtimeError, setRuntimeError] = useState<unknown>(null);
+  const [approvalsError, setApprovalsError] = useState<unknown>(null);
+  const [questionsError, setQuestionsError] = useState<unknown>(null);
+  const [seamsError, setSeamsError] = useState<unknown>(null);
+  // Per connection, because one repo's checklist failing says nothing about the others'.
+  // `understanding.ts` takes this map too (D5) — without it a repo whose checklist could
+  // not be read fell into none of its four buckets and the strip stalled with no action.
+  const [onboardingErrors, setOnboardingErrors] = useState<Record<string, unknown>>({});
   const [members, setMembers] = useState<Map<string, OrgMember>>(new Map());
   const [blocks, setBlocks] = useState<ProductBlock[]>([]);
   const [seams, setSeams] = useState<ProductSeam[]>([]);
   // unit U3 (VD9): the open-question queue. `null` = not read yet, so the card can say
   // "loading" rather than claiming there are none.
   const [questions, setQuestions] = useState<ProductQuestion[] | null>(null);
+  // unit U5 (VD6/VD9, tasks/03): every question row, any status — the note box needs
+  // withdrawn/answered notes to render and withdraw, and the out-of-date signal needs
+  // every answered-or-dismissed row's `answered_at`. Loaded alongside `questions`
+  // (the open queue), never instead of it (D1's own error state).
+  const [allQuestions, setAllQuestions] = useState<ProductQuestion[] | null>(null);
+  const [allQuestionsError, setAllQuestionsError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
   // unit U4 (ADR 0142 §6, VD11): the re-run job, polled while `queued`/`running`. Not
   // persisted anywhere — a page reload loses it, which the spec accepts rather than
   // building checkpointing (VD12).
   const [understandingJob, setUnderstandingJob] = useState<{ jobId: string; status: string } | null>(null);
-  const questionsRef = useRef<HTMLDivElement | null>(null);
+  // unit U5 (VD4): the step a person opened by hand overrides the derivation's own
+  // `openStep` (the first step neither `done` nor `blocked`) until they open another.
+  const [manualOpen, setManualOpen] = useState<StageKey | null>(null);
+  // unit U5 (VD11): which section's text step 5's "Read it" opened in step 4 —
+  // lifted out of `ArchitectureDescription` so step 5 can drive it.
+  const [openArc42Section, setOpenArc42Section] = useState<string | null>(null);
+  const stepRefs = useRef<Partial<Record<StageKey, HTMLButtonElement | null>>>({});
+  // unit U5 (VD15): admin-only inline rename, above the step list.
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState<unknown>(null);
 
   // The profile-side reads the strip and the answer form share. `tasks/05` Step 5
   // re-runs this after every save, so the stage can advance in the same breath.
@@ -1271,8 +1959,15 @@ export default function Product() {
   // block-realization read with the block list it was the only reader of (VD14).
   const reloadRoster = useCallback(async (pid: string) => {
     await Promise.all([
+      // A failed block read only shrinks ImportPanel's merge-target list, which falls
+      // back to this same state — it never becomes a sentence a person reads as a fact.
       fetchProductBlocks(pid).then(setBlocks).catch(() => undefined),
-      fetchProductSeams(pid).then(setSeams).catch(() => undefined),
+      fetchProductSeams(pid)
+        .then((rows) => {
+          setSeams(rows);
+          setSeamsError(null);
+        })
+        .catch(setSeamsError),
     ]);
   }, []);
 
@@ -1283,11 +1978,40 @@ export default function Product() {
     async (pid: string) => {
       await Promise.all([
         reloadProfile(pid),
-        fetchProductBaseline(pid).then(setBaseline).catch(setBaselineError),
-        fetchApprovals().then(setApprovals).catch(() => setApprovals([])),
+        fetchProductBaseline(pid)
+          .then((rows) => {
+            setBaseline(rows);
+            setBaselineError(null);
+          })
+          .catch(setBaselineError),
+        fetchApprovals()
+          .then((rows) => {
+            setApprovals(rows);
+            setApprovalsError(null);
+          })
+          .catch(setApprovalsError),
         reloadRoster(pid),
-        fetchProductQuestions(pid).then(setQuestions).catch(() => setQuestions([])),
-        fetchRuntimeConfig(orgId).then(setRuntimeConfig).catch(() => undefined),
+        fetchProductQuestions(pid)
+          .then((rows) => {
+            setQuestions(rows);
+            setQuestionsError(null);
+          })
+          .catch(setQuestionsError),
+        // unit U5 (VD6/VD9): every question, any status — status: null omits the
+        // query parameter. Its own error state; a failed read here degrades the
+        // note box and the out-of-date signal, never the open-questions queue above.
+        fetchProductQuestions(pid, null)
+          .then((rows) => {
+            setAllQuestions(rows);
+            setAllQuestionsError(null);
+          })
+          .catch(setAllQuestionsError),
+        fetchRuntimeConfig(orgId)
+          .then((c) => {
+            setRuntimeConfig(c);
+            setRuntimeError(null);
+          })
+          .catch(setRuntimeError),
       ]);
     },
     [orgId, reloadProfile, reloadRoster],
@@ -1299,6 +2023,9 @@ export default function Product() {
     setBaseline(null);
     setApprovals(null);
     setQuestions(null);
+    setAllQuestions(null);
+    setProfileError(null);
+    setReposError(null);
     ensureOrgProductProfile(orgId)
       .then((p) => {
         if (cancelled) return;
@@ -1306,12 +2033,21 @@ export default function Product() {
         setProfile(p);
         return reloadJourney(p.id);
       })
-      .catch(() => undefined);
+      // Without a product id nothing downstream can even be asked for, so this one is
+      // the page's own error, not one panel's — the architecture description reads it
+      // too, or it would spin forever waiting for a baseline nobody will fetch.
+      .catch((e) => {
+        if (!cancelled) setProfileError(e);
+      });
     fetchRepoConnections(orgId)
       .then((r) => {
         if (!cancelled) setRepos(r);
       })
-      .catch(() => undefined);
+      .catch((e) => {
+        if (!cancelled) setReposError(e);
+      });
+    // A failed member read renders user ids instead of names — degraded, never a false
+    // statement about the product, so it stays swallowed.
     fetchOrgMembers(orgId)
       .then((list) => {
         if (!cancelled) setMembers(membersById(list));
@@ -1328,8 +2064,11 @@ export default function Product() {
   const loadOnboarding = useCallback(() => {
     repos.forEach((r) => {
       fetchOnboarding(orgId, r.id)
-        .then((c) => setOnboarding((prev) => ({ ...prev, [r.id]: c })))
-        .catch(() => undefined);
+        .then((c) => {
+          setOnboarding((prev) => ({ ...prev, [r.id]: c }));
+          setOnboardingErrors((prev) => (prev[r.id] == null ? prev : { ...prev, [r.id]: null }));
+        })
+        .catch((e) => setOnboardingErrors((prev) => ({ ...prev, [r.id]: e })));
     });
   }, [orgId, repos]);
 
@@ -1374,9 +2113,45 @@ export default function Product() {
 
   const nameFor = useCallback((userId: string) => memberName(members.get(userId), userId), [members]);
 
+  // unit U5 (ADR 0145 §2, VD6): active (`status === "answered"`) notes, grouped by the
+  // section they're on — `evidence` is `arc42_section:NN` (session A). Only `moment ===
+  // "note"` rows: a person's real answered clarifying question never shows up here
+  // (Review Note 2 of ADR 0145's own review is the server-side twin of this filter).
+  const notesBySection = useMemo(() => {
+    const map = new Map<string, ProductQuestion[]>();
+    for (const q of allQuestions ?? []) {
+      if (q.moment !== "note" || q.status !== "answered") continue;
+      const section = q.evidence?.split(":")[1];
+      if (!section) continue;
+      const list = map.get(section) ?? [];
+      list.push(q);
+      map.set(section, list);
+    }
+    return map;
+  }, [allQuestions]);
+
+  // unit U5 (VD9): "your draft is older than your answers" — the newest `answered_at`
+  // over every question row that is `answered` or `dismissed` (a note counts; so does a
+  // withdrawn note, since withdrawing is itself a later fact) is later than
+  // `last_understood_at`. `null` `last_understood_at` means understanding has never run,
+  // which `review`'s own `blocked` state already covers — never stale before a first run.
+  const draftStale = useMemo(() => {
+    const lastUnderstoodAt = runtimeConfig?.last_understood_at ?? null;
+    if (!lastUnderstoodAt || !allQuestions) return false;
+    let newest: string | null = null;
+    for (const q of allQuestions) {
+      if (q.status !== "answered" && q.status !== "dismissed") continue;
+      if (q.answered_at && (!newest || q.answered_at > newest)) newest = q.answered_at;
+    }
+    return !!newest && newest > lastUnderstoodAt;
+  }, [allQuestions, runtimeConfig]);
+
   // unit U3 (ADR 0140 §5, VD6): the *Confirmed* stage now also needs every clarifying
   // question closed. `understanding.ts` has taken `openQuestionCount` since `tasks/03`;
   // this is the first caller that passes a real one instead of its 0 default.
+  // unit U5 (VD3): `reposAllRead`/`lastUnderstoodAt` are data `Product.tsx` already
+  // holds on `runtimeConfig`, passed in rather than re-derived in the pure module.
+  // `draftStale` (VD9) is computed above, this session's own addition.
   const journey = useMemo(
     () =>
       deriveUnderstandingStage({
@@ -1389,9 +2164,29 @@ export default function Product() {
         approvals,
         nameFor,
         openQuestionCount: questions?.length ?? 0,
+        checklistErrors: onboardingErrors,
+        reposAllRead: runtimeConfig?.repos?.all_read ?? false,
+        lastUnderstoodAt: runtimeConfig?.last_understood_at ?? null,
+        draftStale,
       }),
-    [repos, runtimeConfig, onboarding, completeness, answers, baseline, approvals, nameFor, questions],
+    [
+      repos,
+      runtimeConfig,
+      onboarding,
+      onboardingErrors,
+      completeness,
+      answers,
+      baseline,
+      approvals,
+      nameFor,
+      questions,
+      draftStale,
+    ],
   );
+
+  // unit U5 (VD4): a person may open any non-blocked step; the derivation's own
+  // `openStep` is the default until they do.
+  const activeKey = manualOpen ?? journey.openStep;
 
   // unit U2 (`tasks/06` Step 1): the same map the derivation itself builds — Product and
   // the strip never disagree about which sections are waiting on a signer.
@@ -1401,6 +2196,12 @@ export default function Product() {
   // `startGithubInstall` / `startOnboarding` / `reindexRepo` calls, not a second
   // implementation of setup (Review Note 3).
   async function handleAction(kind: string, repoId?: string) {
+    // D5: re-reading the checklists is the fix for a failed *read*, and it is not about
+    // one repo — so it runs before the guard every per-repo action needs.
+    if (kind === "retry_checklist") {
+      loadOnboarding();
+      return;
+    }
     if (!repoId) return;
     setBusy(true);
     setActionError(null);
@@ -1471,18 +2272,15 @@ export default function Product() {
   // unit U3 (`tasks/05` Step 4): one label change is one `parts` answer, posted with
   // `produced_by: "interview"` by `postProfileAnswer`. **No job is enqueued** — labels
   // never trigger a read (ADR 0141 §1, Review Note 1).
+  //
+  // D8: this throws rather than setting `actionError`. The page-level banner renders four
+  // cards above a tree that scrolls in its own box, so a rejected label save was invisible
+  // — `ProductPartsTree` catches and renders it where the save was made, the way
+  // `QuestionCard` already does.
   async function handleSaveParts(items: PartItem[]) {
     if (!profile) return;
-    setBusy(true);
-    setActionError(null);
-    try {
-      await postProfileAnswer({ product_profile_id: profile.id, field_key: "parts", value: items });
-      if (productId) await reloadJourney(productId);
-    } catch (e) {
-      setActionError(e);
-    } finally {
-      setBusy(false);
-    }
+    await postProfileAnswer({ product_profile_id: profile.id, field_key: "parts", value: items });
+    if (productId) await reloadJourney(productId);
   }
 
   // unit U3 (`tasks/05` Step 5, VD8): answer, "I don't know", or dismiss — all one
@@ -1515,6 +2313,139 @@ export default function Product() {
     }
   }
 
+  // unit U5 (ADR 0146 §3, VD14/VD15): admin-only, PATCHes `product_profiles.name` only —
+  // the org name is untouched (session A's route). Updates `profile` in place so the
+  // step list's heading and the parts tree root both show the new name without a reload.
+  async function handleRenameProduct() {
+    if (!productId) return;
+    const trimmed = renameValue.trim();
+    if (!trimmed) return;
+    setRenameBusy(true);
+    setRenameError(null);
+    try {
+      const updated = await renameProduct(productId, trimmed);
+      setProfile(updated);
+      setRenameOpen(false);
+    } catch (e) {
+      setRenameError(e);
+    } finally {
+      setRenameBusy(false);
+    }
+  }
+
+  // unit U5 (VD4): today's reused components, unchanged, as each step's body. `review`
+  // gets the note box (VD6) and the out-of-date signal (VD9); `signoff` gets the inline
+  // per-section decisions (VD11) — this session's own addition.
+  // Review Note 7: the same `RerunUnderstanding` element, wherever it renders — one job,
+  // one poll (`understandingJob` lives once, above, in `Product()`).
+  const rerunControl = (
+    <RerunUnderstanding
+      isAdmin={isAdmin}
+      busy={busy}
+      jobStatus={understandingJob?.status ?? null}
+      onRerun={handleRerunUnderstanding}
+    />
+  );
+
+  function renderStepBody(key: StageKey): JSX.Element | null {
+    switch (key) {
+      case "connect":
+        return <YourRepos orgId={orgId} readiness={runtimeConfig?.repos ?? null} error={runtimeError} />;
+      case "read":
+        return (
+          <>
+            <CodeChangedBanner show={!!runtimeConfig?.code_changed_since_understood} />
+            <ProductPartsTree
+              orgId={orgId}
+              productName={profile?.name ?? "Your product"}
+              repos={repos}
+              reposError={reposError}
+              onboarding={onboarding}
+              onboardingErrors={onboardingErrors}
+              partsAnswer={partsAnswer}
+              onSave={handleSaveParts}
+              onSkipTree={() => stepRefs.current.answer?.focus()}
+            />
+          </>
+        );
+      case "answer":
+        return (
+          <ProductQuestions
+            questions={questions}
+            repos={repos}
+            readiness={runtimeConfig?.repos ?? null}
+            readinessError={runtimeError}
+            lastUnderstoodAt={runtimeConfig?.last_understood_at ?? null}
+            error={questionsError}
+            orgId={orgId}
+            rerun={
+              <RerunUnderstanding
+                isAdmin={isAdmin}
+                busy={busy}
+                jobStatus={understandingJob?.status ?? null}
+                onRerun={handleRerunUnderstanding}
+              />
+            }
+            onAnswer={handleAnswerQuestion}
+          />
+        );
+      case "review":
+        return (
+          <>
+            {draftStale && (
+              <div className="section-delta">
+                <p className="hint" style={{ margin: 0 }}>
+                  Your draft is older than your latest answers or notes.
+                </p>
+                {rerunControl}
+              </div>
+            )}
+            <ArchitectureDescription
+              rows={baseline}
+              // D1: no product id means no baseline will ever be asked for, so this would
+              // otherwise spin forever on a failure it has no way to name.
+              error={baselineError ?? profileError}
+              openGates={openGates}
+              nameFor={nameFor}
+              busy={busy}
+              onAsk={handleAskOne}
+              productId={productId}
+              openSection={openArc42Section}
+              onToggleSection={setOpenArc42Section}
+              notesBySection={notesBySection}
+              onNotesChanged={() => (productId ? reloadJourney(productId) : Promise.resolve())}
+            />
+            {allQuestionsError ? <ErrorState error={allQuestionsError} /> : null}
+          </>
+        );
+      case "signoff":
+        // unit U5 (VD11): each drafted section's own inline decision — Sign it off /
+        // Send back through the existing approve/reject routes, or today's Ask for
+        // sign-off where no gate is open yet. Replaces the single global `signoff`
+        // action `StepAction` used to render (excluded above in `StepList`).
+        return (
+          <SectionSignoffList
+            rows={baseline}
+            openGates={openGates}
+            isAdmin={isAdmin}
+            currentUserId={identity.user_id}
+            nameFor={nameFor}
+            notesBySection={notesBySection}
+            busy={busy}
+            rerun={rerunControl}
+            onAsk={handleAskOne}
+            onReadIt={(section) => {
+              setManualOpen("review");
+              setOpenArc42Section(section);
+            }}
+            onReloaded={() => (productId ? reloadJourney(productId) : Promise.resolve())}
+          />
+        );
+      default:
+        return null;
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -1523,62 +2454,98 @@ export default function Product() {
       />
 
       {actionError ? <ErrorState error={actionError} /> : null}
-      {/* VD14's order, exactly: strip → your repos → the code-changed banner → the parts
-          tree → questions → architecture → import → connections → vision. */}
-      <StageStrip
+      {/* D1: the page is derived from eight reads at once, so it says when any of them
+          failed rather than quietly deriving a step from what did load. */}
+      {profileError ? <ErrorState error={profileError} /> : null}
+      {reposError || runtimeError || approvalsError ? (
+        <p className="hint cloud-warning">
+          We couldn&apos;t load everything this page is derived from — what&apos;s below may be
+          incomplete. Reload to try again.
+        </p>
+      ) : null}
+
+      {/* unit U5 (VD15, ADR 0146 §3): the product's own name — a separate fact from the
+          org's, seeded once, renamed only here, admin-only. */}
+      <div className="settings-row" style={{ alignItems: "center", margin: "8px 0" }}>
+        <h2 style={{ margin: 0 }}>{profile?.name ?? "Your product"}</h2>
+        {isAdmin && !renameOpen && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              setRenameValue(profile?.name ?? "");
+              setRenameError(null);
+              setRenameOpen(true);
+            }}
+          >
+            Rename
+          </button>
+        )}
+      </div>
+      {isAdmin && renameOpen && (
+        <div className="settings-row" style={{ alignItems: "center", margin: "0 0 8px" }}>
+          <label className="sr-only" htmlFor="product-rename-input">
+            Product name
+          </label>
+          <input
+            id="product-rename-input"
+            className="input"
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            disabled={renameBusy}
+          />
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={renameBusy || renameValue.trim().length === 0}
+            onClick={handleRenameProduct}
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={renameBusy}
+            onClick={() => setRenameOpen(false)}
+          >
+            Cancel
+          </button>
+          {renameError ? <ErrorState error={renameError} /> : null}
+        </div>
+      )}
+
+      {/* unit U5 (ADR 0145 §1, VD4): the stepper is the page — connect → read → answer →
+          review the draft → sign it off, one step open at a time. */}
+      <StepList
         journey={journey}
+        activeKey={activeKey}
+        onToggle={(key) => setManualOpen(key)}
+        stepRefs={stepRefs}
+        renderBody={renderStepBody}
         orgId={orgId}
         isAdmin={isAdmin}
         busy={busy}
         onAction={handleAction}
-        onAnswerQuestions={() => questionsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
         onAskForSignoff={handleAskAllSignoffs}
       />
-      <YourRepos orgId={orgId} readiness={runtimeConfig?.repos ?? null} />
-      <CodeChangedBanner
-        show={!!runtimeConfig?.code_changed_since_understood}
-        isAdmin={isAdmin}
-        busy={busy}
-        jobStatus={understandingJob?.status ?? null}
-        onRerun={handleRerunUnderstanding}
-      />
-      <ProductPartsTree
-        orgId={orgId}
-        productName={profile?.name ?? "Your product"}
-        repos={repos}
-        onboarding={onboarding}
-        partsAnswer={partsAnswer}
-        busy={busy}
-        onSave={handleSaveParts}
-      />
-      <div ref={questionsRef}>
-        <ProductQuestions
-          questions={questions}
-          repos={repos}
-          allRead={!!runtimeConfig?.repos?.all_read}
-          onAnswer={handleAnswerQuestion}
-        />
-      </div>
-      <ArchitectureDescription
-        rows={baseline}
-        error={baselineError}
-        openGates={openGates}
-        nameFor={nameFor}
-        busy={busy}
-        onAsk={handleAskOne}
-      />
-      {productId && (
-        <ImportPanel
-          productId={productId}
-          isAdmin={isAdmin}
-          repositoriesAnswered={repositoriesAnswered}
-          blocks={blocks}
-          onImported={() => reloadRoster(productId)}
-        />
-      )}
-      <ConnectionsBetweenParts seams={seams} />
-      <BenchmarkPanel orgId={orgId} />
-      <ProductVisionLinks orgId={orgId} repos={repos} />
+
+      {/* unit U5 (VD4): everything that isn't one of the five steps, unchanged, collapsed
+          by default. */}
+      <details className="card">
+        <summary>More about your product</summary>
+        {productId && (
+          <ImportPanel
+            productId={productId}
+            isAdmin={isAdmin}
+            repositoriesAnswered={repositoriesAnswered}
+            blocks={blocks}
+            onImported={() => reloadRoster(productId)}
+          />
+        )}
+        <ConnectionsBetweenParts seams={seams} error={seamsError} />
+        <BenchmarkPanel orgId={orgId} />
+        <ProductVisionLinks orgId={orgId} repos={repos} error={reposError} />
+      </details>
     </div>
   );
 }

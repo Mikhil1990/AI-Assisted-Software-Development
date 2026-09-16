@@ -139,8 +139,8 @@ form, once in the remove confirmation.
 
 What setup produces lives in **Product**, in the left sidebar: your Product Profile, the architecture
 description (each part marked *draft* or *signed*), and, once features have finished, the rework
-tracker. Product also shows which of four stages you're at and the one thing to do next — see
-Step 4.
+tracker. Product also walks you through five steps and shows which one is open and what to do next
+— see Step 4.
 
 ---
 
@@ -208,17 +208,25 @@ read, the other whether we may read your *cloud configuration*.
 
 ### What is it?
 
-As your repository is connected and read, **Product** (in the left sidebar) fills in through four
-stages, one after another:
+As your repository is connected and read, **Product** (in the left sidebar) walks you through five
+steps:
 
-1. **Connected** — a repository is linked.
-2. **Scanned** — we've read your code.
-3. **Drafted** — a first description of your product is ready, along with what we worked out about
-   its parts — but nobody has confirmed any of it yet.
-4. **Confirmed by your team** — everything we need to know has a human answer, no question is left
-   open, and every part of the description has been signed by someone.
+1. **Connect your repositories** — a repository is linked.
+2. **Read the code** — we've read your code.
+3. **Answer our questions** — the AI works out what it doesn't know and asks; anyone on your team can
+   answer.
+4. **Review what we drafted** — a first description of your product, along with what we worked out
+   about its parts — but nobody has confirmed any of it yet. On the introduction, context & scope,
+   and glossary sections, anyone on your team can leave **Suggest a change** — a short note the AI
+   reads the next time an admin redrafts (**Re-run understanding**); a note stays in force until it's
+   withdrawn. You'll see a note here if your draft is older than your latest answers or notes.
+5. **Sign it off** — everything we need to know has a human answer, no question is left open, and
+   every part of the description has been signed by someone. Sign or send each section back right
+   here; sending one back also withdraws its notes, and a fresh sign-off request opens if the text
+   changed while yours was waiting.
 
-Product always shows which stage you're at and the one thing to do next.
+Each step shows done, in progress, not started or blocked; a blocked step just means what it needs
+hasn't happened yet, not that you're doing anything wrong. The open step is the one to act on next.
 
 ### What are the parts of my product?
 

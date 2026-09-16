@@ -98,8 +98,9 @@ By the time you've confirmed it, the platform holds:
 
 Nothing here executes or writes anything in your systems. Every cloud connection is read-only,
 and the architecture description is a draft until a human signs it — from the Product page itself,
-which also shows which of four stages (Connected, Scanned, Drafted, Confirmed by your team) you're
-at and the one thing to do next. See Section 2, Steps 4 and 5.
+which walks you through five steps (Connect your repositories, Read the code, Answer our questions,
+Review what we drafted, Sign it off), each marked done, in progress, not started or blocked, so you
+always know what's next. See Section 2, Steps 4 and 5.
 
 ---
 
@@ -909,8 +910,9 @@ If you require automated SQL log enrichment for errors:
 
 ### Step 4: Product Profile & Onboarding Questionnaire
 1. Once the repository is reached, our deterministic analyzer maps directory structures, package definitions, dependencies, and API boundaries into a codebase graph.
-2. In the dashboard, open **Product** in the left sidebar. It shows four stages — Connected, Scanned,
-   Drafted, Confirmed by your team — and the one thing to do next.
+2. In the dashboard, open **Product** in the left sidebar. It shows five steps — Connect your
+   repositories, Read the code, Answer our questions, Review what we drafted, Sign it off — the open
+   step shows what to do next, and you can rename your product at the top of the page.
 3. Review the plain-language questionnaire, grouped by topic (repositories & access, CI/CD, cloud
    accounts, observability, and so on):
    * **Stack & Architecture:** Confirms detected runtimes and main entry points.

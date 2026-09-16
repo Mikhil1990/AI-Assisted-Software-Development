@@ -39,6 +39,55 @@ function isAuthored(producedBy: string | null): boolean {
   return !!producedBy && producedBy.startsWith("authored:");
 }
 
+// ADR 0144 §1: a row whose `produced_by` is set and not `authored:*` is currently
+// agent-derived — the server refuses a hand-overwrite of it (409), so this surface must
+// not offer the raw textarea as if it would work.
+function isDerived(row: BaselineSectionRow | undefined): boolean {
+  return !!row && !!row.produced_by && !isAuthored(row.produced_by);
+}
+
+// The read-only view for a derived section (ADR 0144 §2/§3) — no textarea, no save.
+// Names the two real paths instead of a raw edit box that would just 409.
+function DerivedSectionView({
+  orgId,
+  repoId,
+  slot,
+}: {
+  orgId: string;
+  repoId: string;
+  slot: (typeof SECTION_OWNERSHIP)[number];
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    fetchBaselineSection(orgId, repoId, slot.key)
+      .then((d) => setText(d.text))
+      .catch(setError)
+      .finally(() => setLoading(false));
+  }, [orgId, repoId, slot.key]);
+
+  return (
+    <div className="card" style={{ marginTop: 12 }}>
+      <p className="hint" style={{ margin: "0 0 8px" }}>
+        This section was written by us, from the connected repository — it can&apos;t be hand-edited
+        here. Re-run understanding to redraft it from the repository, or (once built) hand the model
+        an instruction to redraft it with.
+      </p>
+      {error ? (
+        <ErrorState error={error} />
+      ) : loading ? (
+        <Loading />
+      ) : (
+        <pre style={{ whiteSpace: "pre-wrap", margin: 0, fontFamily: "inherit" }}>{text}</pre>
+      )}
+    </div>
+  );
+}
+
 function SectionEditor({
   orgId,
   repoId,
@@ -172,7 +221,7 @@ export default function VisionSections() {
     <div>
       <PageHeader
         title="Product vision"
-        description="For a product you haven't built yet. Describe what you intend to build, before there is code to describe it. What you write here is treated exactly like a section we derived from a real codebase: once the code exists and says something different, this is marked out of date. It is never a target the code is measured against."
+        description="All twelve arc42 sections. Ones we've derived from your connected repository are read-only here — re-run understanding to update them. Sections with no derivation yet (a product you haven't built) can be hand-authored, and are treated exactly like a derived section once written: when the code exists and says something different, this is marked out of date. It is never a target the code is measured against."
       />
       {error ? <ErrorState error={error} /> : null}
       {rows === null ? (
@@ -213,8 +262,12 @@ export default function VisionSections() {
                       <td className="cell-muted">{row ? `v${row.version}` : "—"}</td>
                       <td className="cell-muted">
                         {row ? (
-                          <span title={isAuthored(row.produced_by) ? "hand-authored" : "agent-derived"}>
-                            {row.produced_by ?? "—"}
+                          <span title={row.produced_by ?? "—"}>
+                            {row.produced_by == null
+                              ? "—"
+                              : isAuthored(row.produced_by)
+                                ? "You"
+                                : "Written by us"}
                           </span>
                         ) : (
                           "—"
@@ -225,14 +278,18 @@ export default function VisionSections() {
                           className="btn btn-sm"
                           onClick={() => setOpenSlot(openSlot === slot.key ? null : slot.key)}
                         >
-                          {openSlot === slot.key ? "Close" : row ? "Edit" : "Author"}
+                          {openSlot === slot.key ? "Close" : isDerived(row) ? "Read" : row ? "Edit" : "Author"}
                         </button>
                       </td>
                     </tr>
                     {openSlot === slot.key && (
                       <tr>
                         <td colSpan={6}>
-                          <SectionEditor orgId={orgId} repoId={repoId} slot={slot} row={row} onSaved={load} />
+                          {isDerived(row) ? (
+                            <DerivedSectionView orgId={orgId} repoId={repoId} slot={slot} />
+                          ) : (
+                            <SectionEditor orgId={orgId} repoId={repoId} slot={slot} row={row} onSaved={load} />
+                          )}
                         </td>
                       </tr>
                     )}

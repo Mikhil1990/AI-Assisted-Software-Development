@@ -90,7 +90,7 @@ path, and no request body is read. Founder-link mint/consume (`POST /api/founder
 |---|---|---|
 | `GET /api/runs` | `db.list_runs(tenant_id, status, limit, offset)` | filters + paging |
 | `POST /api/runs` | `AgentHistoryEngine.record_terminal_run` (+ `db.save_context_snapshot`) | bearer PAT; ingest an already-completed **native-skill** run (phase-b/13, ADR 0044). `initiated_by`/`tenant_id`/`deployment_model="native"` stamped server-side from the `Identity`, never the body. Terminal `status` only (`succeeded`/`failed`/`pending_approval`) — `422` for `running`. `201 {run_id}`. **Optional `dossier_id`/`packet_id`** (unit D14, ADR 0107 §1/§2) — each verified to belong to the caller's org via `db.get_dossier`/`get_packet` before storing (`404 "Dossier/Packet not found"` on a cross-org or nonexistent id, Review Note 5); both `NULL` when omitted, never `""` |
-| `POST /api/baseline/sections` | `db.upsert_baseline_section` | cookie or bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)), or author a **vision section** (unit D5, [ADR 0076](../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)). Product-scoped since unit D8 ([ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §1): `tenant_id` from the `Identity`; `repo_connection_id` still names the caller's connection for the `404` auth check (not the caller's → `404`) but no longer scopes the row — `product_id` is resolved server-side via `get_or_create_org_product_profile`. Body `{repo_connection_id, arc42_section, text, produced_by, input_digest}` — unit D2's `correspondence` field was **retired** by unit D8 `tasks/03` ([ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md) §3); realization now lives in `block_realizations`, populated by the import (`tasks/04`), never by this route. **Auth-source branch (D5):** a **cookie**-authenticated call always stamps `produced_by="authored:<identity.email>"` server-side (`"authored:unknown"` if the identity carries no email) and ignores any client-supplied `produced_by`/`input_digest` — no coverage restriction, any of the twelve arc42 sections may be authored. A **bearer PAT** call (the runtime reporting a real derivation) is unchanged: no-ops on a stored `input_digest` match (ADR 0048); else idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}` |
+| `POST /api/baseline/sections` | `db.upsert_baseline_section` | cookie or bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)), or author a **vision section** (unit D5, [ADR 0076](../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)). Product-scoped since unit D8 ([ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §1): `tenant_id` from the `Identity`; `repo_connection_id` still names the caller's connection for the `404` auth check (not the caller's → `404`) but no longer scopes the row — `product_id` is resolved server-side via `get_or_create_org_product_profile`. Body `{repo_connection_id, arc42_section, text, produced_by, input_digest}` — unit D2's `correspondence` field was **retired** by unit D8 `tasks/03` ([ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md) §3); realization now lives in `block_realizations`, populated by the import (`tasks/04`), never by this route. **Auth-source branch (D5, narrowed by [ADR 0144](../../../decisions/0144-a-derived-baseline-section-cannot-be-hand-overwritten-only-re-derived-or-instructed.md) §1):** a **cookie**-authenticated call stamps `produced_by="authored:<identity.email>"` server-side (`"authored:unknown"` if the identity carries no email) and ignores any client-supplied `produced_by`/`input_digest` — **but only when the existing row's stored `produced_by` is empty or already `authored:*`**. If the existing row is currently agent-derived (`produced_by` set and not `authored:*`), the cookie write is refused with **`409`** naming the two real paths (re-run understanding, or a future instruction the model acts on) — `_helpers.ingest_baseline_section(..., guard_against_derived_overwrite=True)` raises `DerivedSectionOverwriteRejected`, caught in the route. No coverage restriction otherwise — any of the twelve arc42 sections may be authored when unfounded or already authored. A **bearer PAT** call (the runtime reporting a real derivation) is unchanged and never guarded: no-ops on a stored `input_digest` match (ADR 0048); else idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}`, or `409 {detail}` on the derived-overwrite guard |
 | `GET /api/baseline/sections/digest` | `db.get_baseline_section` | cookie or bearer PAT; `?repo_connection_id&arc42_section` → `{input_digest, version}` or `404` (no row / not the caller's connection). `repo_connection_id` is the auth check only (unit D8) — the lookup resolves the org's product via `get_or_create_org_product_profile`. The runtime's pre-draft input-gate (unit D1, [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) §2) — a match means `report-baseline` skips the LLM pass |
 | `GET /api/products/{product_id}/baseline` (+ `/{arc42_section}`) | `db.get_baseline_sections` / `db.get_baseline_section` | cookie or bearer PAT (unit D8, ADR 0092 §1, **built 2026-09-05**); the product-scoped replacements for the two repo-scoped GET routes below — same response shape. `404` if `product_id` is not this org's |
 | `GET`\|`POST /api/products/{product_id}/blocks` | `db.list_product_blocks` / `db.upsert_product_block` | cookie, `get_identity`\|`require_org_csrf_header` (unit D8, ADR 0093 §2, **built 2026-09-05**); the block roster. POST body `{block_key, name, purpose, kind, owner_persona?, describing_section?}`; `422` if `kind` not in `service｜app｜library｜datastore｜job｜external`. Plain upsert-by-`block_key` — conflict detection against an existing block is the import's (`tasks/04`), never this route's. `404` if `product_id` is not this org's |
@@ -98,9 +98,12 @@ path, and no request body is read. Founder-link mint/consume (`POST /api/founder
 | `GET`\|`POST /api/products/{product_id}/seams/{seam_key}/consumers` | `db.list_seam_consumers` / `db.upsert_seam_consumer` | as above. POST body `{consumer_block_key, evidence}`; `422` if `evidence` not in `derived｜declared｜unknown` |
 | `GET`\|`POST /api/products/{product_id}/realizations` | `db.list_block_realizations` / `db.upsert_block_realization` | as above (ADR 0093 §4) — the `section_correspondence_edges` replacement, a block in the middle so one block may span repos. POST body `{repo_connection_id, block_key, path, source}`; `404` if `repo_connection_id` is not this org's. Populated by the import below (unit D8 `tasks/04`) |
 | `POST /api/products/{product_id}/import` | `agent_core.agents.product_import.run_product_import` | cookie, `require_org_csrf_header` (unit D8, ADR 0095 §2, **built 2026-09-05**); the ordered, conflict-stopping first import — see [map/03](03-runtime-flows.md#r14--the-ordered-first-import-that-populates-the-product-roster) R14. Body `{order?, resolutions?}`. Runs **synchronously** (not job-queued — see R14's "Not verified" note). **admin-only since unit U2** (phase-b/40 VD8, ADR 0134 §3, 2026-09-15 — `db.get_org_role(...) != "admin"` → `403`, before `run_product_import`; the route accepted any org member before). `404` if `product_id` is not this org's; `404` if the product has no product profile |
-| `GET /api/products/{product_id}/questions[?status=open]` | `db.list_product_questions` | cookie, `get_identity` (unit U3, ADR 0140 §2/§4/§9, spec phase-b/41 `tasks/03`, **built 2026-09-16**); any org member may read (ADR 0037). `?status=open` is what Product's "Questions for you" queue reads. `404` if `product_id` is not this org's |
+| `GET /api/products/{product_id}/questions[?status=open]` | `db.list_product_questions` | cookie, `get_identity` (unit U3, ADR 0140 §2/§4/§9, spec phase-b/41 `tasks/03`, **built 2026-09-16**); any org member may read (ADR 0037). `?status=open` is what Product's "Questions for you" queue reads. With no `status` at all, every row — every status, `moment='note'` rows included — which is what Product's note box and out-of-date signal read (unit U5 session C, `api.ts::fetchProductQuestions(id, status: string｜null = "open")` — `status: null` is the client's own way to omit the query parameter; the server route itself is unchanged, `list_product_questions`'s `status` was already optional). `404` if `product_id` is not this org's |
 | `POST /api/products/{product_id}/questions/{qid}/answer` | `answer_product_question` (`api/_helpers.py`) | cookie, `require_org_csrf_header` (as above, **built 2026-09-16**); body `{option?, text?, unknown?, dismiss?}`. A `fact_key`-bearing question writes through `ingest_profile_answer` **first** (`produced_by='interview'`) — a member answering a question that changes workspace settings (e.g. `cloud_provider`) gets the same `403` unit D6 already enforces there, and the question is left `open`. `unknown=true` is "I don't know" (`answered`, both `answer_option`/`answer_text` `null`); `dismiss=true` never touches `product_profile_answers`. `201`; `404` unknown question; `409` question already resolved; `422` bad body |
 | `POST /api/products/{product_id}/understand` | `db.create_job(action="understand-product")` | cookie, `require_org_csrf_header`, admin-only (as above, **built 2026-09-16**, same gate as `POST .../import`); unit U3 `tasks/04` (ADR 0141 §3, VD12, 2026-09-16) wires this to a job — enqueues `agent-cli understand-product --org-id --product-id`, returns the created job row. No read; see [map/03](03-runtime-flows.md#r22--when-understanding-runs-first-read-all-read-new-repo-a-click--never-a-push) R22 |
+| `POST /api/products/{product_id}/notes` | `db.create_product_note` | cookie, `require_org_csrf_header` (unit U5, [ADR 0145](../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) §2, spec phase-b/43 `tasks/01`, **built 2026-09-17**); any org member may write. Body `{arc42_section, text}`; `422` unless `arc42_section ∈ {01,03,12}` (only those sections' input document reads `clarifications`) or `text.strip()` is empty/over 2000 characters. `201` = the row, stored as an already-`answered` `product_questions` row with `moment='note'` and no `fact_key` (VD5) — never appears in `?status=open`, reaches drafting unchanged through the existing `clarifications` path (`product_import.py::_load_product_inputs`). No migration, `agent_core/` untouched |
+| `POST /api/products/{product_id}/notes/{note_id}/withdraw` | `db.withdraw_product_notes` | cookie, `require_org_csrf_header` (as above); any org member may withdraw. `200` = the row (`status: "dismissed"`); `404` when no active note with that id exists for this product in the caller's org |
+| `PATCH /api/products/{product_id}` | `db.rename_product_profile` | cookie, `require_org_csrf_header`, **admin-only** (`_require_org_admin`) (unit U5, [ADR 0146](../../../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md), spec phase-b/43 `tasks/01`, **built 2026-09-17**); mirrors `PATCH /api/orgs/{org_id}`. Body `{name}`; trimmed, `422` if empty; member → `403`; another org's product → `404`. Touches `product_profiles.name` only — the org's name and `update_org_name` are untouched (Review Note 10) |
 | `POST /api/docs-mirror/files` | `db.replace_doc_mirror_files` | cookie or bearer PAT; ingest the **complete** current documentation file set for one repo connection (unit D7, [ADR 0075](../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)). Body is `{repo_connection_id, files: [{path, text}]}` — **`tenant_id` is not a body field**, the server stamps it from the authenticated `Identity`. Reconciles to exactly the listed set: upserts each path by content hash, deletes any stored row whose path is absent (the customer deleted that file). `404` when the connection is not the caller's org's. `201` → `{repo_connection_id, files: [{file_path, version}]}`. No ratification, no `arc42_section`, no version history (ADR 0075 Decision 2/3) — a durable verbatim copy, the named exception to [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md). Written by `agent-cli report-docs-mirror` |
 | `POST /api/cloud-proposals` | `AgentHistoryEngine.record_terminal_run` + `db.create_approval(type="cloud_change")` + `db.update_approval_patch_data` | bearer PAT; the execution runtime posts a Track C `ChangeProposal` (unit R7, spec phase-b/22 VD5 / [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md) §5). Creates one `pending_approval` run + one `cloud_change` approval, `assigned_to` = the org's `org_personas['sre_ops']` user (earliest org admin as substitute). `tenant_id`/`initiated_by` from the `Identity`. `201 {proposal_id, run_id, assigned_to, assignee_is_substitute, status}` |
 | `GET /api/approvals/{id}` | `db.get_approval` | one approval, org-scoped; used by `agent-cli infra-verify`. `404` if not the caller's org's |
@@ -142,7 +145,7 @@ path, and no request body is read. Founder-link mint/consume (`POST /api/founder
 | `GET /api/approvals` | `db.list_approvals(status, assigned_to, stale)` | inbox; `?assigned_to=me` (phase-b/14) filters to the caller's `identity.user_id` — only the literal `"me"` is honored, any other value ignored (permissive param, no 422). `?stale=true` (unit D3, spec phase-d/12) filters to the flagged resolved `section_ratification` rows — the persona's record that a section moved under a sign-off they gave. Each row carries a derived **`age_days`** (`api._age_days` from `created_at`, floored at 0 — no stored column; phase-b/27 unit S5) plus the `urgency_raised_by｜urgency_reason｜urgency_raised_at` and `stale｜stale_against_version｜section_snapshot_version` columns |
 | `POST /api/approvals/{id}/urgency` | `db.set_approval_urgency` | phase-b/27 (unit S5, [ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) amendment) — any org member **except the item's `assigned_to`**, CSRF. `{reason}`; **`400` empty/missing reason**, `403` the caller is the assignee, `404` not the caller's, `409` the decision is not `pending`. Deterministic, no LLM. Colour bands are a display concern — the SPA maps `age_days`, the API returns the number |
 | `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → merge via `_github_pr_write` (GitHub REST + org App installation token). **`ui_review` (unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §4)** → `_approve_ui_review`: gated by `_require_ui_review_approver` (the dossier's `ux_designer` slot from `patch_data.dossier_id`, or an org-admin substitute), then **creates the `feature_build_pr` merge gate** on the same run + PR url and notifies — the one thing that opens it. `reject`/`kill` → `_reject_ui_review`: no merge gate, PR stays draft, the reason posted to the PR via `_post_pr_rejection_blocker` (the one ADR 0013 poster, extracted from `reject_approval`'s generic path); `recycle` → `422`. dossier closing go/no-go → also closes the bound session, writes the Stage-1 digest, and enqueues a `write-session-digest` job (phase-d/09 task 03, `_close_bound_session_for_dossier` — a side effect, never fails the approval). **Unit D10 ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3):** an **optional** JSON body `{ratified_personas: [...]}` is honoured **only** on a `level_1_decision` gate — the signer's edited required-persona set; omit it and the computed `proposed` set stands. On that gate's approve, `_open_ratified_persona_gates` opens one gate per ratified persona (`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review` — the last added by unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1) and `_maybe_open_closing_gate` runs — this is the only place a dossier persona gate opens. **Gap G4b ([ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §2/§3, spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/03`, 2026-09-15):** the `test_coverage` gate — and only that one — is opened carrying **its own dossier's** Feature Build evidence in `patch_data.build_evidence` (`_test_coverage_build_evidence` → the new optional `extra_patch_data` argument on `db.create_approval`, [ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)'s attach shape; payload in `map/04` §4). The PR number comes from the **existing** `github_pr.parse_pr_url` on the dossier's `pr_url` — the gate opens server-side, where there is no `pr_number` — and **no matched build run attaches nothing at all**, not an empty object. This replaced the `test_coverage` auto-persona verdict's read of the product §10 baseline row, which ADR 0136 §2 stopped deriving; that verdict now **fails closed** when no evidence is attached. **No migration, no new route.** **Unit D15 ([ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5, spec phase-d/23 `tasks/03`):** the body also takes an **optional** `{work_kind}` — honoured only on `level_1_decision`, the signer's corrected kind, written straight to `dossiers.work_kind` (`db.update_dossier_work_kind`) and recorded in `claims_json.__dossier_meta__.work_kind.history`; **never re-runs `compute_required_personas`** (ADR 0015). `level_1_decision`'s resolve gate is no longer the single `architect` slot — `_require_level_1_eligible_or_substitute` grants any ONE of `architect｜product_manager｜tech_lead` (plus the org-admin substitute), and `_require_not_requester` refuses `dossiers.requested_by` even when that requester is an org admin. **Unit D16 ([ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §3):** `ApproveRequest` also takes an **optional** `{answers: [...]}`, honoured only on a `planning_question` gate — **`422` if absent there** (`_approve_planning_question`); recorded on `patch_data.answers`, and when the run's last `planning_question` resolves, `_maybe_resume_planning` re-enqueues `agent-cli plan … --clarifying-answers <file>` |
-| `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
+| `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required**. **Since unit U5** ([ADR 0145](../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) §3, spec phase-b/43 `tasks/01`, built 2026-09-17): **rejecting a `section_ratification` also withdraws every active note on that section** — after the approver check and `db.resolve_approval`, reads `baseline_section_id` from `patch_data`, loads the section, and calls `db.withdraw_product_notes(..., arc42_section=section.arc42_section)`. A section with no active notes is a no-op; no job is enqueued. `profile_ratification` and every other type are unaffected |
 | `POST /api/approvals/{approval_id}/decision` | `_helpers.resolve_approval_decision` (dispatches to `approve_approval` / `reject_approval` / `db.set_approval_decision`) | unit D12 ([ADR 0102](../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md) §1), org-scoped, CSRF (`require_org_csrf_header`). `DecisionRequest` body — `decision` one of the six verbs in `LEGAL_DECISIONS` (`approve`, `approve_with_conditions`, `reject`, `kill`, `hold`, `recycle`; `400` naming all six otherwise); `reason` required for `reject｜kill｜recycle`; `conditions`/`packet_id` for `approve_with_conditions`; `ratified_personas` honoured only on a `level_1_decision` gate. `hold` records the verb and leaves `status='pending'`; `recycle` also regenerates the named packet from the reason (`feature_spec`/`test_plan`/`deployment_view` only). **Unit D16 ([ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §3/§9, spec phase-d/25):** the body also takes an **optional** `{answers: [...]}` (one string per question on a `planning_question` gate's `patch_data`, same order) — honoured for `approve`/`approve_with_conditions` on that gate type only; **`approve` on a `planning_question` with no `answers` is a `422`**, and **`recycle` on a `planning_question` is a `422`** (checked before packet resolution). `reject` on that type re-runs planning with the reason as the answer of record; `kill` abandons the run. **Unit D17: `recycle` on a `ui_review` is also a `422`** (no independently re-invokable producer for the held diff — same precedent). `404｜403｜400｜422｜502` per the failure. The single-verb `/approve` and `/reject` routes above are unchanged and stay for existing callers |
 | `GET /api/approvals/{id}/recommendations` | `db.list_recommendations` | phase-b/26 (unit S4) — any member; `404` if the approval is not the caller's org's. Oldest-first `Recommendation[]` |
 | `POST /api/approvals/{id}/recommendations` | `db.create_recommendation` | phase-b/26 (unit S4, [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) / [ADR 0062](../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)) — **any org member** (membership the only check), CSRF. `{body}`; `422` empty, `404` not the caller's, **`409` the decision is not `pending`**. A recommendation is input, never a signature — its own `recommendations` table, and no gate-resolution path reads it, so attaching one can never move a decision off `pending` |
@@ -260,32 +263,68 @@ the open-question queue, the architecture description read once from
 role/persona branch),
 Agents, Sessions, Settings, Help.
 
-**Product's understanding journey (unit U2, spec phase-b/40 `tasks/04`–`06`, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)):**
-the page opens with a four-step strip — `Connected → Scanned → Drafted → Confirmed by your team` —
-and **one** next action beneath it. Stage state is **derived in the SPA** by the pure
-`pages/understanding.ts::deriveUnderstandingStage` from reads that already exist (repo connections,
-each connection's `GET …/onboarding`, `GET …/profile/completeness`, `GET …/products/{id}/profile`,
-`GET /api/products/{id}/baseline`, `GET /api/approvals`): **no stage field, route or migration
-exists on the server, and none may be added** (spec Review Note 9). A stage is never shown done from
-an `auto` answer, an `observed` section, or an *opened* sign-off; a stale signature adds a
-"needs re-signing" badge and never moves the product back a stage ([ADR 0039](../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
-Each step carries an icon **and** its state in words, never colour alone. The next action reuses the
-repo row's own handlers (`startGithubInstall` / `startOnboarding` / `reindexRepo`, `isInstallUnfinished`
-exported from `ReposSection.tsx` so one rule decides "is the install finished?") — *Finish installing*,
-*Set up* or the local command, *Re-scan*, *Answer questions* (scrolls to the queue below), *Ask for
-sign-off* (`tasks/06` — opens every drafted, unrequested section at once); a non-admin sees "An admin
-needs to …" instead of a disabled button. Onboarding is polled while any connection is `queued` or
-`running`.
+**Product is one five-step guided flow (unit U5, spec phase-b/43 `tasks/02`, [ADR 0145](../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) §1, built 2026-09-17 — supersedes unit U2's four-stage strip, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md) §1; §2/§3 still stand):**
+the page **is** the stepper — one ordered `<ol className="step-list">` of five rows, `connect`
+*Connect your repositories* → `read` *Read the code* → `answer` *Answer our questions* → `review`
+*Review what we drafted* → `signoff` *Sign it off* — each showing an icon **and** its state in words
+(never colour alone): **done**, **in progress**, **not started**, **blocked**, **failed**. `blocked`
+means the step's inputs do not exist yet — never that an earlier step is merely unfinished; `review`
+stays openable while `answer` still has open questions. Step state is **derived in the SPA** by the
+pure `pages/understanding.ts::deriveUnderstandingStage` from reads that already exist (repo
+connections, each connection's `GET …/onboarding`, `GET …/profile/completeness`,
+`GET …/products/{id}/profile`, `GET /api/products/{id}/baseline`, `GET /api/approvals`, the org's
+`repos.all_read` and `last_understood_at` off `GET …/runtime-config`): **no step field, route or
+migration exists on the server, and none may be added** (spec Review Note 9). A step is never shown
+done from an `auto` answer, an `observed` section, or an *opened* sign-off; a stale signature adds a
+"needs re-signing" badge on `signoff` and never moves a step back ([ADR 0039](../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+The open row is the first neither `done` nor `blocked` (`journey.openStep`); a person may instead
+open any non-blocked row by hand (`Product.tsx`'s `manualOpen` state), which shows that row's body —
+today's reused components, unchanged: `connect` → `YourRepos`; `read` → `CodeChangedBanner` +
+`ProductPartsTree`; `answer` → `ProductQuestions` (which owns the **one** `RerunUnderstanding`);
+`review` → `ArchitectureDescription`, plus (unit U5 session C, spec phase-b/43 `tasks/03`, built
+2026-09-17) the out-of-date banner and its own copy of the **same** `RerunUnderstanding` element when
+the newest `answered_at` over every `answered`/`dismissed` `product_questions` row is later than
+`last_understood_at` (`Product.tsx`'s own `draftStale`, computed from `allQuestions` — a second,
+unfiltered read of `fetchProductQuestions(id, null)` alongside the open queue); `signoff` →
+`SectionSignoffList` (unit U5 session C, VD11) — one row per drafted section, each with *Read it*
+(opens `review` at that section, `openArc42Section` lifted out of `ArchitectureDescription` into
+`Product()`), and either *Ask for sign-off*/*Re-sign* (no gate open), *Sign it off* + a reason field +
+*Send back* (a gate is open, calling `approveApproval`/`rejectApproval` directly — not
+`resolveDecision`, not `Approvals.tsx`), or "Waiting for sign-off by …" when the gate's persona is
+`sre_ops` and the caller is neither the assignee nor an org admin. `signoff`'s own derived `action`
+(`StepAction`) no longer renders — `SectionSignoffList` replaced it entirely, same as `answer`/
+`review`. A `409` stale-on-arrival approve ([ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
+shows the server's message and an **Ask again** button (re-opens a fresh gate via
+`openSectionRatification`, the same call `handleAskOne` already made) — never a silent retry. Each
+step's own action (reused: `startGithubInstall` / `startOnboarding` / `reindexRepo`,
+`isInstallUnfinished` exported from `ReposSection.tsx`) renders inside its own open body —
+*Finish installing*, *Set up* or the local command, *Re-scan*, *Ask for sign-off* (opens every
+drafted, unrequested section at once); a non-admin sees "An admin needs to …" instead of a disabled
+button. Onboarding is polled while any connection is `queued` or `running`.
 
-**Product's page after unit U3 (spec phase-b/41 `tasks/05`, VD14, [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md) §5 / [ADR 0141](../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) §1) and unit U4 (spec phase-b/42, `tasks/02` + `tasks/03`, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md), built 2026-09-16, spec closed)** —
-the order is exactly: stage strip → **Your repos** (the server's `repos` readiness, plus *Manage in
-Settings* while `!all_read`) → the **code-changed banner** (`code_changed_since_understood`, with
-*Re-run understanding* for an admin and "An admin can re-run this." for everyone else) → **parts
-tree** → **Questions for you** → architecture description → import → connections → one vision link.
+**Product's page after unit U3 (spec phase-b/41 `tasks/05`, VD14, [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md) §5 / [ADR 0141](../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) §1), unit U4 (spec phase-b/42, `tasks/02` + `tasks/03`, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md), built 2026-09-16, spec closed) and unit U5** —
+above the step list, the product's own name ([ADR 0146](../../../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md), VD14/VD15 — a fact separate from the org's, `product_profiles.name`,
+seeded once from the org name at profile creation); an admin gets an inline **Rename** → text field
+with *Save*/*Cancel* calling `PATCH /api/products/{product_id}` (`renameProduct` in `api.ts`) and
+updating `profile` state so the heading and the parts tree root both show the new name without a
+reload — a member reads the name only, `OrgSection.tsx` is untouched. Below it, the five-step list,
+each step's body the reused component named above; after step 5, one collapsed `<details>`
+**More about your product** holding `ImportPanel`, `ConnectionsBetweenParts`, `BenchmarkPanel` and
+`ProductVisionLinks`, unchanged.
 
 - **There are no questionnaire rows on Product.** `ProductProfilePanel.tsx` and `ProfileQuestion.tsx`
   are **deleted** (nothing else imported them), with their `.profile-*` CSS; Settings does not
   re-mount them. Per-category sign-off is neither created nor deleted (VD6 / Review Note 7).
+- **Notes on §01/§03/§12 only** (`NoteBox`, unit U5 session C, VD6, spec phase-b/43 `tasks/03`, built
+  2026-09-17): in `ArchitectureDescription`'s per-section row, exactly on those three sections — never
+  §05/§11 (a hint sentence instead: "Changes when you re-label parts in step 2." / "Changes when a
+  repository gains an incident write-up."), never `VisionSections.tsx`, never one product-wide box.
+  Lists that section's active notes (text, who, when, **Withdraw** → `withdrawProductNote`) and a
+  **Suggest a change** textarea (1–2000 characters, `maxLength` + a disabled *Save note* enforce it
+  client-side) → `createProductNote`. Local busy/error state per box — a rejected save on one
+  section's note never blanks the whole card. `ArchitectureDescription`'s own `openSection` moved from
+  internal state to a controlled prop pair (`openSection`/`onToggleSection`, lifted into `Product()`
+  as `openArc42Section`) so step 5's *Read it* can open step 4 at a specific section.
 - **Parts tree** (`ProductPartsTree`, unit U4): a static product-name header above one
   **`react-arborist`** `<Tree>` (the SPA's first new runtime dependency since it was built — pinned
   `3.16.0` exact, no caret) whose top-level array is one node per connection (`owner/name`, host and
@@ -299,6 +338,12 @@ tree** → **Questions for you** → architecture description → import → con
   "This repository has no sub-folders to label — label the whole repository above."; non-empty → the
   subtree. `all_read` no longer gates this component (VD7) — it renders for whatever repos are already
   read; the questions section below keeps its own `all_read` gate unchanged (Review Note 6).
+  **Skip the parts tree** (unit U5, VD13, Review Note 9, spec phase-b/43 `tasks/02`): the first
+  focusable element of the card, a `.skip-link` visually hidden until it has keyboard focus and
+  visible when it does; activating it calls `onSkipTree` (`Product.tsx`), which moves real DOM focus
+  — `stepRefs.current.answer?.focus()` — to step 3's own header button, never a scroll. Arrow-key-only
+  row movement (roving tabindex) is **not** built — the filter box above stays the way to cut how many
+  rows a keyboard user tabs through; VD8's per-row `<select>` stays an ordinary focusable control.
   **Chrome:** Expand all / Collapse all (`treeApi.openAll()`/`closeAll()`) and a filter box on folder
   path (`searchTerm` restricted to folder nodes — matching nodes keep their ancestors via
   `react-arborist`'s own default `searchMatch` behaviour, VD9). A change posts the **whole** `parts`
@@ -319,8 +364,21 @@ tree** → **Questions for you** → architecture description → import → con
   flips to `"human"`/`"interview"` as soon as *any* item is confirmed or hand-labelled, per ADR 0142
   §2 — confirming every suggestion is the natural full-completion flow, not a requirement to flip it.
   The tree-wide *Confirm suggested labels* button and the `suggested`-per-answer flag are **removed**.
+- **The re-run control lives in "Questions for you", not in the banner** (2026-09-17, review finding
+  D11). It was reachable from exactly one place — the button inside `CodeChangedBanner`, which renders
+  only on `code_changed_since_understood`, a flag computed from `last_reindexed_at` vs
+  `last_understood_at` and therefore **from code, never from answers**. A person could answer every
+  question and find no control that applied them. `RerunUnderstanding` is now its own component,
+  rendered by `ProductQuestions` in every non-error state and **unconditional for an admin**, with copy
+  naming what it uses ("Uses your answers and the current code…"); a member still reads "An admin can
+  re-run this." The banner keeps only its own statement and no button, so the two can never render two
+  controls doing the same thing. `POST /api/products/{id}/understanding` is unchanged — this is which
+  control calls it, not a new route. **A "your answers are newer than the last run" badge is
+  deliberately not built**: it needs a new stored field (a K1 seam) — see the 2026-09-17 Step 0 entry
+  in `docs/status/frontend-ux.md`.
 - **Code-changed banner's button reports its own job** (unit U4 `tasks/03`, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
-  §6, built 2026-09-16). `startUnderstanding` returns the full `jobs` row (`{job_id, status, ...}` —
+  §6, built 2026-09-16; since 2026-09-17 this polling belongs to `RerunUnderstanding` above —
+  unchanged in every other respect). `startUnderstanding` returns the full `jobs` row (`{job_id, status, ...}` —
   its TS type was corrected from a nonexistent `id` field in the same session); `handleRerunUnderstanding`
   keeps that `job_id` in state instead of discarding it. `api.ts` gains `fetchJob(jobId)` →
   `GET /api/jobs/{job_id}`; a `setInterval` (the same 2 s shape the onboarding-checklist poll already
@@ -338,6 +396,46 @@ tree** → **Questions for you** → architecture description → import → con
   both refetch after every save, so answering the last one can advance the strip in the same breath.
   A member's `403` on a settings-changing question renders on the card and the question stays open
   (Review Note 5).
+- **"Questions for you" tells its five states apart** (2026-09-17, review finding D13). One sentence,
+  *"Questions start once every repository is read."*, used to cover five distinguishable situations.
+  Now, in order: a failed `GET …/questions` renders `ErrorState` (never "No open questions."); a failed
+  `GET …/runtime-config` renders "We couldn't check which repositories are read" (never a `0 of 0`
+  count derived from the read that failed); `!all_read` renders "*read* of *declared* repositories
+  read — questions start once every repository is read." plus a link into Settings; read with
+  `last_understood_at` null renders "Every repository is read — we haven't worked out any questions
+  yet." plus the re-run control; read with a `last_understood_at` and an empty queue renders "Read and
+  understood — no open questions." plus the re-run control. **A run that never happened and a run that
+  failed deliberately share wording** — nothing stored tells them apart, and the honest sentence and
+  the useful control are the same either way. Both inputs (`repos`, `last_understood_at`) already ride
+  on the runtime-config payload: no new field, no new route.
+- **Every panel that can render empty can render broken** (2026-09-17, review finding D1). `Product.tsx`
+  discarded **eight** fetch rejections, four of which became a confident, wrong statement ("No open
+  questions.", "No repository is connected yet." with a *Connect a repository* button on an org with
+  repos connected, the whole "Your repos" card vanishing, the architecture description spinning
+  forever). Each read now keeps its own error state, rendered by the panel that owns it — the three-way
+  `error ? … : !rows ? <Loading/> : …` shape `ArchitectureDescription` already used — and the stage
+  strip, which is derived from eight reads at once, carries a line saying when any of them failed
+  rather than deriving a stage from what did load. `ensureOrgProductProfile`'s failure is the page's
+  own (without a product id nothing downstream is even requested) and feeds the architecture
+  description so it cannot spin. **Two rejections stay swallowed, deliberately:** `fetchProductBlocks`
+  (only shrinks the import panel's merge-target list, which falls back to the same state) and
+  `fetchOrgMembers` (renders user ids instead of names) — degraded, never a false statement.
+- **A parts-tree save reports in the parts card** (2026-09-17, finding D8). `actionError` renders under
+  `PageHeader`, four cards above a tree that scrolls in its own 480 px box, so a `403`/`422` on a label
+  change was never seen. `handleSaveParts` now throws and `ProductPartsTree` catches it, rendering the
+  error in its own card (the shape `QuestionCard` already used), and the disabled state is scoped to
+  the single row being saved instead of the whole tree. *Expand all* / *Collapse all* are no longer
+  gated on the save flag (finding D9) — they are view operations. A filter matching nothing renders
+  *No folders match "term"* rather than an empty box (finding D6), from the same predicate
+  `react-arborist`'s `searchMatch` uses, named once as `folderMatches` so the two cannot disagree.
+- **A repo whose checklist could not be read is its own state** (2026-09-17, finding D5). Such a repo
+  landed in **none** of `deriveUnderstandingStage`'s `succeeded`/`inFlight`/`failed`/`neverRun` buckets
+  (`neverRun` requires `checklist != null`), so Scanned fell through to `current` / "Not read yet" and
+  the next action to `none` — no button, no reason, indefinitely. `understanding.ts` takes a
+  `checklistErrors` map (still pure — already-fetched data, it fetches nothing) and derives a fifth
+  bucket: Scanned reads `failed` with "we couldn't check *N* repositories" and the next action is a
+  new `retry_checklist` kind, which re-reads the checklists. The parts tree gives the same repo a
+  "We couldn't check this repository — reload to try again." leaf instead of "not read yet".
 - **While `!all_read`** the tree and the question queue each render one sentence instead.
 - `deriveUnderstandingStage` is now passed a real `openQuestionCount` (it has accepted one since
   `tasks/03`), and the *Confirmed* stage needs every question closed (ADR 0140 §5).
@@ -399,8 +497,16 @@ to Product. **Since unit U3 (ADR 0139 §1, spec phase-b/41 `tasks/01`, 2026-09-1
 nothing about what the product *is* appears here:**
 - **"Your repositories"** — while `expected_repo_count` is `null`, shows only the declare-count
   input (admin; a member sees "An admin sets this.") via `PUT .../expected-repo-count`. Once set:
-  "*connected* of *declared* connected", `ConnectRepoForm` (mounts directly with zero repos, else
-  behind "Connect another repo" — U1 VD7, unchanged), and a warning line — "A connected repository
+  "*connected* of *declared* connected" followed, **for an admin only**, by *Change how many
+  repositories make up your product*, which reveals the same `DeclareRepoCount` form pre-filled with
+  the current value plus a *Cancel* (2026-09-17, review finding D2 — the form used to render **only**
+  while the value was `null`, so an over-declaration could never be corrected and `repos_readiness`'s
+  `all_read` (`connected >= declared`) gated Product's "Questions for you" permanently. [ADR 0139](../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)
+  already says the count is "editable by an admin at any time", so this restores the decided
+  behaviour — no new route, no store change, both backends were already upserts). An invalid entry
+  ("1.5", a pasted space) now says *"Enter a whole number of repositories — 1 or more."* instead of a
+  bare `return` that made *Save* do nothing at all (finding D3). Then `ConnectRepoForm` (mounts
+  directly with zero repos, else behind "Connect another repo" — U1 VD7, unchanged), and a warning line — "A connected repository
   can't be edited. To change it, remove it and add it again — this clears everything learned from
   it." When `repos.all_read` (from `GET .../runtime-config`, VD2), a banner replaces nothing but adds
   "All *N* repositories are read. **Go to Product to answer questions →**" (`Link` to

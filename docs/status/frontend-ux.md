@@ -5,35 +5,41 @@
 
 ### Entry index — newest first
 
-25 entries, 1414 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+31 entries, 1810 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1440–1452 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1421–1439 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1390–1420 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1350–1389 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1310–1349 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1220–1309 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1177–1219 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1132–1176 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1058–1131 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1032–1057 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1007–1031 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 997–1006 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 952–996 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 915–951 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 878–914 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 728–877 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 561–727 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 459–560 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 339–458 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 199–338 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 114–198 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 107–113 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 65–106 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 58–64 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 54–57 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1827–1854 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1758–1826 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1672–1757 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1578–1671 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1540–1577 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1460–1539 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1446–1459 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1427–1445 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1396–1426 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1356–1395 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1316–1355 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1226–1315 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1183–1225 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1138–1182 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1064–1137 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1038–1063 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1013–1037 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1003–1012 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 958–1002 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 921–957 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 884–920 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 734–883 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 567–733 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 465–566 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 345–464 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 205–344 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 120–204 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 113–119 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 71–112 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 64–70 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 60–63 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1450,3 +1456,399 @@ the descendant selector also matched the nested `li.profile-question` rows.
 **Verified:** `npx tsc --noEmit` clean; `npx vitest run` 8 files / 60 passed. **Not verified:** the
 rendered page in a browser — no visual test covers the Product page; other `.onboarding-checklist`
 users have no nested `li`, so the `>` change should not move them, but that is by reading, not by render.
+
+## 2026-09-17 — Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)
+
+The user's report: the Product tab needs a general UI pass, and specifically — "when we didn't have
+the option of subfolders I selected the whole repo as backend, but there's no option to edit it or
+remove it." Reviewed `Product.tsx`, `understanding.ts`, `VisionSections.tsx`, the `copy.ts` strings
+those use, and (added by the user's ask) `Settings/ReposSection.tsx` + `ConnectRepoForm.tsx`.
+
+**The reported control exists; four presentation defects make it look like it doesn't.** The repo-root
+row carries the same `<select>` every folder row does (`Product.tsx:330-370`), and its first option
+"no label" deletes the item (`setRole`, `:566`). What is actually wrong: removal is named "no label"
+and buried as a dropdown option; the row shows a green `● backend` chip *and* a dropdown reading
+`backend`, so the control reads as a duplicate of the state; a save gives no confirmation and puts its
+error four cards above the tree; and nothing says what a root label means now that folders below it
+carry their own. **The genuine one-way door is next door in Settings** — `expected_repo_count` cannot
+be edited after the first save (`ReposSection.tsx:353` renders the form only while `declared === null`),
+and `repos_readiness`'s `all_read` needs `connected >= declared`, so an over-declaration permanently
+gates "Questions for you". The route, both store paths and the API client are all upserts already —
+it is purely a UI gate, no ADR, no migration.
+
+**The other high finding is systematic:** eight `catch(() => undefined)` handlers on Product turn a
+failed fetch into a confident claim — "No open questions.", "No repository is connected yet." with a
+*Connect a repository* button, the whole "Your repos" card vanishing, the architecture description
+spinning forever. That is the reason an empty state on this page can't be told from a broken one, and
+it is against ADR 0142's own standard. Also found: the architecture list asks for a sign-off on text
+it never shows (an early symptom of the unbuilt ADR 0113 / phase-b/37); `.parts-row`'s `flex-wrap:
+wrap` inside a fixed 30px virtualized row will overlap rows at phone width; a filter with no matches
+renders a blank box; and the product's name is a frozen snapshot of the org name (the tree is headed
+`mikhil.shetty@vyomgrid.com's Org`) that renaming the org never updates — that last one needs an ADR,
+since it decides whether product name and org name are one fact or two.
+
+**Reviewed and fine, so the next session doesn't re-audit it:** repo identity via `remote_url` with
+userinfo stripped (the tab is clean of the raw-UUID anti-pattern); the tree's three genuinely distinct
+empty states; §11's absence; arc42 numbers always under human names; the stage strip's icon-plus-word;
+the remove-repo confirm; and `delete_repo_connection`'s cascade, which does clear the removed repo's
+items out of the `parts` answer (`db_sqlite.py:1559`) — checked because an orphan there would be
+invisible and unremovable.
+
+**Signal:** `npx vitest run` — **8 files, 60 tests, all passed**. Green, so the findings are not
+tangled up with breakage. But the suite touches none of `Product.tsx`, `understanding.ts`,
+`ReposSection` or `ConnectRepoForm`; specs 39–42's owed frontend tests are still owed, and this
+surface passing says nothing about it. K7 — no tests added.
+
+**The user then added the finding that matters most, from use:** the question-answering section was
+inactive, and there is "a total disconnect between what was changing in the brain and the view".
+Traced, and it is mechanical. **Answering a question enqueues nothing** (`_app.py:2887-2916`) — the
+answers *are* wired into drafting (G4 → `_product_input_document`), but only an understanding pass
+applies them, and **the SPA's only trigger for that pass is the button inside `CodeChangedBanner`,
+gated on `code_changed_since_understood`, which is computed from `last_reindexed_at` vs
+`last_understood_at` — code only, never answers** (`Product.tsx:1496`, `_app.py:609-612`). So a person
+can answer everything and find no control that applies it, and no sentence saying so. At the other
+end, **Product never shows a section's text at all**; the only route to the derived words is the
+bottom link reading *"Product vision — for a product you haven't built yet"*, which opens
+`VisionSections` — a page that lists **all twelve arc42 sections including the agent-derived ones**,
+each with an **Edit** textarea whose save stamps `produced_by="authored:<email>"` and converts the
+derivation to hand-authored permanently (ADR 0076 §1). The user's memory is right on both counts:
+the "an input the model uses, not a direct edit" shape *is* built — that is exactly ADR 0140's
+clarifying questions — but it was **never applied to the sections themselves**, and ADR 0076 settled
+this only for *vision* sections. **No decision on record covers whether a derived section may be
+hand-overwritten.** Also found: "Questions start once every repository is read." is one sentence
+covering five distinguishable states (gated by `all_read` — often D2's fault; read but never
+understood; understood with no questions; the pass failed, e.g. no LLM key; or the fetch failed).
+
+**Deliverable:** `.audit-reports/product-tab-ux/2026-09-17-product-tab-and-connect-repo.md` (13 findings
+D1–D13, 12 polish items, a per-area ledger, and next steps). Analysis only — no
+source or test file was changed; nothing committed (K8); on `main` (N18).
+
+**Next step proposed, not taken — and it is a decision session, not a code one.** Three questions
+need answering before any of this is built: what applies a person's answers and how they know
+(the cheap half is SPA-only; a truthful "answers newer than the last run" badge is a new stored field,
+a K1 seam, ADR first); whether a derived section may be hand-overwritten at all (supersedes part of
+ADR 0076's surface if the answer is no); and where a person reads the brain read-only — which may
+already *be* ADR 0113 / spec phase-b/37, decided and not built, and should be checked against it
+before anything new is specified.
+
+**Not verified:** nothing was opened in a browser — every visual claim other than the user's own
+screenshot is read from CSS and JSX, so the row-overlap and blank-filter findings are mechanisms
+traced, not renders observed. No failing server was simulated, so the swallowed-error findings are
+traced from `catch` to render rather than reproduced. The Inbox card for a `section_ratification` was
+out of scope and unread, so D4's severity assumes the Product tab is judged on its own.
+
+## 2026-09-17 — Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view (docs lane, `/product-change`, no code)
+
+Follow-on to the review above. **Correction first:** that entry (and the review's own D4/D12) claimed
+ADR 0113 / spec phase-b/37 ("the signer sees what they sign") was unbuilt — stale. It is built and
+committed (`0552a65 s7 commity`): `PacketContents.tsx` exists, and `Approvals.tsx` renders a
+`section_ratification` card's section text before the sign control. So a person **already** sees a
+derived section's text at the moment they're asked to sign it. What is still missing, and what the
+review actually found, is a way to read a section when nothing is pending signature — a separate gap
+from what phase-b/37 closed.
+
+Three questions put to the user, plainly, with a recommendation each; all three recommendations taken:
+
+1. **What applies a person's answers, and how do they know?** → **cheap fix only.** An always-
+   available *Re-run understanding* button for an admin, not gated behind the code-changed banner.
+   `POST /api/products/{id}/understanding` already exists and is admin-gated — SPA-only, no new
+   field, no ADR. The "answers are newer than the last run" badge (needs a new stored field, a K1
+   seam) is **not** being built now.
+2. **May a person hand-overwrite a derived section?** → **no.** [ADR 0144](../decisions/0144-a-derived-baseline-section-cannot-be-hand-overwritten-only-re-derived-or-instructed.md):
+   `POST /api/baseline/sections` rejects a cookie-session write over a row whose `produced_by` is
+   not `authored:*` and not empty — `409`, naming the two real paths (re-run understanding, or a
+   future instruction-input feeding the next drafting pass, ADR 0048's pattern). ADR 0076's
+   vision-founding case is untouched. The instruction-input mechanism itself is **not** designed by
+   this ADR — deferred to whichever session builds it.
+3. **Where does a person read the brain read-only, outside of signing?** → **yes, add it.** Reuses
+   the existing product-baseline read route `PacketContents.tsx` / `Approvals.tsx` already call for
+   phase-b/37; no new ADR for the read side. The `VisionSections.tsx` link should also be re-labelled
+   — "for a product you haven't built yet" is misleading once a general read view exists.
+
+**Not done in this session:** no code, no spec, no tasks/ files — this was the decision session only,
+per the review's own Step 0 proposal. `expected_repo_count` editability (D2), the swallowed-error
+honesty pass (D1/D5/D8), and the presentation cleanup (D6/D7/D9/P1–P12) all need no decision and are
+still queued as the review's Steps 1–2. D10 (product name vs org name) and P7 (keyboard cost at 800
+folders) remain open, undecided, and unclaimed by this session.
+
+**Next:** a `/tech-change` session can now build items 1 and 3 above (no ADR blocks either) and
+ADR 0144's `409` guard, in any order; `VisionSections.tsx`'s Edit button will need its own follow-up
+once the guard exists, since today it has no branch for a rejected save.
+
+## 2026-09-17 — Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)
+
+Stream `frontend-ux`. The review's **Step 1**, all nine items, SPA-only. Three files:
+`pages/Product.tsx`, `pages/understanding.ts`, `pages/Settings/ReposSection.tsx`. **No Python, no
+migration, no new route, no new stored field** — `git diff --stat -- '*.py' migrations/
+agent_monitoring/api/` is empty, so `pytest` was not run and no count is claimed for it. Nothing here
+is Step 2's redesign: no layout, spacing, colour or tree-shape change.
+
+**Signals.** `npx tsc --noEmit` exits **0**. `npx vitest run`: **8 files, 60 tests, all passing** —
+the baseline, unchanged (this surface still has no test of its own; see *Still owed*). The app was
+**opened and driven in a browser** this time, against a scratch SQLite DB with dummy OIDC and a
+minted session cookie (the recipe in the 2026-09-15 U2 session-B entry, reused), with Playwright
+driving the already-installed chromium. Every claim below is from that, not from reading JSX.
+
+**What changed, by finding**
+
+- **D1 — a failed fetch says so.** `Product.tsx` discarded **eight** rejections; four became a
+  confident, wrong statement. Each read now keeps its own error state, rendered by the panel that
+  owns it, in the three-way `error ? … : !rows ? <Loading/> : …` shape `ArchitectureDescription`
+  already used. Verified by aborting each route in the browser: runtime-config `500` → "Your repos"
+  renders the error instead of **vanishing**; questions `500` → the card renders the error and
+  `"No open questions." in text` is **False**; `/repos` `500` → the parts card renders the error and
+  `"No repository is connected yet." in text` is **False**. `ensureOrgProductProfile`'s failure is
+  the page's own and also feeds the architecture description, which otherwise spins forever.
+  **Two rejections stay swallowed on purpose** — `fetchProductBlocks` (only shrinks the import
+  panel's merge-target list, which falls back to the same state) and `fetchOrgMembers` (renders user
+  ids instead of names). Neither becomes a claim. `grep -c` finds 5 remaining swallowed handlers in
+  the file: those two, two poll-retry catches inside the 2 s intervals, and the job poll's own — none
+  of which a person could mistake for a fact.
+  - *Found while verifying, and fixed:* with runtime-config failing, the questions card fell through
+    to its gated branch and printed **"0 of 0 repositories read"** — the same defect one step along.
+    It now says "We couldn't check which repositories are read" instead.
+- **D5 — the strip stops stalling silently.** A repo whose checklist read failed was in **none** of
+  `succeeded`/`inFlight`/`failed`/`neverRun`, so Scanned fell to `current`/"Not read yet" and the
+  action to `none`. `understanding.ts` takes a `checklistErrors` map (**still pure** — already-fetched
+  data, it fetches nothing) and derives a fifth bucket plus a new `retry_checklist` action. Verified
+  with `**/onboarding*` aborted: the strip renders `Scanned · failed · "we couldn't check 1
+  repository"` **and a *Try again* button**, where before it rendered "in progress / Not read yet"
+  and nothing.
+- **D8 — a save reports where you are looking.** `handleSaveParts` now throws; `ProductPartsTree`
+  catches and renders in its own card, and the disabled state is scoped to the row being saved.
+  Verified with `POST /api/profile/answers` forced to `403`: a DOM containment check confirms the
+  error element is **inside** the parts card (`parts.contains(err) === true`), and *Expand all*
+  reports `is_disabled() === False` during it.
+- **D2 — the repo count can be changed.** This was not merely a UI gap: **[ADR 0139](../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)
+  line 28 already says the count is "editable by an admin at any time"** — the SPA contradicted its
+  own ADR by rendering `DeclareRepoCount` only while the value was `null`. Restored, admin-only,
+  reusing `updateExpectedRepoCount`. **Verified end to end:** declared 3 with 1 connected (the user's
+  dead end), clicked *Change*, form pre-filled with `3`, saved `1` → the row reads "1 of 1 connected"
+  and `GET /api/orgs/org-verify/runtime-config` returns
+  `{"expected_repo_count":1,"repos":{"declared":1,"connected":1,"read":1,"all_read":true}}`. The gate
+  is gone.
+- **D3 — invalid input says so.** `handleSubmit`'s bare `return` became a message. Chose the message
+  over a second disabled-predicate because `type="number"` empties `value` for `"abc"` (so the
+  existing `!value` guard already covers that) but not for `1.5` or a negative, and two predicates
+  would have to be kept identical. Verified: entering `1.5` renders *"Enter a whole number of
+  repositories — 1 or more."*
+- **D13 — five states, five outcomes.** Listed in `map/05`. The two that share wording are "the pass
+  never ran" and "the pass failed": nothing stored tells them apart, and the honest sentence plus the
+  useful control are the same either way. Both inputs were already on the runtime-config payload.
+- **D11 (cheap half) — a person can apply their answers.** `RerunUnderstanding` is its own component,
+  owned by the Questions card, **unconditional for an admin**, copy naming what it uses.
+  **`CodeChangedBanner` loses its button** and keeps only its statement — that is the "which one owns
+  it" call, made so the two can never render two controls doing the same thing. Verified with
+  `last_understood_at` pushed past `last_reindexed_at`: `code_changed_since_understood: false`,
+  banner count **0**, *Re-run understanding* buttons on page **1**, and clicking it drove
+  **Queued… → Failed** with `GET /api/jobs` returning `[{"status":"failed"}]`. It failed because the
+  scratch environment has no model credentials — a terminal state reached through the real enqueue
+  and the existing poll, which is what the criterion asked for.
+- **D6 — filtering to nothing says so.** `No folders match "…"`, from the same predicate
+  `searchMatch` uses, named once as `folderMatches`. Verified with a nonsense term.
+- **D9 — view controls ungated.** `disabled={busy}` removed from *Expand all* / *Collapse all*.
+
+**Not done, and why.** The report's D8 also notes there is **no success feedback** on a label save;
+none was added — the tree re-renders with the new label and the chip drops "suggested", and a
+success toast is presentation, which is Step 2's. `ErrorState`'s `.permission-state` block is visually
+large inside the parts card; left alone for the same reason. ADR 0144's `409` guard, the read-only
+brain view, `VisionSections.tsx` and every `.py` file were out of scope and are untouched.
+
+**Docs reconciled.** `map/05-surface-map.md` — the "Your repositories" block (the count is changeable),
+the Product page order (the banner no longer carries the control), and new bullets for D1/D5/D6/D8/D9/
+D11/D13. The bridge also named `map/01`'s F7d row (no count behaviour stated there — unaffected),
+several ADRs (append-only), and past ledger/implementation-log entries (historical, never reconcile
+targets). No `map/` contract row changed: no surface, route, env var, agent, skill or adapter moved.
+
+**No decision was taken in this session.** D2 restores what ADR 0139 already decided; D11's ownership
+call is a UI placement inside what the 2026-09-17 Step 0 entry already settled.
+
+**Still owed, unchanged:** this surface has **no test at all** (K7 — none were added; the user's
+call). That is how D1, D2 and D11 shipped in the first place.
+
+**Next:** the review's **Step 2** (presentation: D7's fixed-row wrap overlap, P1–P7, P9, P11, P12),
+and separately ADR 0144's `409` guard plus the read-only brain view from the Step 0 entry.
+
+## 2026-09-17 — Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)
+
+Stream `frontend-ux`. The review's **Step 2**, presentation only: D7, P1–P7, P9, P11, P12. Three
+files touched: `pages/Product.tsx`, `index.css`, `pages/Settings/ReposSection.tsx` (the one allowed
+line, P11), plus the one allowed line in `pages/VisionSections.tsx` (P12). **No data flow change** —
+`git diff --stat -- '*.py' migrations/ agent_monitoring/api/` is empty, so `pytest` was not run and no
+count is claimed. Nothing fetched, posted, or stored changed shape.
+
+**Signals.** `npx tsc --noEmit` exits **0**. `npx vitest run`: **8 files, 60 tests, all passing** —
+baseline unchanged. **Opened and driven in a browser** (same recipe as Step 1: scratch SQLite DB,
+dummy OIDC, minted session cookie, Playwright against the installed chromium), seeded with one repo
+carrying a deep, long-named folder tree with a mix of labelled/unlabelled/auto/human items, so every
+item below was checked against a render, not read from JSX.
+
+**What changed, by finding**
+
+- **D7 — the row stops overlapping the row below it.** `.parts-row` is now `flex-wrap: nowrap` with
+  `min-width: 0` on `.parts-name` (ellipsis-truncated) instead of wrapping. **Verified at 375px with
+  the deepest seeded path:** every row renders on its own line; no row's content overlaps another.
+  **Caveat found while verifying, stated plainly:** react-arborist gives each row its own
+  `min-width: max-content` inside an `overflow-x: auto` wrapper (pre-existing, not something this
+  session added or could remove without forking the row renderer) — so a row whose *unwrapped*
+  content is wider than the card (here, the repo-root row: long repo name + folder-count text +
+  suggested chip + select + Confirm) scrolls **horizontally within that one row** rather than
+  wrapping. The control is not lost — scrolling that row's own track reveals it — but on a narrow
+  screen it is not visible without scrolling. This is strictly better than the pre-fix state (a
+  second line silently overlapping the row beneath it, which could put a click on the wrong node's
+  control), and it is what "stop it wrapping" costs: named here rather than left to be rediscovered
+  as a regression.
+- **P1 — the chip and the select stop repeating each other.** The badge now renders only when
+  `auto` (`role && auto`), where "· suggested" carries information the select doesn't. A
+  human-set label shows the select alone. Verified: the seeded `auto` root shows the chip, the
+  seeded human-set `android`/`backend/services` rows show none.
+- **P2 — the controls line up in one column.** `.parts-label` gets `margin-left: auto` and
+  `flex: 0 0 auto`, `.parts-row` stays `nowrap`, so every row's control right-aligns to the same x
+  regardless of name length or indent. Verified visually at 1600px (screenshot) — one straight
+  column, not the screenshot's diagonal. The hover-only-reveal option in the report was not taken:
+  the control stays permanently in the accessibility tree and on-screen, the simpler of the two and
+  the one with no keyboard-regression risk.
+- **P4 — removing a label is named for what it does.** The first `<option>` reads **"Remove label"**
+  when the row currently has one, **"no label"** when it doesn't (`role ? "Remove label" : "no
+  label"`) — stored shape unchanged (removal is still the item being absent). Verified by reading
+  every row's first `<option>` text in the seeded tree: labelled rows all read "Remove label",
+  unlabelled rows all read "no label".
+- **P6 — the Confirm buttons get names.** `aria-label={\`Confirm ${nodeName}\`}`, one line, mirroring
+  the select's own `aria-label`. Verified by tabbing from a row's select: focus lands on a `BUTTON`
+  whose `aria-label` reads `Confirm <full path>` — distinct per row.
+- **P3 — an ancestor label says folders below can carry their own.** A labelled node with any
+  labelled descendant (checked recursively over the already-built tree data, not re-fetched) shows a
+  small "ⓘ" with a title/aria-label naming the fact, never a precedence rule between the two labels —
+  that call is still nobody's to make from a presentation session. Verified: the seeded root
+  (`backend`, with `android`→`frontend` and `backend/services`→`backend` beneath it) shows the hint;
+  `backend/services` (labelled, no labelled descendants) does not.
+- **P5 — the nested scroll cap raised.** `treeHeight`'s cap: `480` → `720`. Still a cap (ADR 0142
+  allows up to 800 folders, where sizing to content would be worse) — small-to-medium trees now
+  render without their own scrollbar inside the page's.
+- **P9 — dead CSS deleted.** `grep -rn "parts-tree|parts-leaf|parts-body"` across `*.tsx`/`*.ts`
+  returned nothing before deleting; the pre-U4 `<details>`-tree rules (`.parts-tree`, `.parts-tree
+  ul`, `.parts-tree summary`, `.parts-body`, `.parts-leaf`) are gone, ~28 lines.
+- **P11 — the connect form closes on success.** One line: `handleConnected` now calls
+  `setShowConnect(false)` before reloading. The one-line exception to "don't touch `ReposSection.tsx`
+  this session" the brief allowed.
+- **P12 — `produced_by` stops being a raw string.** `VisionSections.tsx`'s "Produced by" column now
+  reads **"You"** / **"Written by us"** / **"—"**, with the raw wire value (`authored:<email>` or the
+  deriving agent's label) kept in the `title` tooltip. One line, as scoped — nothing else in that
+  file touched.
+- **P8 (from Step 1's ledger, picked up here as a one-line copy fix while in the file):** Settings
+  said *"N of M connected"*, Product said *"N of M repositories read"` — same shape, different fact.
+  Settings now says *"N of M repositories connected"*. No computation changed on either side —
+  `repos_readiness` stays server-derived.
+
+**Not done, and why.** P7 (keyboard cost at 800 folders) — explicitly out of scope, needs a
+roving-tabindex/skip-link decision nobody has taken; not started. P10 (`EmptyState` "An admin sets
+this" naming nothing) is in `ReposSection.tsx` outside the one allowed line — not touched. D4, D10,
+and the wider signer-visibility work stay Step 3's, gated on Step 0's decisions plus their own ADRs.
+
+**Docs reconciled.** No `map/` row changed — no surface, route, contract, env var, agent, skill or
+adapter moved; this session was presentation and copy only, confirmed against the bridge-index
+listing for each file touched (`map/01` F7d, `map/05`, the phase-b/39–42 spec plans — none state
+count/label/copy behaviour at a level this session's changes affect).
+
+**Still owed, unchanged:** this surface has no test of its own (K7 — none added).
+
+**Next:** Step 3 — whatever Step 0 decided, plus D4's full disclosure form, D10 (product naming), and
+P7 (keyboard cost at 800 folders), each gated on its own decision.
+
+## 2026-09-17 — Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)
+
+Stream `frontend-ux`. Step 3's three decided items, per the same day's Step 0 entry: ADR 0144 §1's
+`409` guard, `VisionSections.tsx`'s consequent fix, and D4 (a derived section's text, read outside of
+signing). D10 (product-name-is-org-name) and P7 (keyboard cost at 800 folders) are **raised, not
+built** — both still undecided (see below). Python touched this time: `agent_monitoring/api/_app.py`,
+`agent_monitoring/api/_helpers.py`. SPA: `pages/Product.tsx`, `pages/VisionSections.tsx`. No
+migration, no store change — the guard is route-level, and `db_postgres.py`'s `get_baseline_section`
+already returns the same shape `db_sqlite.py` does.
+
+**1. `POST /api/baseline/sections` refuses a hand-write over a derived row (ADR 0144 §1).**
+`_helpers.py::ingest_baseline_section` gained `guard_against_derived_overwrite: bool = False` and a
+new `DerivedSectionOverwriteRejected(RuntimeError)`, raised when the row already at `before` has a
+truthy `produced_by` not starting with `authored:`. The route passes
+`guard_against_derived_overwrite=(identity.auth_source == "cookie")` and catches the exception into a
+`409` naming both real paths. The bearer/PAT branch never passes the flag — it is the runtime
+reporting a real derivation and must keep writing derived rows unconditionally.
+
+**2. `VisionSections.tsx` stops offering an edit it will be refused.** New `isDerived(row)` (row
+exists, `produced_by` truthy, not `authored:*`) and `DerivedSectionView` — fetches the section's text
+read-only via the existing `fetchBaselineSection`, names the two real paths, no textarea. The row
+button reads **"Read"** for a derived row, **"Edit"** for an authored one, **"Author"** for an
+unfounded one. `handleSave`'s existing `<ErrorState error={error} />` already renders a `409`'s
+message plainly (no raw-failure special-casing needed — `ErrorState`'s generic branch prints
+`error.message`, and the backend's 409 detail is already a human sentence). Also re-labelled the
+page's `PageHeader` description and `Product.tsx`'s `ProductVisionLinks` link text, both of which
+still said "for a product you haven't built yet" — misleading now that a general read view exists.
+
+**3. D4 — a derived section's text is readable from Product without opening an approval.** New
+`SectionTextPanel` inside `ArchitectureDescription` (`Product.tsx`), lazy (fetches on open, not on
+page load), read-only, using the existing `fetchProductBaselineSection` (no new route, no new client
+function — unit S7 already built it for the sign-off card). A "Read"/"Hide" toggle per row, its own
+loading/error state.
+
+**Signals.** `uv run pytest`: **1 failed, 668 passed, 12 skipped** — unchanged from baseline (the one
+failure is the pre-existing `test_org_runtime_config.py::test_get_defaults_when_unconfigured` debt,
+not a regression). `npx tsc --noEmit` exits **0**. `npx vitest run`: **8 files, 60 tests**, unchanged.
+**Item 1's four cases exercised live** against a running `TestClient` (scratch pytest file, deleted
+after, not part of the suite — K7): cookie write over a derived row → `409` with the two-paths
+message; cookie write to an unfounded section → `201`, `authored:<email>`; cookie write over an
+already-authored row → `201`, version bumped; bearer write over a derived row → `201`, version
+bumped, unaffected by the guard. **Items 2 and 3 opened in a browser** (scratch SQLite DB, dummy OIDC
+env, session cookie minted via `auth.create_session_token`, `agent-cli serve` + `npx vite`, Playwright
+against the installed chromium — same recipe as Steps 1/2): Product's Architecture description shows
+"Read"/"Hide" per row and renders the derived section's real text inline; `VisionSections.tsx` shows
+"Read" for the derived row (0 `<textarea>` elements on the page while its panel is open) and "Edit"
+for the authored row.
+
+**Raised, not built (both need an ADR before code, per the session brief):**
+- **D10** — `_resolve_org_product_id` seeds a product's name from `org.name` once
+  (`get_or_create_org_product_profile`), and nothing renames it when the org is renamed. Whether
+  product name and org name are one fact or two is a product-shape call. Smallest option: re-derive
+  the product name from the org's current name on read, dropping the stored copy — needs a decision
+  on whether a product can ever diverge from its org's name (e.g. a future multi-product org), which
+  is exactly the kind of shape call this session isn't the place to make.
+- **P7** — the parts tree's keyboard cost (~2 tab stops per folder, no skip, up to 800 folders under
+  ADR 0142). Needs a roving-tabindex or skip-link decision that doesn't regress ADR 0142 VD8 (the
+  per-row `<select>` stays an ordinary focusable control) — not decided here.
+
+**Docs reconciled.** `map/05-surface-map.md`'s `POST /api/baseline/sections` row now states the
+guard, `DerivedSectionOverwriteRejected`, and the `409` response — the only `map/` row this session's
+changes touched (route-level, no new surface/contract/migration).
+
+**Still owed, unchanged:** this surface has no test of its own (K7 — none added this session either;
+ask the user).
+
+**Next:** D10 and P7 each need their own ADR before anyone builds them. Nothing else queued from this
+review chain — Steps 0–3 are all closed.
+
+### 2026-09-17 — `.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no skill written)
+
+Full assessment delivered in chat; nothing was added or edited in `.claude/skills/` — the user asked
+for review only, with the UI/UX skill to follow in a later session. Findings that matter to this
+stream:
+
+- **The UI/UX gap is real but half-served, not unserved.** Existing skills touch the SPA only at the
+  edges (`eod-review` §3.10's one-line frontend bullet, `code-simplify` rung 4 + its `wc -l` scan,
+  `test-review`'s vitest half). No skill reviews UX *workflow* — one-way doors, dead ends, the
+  honesty of empty/error/loading states at screen level, ADR 0018 four-location nav, ADR 0142's
+  honest-empty-state standard. Those were exactly the lenses the ad-hoc 2026-09-17 Product-tab review
+  (`.audit-reports/product-tab-ux/`) applied by hand.
+- **That ad-hoc review is the second time the same UI/UX procedure ran** (after the 2026-09-09
+  legibility passes) — the skills handbook's own threshold ("add a procedure the second time you do
+  something the same way") is met; a maintenance `ui-ux-review` skill is justified and should adopt
+  the `product-tab-ux` ledger as its history. Not built yet.
+- **Two format drifts found in that ad-hoc run**, to reconcile when the skill is written: its ledger
+  uses a `decide` verdict that is not in the README's `ok`/`watch`/`act` enum, and the README's
+  rule-12 cap table has no row for it (or for `spec-readiness`, which has no ledger by design).
+- The rest of the folder reviewed sound: shared ground rules are single-copy, the seam table's
+  three-way duplication is deliberate and checked (`docs-truth-check` §2), every script, path and
+  rule ID the skills cite was verified to exist, and the skills' own relative links all resolve
+  (`repo_audit.py links` reports 39 pre-existing breaks, none under `.claude/skills/`).
+
+**Next:** a separate session writes the `ui-ux-review` skill (maintenance, analysis-only, stream
+`frontend-ux`), targeted at this product's own standards (ADR 0142, ADR 0018, ADR 0035/0113
+signer-visibility) rather than a general UI/UX rubric — scope and trigger phrases still need the
+user's answer on what "targeted" must cover first.

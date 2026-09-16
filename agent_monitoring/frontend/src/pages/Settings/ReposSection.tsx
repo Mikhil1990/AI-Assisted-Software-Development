@@ -173,8 +173,26 @@ function RepoRow({
   );
 }
 
-function DeclareRepoCount({ orgId, isAdmin, onSet }: { orgId: string; isAdmin: boolean; onSet: () => void }) {
-  const [value, setValue] = useState("");
+// D2 (2026-09-17): this used to render only while `expected_repo_count` was `null`, so an
+// admin who over-declared could never correct it — and `repos_readiness.all_read` needs
+// `connected >= declared`, which left Product's "Questions for you" gated with no way out.
+// The route (`PUT .../expected-repo-count`) and both store paths were already upserts;
+// this was purely a UI gate, so the same form is now reachable with the current value in
+// it. `initial` is the declared count when changing one, "" when declaring the first time.
+function DeclareRepoCount({
+  orgId,
+  isAdmin,
+  initial,
+  onSet,
+  onCancel,
+}: {
+  orgId: string;
+  isAdmin: boolean;
+  initial?: string;
+  onSet: () => void;
+  onCancel?: () => void;
+}) {
+  const [value, setValue] = useState(initial ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -184,7 +202,15 @@ function DeclareRepoCount({ orgId, isAdmin, onSet }: { orgId: string; isAdmin: b
 
   async function handleSubmit() {
     const n = Number(value);
-    if (!Number.isInteger(n) || n < 1) return;
+    // D3: a bare `return` here meant *Save* did nothing at all, silently, for "1.5" or a
+    // pasted space — `type="number"` empties `value` for "abc" so the button's own
+    // `!value` guard catches that one, but never a fractional or negative number. Saying
+    // what is wrong is the fix rather than a second disabled-predicate, because the two
+    // would then have to be kept identical.
+    if (!Number.isInteger(n) || n < 1) {
+      setError(new Error("Enter a whole number of repositories — 1 or more."));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -217,6 +243,11 @@ function DeclareRepoCount({ orgId, isAdmin, onSet }: { orgId: string; isAdmin: b
       <button className="btn btn-sm btn-primary" disabled={busy || !value} onClick={handleSubmit}>
         Save
       </button>
+      {onCancel && (
+        <button className="btn btn-sm btn-ghost" disabled={busy} onClick={onCancel}>
+          Cancel
+        </button>
+      )}
     </div>
   );
 }
@@ -233,6 +264,9 @@ export function ReposSection() {
   const [busy, setBusy] = useState(false);
   // VD7 (phase-b/39): with at least one repo, the connect form waits behind "Connect another repo".
   const [showConnect, setShowConnect] = useState(false);
+  // D2: the declared count, revealed for editing. Admin-only, matching the route's 403 —
+  // a member sees the number and no control.
+  const [editingCount, setEditingCount] = useState(false);
 
   function load() {
     setLoading(true);
@@ -291,6 +325,7 @@ export function ReposSection() {
   }
 
   function handleConnected() {
+    setShowConnect(false);
     load();
     loadRuntimeConfig();
   }
@@ -310,9 +345,30 @@ export function ReposSection() {
         )}
         {declared === null ? (
           <DeclareRepoCount orgId={identity.org_id} isAdmin={isAdmin} onSet={loadRuntimeConfig} />
+        ) : editingCount ? (
+          <DeclareRepoCount
+            orgId={identity.org_id}
+            isAdmin={isAdmin}
+            initial={String(declared)}
+            onSet={() => {
+              setEditingCount(false);
+              loadRuntimeConfig();
+            }}
+            onCancel={() => setEditingCount(false)}
+          />
         ) : (
           <>
-            <p className="hint">{readiness?.connected ?? 0} of {declared} connected</p>
+            <p className="hint">
+              {readiness?.connected ?? 0} of {declared} repositories connected
+              {isAdmin && (
+                <>
+                  {" · "}
+                  <button className="link-button" onClick={() => setEditingCount(true)}>
+                    Change how many repositories make up your product
+                  </button>
+                </>
+              )}
+            </p>
             {isAdmin && (
               repos.length === 0 || showConnect ? (
                 <ConnectRepoForm orgId={identity.org_id} onConnected={handleConnected} />

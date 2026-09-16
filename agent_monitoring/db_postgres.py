@@ -2267,6 +2267,96 @@ def dismiss_product_questions_for_repo(conn, org_id: str, product_id: str, repo_
     return {"deleted": deleted, "dismissed": dismissed}
 
 
+# --- Product notes (unit U5, ADR 0145 §2, spec phase-b/43 tasks/01) -----------------
+# Mirror of `db_sqlite` — same contract, ADR 0007.
+
+PRODUCT_NOTE_SECTION_LABELS = {
+    "01": "Introduction & Goals",
+    "03": "Context & Scope",
+    "12": "Glossary",
+}
+
+
+def create_product_note(
+    conn, org_id: str, product_id: str, *, arc42_section: str, text: str, answered_by: Optional[str],
+) -> dict:
+    """See `db_sqlite.create_product_note` for the contract."""
+    row_id = str(uuid.uuid4())
+    now = _now()
+    label = PRODUCT_NOTE_SECTION_LABELS[arc42_section]
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO product_questions
+                (id, tenant_id, product_id, moment, question, options_json, fact_key,
+                 source_repo_ids_json, evidence, status, answer_option, answer_text,
+                 answered_by, prompt_version, created_at, answered_at)
+            VALUES (%s, %s, %s, 'note', %s, '[]', NULL, '[]', %s, 'answered', NULL, %s, %s, 'note-v1', %s, %s)
+            """,
+            (
+                row_id, org_id, product_id, f"Note on section {arc42_section} — {label}",
+                f"arc42_section:{arc42_section}", text, answered_by, now, now,
+            ),
+        )
+    conn.commit()
+    return get_product_question(conn, org_id, product_id, row_id)
+
+
+def withdraw_product_notes(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    note_id: Optional[str] = None,
+    arc42_section: Optional[str] = None,
+    withdrawn_by: Optional[str],
+) -> List[dict]:
+    """See `db_sqlite.withdraw_product_notes` for the contract."""
+    if (note_id is None) == (arc42_section is None):
+        raise ValueError("withdraw_product_notes: exactly one of note_id / arc42_section is required")
+    with conn.cursor() as cur:
+        if note_id is not None:
+            cur.execute(
+                "SELECT id FROM product_questions WHERE id = %s AND product_id = %s AND tenant_id = %s "
+                "AND moment = 'note' AND status = 'answered'",
+                (note_id, product_id, org_id),
+            )
+        else:
+            cur.execute(
+                "SELECT id FROM product_questions WHERE product_id = %s AND tenant_id = %s "
+                "AND moment = 'note' AND status = 'answered' AND evidence = %s",
+                (product_id, org_id, f"arc42_section:{arc42_section}"),
+            )
+        rows = cur.fetchall()
+    now = _now()
+    moved_ids = []
+    for row in rows:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE product_questions SET status = 'dismissed', answered_by = %s, answered_at = %s "
+                "WHERE id = %s",
+                (withdrawn_by, now, row["id"]),
+            )
+        moved_ids.append(row["id"])
+    conn.commit()
+    return [get_product_question(conn, org_id, product_id, rid) for rid in moved_ids]
+
+
+def rename_product_profile(conn, org_id: str, product_profile_id: str, name: str) -> Optional[dict]:
+    """See `db_sqlite.rename_product_profile` for the contract."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE product_profiles SET name = %s, updated_at = %s WHERE id = %s AND tenant_id = %s",
+            (name, now, product_profile_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    if not changed:
+        return None
+    return get_product_profile(conn, org_id, product_profile_id)
+
+
 def set_product_last_understood_at(conn, org_id: str, product_id: str) -> Optional[dict]:
     """See `db_sqlite.set_product_last_understood_at` for the contract (VD7/VD12)."""
     now = _now()

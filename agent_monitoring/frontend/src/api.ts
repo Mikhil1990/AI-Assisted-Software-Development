@@ -438,6 +438,17 @@ export function ensureOrgProductProfile(orgId: string): Promise<ProductProfile> 
   return request<ProductProfile>(`/orgs/${orgId}/product-profile`, { method: "POST" });
 }
 
+// unit U5 (ADR 0146 §3, VD14/VD15): admin-only rename of the product's own name — mirrors
+// `renameOrg`, but PATCHes the product and touches `product_profiles.name` only; the org
+// name is a separate fact (session A's route, `_app.py::api_rename_product`).
+export function renameProduct(productId: string, name: string): Promise<ProductProfile> {
+  return request<ProductProfile>(`/products/${productId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
 // unit S7 (ADR 0113 §5/VD8): the existing product-baseline read, reused so the
 // `section_ratification` card can show the section text it asks a person to sign — no
 // new route (VD1).
@@ -483,13 +494,41 @@ export function postProfileAnswer(body: {
 
 // unit U3 (ADR 0140 §2, VD9): the AI-led interview's open clarifying questions — the
 // "Questions for you" queue on Product. Any org member may read (ADR 0037).
+// unit U5 (VD5/VD9, spec phase-b/43 tasks/03): `status: null` omits the query
+// parameter entirely, reading every question — open, answered and dismissed, the
+// note rows among them — so the note box and the out-of-date signal can read them
+// alongside the open queue. The default stays `"open"`, so every existing caller
+// is unchanged.
 export function fetchProductQuestions(
   productId: string,
-  status: string = "open",
+  status: string | null = "open",
 ): Promise<ProductQuestion[]> {
-  return request<ProductQuestion[]>(
-    `/products/${productId}/questions?status=${encodeURIComponent(status)}`,
-  );
+  const suffix = status != null ? `?status=${encodeURIComponent(status)}` : "";
+  return request<ProductQuestion[]>(`/products/${productId}/questions${suffix}`);
+}
+
+// unit U5 (ADR 0145 §2, VD5/VD7, spec phase-b/43 tasks/03): a note on a derived
+// section — stored server-side as an already-answered `product_questions` row, so
+// it reaches drafting through the existing `clarifications` path. `arc42Section`
+// must be one of `01｜03｜12` (422 otherwise); `text` is 1-2000 characters.
+export function createProductNote(
+  productId: string,
+  arc42Section: string,
+  text: string,
+): Promise<ProductQuestion> {
+  return request<ProductQuestion>(`/products/${productId}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arc42_section: arc42Section, text }),
+  });
+}
+
+// unit U5 (VD7): withdraw one active note. `404` when no active note with that id
+// exists for this product in the caller's org.
+export function withdrawProductNote(productId: string, noteId: string): Promise<ProductQuestion> {
+  return request<ProductQuestion>(`/products/${productId}/notes/${noteId}/withdraw`, {
+    method: "POST",
+  });
 }
 
 // unit U3 (VD8/VD9): answer or dismiss one question. A `fact_key` question writes

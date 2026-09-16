@@ -3134,6 +3134,108 @@ def dismiss_product_questions_for_repo(
     return {"deleted": deleted, "dismissed": dismissed}
 
 
+# --- Product notes (unit U5, ADR 0145 §2, spec phase-b/43 tasks/01) -----------------
+#
+# A note is a `product_questions` row born already `answered`, with no `fact_key`
+# (VD5) — it reaches drafting unchanged through the existing `clarifications` path
+# (`product_import.py::_load_product_inputs`). Only `01`, `03`, `12` carry notes,
+# because only those sections' input document reads `clarifications`.
+
+PRODUCT_NOTE_SECTION_LABELS = {
+    "01": "Introduction & Goals",
+    "03": "Context & Scope",
+    "12": "Glossary",
+}
+
+
+def create_product_note(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    *,
+    arc42_section: str,
+    text: str,
+    answered_by: Optional[str],
+) -> dict:
+    """Insert one note as an already-answered `product_questions` row (VD5) — never
+    created `open` and answered in a second call (Review Note 1), so it never appears
+    in "Questions for you"."""
+    row_id = str(uuid.uuid4())
+    now = _now()
+    label = PRODUCT_NOTE_SECTION_LABELS[arc42_section]
+    conn.execute(
+        """
+        INSERT INTO product_questions
+            (id, tenant_id, product_id, moment, question, options_json, fact_key,
+             source_repo_ids_json, evidence, status, answer_option, answer_text,
+             answered_by, prompt_version, created_at, answered_at)
+        VALUES (?, ?, ?, 'note', ?, '[]', NULL, '[]', ?, 'answered', NULL, ?, ?, 'note-v1', ?, ?)
+        """,
+        (
+            row_id, org_id, product_id, f"Note on section {arc42_section} — {label}",
+            f"arc42_section:{arc42_section}", text, answered_by, now, now,
+        ),
+    )
+    conn.commit()
+    return get_product_question(conn, org_id, product_id, row_id)
+
+
+def withdraw_product_notes(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    *,
+    note_id: Optional[str] = None,
+    arc42_section: Optional[str] = None,
+    withdrawn_by: Optional[str],
+) -> List[dict]:
+    """Move active notes (`moment='note' AND status='answered'`) to `dismissed` —
+    either one note by id, or every note on one section (the send-back withdraw, VD10).
+    Filtered on `moment='note'` so a person's real answered question is never touched
+    (Review Note 2). Exactly one of `note_id` / `arc42_section` is required."""
+    if (note_id is None) == (arc42_section is None):
+        raise ValueError("withdraw_product_notes: exactly one of note_id / arc42_section is required")
+    if note_id is not None:
+        rows = conn.execute(
+            "SELECT id FROM product_questions WHERE id = ? AND product_id = ? AND tenant_id = ? "
+            "AND moment = 'note' AND status = 'answered'",
+            (note_id, product_id, org_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT id FROM product_questions WHERE product_id = ? AND tenant_id = ? "
+            "AND moment = 'note' AND status = 'answered' AND evidence = ?",
+            (product_id, org_id, f"arc42_section:{arc42_section}"),
+        ).fetchall()
+    now = _now()
+    moved_ids = []
+    for row in rows:
+        conn.execute(
+            "UPDATE product_questions SET status = 'dismissed', answered_by = ?, answered_at = ? "
+            "WHERE id = ?",
+            (withdrawn_by, now, row["id"]),
+        )
+        moved_ids.append(row["id"])
+    conn.commit()
+    return [get_product_question(conn, org_id, product_id, rid) for rid in moved_ids]
+
+
+def rename_product_profile(
+    conn: sqlite3.Connection, org_id: str, product_profile_id: str, name: str
+) -> Optional[dict]:
+    """Admin rename of the product's own name (ADR 0146) — touches `product_profiles.name`
+    only; the org's name and `update_org_name` are two separate facts (Review Note 10)."""
+    now = _now()
+    cur = conn.execute(
+        "UPDATE product_profiles SET name = ?, updated_at = ? WHERE id = ? AND tenant_id = ?",
+        (name, now, product_profile_id, org_id),
+    )
+    conn.commit()
+    if cur.rowcount == 0:
+        return None
+    return get_product_profile(conn, org_id, product_profile_id)
+
+
 def set_product_last_understood_at(conn: sqlite3.Connection, org_id: str, product_id: str) -> Optional[dict]:
     """Stamp `product_profiles.last_understood_at` = now (VD7/VD12) — every interview
     pass (repo, cross-repo, fit) calls this once it finishes, whether or not it

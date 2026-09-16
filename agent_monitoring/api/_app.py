@@ -2440,11 +2440,15 @@ def create_app(
         A cookie-authenticated call is always a human authoring a section through the
         web app — the server stamps `produced_by="authored:<email>"` itself and ignores
         any `input_digest` the body carries, since no deterministic input document
-        exists for hand-typed text (ADR 0076 §1). A PAT/bearer call (the runtime
-        reporting a real derivation) is unchanged.
+        exists for hand-typed text (ADR 0076 §1). If the existing row is currently
+        agent-derived, the cookie write is rejected with `409` instead — a derived
+        section can only be re-derived or (once built) nudged by instruction, never
+        hand-overwritten (ADR 0144 §1). A PAT/bearer call (the runtime reporting a real
+        derivation) is unchanged and never guarded.
         """
         produced_by = body.produced_by
         input_digest = body.input_digest
+        guard_against_derived_overwrite = identity.auth_source == "cookie"
         if identity.auth_source == "cookie":
             produced_by = f"authored:{identity.email or 'unknown'}"
             input_digest = None
@@ -2458,9 +2462,12 @@ def create_app(
                 text=body.text,
                 produced_by=produced_by,
                 input_digest=input_digest,
+                guard_against_derived_overwrite=guard_against_derived_overwrite,
             )
         except LookupError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+        except DerivedSectionOverwriteRejected as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
         finally:
             conn.close()
         return {
@@ -2912,6 +2919,73 @@ def create_app(
                 raise HTTPException(status_code=422, detail=str(exc))
             except PermissionError as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/notes", status_code=201)
+    def api_create_product_note(
+        product_id: str,
+        body: ProductNoteCreateRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """A note on a derived section (unit U5, ADR 0145 §2, VD5/VD7) — stored as an
+        already-answered `product_questions` row, so it reaches drafting unchanged
+        through the existing `clarifications` path. Any org member may write one."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            if body.arc42_section not in PRODUCT_NOTE_SECTIONS:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Notes are only supported on sections {sorted(PRODUCT_NOTE_SECTIONS)}",
+                )
+            text = (body.text or "").strip()
+            if not text or len(text) > 2000:
+                raise HTTPException(status_code=422, detail="Note text must be 1-2000 characters")
+            return db.create_product_note(
+                conn, identity.org_id, product_id,
+                arc42_section=body.arc42_section, text=text, answered_by=identity.user_id,
+            )
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/notes/{note_id}/withdraw")
+    def api_withdraw_product_note(
+        product_id: str,
+        note_id: str,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Withdraw one active note (unit U5, VD7) — any org member may withdraw one, as
+        any member may write one. `404` when no active note with that id exists for this
+        product in the caller's org (Review Note 8)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            rows = db.withdraw_product_notes(
+                conn, identity.org_id, product_id, note_id=note_id, withdrawn_by=identity.user_id,
+            )
+            if not rows:
+                raise HTTPException(status_code=404, detail="Note not found")
+            return rows[0]
+        finally:
+            conn.close()
+
+    @app.patch("/api/products/{product_id}")
+    def api_rename_product(
+        product_id: str,
+        body: ProductRenameRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Admin-only rename of the product's own name (ADR 0146, VD14) — touches
+        `product_profiles.name` only; mirrors `PATCH /api/orgs/{org_id}`."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            _require_org_admin(conn, identity, identity.org_id)
+            name = (body.name or "").strip()
+            if not name:
+                raise HTTPException(status_code=422, detail="Product name cannot be empty")
+            return db.rename_product_profile(conn, identity.org_id, product_id, name)
         finally:
             conn.close()
 
