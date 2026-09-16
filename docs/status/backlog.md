@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 211 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 225 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 227–228 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 187–226 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 175–186 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–174 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 241–242 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 201–240 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 189–200 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–188 |
 
 <!-- END GENERATED: log-index -->
 
@@ -160,9 +160,23 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
 - [x] (agent-context) ~~**Profile questionnaire v3 (ADR 0137)**~~ — **withdrawn 2026-09-15**: ADR 0137
       superseded by [ADR 0140](../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md);
       the smaller v3 is built by unit U3 `tasks/02`.
-- [ ] (deployment → agent-context → frontend-ux) **Unit U3 — spec [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)**,
-      five Mode B sessions A–E in order (§ Start here carries the paste-in session prompt). Done when the
-      spec's Status line reads `built`. Session E also closes the one-vision-link item below.
+- [x] (deployment → agent-context → frontend-ux) ~~**Unit U3 — spec [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)**~~
+      — **done 2026-09-16**, all five sessions A–E, Status line `built`. Test runs owed by the user.
+      Its parts tree is corrected by unit U4 below.
+- [ ] (agent-context → frontend-ux) **Unit U4 — spec [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md)**,
+      three small Mode B sessions A → B → C in order (paste-in prompts in
+      [unit-catalog.md](../roadmap/unit-catalog.md) § U4). The parts tree U3 shipped renders no folders
+      at all for a repository read before the folder report existed, caps depth at two, confirms every
+      AI label in one click, and is gated behind the declared repo count. No migration. Done when the
+      spec's Status line reads `built`.
+- [ ] (agent-context) **The understanding pipeline reports its progress (Mode A first).** Split out of
+      unit U4 by [ADR 0142](../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md) §6.
+      `_run_loop` (`agent_core/onboarding_interview.py`) makes up to 40 sequential blocking LLM calls and
+      `derive_product_sections_from_inputs` (`agent_core/agents/product_import.py`) up to 4 more, all
+      sequential though the four sections are independent, persisting nothing until each loop finishes —
+      so there is nothing finer than job status to show. Needs decisions on what a checkpoint is, whether
+      the four sections run concurrently, and what a part-finished run leaves behind on failure. Not
+      urgent until re-runs are common.
 - [x] (frontend-ux) ~~**One product-vision link (ADR 0138, `/tech-change`).**~~ — **done 2026-09-16**
       as part of unit U3 `tasks/05` (Step 7). `Product.tsx::ProductVisionLinks` renders exactly one
       link, with no repo URL beside it, at any repo count — verified in a browser against a

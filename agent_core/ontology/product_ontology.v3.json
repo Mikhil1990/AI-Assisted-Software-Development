@@ -70,6 +70,14 @@
               "question": "What command runs this part's automated test suite?",
               "type": "string",
               "required": false
+            },
+            {
+              "key": "produced_by",
+              "label": "Set by",
+              "question": "Was this label proposed by the assistant or set by a person?",
+              "type": "enum",
+              "enum_values": ["auto", "human"],
+              "required": false
             }
           ]
         }

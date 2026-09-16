@@ -1,16 +1,16 @@
 ---
 name: code-simplify
-description: Analysis of over-engineering in this repo's code, after Ponytail's "lazy senior dev" ladder — dead code, a reusable existing helper, stdlib/native/installed deps, a shrinkable form — plus a folder-structure audit. Analysis only — writes a report to .audit-reports/, never edits code. Never proposes changing public contracts, seams, schemas or behaviour; never proposes adding features, tests or dependencies. Use for "simplify code", "over-engineered", "dead code", "reduce code", "folder structure", or as step 1 of the maintenance loop.
+description: Analysis of over-engineering in this repo's code, after Ponytail's "lazy senior dev" ladder — dead code, a reusable existing helper, stdlib/native/installed deps, a shrinkable form — plus a folder-structure audit. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits code. Never proposes changing public contracts, seams, schemas or behaviour; never proposes adding features, tests or dependencies. Use for "simplify code", "over-engineered", "dead code", "reduce code", "folder structure", or as step 1 of the maintenance loop.
 ---
 
 # Code simplify — the best code is the code you can delete
 
-**This skill never edits a file.** It has no `apply` mode — an earlier version of this skill edited
-code directly, and that was a mistake: analysis and execution are now always two separate sessions.
-It reads the ground rules in [../README.md](../README.md) (which say the same, once, for all five
-maintenance skills), analyzes, and writes one report to
-`.audit-reports/code-simplify/<date>-<scope>.md` naming every cut, for a later `/tech-change` session (or a
-human) to actually make.
+**First:** read the *Ground rules* in [../README.md](../README.md) — rule 2 (analysis only; this
+skill has no `apply` mode and no review-only variant — that mode never existed), rule 11 (CONFIRMED / PLAUSIBLE — written for exactly
+this skill: a wrong delete proposal is the most expensive thing the loop can produce) and rule 12
+(**cap: ~12 source files, or one package**; name the rest under *Left unexamined*). The report at
+`.audit-reports/code-simplify/<date>-<scope>.md` names every cut, for a later `/tech-change` session
+(or a human) to actually make.
 
 Adapted from [Ponytail](https://github.com/DietrichGebert/ponytail): *lazy means efficient, not
 careless.* Understand the code before proposing a cut. Trace the real flow end to end, then climb
@@ -130,6 +130,17 @@ ls agent_core/*.py | sed 's#.*/##; s#_.*##' | sort | uniq -c | sort -rn | awk '$
 
 Propose a move only when it cuts files, lines or lookup cost. Taste is not a reason.
 
+## Ledger
+
+Before picking scope, `tail -20 .audit-reports/code-simplify/ledger.md`. After writing the report, append
+one line per area reviewed. The seven columns, the append-only rule and the `ok` / `watch` / `act`
+verdicts are specified once in [../README.md](../README.md) *The ledger* — here an **area** is
+**a source file or package path**, and `act` means at least one cut is proposed for it.
+
+The ledger is history, not a to-do list: a file that comes back `act` run after run is carrying a cut nobody makes — say so in the
+report rather than re-listing the same finding as if it were new. A file last seen `ok` and
+unchanged since needs no second look.
+
 ## 5. Report
 
 Record the current test count for context only — this run will not change it:
@@ -145,9 +156,13 @@ print it to chat:
 ```
 ## code-simplify — YYYY-MM-DD — scope: <scope>
 Baseline: <N passed>
-<tagged findings, largest impact first>
+<tagged findings, largest impact first — each marked CONFIRMED or PLAUSIBLE (rule 11); a `delete`
+ that is not CONFIRMED by §3 stays a `watch` line, never a proposed cut>
 Structure proposals: <current → proposed · signal · importers · needs user approval>
+Left unexamined: <files in scope past this run's cap — why> (rule 12)
 net if applied: −<N> lines possible
+### Ledger lines appended
+<the exact lines written to .audit-reports/code-simplify/ledger.md>
 ### Hand-off
 would change: <files, once a follow-up /tech-change session applies this> · symbols removed/renamed (for docs): <list> · open: <#>
 ```

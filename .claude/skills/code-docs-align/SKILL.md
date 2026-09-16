@@ -1,17 +1,18 @@
 ---
 name: code-docs-align
-description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Analysis only — writes a report to .audit-reports/, never edits code or docs. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 2 of the maintenance loop.
+description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits code or docs. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 3 of the maintenance loop.
 ---
 
 # Code ↔ docs alignment — code decides what is wired, docs decide what is intended
 
-**This skill never edits a file, code or docs.** It reads the ground rules in
-[../README.md](../README.md) (which say the same, once, for all five maintenance skills), analyzes,
-and writes one report to `.audit-reports/code-docs-align/<date>-<scope>.md` listing every doc row that
-should change, for a later `/tech-change` session to actually change.
+**First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md) — rule 2
+(analysis only, code and docs alike), rule 11 (CONFIRMED / PLAUSIBLE) and rule 12 (**cap: ~12 source
+files, or one package**; name the rest under *Left unexamined*) bind this run. The report at
+`.audit-reports/code-docs-align/<date>-<scope>.md` lists every doc row that should change, for a
+later `/tech-change` session to actually change.
 
-**First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md). Default scope
-`today`: the source files changed today.
+Default scope `today`: the source files changed today. Read `code-simplify`'s report for the same
+`BASE` first (step 1): don't propose a doc row for a wiring detail it already flagged for removal.
 
 ## Which side wins (in the report — this skill still only writes to `.audit-reports/`)
 
@@ -84,6 +85,17 @@ python3 .claude/skills/_shared/repo_audit.py bridge <each changed source file>
 - `python3 scripts/spec_status_rollup.py --check` exit code.
 - These are read-only checks. Nothing is run that would edit a file (no `--write`, no `git checkout`).
 
+## Ledger
+
+Before picking scope, `tail -20 .audit-reports/code-docs-align/ledger.md`. After writing the report, append
+one line per area reviewed. The seven columns, the append-only rule and the `ok` / `watch` / `act`
+verdicts are specified once in [../README.md](../README.md) *The ledger* — here an **area** is
+**a source file, keyed by its path** (its doc home belongs in the report, not the ledger), and `act` means at least one doc row is out of step with it.
+
+The ledger is history, not a to-do list: a source file that keeps coming back `act` means its doc home is being left behind every time
+it changes — that pattern is worth reporting on its own. A file last seen `ok` and unchanged since
+needs no second look.
+
 ## 5. Report
 
 Write this to `.audit-reports/code-docs-align/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed)
@@ -92,9 +104,12 @@ and print it to chat:
 ```
 ## code-docs-align — YYYY-MM-DD — scope: <scope>
 Signals: surface <n> · refs <n> · mirror <n> · rollup --check <exit>
-| # | Code (file:line) | Doc (file:line) | Drift | Proposed doc fix (reported: code finding / needs ADR) |
+| # | Code (file:line) | Doc (file:line) | Drift | Proposed doc fix (reported: code finding / needs ADR) | CONFIRMED/PLAUSIBLE |
 Out of scope, not analyzed: <counts per check>
+Left unexamined: <files in scope past this run's cap — why> (rule 12)
 Unverified: <item — why>
+### Ledger lines appended
+<the exact lines written to .audit-reports/code-docs-align/ledger.md>
 ### Hand-off
 would change: <files, if a follow-up /tech-change session applies this> · open: <# reported>
 ```

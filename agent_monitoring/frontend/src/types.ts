@@ -295,10 +295,14 @@ export interface OnboardingStep {
   note?: string;
   contradictions?: { job: string; ours: string; theirs: string }[];
   repo_profile_version?: string | null;
-  // unit U3 tasks/04 (VD13): `map_built`'s folder report — depth 1-2, at most 200,
-  // hidden/vendored/build-output names skipped. The parts tree (`tasks/05`) is its
-  // only reader; a repo read before U3 simply has no `folders` key.
+  // unit U4 tasks/01 (ADR 0142 §1, VD1/VD2): `map_built`'s folder report — breadth-first
+  // to depth 3, at most 800, hidden/vendored/build-output names skipped. The parts tree
+  // (`tasks/02`) is its only reader; a repo read before commit `4c83154` simply has no
+  // `folders` key — that absence is a distinct, displayed state, not `[]` (Review Note 5).
+  // `folders_truncated`/`folders_total` are present only when the walk hit the budget.
   folders?: ProductFolder[];
+  folders_truncated?: boolean;
+  folders_total?: number;
 }
 
 export interface ProductFolder {
@@ -306,15 +310,18 @@ export interface ProductFolder {
   depth: number;
 }
 
-// unit U3 (ADR 0140 §1, VD4): one item of the v3 `parts` answer. `path: ""` is the
-// whole repository. `produced_by` lives on the *answer*, not the item — an `auto`
-// `parts` answer means every label in it is still a suggestion (Review Note 2).
+// unit U3 (ADR 0140 §1, VD4); unit U4 (ADR 0142 §2, VD3) — one item of the v3 `parts`
+// answer. `path: ""` is the whole repository. `produced_by` now lives on the *item*
+// too, not only the answer: absent reads as `"auto"` (an AI proposal never confirmed by
+// a person), and confirming one node in the tree writes that item `"human"` without
+// touching any other item's `produced_by` (Review Note 1/2).
 export interface PartItem {
   repo_url: string;
   path: string;
   role: string;
   build_command?: string;
   test_command?: string;
+  produced_by?: "auto" | "human";
 }
 
 // unit U3 (ADR 0140 §2, VD7/VD9): one stored clarifying question. `GET

@@ -368,9 +368,19 @@ def _run_loop(
                 continue
             if fact_key not in remaining:
                 continue  # already answered/proposed this pass — never re-propose (system prompt already says so)
+            value = item.get("value")
+            if fact_key == "parts" and isinstance(value, list):
+                # ADR 0142 §2/VD4: every proposed part carries its own produced_by, so a
+                # per-node confirm has something to flip. The answer row's own
+                # produced_by ("auto" until a person confirms one item) is unchanged —
+                # the AI still confirms nothing (ADR 0035).
+                value = [
+                    {**v, "produced_by": "auto"} if isinstance(v, dict) else v
+                    for v in value
+                ]
             proposals.append({
                 "fact_key": fact_key,
-                "value": item.get("value"),
+                "value": value,
                 "evidence": item.get("evidence"),
             })
             remaining.discard(fact_key)

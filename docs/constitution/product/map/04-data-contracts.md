@@ -1185,6 +1185,19 @@ per entry (`path=""`, `role`/`build_command`/`test_command` copied) — idempote
 that already has a `parts` row) and reversible (`parts` is a field no version before v3 defines, so
 every `parts` row was written by this migration; downgrade deletes them all and moves
 `ontology_version` back to 2). `product_ontology.v1.json`/`v2.json` stay on disk unchanged.
+**Unit U4 (spec [phase-b/42](../../specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md)
+`tasks/01`, 2026-09-16, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
+§2/VD3/VD4):** `parts.item_fields` gains **`produced_by`** (`enum`, `"auto"｜"human"`, not
+required — item field keys are now `repo_url`/`path`/`role`/`build_command`/`test_command`/
+`produced_by`, still 6, still no migration). Every `parts` item the interview proposes
+(`onboarding_interview.py`'s `_run_loop`) is tagged `produced_by: "auto"`; `Product.tsx`'s
+`ProductPartsTree` per-node Confirm (unit U4 `tasks/02`, built 2026-09-16) flips one item's field
+to `"human"`, leaving every other item untouched. This is an **item-level** flag,
+distinct from the **answer row's** own `produced_by` column above (still `"auto"` until any item
+is confirmed) — `agent_core.ontology.compute_completeness` still keys off the row-level column
+only and is untouched, so a freshly-proposed `parts` answer still counts as unanswered no matter
+what its items carry (ADR 0035, Review Note 1).
+
 `agent_core.ontology.derive_repo_import_order` is a pure helper (next to the loader, no DB, no API)
 turning a role-bearing item list into the suggested multi-repo import order — backends, then
 database, then frontend, then other, stable by answer order (it reads only each item's `role`, so it
@@ -1435,7 +1448,16 @@ is the only caller that passes it.
   existing structured-JSON-in-text convention; every `error` string is passed through
   `agent_core.git_redaction.redact_git_output` before it is persisted or returned — unit X3 /
   [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
-  §3, since the checklist renders it to the UI. **phase-b/40 VD2 (2026-09-15):** `status` may also be
+  §3, since the checklist renders it to the UI. **Unit U4 (2026-09-16, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
+  §1/VD1/VD2):** the `map_built` step's `folders` list (`agent_core.agents.onboarding.build_folder_report`)
+  now walks **breadth-first** — every depth-1 folder listed before any depth-2, every depth-2
+  before any depth-3 — to `FOLDER_REPORT_MAX_DEPTH=3` (was 2), capped at
+  `FOLDER_REPORT_MAX_ENTRIES=800` (was 200); the skip list is unchanged. The step detail also
+  carries `folders_truncated` (bool) and `folders_total` (int, the full breadth-first count within
+  depth 3 with no budget) — `build_folder_report_with_totals` is the one function both call sites
+  (this `map_built` write and `cli/onboard.py`'s `_repo_evidence` repo-evidence builder) use, so the
+  shape cannot drift between them. `build_folder_report` itself keeps its old signature and return
+  shape for any other caller. **phase-b/40 VD2 (2026-09-15):** `status` may also be
   `"queued"` with a `job_id` key — written by `enqueue_reindex_job` when a hosted `onboard-repo` job is
   created or reused (existing `steps` kept); the job runner (`orchestrator._fail_queued_onboarding_state`,
   both `complete_job(…"failed"…)` sites) rewrites a checklist still `queued` for that `job_id` to

@@ -15,11 +15,13 @@
 // Questions for you → architecture description → import → connections → vision.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, CheckCircle2, CircleDashed, CircleDot } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, CircleDashed, CircleDot } from "lucide-react";
+import { Tree, type NodeRendererProps, type RowRendererProps, type TreeApi } from "react-arborist";
 import {
   answerProductQuestion,
   ensureOrgProductProfile,
   fetchApprovals,
+  fetchJob,
   fetchOnboarding,
   fetchOrgMembers,
   fetchProductBaseline,
@@ -232,18 +234,31 @@ function YourRepos({ orgId, readiness }: { orgId: string; readiness: RepoReadine
 // ADR 0141 §2: a push re-reads the code map and nothing else, so the product's
 // understanding can legitimately lag the code. This says so, and offers the only thing
 // that fixes it — the click (ADR 0141 §3). Admin-only, matching the route's own 403.
+// unit U4 (ADR 0142 §6, VD11): what the button says while its job is live — the poll
+// in Product.tsx drives `jobStatus` through queued/running to a terminal state.
+function rerunButtonLabel(jobStatus: string | null): string {
+  if (jobStatus === "queued") return "Queued…";
+  if (jobStatus === "running") return "Running…";
+  if (jobStatus === "succeeded") return "Done";
+  if (jobStatus === "failed") return "Failed";
+  return "Re-run understanding";
+}
+
 function CodeChangedBanner({
   show,
   isAdmin,
   busy,
+  jobStatus,
   onRerun,
 }: {
   show: boolean;
   isAdmin: boolean;
   busy: boolean;
+  jobStatus: string | null;
   onRerun: () => void;
 }) {
   if (!show) return null;
+  const jobLive = jobStatus === "queued" || jobStatus === "running";
   return (
     <section className="card product-banner">
       <h2>Code changed since we last understood your product</h2>
@@ -252,8 +267,8 @@ function CodeChangedBanner({
         <em> is</em>. That happens when someone asks for it.
       </p>
       {isAdmin ? (
-        <button className="btn btn-sm btn-primary" disabled={busy} onClick={onRerun}>
-          Re-run understanding
+        <button className="btn btn-sm btn-primary" disabled={busy || jobLive} onClick={onRerun}>
+          {rerunButtonLabel(jobStatus)}
         </button>
       ) : (
         <p className="hint" style={{ margin: 0 }}>An admin can re-run this.</p>
@@ -269,6 +284,12 @@ const PART_ROLES = ["backend", "frontend", "database", "other"] as const;
 
 function nodeKey(repoUrl: string, path: string): string {
   return `${repoLabel(repoUrl)}::${path}`;
+}
+
+// unit U4 (ADR 0142 §2, VD5): whether one item counts as still a suggestion. Absent
+// `produced_by` reads as `auto` — pre-U4 items and the AI's own proposals never set it.
+function isAutoItem(item: PartItem | undefined): boolean {
+  return !!item && item.produced_by !== "human";
 }
 
 // A stored `remote_url` may still carry a credential in its userinfo (unit X3). The
@@ -300,30 +321,32 @@ function parseJsonList(raw: string | null | undefined): string[] {
   }
 }
 
-// One node's label: the chip that says what it is, and the select that changes it.
-// Review Note 2: an `auto` `parts` answer is the AI's proposal, so its chips say
-// "suggested" and completeness does not count them — `produced_by` lives on the answer,
-// so this is one flag for the whole tree, not per node.
+// One node's label: the chip that says what it is, the select that changes it, and
+// (unit U4, VD5) its own Confirm when the item is still `auto` — confirming one node no
+// longer confirms the whole tree (Review Note 2 is now about the POST shape, not the
+// confirm granularity).
 function PartLabel({
   nodeName,
   role,
-  suggested,
+  auto,
   busy,
   onChange,
+  onConfirm,
 }: {
   nodeName: string;
   role: string | null;
-  suggested: boolean;
+  auto: boolean;
   busy: boolean;
   onChange: (role: string) => void;
+  onConfirm: () => void;
 }) {
   return (
     <span className="parts-label">
       {role && (
-        <span className={`badge ${suggested ? "badge-queued" : "badge-succeeded"}`}>
+        <span className={`badge ${auto ? "badge-queued" : "badge-succeeded"}`}>
           <span className="badge-dot" />
           {role}
-          {suggested ? " · suggested" : ""}
+          {auto ? " · suggested" : ""}
         </span>
       )}
       <select
@@ -340,187 +363,371 @@ function PartLabel({
           </option>
         ))}
       </select>
+      {role && auto && (
+        <button className="btn btn-sm" disabled={busy} onClick={onConfirm}>
+          Confirm
+        </button>
+      )}
     </span>
   );
 }
 
-// ADR 0141 §1: one tree — product → each connected repo → its folders — and the labels
-// on it are *labels*. **Nothing here reaches indexing, `scan_root` or `build_map`**
-// (Review Note 1): changing a label posts the `parts` answer and nothing else, and the
-// whole repository is always read whatever the tree says.
-//
-// Native `<details>`/`<summary>` throughout, as `tasks/05` Step 4 prefers: expanding is
-// a browser behaviour rather than a keydown handler we would have to get right, and the
-// selects are ordinary focusable form controls inside the disclosure body.
+// unit U4 (ADR 0142 §5, VD8/VD9): the node shape `react-arborist` renders. One
+// top-level entry per connected repo (the product itself stays a static label above
+// the tree, as it always rendered — an inert header, not something to expand or
+// collapse). Folders nest by splitting `path` on "/" — never by `depth === 1` /
+// `depth === 2` (Review Note 4's sibling defect: the report is three levels deep now,
+// and this component must not re-impose a cap of its own). A repo with nothing to show
+// (not read / folders absent / folders `[]`) gets one synthesized "message" leaf
+// instead of a folder subtree — VD6's three states, told apart from the *raw* checklist,
+// never from a `?? []` that would erase the absent/empty distinction (Review Note 5).
+type PartsNodeKind = "repo" | "folder" | "message";
+
+interface PartsTreeNode {
+  id: string;
+  kind: PartsNodeKind;
+  name: string;
+  repoUrl: string;
+  path: string;
+  folderCount?: number;
+  levelCount?: number;
+  truncated?: boolean;
+  totalFolders?: number;
+  message?: string;
+  reReadLink?: boolean;
+  children?: PartsTreeNode[];
+}
+
+function buildFolderNodes(repoUrl: string, folders: ProductFolder[]): PartsTreeNode[] {
+  const byPath = new Map<string, PartsTreeNode>();
+  for (const folder of folders) {
+    if (byPath.has(folder.path)) continue;
+    byPath.set(folder.path, {
+      id: nodeKey(repoUrl, folder.path),
+      kind: "folder",
+      name: folder.path.split("/").pop() ?? folder.path,
+      repoUrl,
+      path: folder.path,
+    });
+  }
+  const roots: PartsTreeNode[] = [];
+  for (const folder of folders) {
+    const node = byPath.get(folder.path);
+    if (!node) continue;
+    const slash = folder.path.lastIndexOf("/");
+    const parent = slash === -1 ? null : byPath.get(folder.path.slice(0, slash));
+    if (parent) (parent.children ??= []).push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function countTreeNodes(nodes: PartsTreeNode[] | undefined): number {
+  if (!nodes) return 0;
+  return nodes.reduce((sum, n) => sum + 1 + countTreeNodes(n.children), 0);
+}
+
+// One row: the chevron (internal nodes only), the name, the per-repo "N folders · D
+// levels" header and truncation note (repo nodes only), and the label + per-node
+// Confirm (repo and folder nodes — a message leaf carries neither).
+function PartsTreeRow({
+  node,
+  style,
+  orgId,
+  byNode,
+  busy,
+  onLabelChange,
+  onConfirm,
+}: NodeRendererProps<PartsTreeNode> & {
+  orgId: string;
+  byNode: Map<string, PartItem>;
+  busy: boolean;
+  onLabelChange: (repoUrl: string, path: string, role: string) => void;
+  onConfirm: (repoUrl: string, path: string) => void;
+}) {
+  const data = node.data;
+
+  if (data.kind === "message") {
+    return (
+      <div style={style} className="parts-row">
+        <span className="parts-chevron-spacer" />
+        <span className="hint">
+          {data.message}
+          {data.reReadLink && (
+            <>
+              {" "}
+              <Link to={`/orgs/${orgId}/settings`}>Re-read this repository</Link>
+            </>
+          )}
+        </span>
+      </div>
+    );
+  }
+
+  const item = byNode.get(nodeKey(data.repoUrl, data.path));
+  const nodeName = data.kind === "repo" ? data.name : `${repoLabel(data.repoUrl)}/${data.path}`;
+
+  return (
+    <div style={style} className="parts-row">
+      {node.isInternal ? (
+        <button
+          type="button"
+          className="parts-chevron"
+          aria-label={node.isOpen ? `Collapse ${nodeName}` : `Expand ${nodeName}`}
+          onClick={() => node.toggle()}
+        >
+          {node.isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+        </button>
+      ) : (
+        <span className="parts-chevron-spacer" />
+      )}
+      <span className={data.kind === "repo" ? "parts-name parts-root-name" : "parts-name"}>
+        {data.name}
+      </span>
+      {data.kind === "repo" && data.folderCount != null && (
+        <span className="hint" style={{ margin: "0 6px" }}>
+          {data.folderCount} {data.folderCount === 1 ? "folder" : "folders"} · {data.levelCount}{" "}
+          {data.levelCount === 1 ? "level" : "levels"}
+          {data.truncated ? ` · showing the first ${data.folderCount} of ${data.totalFolders} folders` : ""}
+        </span>
+      )}
+      <PartLabel
+        nodeName={nodeName}
+        role={item?.role ?? null}
+        auto={isAutoItem(item)}
+        busy={busy}
+        onChange={(role) => onLabelChange(data.repoUrl, data.path, role)}
+        onConfirm={() => onConfirm(data.repoUrl, data.path)}
+      />
+    </div>
+  );
+}
+
+// unit U4 (VD8): react-arborist's own row is the actually-focused, tabIndex(-1) DOM
+// node — an ANCESTOR of the `<select>`/Confirm button our own `NodeRenderer` returns,
+// not a sibling. Its container intercepts a bare Tab there and jumps focus straight
+// past the whole tree (`getFocusable` explicitly excludes everything inside it) —
+// fine for a tree with no inline controls, but VD8 promises the per-row `<select>`
+// "stays an ordinary focusable form control", and U3 tasks/05 criterion 9's
+// Tab-to-select sequence must not regress. Stopping the bubble *here*, on the row
+// itself rather than on our nested content, lets the browser's default Tab order run
+// inside the row instead of being hijacked.
+function PartsTreeRowWrapper<T>({ node, innerRef, attrs, children }: RowRendererProps<T>) {
+  return (
+    <div
+      {...attrs}
+      ref={innerRef}
+      onFocus={(e) => e.stopPropagation()}
+      onClick={node.handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Tab") e.stopPropagation();
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+// ADR 0141 §1: the tree's labels are *labels*. **Nothing here reaches indexing,
+// `scan_root` or `build_map`** (Review Note 1/3): changing a label posts the `parts`
+// answer and nothing else, and the whole repository is always read whatever the tree
+// says. unit U4 (VD7): the caller no longer gates this component on `all_read` — it
+// renders for whatever repos are already read; the questions section keeps that gate.
 function ProductPartsTree({
+  orgId,
   productName,
   repos,
   onboarding,
   partsAnswer,
-  allRead,
   busy,
   onSave,
 }: {
+  orgId: string;
   productName: string;
   repos: RepoConnection[];
   onboarding: Record<string, OnboardingChecklist | undefined>;
   partsAnswer: ProfileAnswer | undefined;
-  allRead: boolean;
   busy: boolean;
   onSave: (items: PartItem[]) => void;
 }) {
+  const [filter, setFilter] = useState("");
+  const treeRef = useRef<TreeApi<PartsTreeNode> | undefined>(undefined);
+
   const items = useMemo(() => parsePartItems(partsAnswer), [partsAnswer]);
   const byNode = useMemo(() => {
     const map = new Map<string, PartItem>();
     for (const item of items) map.set(nodeKey(item.repo_url, item.path ?? ""), item);
     return map;
   }, [items]);
-  // One flag for the whole tree: an `auto` answer is every label in it still a guess.
-  // `produced_by` is stored per answer, and `parts` is one answer row — so a person
-  // confirming anywhere in the tree confirms all of it, which the button says plainly
-  // rather than pretending to a per-repo granularity the store cannot hold.
-  const suggested = partsAnswer?.produced_by === "auto";
-
-  function roleAt(repoUrl: string, path: string): string | null {
-    return byNode.get(nodeKey(repoUrl, path))?.role ?? null;
-  }
 
   // A label change *is* answering the `parts` fact (ADR 0141 §1), so it posts the whole
-  // value — `parts` is one answer row, not a row per part. "no label" removes the item.
+  // value — `parts` is one answer row, not a row per part (Review Note 2). "no label"
+  // removes the item. unit U4 (VD5): a hand-set label is never a suggestion.
   function setRole(repoUrl: string, path: string, role: string) {
     const key = nodeKey(repoUrl, path);
     const next = items.filter((i) => nodeKey(i.repo_url, i.path ?? "") !== key);
     if (role) {
       const existing = byNode.get(key);
-      next.push({ ...(existing ?? {}), repo_url: cleanRemoteUrl(repoUrl), path, role });
+      next.push({
+        ...(existing ?? {}),
+        repo_url: cleanRemoteUrl(repoUrl),
+        path,
+        role,
+        produced_by: "human",
+      });
     }
     onSave(next);
   }
 
-  if (!allRead) {
-    return (
-      <section className="card">
-        <h2>Your product's parts</h2>
-        <p className="hint" style={{ margin: 0 }}>
-          The parts tree appears once every repository is read.
-        </p>
-      </section>
+  // unit U4 (VD5): confirms exactly the one item at this node — every other item's
+  // `produced_by` is left exactly as it was, and the whole value is still one POST.
+  function confirmItem(repoUrl: string, path: string) {
+    const key = nodeKey(repoUrl, path);
+    const next = items.map((i) =>
+      nodeKey(i.repo_url, i.path ?? "") === key ? { ...i, produced_by: "human" as const } : i,
     );
+    onSave(next);
   }
+
+  const data = useMemo<PartsTreeNode[]>(
+    () =>
+      repos.map((repo) => {
+        const checklist = onboarding[repo.id];
+        const mapBuilt = checklist?.steps?.map_built;
+        const read = checklist?.status === "succeeded";
+        const rawFolders = mapBuilt?.folders;
+
+        let children: PartsTreeNode[];
+        let folderCount: number | undefined;
+        let levelCount: number | undefined;
+        let truncated: boolean | undefined;
+        let totalFolders: number | undefined;
+
+        if (!read) {
+          children = [
+            {
+              id: `${repo.id}::not-read`,
+              kind: "message",
+              name: "",
+              repoUrl: repo.remote_url,
+              path: "",
+              message: "not read yet",
+            },
+          ];
+        } else if (rawFolders === undefined) {
+          // VD6: absent means "not captured yet", not "nothing here" — the cheap fix is
+          // a Re-read (ADR 0141 §3), offered right here rather than left implicit.
+          children = [
+            {
+              id: `${repo.id}::absent`,
+              kind: "message",
+              name: "",
+              repoUrl: repo.remote_url,
+              path: "",
+              message: "We haven't captured this repository's folders yet.",
+              reReadLink: true,
+            },
+          ];
+        } else if (rawFolders.length === 0) {
+          children = [
+            {
+              id: `${repo.id}::empty`,
+              kind: "message",
+              name: "",
+              repoUrl: repo.remote_url,
+              path: "",
+              message: "This repository has no sub-folders to label — label the whole repository above.",
+            },
+          ];
+        } else {
+          children = buildFolderNodes(repo.remote_url, rawFolders);
+          folderCount = rawFolders.length;
+          levelCount = rawFolders.reduce((max, f) => Math.max(max, f.depth), 0);
+          truncated = !!mapBuilt?.folders_truncated;
+          totalFolders = mapBuilt?.folders_total;
+        }
+
+        return {
+          id: repo.id,
+          kind: "repo",
+          name: repoLabel(repo.remote_url),
+          repoUrl: repo.remote_url,
+          path: "",
+          folderCount,
+          levelCount,
+          truncated,
+          totalFolders,
+          children,
+        } satisfies PartsTreeNode;
+      }),
+    [repos, onboarding],
+  );
+
+  const rowHeight = 30;
+  const nodeCount = useMemo(
+    () => data.reduce((sum, repoNode) => sum + 1 + countTreeNodes(repoNode.children), 0),
+    [data],
+  );
+  const treeHeight = Math.min(480, Math.max(rowHeight, nodeCount * rowHeight));
 
   return (
     <section className="card">
       <h2>Your product's parts</h2>
       <p className="hint">
-        What each part is. Labels never change what we read — the whole repository is always read.
+        Labels tell us which part of your product each folder is — they scope how your architecture
+        description and product understanding are written. They never change what we read: the whole
+        repository is always read.
       </p>
       {repos.length === 0 ? (
         <p className="hint" style={{ margin: 0 }}>No repository is connected yet.</p>
       ) : (
-        <ul className="parts-tree">
-          <li>
-            <span className="parts-root">{productName}</span>
-            <ul>
-              {repos.map((repo) => {
-                const checklist = onboarding[repo.id];
-                const folders: ProductFolder[] = checklist?.steps?.map_built?.folders ?? [];
-                const read = checklist?.status === "succeeded" || folders.length > 0;
-                const name = repoLabel(repo.remote_url);
-                const depthOne = folders.filter((f) => f.depth === 1);
-                const repoHasSuggestion =
-                  suggested && items.some((i) => repoLabel(i.repo_url) === name);
-                return (
-                  <li key={repo.id}>
-                    <details open>
-                      <summary>
-                        <span className="parts-name">{name}</span>
-                      </summary>
-                      <div className="parts-body">
-                        <PartLabel
-                          nodeName={name}
-                          role={roleAt(repo.remote_url, "")}
-                          suggested={suggested}
-                          busy={busy}
-                          onChange={(role) => setRole(repo.remote_url, "", role)}
-                        />
-                        {repoHasSuggestion && (
-                          <p style={{ margin: "6px 0 0" }}>
-                            <button className="btn btn-sm" disabled={busy} onClick={() => onSave(items)}>
-                              Confirm suggested labels
-                            </button>{" "}
-                            <span className="hint">
-                              Confirms every suggestion in the tree — they are stored as one answer.
-                            </span>
-                          </p>
-                        )}
-                        {!read ? (
-                          <p className="hint" style={{ margin: "6px 0 0" }}>not read yet</p>
-                        ) : (
-                          <ul>
-                            {depthOne.map((folder) => {
-                              const children = folders.filter(
-                                (f) => f.depth === 2 && f.path.startsWith(`${folder.path}/`),
-                              );
-                              const label = (
-                                <PartLabel
-                                  nodeName={`${name}/${folder.path}`}
-                                  role={roleAt(repo.remote_url, folder.path)}
-                                  suggested={suggested}
-                                  busy={busy}
-                                  onChange={(role) => setRole(repo.remote_url, folder.path, role)}
-                                />
-                              );
-                              if (children.length === 0) {
-                                return (
-                                  <li key={folder.path} className="parts-leaf">
-                                    <span className="parts-name">{folder.path}</span>
-                                    {label}
-                                  </li>
-                                );
-                              }
-                              // Open by default when this folder or anything under it
-                              // already carries a label — a label you have to hunt for
-                              // behind a disclosure is a label nobody checks.
-                              const labelledInside =
-                                roleAt(repo.remote_url, folder.path) != null ||
-                                children.some((c) => roleAt(repo.remote_url, c.path) != null);
-                              return (
-                                <li key={folder.path}>
-                                  <details open={labelledInside}>
-                                    <summary>
-                                      <span className="parts-name">{folder.path}</span>
-                                    </summary>
-                                    <div className="parts-body">
-                                      {label}
-                                      <ul>
-                                        {children.map((child) => (
-                                          <li key={child.path} className="parts-leaf">
-                                            <span className="parts-name">{child.path}</span>
-                                            <PartLabel
-                                              nodeName={`${name}/${child.path}`}
-                                              role={roleAt(repo.remote_url, child.path)}
-                                              suggested={suggested}
-                                              busy={busy}
-                                              onChange={(role) => setRole(repo.remote_url, child.path, role)}
-                                            />
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    </div>
-                                  </details>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </div>
-                    </details>
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        </ul>
+        <>
+          <span className="parts-root">{productName}</span>
+          <div className="parts-chrome settings-row" style={{ margin: "8px 0" }}>
+            <button className="btn btn-sm" disabled={busy} onClick={() => treeRef.current?.openAll()}>
+              Expand all
+            </button>
+            <button className="btn btn-sm" disabled={busy} onClick={() => treeRef.current?.closeAll()}>
+              Collapse all
+            </button>
+            <input
+              className="input"
+              placeholder="Filter by folder path…"
+              aria-label="Filter by folder path"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+          <Tree<PartsTreeNode>
+            ref={treeRef}
+            data={data}
+            openByDefault
+            width="100%"
+            height={treeHeight}
+            rowHeight={rowHeight}
+            indent={20}
+            renderRow={PartsTreeRowWrapper}
+            disableDrag
+            disableDrop
+            disableMultiSelection
+            aria-label={`${productName} parts`}
+            searchTerm={filter}
+            searchMatch={(node, term) =>
+              node.data.kind === "folder" && node.data.path.toLowerCase().includes(term.toLowerCase())
+            }
+          >
+            {(nodeProps) => (
+              <PartsTreeRow
+                {...nodeProps}
+                orgId={orgId}
+                byNode={byNode}
+                busy={busy}
+                onLabelChange={setRole}
+                onConfirm={confirmItem}
+              />
+            )}
+          </Tree>
+        </>
       )}
     </section>
   );
@@ -1039,6 +1246,10 @@ export default function Product() {
   const [questions, setQuestions] = useState<ProductQuestion[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<unknown>(null);
+  // unit U4 (ADR 0142 §6, VD11): the re-run job, polled while `queued`/`running`. Not
+  // persisted anywhere — a page reload loses it, which the spec accepts rather than
+  // building checkpointing (VD12).
+  const [understandingJob, setUnderstandingJob] = useState<{ jobId: string; status: string } | null>(null);
   const questionsRef = useRef<HTMLDivElement | null>(null);
 
   // The profile-side reads the strip and the answer form share. `tasks/05` Step 5
@@ -1137,6 +1348,29 @@ export default function Product() {
     }, 2000);
     return () => window.clearInterval(timer);
   }, [inFlight, loadOnboarding, productId, reloadJourney]);
+
+  // unit U4 (ADR 0142 §6, VD11): same interval shape as the onboarding poll above —
+  // reused, not reinvented. Stops on terminal status and on unmount; the journey
+  // refetches exactly once, when the job finishes.
+  useEffect(() => {
+    if (!understandingJob || (understandingJob.status !== "queued" && understandingJob.status !== "running")) {
+      return;
+    }
+    const jobId = understandingJob.jobId;
+    const timer = window.setInterval(() => {
+      fetchJob(jobId)
+        .then((job) => {
+          setUnderstandingJob({ jobId, status: job.status });
+          if (job.status === "succeeded" && productId) {
+            reloadJourney(productId).catch(() => undefined);
+          } else if (job.status === "failed") {
+            setActionError(job.error ?? "Understanding failed.");
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [understandingJob, productId, reloadJourney]);
 
   const nameFor = useCallback((userId: string) => memberName(members.get(userId), userId), [members]);
 
@@ -1264,14 +1498,16 @@ export default function Product() {
   }
 
   // ADR 0141 §3: the click. Enqueues the cross-repo pass + derivation; admin-only on the
-  // server, so a member never sees the button that calls this.
+  // server, so a member never sees the button that calls this. Unit U4 (VD11): keeps the
+  // job id instead of discarding it, and polls it via the effect above rather than
+  // refetching the journey immediately — the journey refetches once, on success.
   async function handleRerunUnderstanding() {
     if (!productId) return;
     setBusy(true);
     setActionError(null);
     try {
-      await startUnderstanding(productId);
-      await reloadJourney(productId);
+      const job = await startUnderstanding(productId);
+      setUnderstandingJob({ jobId: job.job_id, status: job.status });
     } catch (e) {
       setActionError(e);
     } finally {
@@ -1303,14 +1539,15 @@ export default function Product() {
         show={!!runtimeConfig?.code_changed_since_understood}
         isAdmin={isAdmin}
         busy={busy}
+        jobStatus={understandingJob?.status ?? null}
         onRerun={handleRerunUnderstanding}
       />
       <ProductPartsTree
+        orgId={orgId}
         productName={profile?.name ?? "Your product"}
         repos={repos}
         onboarding={onboarding}
         partsAnswer={partsAnswer}
-        allRead={!!runtimeConfig?.repos?.all_read}
         busy={busy}
         onSave={handleSaveParts}
       />

@@ -2499,6 +2499,44 @@ pre.report {
   max-width: 160px;
 }
 
+/* unit U4 (ADR 0142 §5): the react-arborist row renderer. `.parts-row` lays out the
+   chevron, name, per-repo header text and the label on one virtualized row. */
+.parts-chrome {
+  gap: 8px;
+  align-items: center;
+}
+.parts-chrome .input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.parts-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  height: 100%;
+  border-bottom: 1px solid var(--border);
+}
+.parts-chevron,
+.parts-chevron-spacer {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.parts-chevron {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  color: var(--text-muted, inherit);
+}
+.parts-root-name {
+  font-weight: 600;
+}
+
 .question-list {
   list-style: none;
   margin: 0;

@@ -223,13 +223,22 @@ Product always shows which stage you're at and the one thing to do next.
 ### What are the parts of my product?
 
 Product shows a tree: your product, each repository under it, and the folders inside each
-repository. Each one can be labelled **backend**, **frontend**, **database** or **other**. Where we
-could work a label out from your code we suggest one, marked *suggested*, and it stays a suggestion
-until a person confirms it — **Confirm suggested labels** accepts them all in one go, or change any
-one from its dropdown.
+repository, three levels deep. Each one can be labelled **backend**, **frontend**, **database** or
+**other**. Where we could work a label out from your code we suggest one, marked *suggested*, and it
+stays a suggestion until a person confirms it — each suggested row has its own **Confirm**, or change
+any one from its dropdown. Use **Expand all** / **Collapse all** and the filter box to find your way
+around a large repository, and the header above each repository's folders says how many there are and
+how deep.
 
-Labels never change what we read. The whole repository is always read whatever the tree says; the
-labels only tell us what each part *is*.
+The tree appears for every repository that has been read, even before you've connected them all — it
+doesn't wait for the whole product to be set up. A repository read before folders were captured shows
+"We haven't captured this repository's folders yet." with a **Re-read this repository** link that
+fixes it at no extra cost; a repository with nothing below its root says so plainly instead of showing
+an empty tree.
+
+Labels tell us which part of your product each folder is — they scope how your architecture
+description and product understanding are written. They never change what we read: the whole
+repository is always read.
 
 ### How do I answer the questions?
 

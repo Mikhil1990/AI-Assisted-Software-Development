@@ -23,11 +23,11 @@
 
 ### Entry index — newest first
 
-17 entries, 705 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 723 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–735 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–753 |
 | 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
 | 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
 | 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
@@ -733,3 +733,21 @@ closed. Two pre-existing drifts fixed on the way: the Import panel gated on a co
 on a v3 profile), and the block-realization read had no remaining reader once the *Parts of your
 product* block list went — the seams list stays. Full detail:
 [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-16 — the parts tree becomes a real tree (unit U4, spec phase-b/42 `tasks/02`, ADR 0142 §2-§5).
+Session B, SPA only — no route, field or migration.** The nested-`<details>` rendering is replaced by
+**`react-arborist`** (the SPA's first new runtime dependency since it was built, pinned `3.16.0` exact).
+Folders now nest three levels deep by splitting the breadth-first `map_built.folders` report's `path`
+on `/`, with **Expand all** / **Collapse all** and a folder-path filter that keeps matching nodes'
+ancestors. Each `parts` item now carries its own `produced_by`, so a suggested label gets its own
+**Confirm** — the tree-wide *Confirm suggested labels* button is gone. `all_read` stops gating this
+component (the tree renders for whatever repos are already read; the questions queue keeps its own
+gate). Three states read from the raw checklist, never from a `?? []`: `folders` absent → "We haven't
+captured this repository's folders yet." + a **Re-read this repository** link; `folders: []` → "no
+sub-folders to label"; non-empty → the tree, with a per-repo "*N* folders · *D* levels" header and a
+truncation note when `folders_truncated`. Section copy now says what labels *do* — scope the
+architecture description and product understanding — not only what they don't (never filter reading).
+A real keyboard-only regression turned up during verification: `react-arborist`'s container intercepts
+a bare `Tab` and jumps focus past the whole tree, which would have broken U3 `tasks/05` criterion 9's
+promise that the label `<select>` is an ordinary focusable control; fixed with a custom `renderRow`
+that stops `Tab`'s propagation at the row itself. Full detail: [phase-b-implementation-log.md](phase-b-implementation-log.md).

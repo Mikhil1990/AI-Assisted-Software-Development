@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 from typing import Optional, Tuple
 
-from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report, discover_doc_mirror_files
+from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report_with_totals, discover_doc_mirror_files
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config
@@ -771,13 +771,16 @@ def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_u
     ]
     if (clone_dir / ".github" / "workflows").is_dir():
         config_names.append(".github/workflows")
+    folders, folders_truncated, folders_total = build_folder_report_with_totals(clone_dir)
     return {
         "repo_connection_id": connection_id,
         "remote_url": remote_url,
         "detected": detected,
         "readmes": readmes,
         "config_file_names": config_names,
-        "folders": build_folder_report(clone_dir),
+        "folders": folders,
+        "folders_truncated": folders_truncated,
+        "folders_total": folders_total,
     }
 
 

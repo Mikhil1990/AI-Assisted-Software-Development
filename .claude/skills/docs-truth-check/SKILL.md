@@ -1,17 +1,17 @@
 ---
 name: docs-truth-check
-description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Analysis only — writes a report to .audit-reports/, never edits a doc. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 3 of the maintenance loop.
+description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits a doc. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 4 of the maintenance loop.
 ---
 
 # Docs truth check — is it true, and is it said once?
 
-**This skill never edits a file.** It reads the ground rules in [../README.md](../README.md) (which
-say the same, once, for all five maintenance skills), analyzes, and writes one report to
-`.audit-reports/docs-truth-check/<date>-<scope>.md`. Every drift it finds — including the pointer-level ones
-that an earlier version of this skill used to fix by hand — is reported, never applied.
+**First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md) — rule 2
+(analysis only, no exceptions), rule 11 (CONFIRMED / PLAUSIBLE) and rule 12 (**cap: ~10 docs per
+run**; name the rest under *Left unexamined*) bind this run. Every drift found here — including the
+pointer-level ones an earlier version of this skill used to fix by hand — is reported to
+`.audit-reports/docs-truth-check/<date>-<scope>.md`, never applied.
 
-**First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md). Default scope
-`today`: the docs changed today, plus the docs that describe code changed today.
+Default scope `today`: the docs changed today, plus the docs that describe code changed today.
 
 ## 1. Mechanical signals (before any judgment)
 
@@ -63,7 +63,7 @@ as mandatory-to-fix when the copy is already stale.
 | e | Relative time: "currently", "recently", "new", "last week", "today" | Make it an absolute date, or drop it. An "as of <date>" older than ~30 days on a live page must be re-verified. |
 | f | Superseded material left in a live page ("superseded", "used to", "retired", "moved") | Delete it (ADR 0066 §2; git keeps history). Leave a one-line `Moved → [x](…)` only if inbound links arrive there. Banners in review-baseline specs stay. |
 | g | Status legend (✅ runnable · ⚠️ needs a live env · ⬜ not started) | ⚠️ is never promoted to ✅ without a live check on record. |
-| h | Ledger discipline | `git diff $BASE -- docs/status/ \| grep '^-[^-]'` must show nothing outside GENERATED blocks (N12). `direction-wedge.md` gets only changes of direction. One session is never diarised in both an implementation log and a stream ledger. |
+| h | Ledger discipline — **this is N12's one home**; `eod-review` §2's N12 row cites this row rather than carrying a second copy of the grep | `git diff $BASE -- docs/status/ \| grep '^-[^-]'` must show nothing outside GENERATED blocks (N12). `direction-wedge.md` gets only changes of direction. One session is never diarised in both an implementation log and a stream ledger. |
 
 ## 4. Principles you judge against
 
@@ -96,6 +96,16 @@ session that later applies the report can triage:
 - anything touching ledger entries, ADRs, the core constitution, `docs/archive/`, or
   `product-rules.md` §6 — report the mismatch, don't propose editing any of those.
 
+## Ledger
+
+Before picking scope, `tail -20 .audit-reports/docs-truth-check/ledger.md`. After writing the report, append
+one line per area reviewed. The seven columns, the append-only rule and the `ok` / `watch` / `act`
+verdicts are specified once in [../README.md](../README.md) *The ledger* — here an **area** is
+**a doc file path, or the name of a generated block**, and `act` means at least one thing in it is untrue, duplicated, or drifted from its source.
+
+The ledger is history, not a to-do list: a page that comes back `act` every run is a page with no real owner — report that pattern, not
+just the individual lines. A page last seen `ok` and unchanged since needs no second look.
+
 ## 6. Report
 
 Write this to `.audit-reports/docs-truth-check/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed)
@@ -104,8 +114,11 @@ and print it to chat:
 ```
 ## docs-truth-check — YYYY-MM-DD — scope: <scope>
 Signals: rollup --check <exit> · render --check <exit> · links <n> · dupes <n>
-| # | File:line | Problem | Truth source | Fix (pointer-level / needs decision → lane) |
+| # | File:line | Problem | Truth source | Fix (pointer-level / needs decision → lane) | CONFIRMED/PLAUSIBLE |
+Left unexamined: <docs in scope past this run's cap — why> (rule 12)
 Unverified: <item — why>
+### Ledger lines appended
+<the exact lines written to .audit-reports/docs-truth-check/ledger.md>
 ### Hand-off
 would change: <files, if a follow-up session applies this report> · open: <# items>
 ```

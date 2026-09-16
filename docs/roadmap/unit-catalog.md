@@ -80,6 +80,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U1** | [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md) | ✅ Built |
 | **U2** | [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) | ✅ Built |
 | **U3** | [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md) | ✅ Built |
+| **U4** | [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -645,6 +646,91 @@ Read ADR 0140 §5, ADR 0141 §1, ADR 0138, the spec's VD14 and Review Notes 1, 2
 Closed decisions are not choices: Product has NO questionnaire rows — ProductProfilePanel and the "Parts of your product" block list come off Product (delete the panel files and their CSS only if nothing else imports them; Settings must not re-mount them); the seams list stays. Page order is exactly VD14. The parts tree is labels only (Review Note 1): product → repos (owner/name) → folders from onboarding_state.steps.map_built.folders, one select per node with the four roles plus "no label", AI suggestions styled "suggested" and never counted until confirmed (Review Note 2), a Confirm-all per repo, saving posts the whole `parts` answer with produced_by "interview" and enqueues nothing; keyboard accessible, native <details> preferred. "Questions for you": one card per open question — sentence, radio options, Other text, Save, links I don't know · Dismiss, a muted "from: repo names" line — ordered new_repo, cross_repo, repo; refetch questions + journey after each save. While not all repos are read, tree and questions show one sentence instead. The "Code changed since we last understood your product" banner with an admin-only Re-run understanding (members see a sentence). Exactly one Product vision link (ADR 0138) — check off that backlog item. The strip keeps its four stages.
 
 Verify every Evaluation Criterion with real output: the grep proving no panel import in Product.tsx, the two tree-shape screenshots (one repo with web/api/db; three whole-repo repos), the network log for a label change (one POST /api/profile/answers field_key parts, no job), completeness JSON before/after Confirm-all, the strip reaching Confirmed after the last question, the gated / banner / member screenshots, vision-link count 1 with three repos, the keyboard sequence, `npx tsc --noEmit` and `npm run build` exit codes. Updating an existing test assertion to new copy is allowed and must be named; adding tests needs my yes (K7). Docs: update the Product help sections that describe profile rows, regenerate with `uv run python scripts/render_help_docs.py --write` then `--check` (never hand-edit helpContent.generated.ts), map/05 Product rows, docs/status/backend-ui.md Product section. Close the loop: flip the spec Status line to `built` (test counts owed by the user), one dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux`, every section the docs_sync hook names, `spec_status_rollup.py --check` exit 0. K8, N18.
+```
+
+### U4 — The parts tree is a real tree · `agent-context` → `frontend-ux` — **decisions closed 2026-09-16, spec [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md)**
+
+Mode A closed 2026-09-16 from a live screenshot: U3's parts tree showed the repository root row and
+**no folders at all** for `Mikhil1990/personalAgent`. Cause established in the session, not guessed —
+`build_folder_report` landed in commit `4c83154` the same day, so any connection read before it has no
+`folders` key, and `Product.tsx` renders that as silent blank space. A Settings Re-read already fixes
+it, free, and nothing says so. [ADR 0142](../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md);
+VD1–VD13. The folder report goes **breadth-first**, depth **3**, budget **800**, truncation reported —
+level *n* is complete before any level *n+1* folder is listed, so hitting the budget only thins the
+deepest level instead of starving whole top-level folders. Each `parts` item carries its own
+`produced_by`, so confirming is per node and the whole-tree Confirm-all goes. Absent `folders` and
+`folders: []` get **different** copy, the first with a Re-read link (ADR 0136 §11's principle).
+`expected_repo_count` stops gating the tree and keeps gating the questions and the costly cross-repo
+pass. The tree is drawn with **`react-arborist`** — the SPA's first new runtime dependency — with
+expand/collapse-all, a filter and a folder/level count. The Re-run button polls the job id the route
+already returns. **No migration in the whole spec.** Deliberately *not* built: backend per-turn /
+per-section checkpoints and concurrent section drafting (ADR 0142 §6, its own future unit), and any
+automated check over drafted text (§7 — ADRs 0034/0048 stand; recorded in `not-built.md`). Three small
+sessions, in order **A → B → C**; each closed in the phase-b implementation log with its criteria
+verified before the next starts.
+
+#### State of play — U4
+
+| | |
+|---|---|
+| **Spec** | [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md) · Status `decisions-closed` 2026-09-16 · VD1–VD13 · 9 Review Notes |
+| **ADR** | [0142](../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md) — amends ADR 0141 §1 and ADR 0139 §4, both a day older |
+| **Migrations** | **none, in any session.** Head is `0056` (U3 `tasks/03`) — re-check at session start, do not add one |
+| **Test baseline** | `669 passed`, **owed by the user** since U3. No session in this spec runs pytest or vitest |
+| **Sessions** | A `tasks/01` `agent-context` → B `tasks/02` `frontend-ux` → C `tasks/03` `frontend-ux`. Each closed in the phase-b implementation log before the next starts |
+| **Known workaround** | A Settings **Re-read** on any repo already repopulates `map_built.folders` at no model cost (ADR 0141 §3). That is the live fix for a tree showing nothing today — session B makes the UI offer it |
+| **Out of scope in all three** | `_run_loop`, `derive_product_sections_from_inputs`, `repos_readiness`, `expected_repo_count`, `ReposSection.tsx`, any migration, any new route |
+
+#### Session prompt — U4 session A (`tasks/01`) — the folder report and the part item
+
+```
+Refer to CLAUDE.md. Mode B implementation session, stream `agent-context`, for unit U4 — spec phase-b/42, session A = tasks/01 alone. Run it from the VS Code extension (this session edits source, so it is not an app-lane session).
+
+Open by reading, in this order: unit-catalog.md § U4 including its State of play table; the spec's § Why this spec exists (the evidence table — it saves you re-deriving all of it), VD1-VD4, and Review Notes 1, 3, 4 and 7; ADR 0142 §1, §2 and §7 in full; the 2026-09-16 U4 Mode A entry in docs/status/phase-b-implementation-log.md (read it through the index, not front to back); the last two entries of docs/status/direction-wedge.md; docs/status/agent-context.md. Then tasks/01's ⚠️ Before you start. Tell me at the start what you are about to change and what you need from me. Use the codebase-memory graph (search_graph / get_code_snippet) to locate symbols before reading whole modules; Read a module only when you are about to edit it.
+
+Do not run pytest — no baselines, no test runs. I will run and verify it myself at the end; mark every test-count criterion "owed by the user" in the log and carry the baseline 669.
+
+This session is small on purpose: one rewritten function, two constants, one ontology field, one line in the interview. Backend only — no SPA file is edited, and the spec adds no migration in any session (head is 0056; re-check, do not add one).
+
+Closed decisions are not choices. The walk is BREADTH-FIRST — every level n folder listed before any level n+1 folder — NOT depth-first with a raised cap. That is the substance of the decision, not a detail: under the current depth-first walk, hitting the budget means whole top-level folders are never listed, so which folders a user can label depends on alphabetical luck. Review Note 4 is the exact regression to look for. Depth is 3, budget 800, skip list unchanged. Truncation is reported as folders_truncated + folders_total, in ONE shape used at BOTH map_built call sites (agent_core/agents/onboarding.py's notify and agent_core/cli/onboard.py's repo-evidence builder) — do not let the two drift. `parts` stays ONE product_profile_answers row with NO new table: `produced_by` is an ITEM field added to product_ontology.v3.json's parts.item_fields, and the answer row's own produced_by semantics, loader.py's `auto` skip and the 7-required-field completeness count are untouched. The AI still confirms nothing (ADR 0035) — Review Note 1 is the second regression to look for. Do not touch repos_readiness, any route, any store function, _run_loop or derive_product_sections_from_inputs; VD12 puts those in a different unit, so if a criterion seems to need them, stop and say so rather than editing them.
+
+Verify each Evaluation Criterion with real output, not a statement of intent, and do it as you finish each step rather than in one pass at the end: a fixture whose FIRST top-level folder alone exceeds 800 descendants alongside 5 siblings — all 6 depth-1 paths must still be listed; a non-decreasing-depth check over the output; an a/b/c/d fixture proving depth 3 and not 4; over- and under-budget fixtures for both truncation fields; the skip-list fixture; this repository's own checkout with the counts and the first 15 paths; the ontology loaded through loader.py showing item keys exactly repo_url, path, role, build_command, test_command, produced_by and still 7 required; a freshly proposed parts answer whose items are `auto` AND whose completeness still reports parts unanswered; and `git diff --stat` proving nothing outside the four named files plus docs moved. Updating an existing assertion about depth 2 or 200 entries is allowed and must be named; adding tests needs my yes (K7).
+
+Close the loop: one dated entry in docs/status/phase-b-implementation-log.md naming stream `agent-context`, the map/04 rows for the folder-report shape and the parts item shape, every section the docs_sync hook names, `uv run python scripts/spec_status_rollup.py --check` exit 0. Leave the spec Status line at `decisions-closed` — session C flips it. Say plainly in the log and to me which criteria you could not verify and why. Do not start tasks/02. K8, N18.
+```
+
+#### Session prompt — U4 session B (`tasks/02`) — the tree
+
+```
+Refer to CLAUDE.md. Mode B implementation session, stream `frontend-ux`, for unit U4 — spec phase-b/42, session B = tasks/02 alone. Run it from the VS Code extension. Session A must be closed in docs/status/phase-b-implementation-log.md with its criteria verified; if it is not, stop and say so before doing anything else.
+
+Open by reading, in this order: unit-catalog.md § U4 including its State of play table; the spec's VD5-VD10 and Review Notes 2, 3, 5, 6, 7, 8 and 9; ADR 0142 §2-§5; session A's log entry (for the folder shape it actually produced, including the truncation field names); the last two entries of docs/status/direction-wedge.md; docs/status/frontend-ux.md. Then tasks/02's ⚠️ Before you start, then Product.tsx whole. Tell me at the start what you are about to change. Agree with me before you start where screenshots come from: a local run, or app.vyomgrid.com after a deploy (a deploy needs my yes — K8).
+
+Do not run vitest — I will run and verify it myself; mark the count owed by the user and carry 669 for pytest.
+
+This is one component (ProductPartsTree and its helpers in Product.tsx), one dependency, one copy change. No backend file is edited and there is no migration.
+
+Closed decisions are not choices. The tree is react-arborist, pinned to an EXACT version with no caret — it is the SPA's first new runtime dependency since the SPA was built, so name it in the log and in map/ (Review Note 8). Nest folders by splitting the path, never by filtering on depth === 1 / depth === 2: the report is three levels deep now and the component must not re-impose a cap of its own. Per-node confirm — a row whose item is produced_by "auto", or has no produced_by at all (read as auto), gets its OWN Confirm; delete the whole-tree "Confirm suggested labels" button and the tree-wide `suggested` flag. Every save is still ONE POST of the whole parts value through the existing profile-answer call: one answer row, no product_parts table (Review Note 2). Three empty states, decided from the RAW checklist: `folders` absent → "We haven't captured this repository's folders yet." plus a Re-read link into Settings' Reached and read row; `folders: []` → "This repository has no sub-folders to label — label the whole repository above."; non-empty → the tree. Do NOT write `?? []` at the top of the component and branch on length — that erases the distinction this whole spec exists to make (Review Note 5). The Re-read link is not decoration: a re-read genuinely repopulates the folders at no model cost (ADR 0141 §3), and a repo read before commit 4c83154 has no folders key at all, which is the live state that produced this unit. Remove the `if (!allRead)` early return from ProductPartsTree ONLY — the questions section keeps its all_read gate (Review Note 6) — and do not edit repos_readiness, expected_repo_count or ReposSection.tsx (Review Note 7). Add Expand all / Collapse all, a path filter that keeps matching nodes' ancestors, an "N folders · D levels" header, and "showing the first 800 of N folders" when folders_truncated. The section hint becomes exactly VD10's two sentences — labels scope how the architecture description and product understanding are written, and they never change what we read (ADR 0141 §1 is still binding; Review Note 3).
+
+Verify each Evaluation Criterion with real output as you finish each step: the three-level screenshot reaching apps/web/src; the tree-chrome screenshot; the filter screenshot; the network request BODY for a per-node confirm showing one item human and two still auto; the greps proving Confirm-all and any early `?? []` are gone; completeness JSON before and after confirming every node; the two absent-vs-empty screenshots; the ungated-tree-with-still-gated-questions screenshot; the truncation screenshot; the written-out keyboard sequence (U3 tasks/05 criterion 9 must not regress); the pinned-version grep; `git diff --stat` proving no backend file moved; a screenshot showing the strip, questions, banner and exactly one vision link all still working (Review Note 9); `npx tsc --noEmit` and `npm run build` exit codes. Updating an existing test assertion to the new copy is allowed and must be named; adding tests needs my yes (K7).
+
+Docs: update any Product help section describing the tree, regenerate with `uv run python scripts/render_help_docs.py --write` then `--check` (never hand-edit helpContent.generated.ts), map/05 Product rows, docs/status/backend-ui.md Product section. Close the loop: one dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux` AND the new dependency, every section the docs_sync hook names, `uv run python scripts/spec_status_rollup.py --check` exit 0. Leave the Status line at `decisions-closed` — session C flips it. Say plainly what you could not verify. Do not start tasks/03. K8, N18.
+```
+
+#### Session prompt — U4 session C (`tasks/03`) — the run button reports its job, and the spec closes
+
+```
+Refer to CLAUDE.md. Mode B implementation session, stream `frontend-ux`, for unit U4 — spec phase-b/42, session C = tasks/03 alone. It closes the spec. Run it from the VS Code extension. Session B must be closed in docs/status/phase-b-implementation-log.md with its criteria verified; if it is not, stop and say so.
+
+Open by reading: unit-catalog.md § U4 and its State of play table; the spec's VD11-VD13; ADR 0142 §6 and §7; session B's log entry; the last two entries of docs/status/direction-wedge.md; docs/status/frontend-ux.md. Then tasks/03's ⚠️ Before you start. Do not run vitest or pytest — I will run and verify both myself; carry 669 and mark the counts owed.
+
+This is the smallest session in the spec: one new helper in api.ts and one handler in Product.tsx. No backend change, no new route, no migration. If it grows past the button, you have taken the branch VD12 rejected — stop and say so.
+
+Closed decisions are not choices. POST /api/products/{id}/understand ALREADY returns {id, status} (api.ts:515) and GET /api/jobs/{job_id} ALREADY exists (_app.py:3511) — so keep the id instead of discarding it, add fetchJob to api.ts (there is no job-fetch helper today, only pause/resume/cancel), and poll on the SAME setInterval shape Product.tsx already uses for onboarding checklists. Do not invent a new polling pattern, do not add a route, do not persist the job id. The button is disabled and reads Queued… then Running… while the job is live, then Done — with the journey refetched exactly once, at that point — or Failed with the job's error through the existing actionError path; polling stops on terminal status and on unmount. Losing the poll on a page reload is accepted: say so in the log rather than building persistence for it. VD12: NO backend checkpointing, NO concurrency in the derivation, NO verification pass over drafts. _run_loop (agent_core/onboarding_interview.py) and derive_product_sections_from_inputs (agent_core/agents/product_import.py) are out of scope and are their own future unit, already queued in docs/status/backlog.md — if a criterion seems to need them, stop and say so rather than editing them. Record VD13's open question as one line in docs/status/not-built.md: drafted baseline sections and profile facts have no automated check before a person sees them (ADR 0034/0048 stand), revisit from model_pass_telemetry.
+
+Verify each Evaluation Criterion with real output: the grep showing the returned id is stored and not discarded; ONE network log of a single click showing the POST, the repeated GET /api/jobs/{id}, exactly one journey refetch, and no further GETs after terminal status; screenshots of Queued… / Running… / Done; a forced failure showing Failed with the error; repeated clicks producing exactly one POST; `git diff --stat` containing no file under agent_core/ or agent_monitoring/api/; the new not-built.md line; `npx tsc --noEmit` and `npm run build` exit codes. Adding tests needs my yes (K7).
+
+Close the loop and close the unit: flip the spec-plan Status line to `built` in the machine-readable form (`**Status:** `built` · <date> · unit U4 · tests 669 · …`), then `uv run python scripts/spec_status_rollup.py --write` and `--check` exit 0 — never hand-edit the generated tables or the specs/README.md row. One dated entry in docs/status/phase-b-implementation-log.md naming stream `frontend-ux` and stating plainly that backend checkpointing was deliberately NOT built and is a separate unit; map/05 if the Product surface row needs it; check off the U4 item in docs/status/backlog.md; every section the docs_sync hook names. Say plainly what you could not verify. K8, N18.
 ```
 
 ### Customer-driven and on-hold

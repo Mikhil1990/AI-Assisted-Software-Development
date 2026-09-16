@@ -511,8 +511,10 @@ export function answerProductQuestion(
 
 // unit U3 (ADR 0141 §3, VD9/VD12): the click that re-runs the cross-repo pass and the
 // product derivation. Admin-only on the server (403 otherwise); enqueues a job and
-// reads nothing — a push never reaches this (ADR 0141 §2).
-export function startUnderstanding(productId: string): Promise<{ id: string; status: string }> {
+// reads nothing — a push never reaches this (ADR 0141 §2). Returns the full `jobs` row
+// (`db.get_job`), whose id column is `job_id` — not `id` (unit U4, `0001_baseline.py`);
+// the type was wrong until this session, which is the first caller to read the field.
+export function startUnderstanding(productId: string): Promise<{ job_id: string; status: string }> {
   return request(`/products/${productId}/understand`, { method: "POST" });
 }
 
@@ -779,6 +781,13 @@ export function subscribeToActivity(
     onError();
   };
   return () => source.close();
+}
+
+// unit U4 (ADR 0142 §6, VD11): polled by `Product.tsx::handleRerunUnderstanding` while a
+// job is `queued`/`running`. `job_id`/`error` are the `jobs` table's own column names
+// (`0001_baseline.py`, `db_sqlite.py::complete_job`), not invented here.
+export function fetchJob(jobId: string): Promise<{ job_id: string; status: string; error?: string | null }> {
+  return request(`/jobs/${jobId}`);
 }
 
 export function pauseJob(jobId: string): Promise<{ status: string }> {

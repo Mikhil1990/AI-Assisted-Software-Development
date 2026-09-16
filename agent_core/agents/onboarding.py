@@ -155,42 +155,58 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     return files, stats
 
 
-# Folder report (unit U3, ADR 0141 §1, spec phase-b/41 VD13). Depth 1-2 from the
-# checkout, deterministic, no LLM — feeds the Product parts tree's pre-labeling and
-# `run_repo_pass`'s evidence. Skipped names mirror `discover_doc_mirror_files`'s
-# `.sdlc-agent*` exclusion plus the common vendored/build directories VD13 names.
-FOLDER_REPORT_MAX_DEPTH = 2
-FOLDER_REPORT_MAX_ENTRIES = 200
+# Folder report (unit U4, ADR 0142 §1). Breadth-first from the checkout — every
+# depth-1 folder before any depth-2, every depth-2 before any depth-3 — deterministic,
+# no LLM. Feeds the Product parts tree's pre-labeling and `run_repo_pass`'s evidence.
+# Skipped names mirror `discover_doc_mirror_files`'s `.sdlc-agent*` exclusion plus the
+# common vendored/build directories.
+FOLDER_REPORT_MAX_DEPTH = 3
+FOLDER_REPORT_MAX_ENTRIES = 800
 _FOLDER_REPORT_SKIP_NAMES = {
     "node_modules", "vendor", "dist", "build", "target", "__pycache__", ".venv",
 }
 
 
 def build_folder_report(clone_dir: Path) -> list:
-    """`[{"path": <repo-relative posix>, "depth": 1|2}, ...]`, at most
+    """`[{"path": <repo-relative posix>, "depth": 1|2|3}, ...]`, breadth-first, at most
     `FOLDER_REPORT_MAX_ENTRIES`, skipping hidden folders (name starts with `.`) and
     `_FOLDER_REPORT_SKIP_NAMES`. A folder that fails to list (permissions, a symlink
-    loop) is silently skipped — this is a display aid, never a step failure."""
+    loop) is silently skipped — this is a display aid, never a step failure. See
+    `build_folder_report_with_totals` for the truncation-reporting shape (ADR 0142 §1,
+    VD2) both onboarding call sites must use."""
+    return build_folder_report_with_totals(clone_dir)[0]
+
+
+def build_folder_report_with_totals(clone_dir: Path) -> Tuple[list, bool, int]:
+    """`(folders, folders_truncated, folders_total)`. `folders` is the same shape as
+    `build_folder_report`, capped at `FOLDER_REPORT_MAX_ENTRIES`. `folders_total` is the
+    number of folders the breadth-first walk would list within `FOLDER_REPORT_MAX_DEPTH`
+    with no budget; `folders_truncated` is whether that total exceeds the budget.
+    Breadth-first is what makes truncation safe to report this way: cutting the combined
+    list at the budget can only ever leave the *deepest* level partial, never skip a
+    shallower one (ADR 0142 §1)."""
     out: list = []
-
-    def _walk(dir_path: Path, depth: int) -> None:
-        if len(out) >= FOLDER_REPORT_MAX_ENTRIES:
-            return
-        try:
-            children = sorted(p for p in dir_path.iterdir() if p.is_dir())
-        except OSError:
-            return
-        for child in children:
-            if len(out) >= FOLDER_REPORT_MAX_ENTRIES:
-                return
-            if child.name.startswith(".") or child.name in _FOLDER_REPORT_SKIP_NAMES:
+    frontier = [clone_dir]
+    depth = 1
+    while frontier and depth <= FOLDER_REPORT_MAX_DEPTH:
+        children: list = []
+        for dir_path in frontier:
+            try:
+                children.extend(p for p in dir_path.iterdir() if p.is_dir())
+            except OSError:
                 continue
-            out.append({"path": child.relative_to(clone_dir).as_posix(), "depth": depth})
-            if depth < FOLDER_REPORT_MAX_DEPTH:
-                _walk(child, depth + 1)
-
-    _walk(clone_dir, 1)
-    return out[:FOLDER_REPORT_MAX_ENTRIES]
+        children = sorted(
+            c for c in children
+            if not (c.name.startswith(".") or c.name in _FOLDER_REPORT_SKIP_NAMES)
+        )
+        out.extend(
+            {"path": c.relative_to(clone_dir).as_posix(), "depth": depth} for c in children
+        )
+        frontier = children
+        depth += 1
+    total = len(out)
+    folders = out[:FOLDER_REPORT_MAX_ENTRIES]
+    return folders, total > FOLDER_REPORT_MAX_ENTRIES, total
 
 
 def _saved_step_outcome(detail: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
@@ -389,12 +405,15 @@ class RepoOnboarder:
         except Exception as exc:
             notify("map_built", "error", {"error": redact_git_output(str(exc))})
             raise
+        folders, folders_truncated, folders_total = build_folder_report_with_totals(clone_dir)
         map_detail = {
             "files": len(map_data.get("files", [])),
             "edges": len(map_data.get("edges", [])),
             "endpoints": len(map_data.get("endpoints", [])),
             "entities": len(map_data.get("entities", [])),
-            "folders": build_folder_report(clone_dir),
+            "folders": folders,
+            "folders_truncated": folders_truncated,
+            "folders_total": folders_total,
         }
         if map_detail["files"] == 0:
             # G6, corrected: `scan_root` is stored per-connection metadata (Layer 2) but
