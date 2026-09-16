@@ -12,8 +12,9 @@ Two kinds of skill live here:
 | [docs-truth-check](docs-truth-check/SKILL.md) | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
 | [docs-simplify](docs-simplify/SKILL.md) | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
 | [eod-review](eod-review/SKILL.md) | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
-| `test-review` *(registered; written in a follow-up session)* | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
-| `prompt-budget-review` *(registered; written in a follow-up session)* | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
+| [test-review](test-review/SKILL.md) | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
+| [prompt-budget-review](prompt-budget-review/SKILL.md) | maintenance | nothing — report + ledger to `.audit-reports/` | **no** |
+| [spec-readiness](spec-readiness/SKILL.md) | maintenance | nothing — chat + optional report, no ledger | **no** |
 
 The **maintenance** skills are written for running on cheaper models and non-Claude harnesses
 (DeepSeek and similar) for analysis only. **None of them ever edits a file in the repo, code or
