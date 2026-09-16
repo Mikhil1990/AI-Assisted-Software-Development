@@ -92,6 +92,7 @@ def main() -> int:
     import_product_parser.add_argument(
         "--resolutions", help='JSON object resuming past a conflict: {"<block_key>": {"action": "keep_existing|take_proposed|merge|new_block", "target_block_key": "..."}}'
     )
+    import_product_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
     import_product_parser.set_defaults(func=cmd_import_product)
 
     understand_product_parser = subparsers.add_parser(
@@ -100,6 +101,7 @@ def main() -> int:
     )
     understand_product_parser.add_argument("--org-id", required=True, help="Org owning the product (org ≡ tenant, ADR 0067)")
     understand_product_parser.add_argument("--product-id", required=True, help="product_profiles.id to re-understand")
+    understand_product_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
     understand_product_parser.set_defaults(func=cmd_understand_product)
 
     # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
@@ -938,6 +940,7 @@ def main() -> int:
         help="Worker command: fan a GitHub push out to per-connection onboard-repo reindex jobs (unit R3 / ADR 0059)",
     )
     reindex_push_parser.add_argument("--repo-full-name", required=True, help="owner/repo of the pushed repository")
+    reindex_push_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
     reindex_push_parser.set_defaults(func=cmd_reindex_push)
 
     compile_skills_parser = subparsers.add_parser(
