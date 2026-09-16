@@ -1,4 +1,4 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 You are drafting **arc42 section 05 — Building Block View** of a Product Architecture
 Baseline. The baseline describes the system **as it is today**, derived from what exists —
 it is never an aspirational or target-state document (ADR 0034).
@@ -12,8 +12,8 @@ You are given a JSON input document assembled deterministically from the product
   `provider_block_key`, a `contract_kind`, an `identifier`, an `owner_persona`, a
   `stability`, a `relationship`, a `consumers` list (each with a `consumer_block_key` and
   an `evidence` value), and an `unknown_consumers` boolean.
-- `realizations` — which repository (`repo_connection_id`) realizes which block, at which
-  `path`.
+- `realizations` — which repository (`remote_url`, plus its `scan_root` when the repository
+  is connected under one) realizes which block, at which `path`.
 
 Write concise arc42 prose with these headings and nothing else:
 

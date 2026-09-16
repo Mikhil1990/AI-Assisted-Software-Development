@@ -1027,6 +1027,11 @@ unit D8 `tasks/05`; **10 hand-authored only**), no placeholder rows for the rest
 `BASELINE_SECTIONS` gains `"05"` (`produced_by = "baseline-deriver:product-roster"`); its input
 document is the roster (`product_blocks` + `product_seams` with their `seam_consumers` + `block_realizations`,
 projected and key-sorted so row order can't move the digest), assembled by
+**Each realization names its repository by `(remote_url, scan_root)`, resolved at `_load_roster`
+from the `block_realizations` row's `repo_connection_id`** — that UUID is re-minted on every
+delete + re-add and no longer reaches the document or the digest ([ADR 0143](../../../decisions/0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md) §4).
+§01/03/12 embed this projection, so the UUID moved five sections' digests, not one.
+`prompt_version` for `05` is **2**.
 `baseline_deriver.assemble_input_document("05", roster=…)` and drafted through the **unmodified**
 ADR 0048 input gate. `agent_core.agents.product_import.derive_section_05_from_roster(conn, org_id,
 product_id)` is the DB-direct orchestrator — the ordered import calls it once at the end,
@@ -1040,13 +1045,24 @@ one clone — `{section, product_profile, repositories, blocks, seams, realizati
 `_roster_input_document`, so §05's projection is the single implementation), every
 `repo_connections` row in the org with its top-level `README*` rows from `doc_mirror_files`
 (unit D7), and `product_profile_answers` (unit D6). **Every collection is sorted by a stable key**
-(`repo_connection_id`, `file_path`, `block_key`/`seam_key`) — row order out of the database must not
-move the `input_digest`, or the gate never holds. **A connection that mirrored no README is a named
+(`(remote_url, scan_root)` via `baseline_deriver._repo_identity`, `file_path`,
+`block_key`/`seam_key`) — row order out of the database must not move the `input_digest`, or the
+gate never holds, and **neither may a re-minted `repo_connection_id`**: it was the repository key
+until [ADR 0143](../../../decisions/0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md), which dropped it from
+the document entirely (it stays in `_load_product_inputs`' returned shape for
+`cli/onboard.py::run_understanding`, which reads the loader rather than the document). A delete +
+re-add — the only supported reset ([ADR 0139](../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md) VD3)
+— used to redraft 01/03/05/11/12 and reopen every `section_ratification` for an unchanged repo.
+`remote_url` alone is not unique (no `UNIQUE(org_id, remote_url)`; the same remote under two
+`scan_root`s is a legitimate monorepo split), so the key carries `scan_root`, then the entry's own
+mirrored files as a total tiebreak. **A connection that mirrored no README is a named
 entry with an empty `readme_files`, never an omitted one.** The old keys — `product_rules`, `readme`,
 the `codebase_map` summary and §03's map-derived `dependencies` — are **gone**: no codebase map is
 stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
-instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **3** (§05 stays at `1`), a deliberate
-one-time re-derivation. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
+instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **4** (§05 is **2**, §11 is **4**) — bumped by
+ADR 0143 because each prompt now names `remote_url`/`scan_root` where it named the UUID. Its first
+run after that change redrafts 01/03/05/11/12 once and re-stales their signatures once, since no
+stored `input_digest` was computed under the new scheme; accepted, with no backfill. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
 `structural_artifacts` still takes the old kwargs and is unchanged, but **no production caller
 reaches it any more**: no 01/03/12 call did after G4's `tasks/02` (§05's template writes no
 `structural_paths`, and with no stored map there are none to write), and gap G4b `tasks/02` deleted
@@ -1055,20 +1071,22 @@ with its own reach check.
 
 **§11's input document (gap G4b, [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1; spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/01`+`tasks/02`, 2026-09-15):**
 §11 is **no longer derived from a dossier**. Its input is product-scoped and stored:
-`{section: "11", connections: [{repo_connection_id, remote_url, incident_files: [{path, text}]}]}`,
+`{section: "11", connections: [{remote_url, scan_root, incident_files: [{path, text}]}]}`,
 assembled by `baseline_deriver.assemble_input_document("11", incident_connections=…)` from
 `product_import._load_product_incident_inputs(conn, org_id, product_id)` — **every** `repo_connections`
 row in the org paired with **every** `doc_mirror_files` row under `incidents/` (unit D7, ADR 0075).
 `incidents` is already one of `docs_bridge.DEFAULT_DOC_ROOTS`, so the corpus is mirrored on every
 onboard and nothing is collected or cloned. **The whole corpus — never filtered to one PR's modified
 files, never read through `IncidentLearningAgent`** (VD2). **Every collection is sorted by a stable
-key at the loader** (`repo_connection_id`, then `file_path`) — `list_repo_connections` orders by
+key at the loader** (`(remote_url, scan_root)`, then `file_path`) — `list_repo_connections` orders by
 `created_at DESC`, and unsorted rows would move the `input_digest` and make the gate never hold,
-which is the whole bug arriving by another route. **A connection that mirrored no incident is a named
+which is the whole bug arriving by another route; keying on `repo_connection_id`, as this did until
+[ADR 0143](../../../decisions/0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md), was that bug arriving by a
+third. **A connection that mirrored no incident is a named
 entry with an empty `incident_files`, never an omitted one.** A *product* with no incident file
 anywhere derives **no §11 row at all** (`reason="empty_corpus"`, distinct from
 `reason="digest_matched"`) — a truthful absence, rendered as not-yet-drafted. `prompt_version` for
-`11` is **3** and `PRODUCED_BY["11"]` is `baseline-deriver:product-incidents` (VD7). The
+`11` is **4** (ADR 0143) and `PRODUCED_BY["11"]` is `baseline-deriver:product-incidents` (VD7). The
 **reliability digest is not an input** — it attaches to the §11 ratification gate (VD3,
 [ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)
 stands). The gate, the version rule and D3's recompute are **unmodified**. **No migration** —

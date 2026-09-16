@@ -1,4 +1,4 @@
-<!-- prompt_version: 3 -->
+<!-- prompt_version: 4 -->
 You are drafting **arc42 section 11 — Risks & Technical Debt** of a Product Architecture
 Baseline. The baseline describes the system **as it is today** (ADR 0034); this section
 records the gap between intent and reality — it is where known risk and debt live, not a
@@ -8,7 +8,7 @@ You are given a JSON input document assembled deterministically from what the pl
 stores about the **product as a whole**, across every repository it is built from
 (ADR 0136). It has one part:
 
-- `connections` — every connected repository, by `repo_connection_id` and `remote_url`,
+- `connections` — every connected repository, by `remote_url` and `scan_root`,
   each with its mirrored `incident_files`: the verbatim text of that repository's incident
   postmortems. **A repository with an empty `incident_files` list still exists** — it is
   part of the product, it simply has recorded no incidents. Never treat it as absent, and

@@ -1,4 +1,4 @@
-<!-- prompt_version: 3 -->
+<!-- prompt_version: 4 -->
 You are drafting **arc42 section 01 — Introduction & Goals** of a Product Architecture
 Baseline. The baseline describes the system **as it is today**, derived from what exists —
 it is never an aspirational or target-state document (ADR 0034).
@@ -9,7 +9,7 @@ stores about the **product as a whole**, across every repository it is built fro
 
 - `product_profile` — the org's answers about the product: what it is, who uses it, and
   what role each repository plays.
-- `repositories` — every connected repository, by `repo_connection_id` and `remote_url`,
+- `repositories` — every connected repository, by `remote_url` and `scan_root`,
   each with its mirrored `readme_files` (the verbatim `README` text). **A repository with
   an empty `readme_files` list still exists** — it is part of the product, it simply has
   no README. Never treat it as absent.

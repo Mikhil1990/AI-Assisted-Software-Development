@@ -1,4 +1,4 @@
-<!-- prompt_version: 3 -->
+<!-- prompt_version: 4 -->
 You are drafting **arc42 section 03 — Context & Scope** of a Product Architecture Baseline.
 The baseline describes the system **as it is today**, derived from what exists (ADR 0034).
 
@@ -7,7 +7,7 @@ stores about the **product as a whole**, across every repository it is built fro
 (ADR 0135). It has four parts:
 
 - `product_profile` — the org's answers about the product, its users and its repositories.
-- `repositories` — every connected repository, by `repo_connection_id` and `remote_url`,
+- `repositories` — every connected repository, by `remote_url` and `scan_root`,
   each with its mirrored `readme_files`. **An empty `readme_files` list means "no README",
   never "no such repository".**
 - `blocks` — the product's building blocks — and `seams` — the connections between them.

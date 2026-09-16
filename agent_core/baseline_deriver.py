@@ -102,13 +102,40 @@ def compute_input_digest(section: str, doc: dict, prompt_version: str) -> str:
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _repo_identity(entry: dict, files_key: str) -> tuple:
+    """A repository's stable identity inside a baseline input document, as a sort key:
+    `(remote_url, scan_root, <its mirrored files>)` (ADR 0143 §1/§3).
+
+    `repo_connection_id` is deliberately not in it, and not in the document either: it is
+    a fresh UUID on every delete + re-add (the only supported reset, ADR 0139 VD3), so
+    hashing it made an unchanged repository redraft its sections and re-stale its
+    signature every time.
+
+    `remote_url` alone is not unique — there is no `UNIQUE(org_id, remote_url)`, and the
+    same remote under two `scan_root`s is a legitimate monorepo split. The third
+    component only ever breaks a tie between two connections sharing *both*; without it
+    that pair would fall back to `list_repo_connections`' `created_at DESC` order and move
+    the digest, which is ADR 0135's Review Note 2 bug returning.
+    """
+    return (
+        entry.get("remote_url") or "",
+        entry.get("scan_root") or "",
+        tuple((f.get("path") or "", f.get("text") or "") for f in (entry.get(files_key) or [])),
+    )
+
+
 def _roster_input_document(roster: Optional[dict]) -> dict:
     """The §05 input document: the product roster (blocks, seams + their consumers,
     realizations) projected to exactly the fields §05's prose describes and sorted by
     key, so re-ordering the underlying rows in the database cannot move the input digest
-    (unit D8, ADR 0092 §4; ADR 0093 §1 — the platform never stores a contract schema, so
+    (unit D8, ADR 0092 §4). A realization names its repository by `(remote_url,
+    scan_root)`, resolved at `_load_roster` from the `block_realizations` row's
+    `repo_connection_id` — that UUID is re-minted on every delete + re-add and must not
+    reach the digest (ADR 0143 §4), and §01/03/12 embed this projection, so it would
+    otherwise move five sections rather than one. (ADR 0093 §1 — the platform never
+    stores a contract schema, so
     `identifier`/`owner_persona`/`stability`/`relationship` and the consumer list is all
-    a seam carries here). `evidence == "unknown"` on any consumer marks the seam
+    a seam carries here.) `evidence == "unknown"` on any consumer marks the seam
     `unknown_consumers` — the prompt renders that as "unknown consumers requiring a human
     check", never as "no consumers" (ADR 0093 §5)."""
     roster = roster or {}
@@ -150,14 +177,20 @@ def _roster_input_document(roster: Optional[dict]) -> dict:
     realizations = sorted(
         (
             {
-                "repo_connection_id": r.get("repo_connection_id"),
+                "remote_url": r.get("remote_url"),
+                "scan_root": r.get("scan_root"),
                 "block_key": r.get("block_key"),
                 "path": r.get("path"),
                 "source": r.get("source"),
             }
             for r in (roster.get("realizations") or [])
         ),
-        key=lambda r: (r["block_key"] or "", r["repo_connection_id"] or "", r["path"] or ""),
+        key=lambda r: (
+            r["block_key"] or "",
+            r["remote_url"] or "",
+            r["scan_root"] or "",
+            r["path"] or "",
+        ),
     )
     return {"section": "05", "blocks": blocks, "seams": seams, "realizations": realizations}
 
@@ -180,9 +213,12 @@ def _product_input_document(
 
     Two rules this shape exists to hold:
 
-    - **Everything is sorted by a stable key.** Row order out of the database must not
-      move the input digest, or every run is a redraft — which is the bug ADR 0135 fixes,
-      arriving by another route (spec phase-d/28 Review Note 2).
+    - **Everything is sorted by a stable key, and a repository's key is what identifies
+      the repository** — `(remote_url, scan_root)` via `_repo_identity`, never
+      `repo_connection_id` (ADR 0143). Row order out of the database must not move the
+      input digest, and neither may a new primary key for the same repository, or every
+      run is a redraft — the bug ADR 0135 fixes, arriving by two more routes (spec
+      phase-d/28 Review Note 2, then a delete + re-add).
     - **A connection with no README is a named entry with an empty `readme_files`, never
       an omitted one** (Review Note 3) — an absent entry reads as "this repository does
       not exist".
@@ -203,8 +239,8 @@ def _product_input_document(
     repositories = sorted(
         (
             {
-                "repo_connection_id": c.get("repo_connection_id"),
                 "remote_url": c.get("remote_url"),
+                "scan_root": c.get("scan_root"),
                 "readme_files": sorted(
                     (
                         {"path": f.get("path"), "text": f.get("text") or ""}
@@ -215,7 +251,7 @@ def _product_input_document(
             }
             for c in (connections or [])
         ),
-        key=lambda c: c["repo_connection_id"] or "",
+        key=lambda c: _repo_identity(c, "readme_files"),
     )
     clarifications_sorted = sorted(
         (
@@ -249,8 +285,9 @@ def _product_incident_document(connections: Optional[list]) -> dict:
 
     Two rules this shape exists to hold, both inherited from `_product_input_document`:
 
-    - **Everything is sorted by a stable key**, here and at the loader, so row order out of
-      the database cannot move the input digest (spec Review Note 1).
+    - **Everything is sorted by a stable key**, here and at the loader, so neither row
+      order out of the database nor a re-minted `repo_connection_id` can move the input
+      digest (spec Review Note 1; ADR 0143 — identity is `(remote_url, scan_root)`).
     - **A connection with no incidents is a named entry with an empty `incident_files`,
       never an omitted one** (Review Note 2). A *product* with no incidents anywhere is the
       separate, legitimate case: the caller skips the derivation entirely rather than
@@ -261,8 +298,8 @@ def _product_incident_document(connections: Optional[list]) -> dict:
     repositories = sorted(
         (
             {
-                "repo_connection_id": c.get("repo_connection_id"),
                 "remote_url": c.get("remote_url"),
+                "scan_root": c.get("scan_root"),
                 "incident_files": sorted(
                     (
                         {"path": f.get("path"), "text": f.get("text") or ""}
@@ -273,7 +310,7 @@ def _product_incident_document(connections: Optional[list]) -> dict:
             }
             for c in (connections or [])
         ),
-        key=lambda c: c["repo_connection_id"] or "",
+        key=lambda c: _repo_identity(c, "incident_files"),
     )
     return {"section": "11", "connections": repositories}
 

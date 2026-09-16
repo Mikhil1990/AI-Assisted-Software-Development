@@ -153,6 +153,10 @@ written there, not inline here.*
 | [0141](../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) | Product shows a parts tree; understanding re-runs on a click or a new repo, never on a push | Accepted |
 | [0142](../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md) | The parts tree is a real tree: breadth-first folders to depth 3, per-node confirmation, and an honest empty state | Accepted |
 
+**Unparsed:**
+
+- 0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md: no `# NNNN. Title` heading in the first 12 lines
+
 <!-- END GENERATED: adr-index -->
 
 

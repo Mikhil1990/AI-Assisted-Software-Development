@@ -1271,15 +1271,19 @@ TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
          onboard-repo then exits 1 while the onboard itself stays `succeeded` — onboarding no
          longer needs a model at all.
       1. _load_product_inputs(conn, org_id, product_id)   — NO clone, NO codebase map (ADR 0015)
-           roster            = product_blocks + product_seams(+seam_consumers) + block_realizations
+           roster            = product_blocks + product_seams(+seam_consumers) + block_realizations,
+                               each realization's repo_connection_id resolved to its connection's
+                               (remote_url, scan_root)                        [ADR 0143 §4]
            connections       = every repo_connections row, each with its top-level README* rows
                                from doc_mirror_files (unit D7) — a README-less connection is a
                                NAMED entry with empty prose, never omitted
            profile_answers   = get_profile_answers (unit D6)
-         every collection key-sorted at the loader, so DB row order cannot move the digest
+         every collection key-sorted at the loader, so DB row order cannot move the digest;
+         a repository's key is (remote_url, scan_root) — NEVER repo_connection_id, which is
+         re-minted on every delete + re-add and is absent from the document  [ADR 0143]
       2. for section in ("01", "03", "12"):
            assemble_input_document(section, roster=, connections=, profile_answers=)
-           compute_input_digest(section, doc, prompt_version)        [01/03/12 → prompt_version 3]
+           compute_input_digest(section, doc, prompt_version)        [01/03/12 → prompt_version 4]
            stored baseline_sections row carries that digest?  → SKIP: no model call, no write,
                                                                  version untouched
            else  BaselineDeriver.derive → upsert_baseline_section → (version moved?)
@@ -1293,15 +1297,16 @@ It is a named second block **inside `derive_product_sections_from_inputs`**, not
 document differs, and it is loaded separately and lazily:
 
 ```
-  _load_product_incident_inputs(conn, org_id, product_id)   [sorted by repo_connection_id at the loader]
-      every repo_connections row in the org
-        + its doc_mirror_files rows under `incidents/`      [sorted by file_path; D7/ADR 0075]
-      → {"connections": [{repo_connection_id, remote_url, incident_files: [...]}, ...]}
+  _load_product_incident_inputs(conn, org_id, product_id)   [sorted by (remote_url, scan_root) at
+      every repo_connections row in the org                  the loader — ADR 0143, never by the
+        + its doc_mirror_files rows under `incidents/`        re-minted repo_connection_id]
+                                                           [files sorted by file_path; D7/ADR 0075]
+      → {"connections": [{remote_url, scan_root, incident_files: [...]}, ...]}
            ^ a connection with no incidents is a NAMED entry with an empty list, never omitted
 
   no incident file anywhere in the product?  → SKIP, reason="empty_corpus"
                                                no draft, no row, no model call, no exception
-  else  assemble_input_document("11", incident_connections=…)   [prompt_version 3]
+  else  assemble_input_document("11", incident_connections=…)   [prompt_version 4]
         → the same compute_input_digest / skip-if-equal / derive / upsert /
           recompute_section_staleness tail as 01/03/12, reused UNMODIFIED
 ```

@@ -400,11 +400,33 @@ def _load_roster(conn, org_id: str, product_id: str) -> dict:
     """The block/seam/realization roster in the shape `assemble_input_document("05", …)`
     expects — seams already carry their joined `consumers` list via
     `list_seams_with_consumers` (the single implementation of the unknown-consumer rule,
-    `tasks/03`)."""
+    `tasks/03`).
+
+    Each realization is resolved from its stored `repo_connection_id` to that connection's
+    `(remote_url, scan_root)` (ADR 0143 §4). The UUID stays on the row for the projection's
+    other readers, but §05's input document keys on the resolved pair: a delete + re-add
+    re-mints the UUID and re-derives the realization, which used to move §05's digest — and
+    §01/03/12's, since they embed §05's projection. A realization whose connection no longer
+    resolves contributes empty strings rather than raising; the cascade delete should make
+    that unreachable, and a dangling row is no reason to refuse to draft.
+    """
+    repos = {
+        c["id"]: c for c in monitoring_db.list_repo_connections(conn, org_id) if c.get("id")
+    }
+    realizations = []
+    for r in monitoring_db.list_block_realizations(conn, org_id, product_id):
+        connection = repos.get(r.get("repo_connection_id")) or {}
+        realizations.append(
+            {
+                **r,
+                "remote_url": connection.get("remote_url"),
+                "scan_root": connection.get("scan_root"),
+            }
+        )
     return {
         "blocks": monitoring_db.list_product_blocks(conn, org_id, product_id),
         "seams": monitoring_db.list_seams_with_consumers(conn, org_id, product_id),
-        "realizations": monitoring_db.list_block_realizations(conn, org_id, product_id),
+        "realizations": realizations,
     }
 
 
@@ -482,8 +504,14 @@ def _load_product_incident_inputs(conn, org_id: str, product_id: str) -> dict:
     Every collection is sorted by a stable key here, at the loader, so the caller cannot
     forget: `list_repo_connections` orders by `created_at DESC`, which would otherwise move
     the input digest whenever any connection is added or removed — the whole bug arriving
-    by another route (spec Review Note 1).
+    by another route (spec Review Note 1). The key is `(remote_url, scan_root)` via
+    `baseline_deriver._repo_identity`, never `repo_connection_id` (ADR 0143) — the same bug
+    arriving by a third route, a delete + re-add.
     """
+    # Lazy, like every other `baseline_deriver` use here: the module pulls in the LLM
+    # client stack, and this loader runs on paths that never draft.
+    from agent_core.baseline_deriver import _repo_identity
+
     connections = []
     for c in monitoring_db.list_repo_connections(conn, org_id):
         connection_id = c.get("id")
@@ -491,10 +519,11 @@ def _load_product_incident_inputs(conn, org_id: str, product_id: str) -> dict:
             {
                 "repo_connection_id": connection_id,
                 "remote_url": c.get("remote_url"),
+                "scan_root": c.get("scan_root"),
                 "incident_files": _connection_incident_files(conn, org_id, connection_id),
             }
         )
-    connections.sort(key=lambda c: (c["repo_connection_id"] or ""))
+    connections.sort(key=lambda c: _repo_identity(c, "incident_files"))
     return {"connections": connections}
 
 
@@ -513,8 +542,17 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
 
     Every collection is sorted by a stable key here, at the loader, so the caller cannot
     forget: `list_repo_connections` orders by `created_at DESC`, which would otherwise
-    move the input digest whenever a connection is added or removed (Review Note 2).
+    move the input digest whenever a connection is added or removed (Review Note 2). A
+    repository's key is `(remote_url, scan_root)` — `baseline_deriver._repo_identity`,
+    the same one the document uses — never `repo_connection_id`, which is re-minted on
+    every delete + re-add (ADR 0143). The UUID stays in the returned shape for
+    `cli.onboard.run_understanding`, which reads this loader's output rather than the
+    input document; it simply never reaches the digest.
     """
+    # Lazy, like every other `baseline_deriver` use here: the module pulls in the LLM
+    # client stack, and this loader runs on paths that never draft.
+    from agent_core.baseline_deriver import _repo_identity
+
     connections = []
     for c in monitoring_db.list_repo_connections(conn, org_id):
         connection_id = c.get("id")
@@ -522,10 +560,11 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
             {
                 "repo_connection_id": connection_id,
                 "remote_url": c.get("remote_url"),
+                "scan_root": c.get("scan_root"),
                 "readme_files": _connection_readme_files(conn, org_id, connection_id),
             }
         )
-    connections.sort(key=lambda c: (c["repo_connection_id"] or ""))
+    connections.sort(key=lambda c: _repo_identity(c, "readme_files"))
 
     profile = monitoring_db.get_product_profile(conn, org_id, product_id)
     from agent_core.ontology import load_ontology
