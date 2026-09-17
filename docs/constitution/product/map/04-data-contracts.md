@@ -1192,6 +1192,17 @@ read by the SPA's `copy.ts::optionLabel` instead of its old hard-coded map) and 
 `true`; `false` for the connect-flow fields — `repo_access_model`, `cloud_secret_binding`,
 `github_installation_id`, `ado_organization`, `ado_project`, and (as of [ADR 0147](../../../decisions/0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md),
 2026-09-17) `deployment_model` — written only by the connect flows, never a question).
+**[ADR 0148](../../../decisions/0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md)
+(2026-09-17):** **every asked enum field carries an `"other"` member**
+(`observability_provider`/`ticketing_system`/`notification_channel` gained it; `deployment_model`
+and the other connect-flow fields are exempt — `asked: false`, never typed into), guarded by
+`tests/agent_core/test_product_ontology.py::test_every_asked_enum_field_in_v3_offers_other`.
+**[ADR 0150](../../../decisions/0150-a-typed-other-answer-is-matched-to-an-option-by-one-small-llm-call.md)
+(2026-09-17):** `ingest_profile_answer`'s free-text normalization (`_normalize_enum_free_text`)
+stores an exact code/label match with no model call; anything else goes to one class-C call
+(`agent_core/enum_answer_match.py::match_enum_answer`, `glm-5p3-flash` pinned in code, reply
+`{"value": "<code>"}`). No match or a model failure lands on `"other"` (ADR 0148's `warning`
+comes back on the row). ADR 0148's `aliases` attribute is removed.
 `deployment_model` is derived at `POST /api/orgs/{id}/repos` from the new connection's
 `execution_mode` (`_helpers._derive_deployment_model_from_connect`), not proposed or asked by the
 interview. Drafting (`agent_core.agents.product_import._load_product_inputs`) filters

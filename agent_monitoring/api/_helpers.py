@@ -2514,22 +2514,57 @@ def ingest_profile_answer(
         produced_by=produced_by,
     )
 
+    # ADR 0148: an enum answer that landed on "other" is stored, but the person should
+    # know what it will and won't do downstream — returned as a `warning` key on the row.
+    if field.enum_values and value == "other" and not unknown:
+        return {**row, "warning": _other_answer_warning(field.key)}
     return row
+
+
+# ADR 0148: the enum fields whose stored answer actually selects a connector at run time —
+# only `cloud_provider`, via its write-through to `org_runtime_config` (the cloud-binding
+# flows read that). An "Other" answer there means no connector exists for what the person
+# typed. Every other enum field is info only: verified 2026-09-17, nothing reads the
+# profile's `observability_provider`, `ticketing_system` or `notification_channel`
+# (`incident_learning` reads a postmortem's own `observability_provider`, not the profile;
+# ADR 0140's `consumed_by` names intent, not wiring).
+_CONNECTOR_BACKED_ENUM_FIELDS = frozenset({"cloud_provider"})
+
+
+def _other_answer_warning(field_key: str) -> str:
+    if field_key in _CONNECTOR_BACKED_ENUM_FIELDS:
+        return (
+            "Saved — we don't have a connector for that cloud yet, so cloud reads won't "
+            "use it until one is built."
+        )
+    return "Saved — noted as info; nothing reads this answer yet."
 
 
 def _normalize_enum_free_text(field, value):
     """A free-text ("Other") answer to an enum-backed fact is translated to one of that
     field's `enum_values` before it can be stored or write through (ADR 0147 §4) — never a
-    raw string into a dispatch-grade field. Deterministic case-insensitive match against
-    each enum value and its `option_labels` text; an enum that offers `"other"` absorbs
-    anything unmatched, since `"other"` is itself a legitimate answer. Raises `ValueError`
-    (surfaced as a friendly `422`, never the raw allowed-values list) only when the field has
-    no `"other"` to fall back to."""
+    raw string into a dispatch-grade field. ADR 0150: text that is exactly an option's code
+    or label is stored with no model call; anything else goes to one small LLM call
+    (`agent_core.enum_answer_match`) that picks the option it means or `"other"`. A model
+    failure counts as no match. An enum that offers `"other"` absorbs every no-match (the
+    caller attaches ADR 0148's warning). Raises `ValueError` (surfaced as a friendly `422`,
+    never the raw allowed-values list) only when the field has no `"other"` to fall back to
+    — which the ADR 0148 guard test makes unreachable for every field the interview still
+    asks."""
+    from agent_core.enum_answer_match import EnumMatchUnavailable, match_enum_answer
+
     text = str(value).strip().lower()
+    labels = field.option_labels or {}
     for enum_value in field.enum_values:
-        label = (field.option_labels or {}).get(enum_value, enum_value)
-        if enum_value.lower() in text or label.lower() in text:
+        if text in (enum_value.lower(), str(labels.get(enum_value, enum_value)).lower()):
             return enum_value
+    try:
+        matched = match_enum_answer(field.question, field.enum_values, labels, str(value))
+    except EnumMatchUnavailable as exc:
+        logger.warning("enum answer match unavailable for %s: %s", field.key, exc)
+        matched = "other"
+    if matched != "other":
+        return matched
     if "other" in field.enum_values:
         return "other"
     raise ValueError(
@@ -2565,12 +2600,14 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
             )
         kwargs["deployment_model"] = value
     elif field_key == "cloud_provider":
-        if value != "none" and value not in CLOUD_BINDING_FIELD:
+        # ADR 0148: "other" is a stored answer, but no cloud connector exists for it — it
+        # routes like "none" (no cloud reads) and the caller returns the connector warning.
+        if value not in ("none", "other") and value not in CLOUD_BINDING_FIELD:
             raise HTTPException(
                 status_code=422,
-                detail=f"cloud_provider must be one of {list(CLOUD_BINDING_FIELD)} or 'none'",
+                detail=f"cloud_provider must be one of {list(CLOUD_BINDING_FIELD)}, 'other' or 'none'",
             )
-        kwargs["cloud_provider"] = None if value == "none" else value
+        kwargs["cloud_provider"] = None if value in ("none", "other") else value
     elif field_key == "cloud_secret_binding":
         provider = kwargs["cloud_provider"]
         if not provider or provider not in CLOUD_BINDING_FIELD:
@@ -2645,8 +2682,9 @@ def answer_product_question(
         return resolved
 
     fact_key = question.get("fact_key")
+    warning: Optional[str] = None
     if fact_key:
-        ingest_profile_answer(
+        ingested = ingest_profile_answer(
             conn, org_id,
             product_profile_id=product_id,
             field_key=fact_key,
@@ -2655,6 +2693,10 @@ def answer_product_question(
             unknown=unknown,
             updated_by=answered_by,
         )
+        # ADR 0148: an enum answer that normalized to "other" comes back with a warning
+        # for the person (connector-backed fields: no connector yet; others: info only).
+        if isinstance(ingested, dict):
+            warning = ingested.get("warning")
 
     resolved = db.resolve_product_question(
         conn, org_id, product_id, question_id,
@@ -2663,6 +2705,8 @@ def answer_product_question(
         answer_text=None if unknown else text,
         answered_by=answered_by,
     )
+    if warning:
+        resolved = {**resolved, "warning": warning}
     return resolved
 
 

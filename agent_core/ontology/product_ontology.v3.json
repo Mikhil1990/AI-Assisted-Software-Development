@@ -176,7 +176,7 @@
           "type": "enum",
           "enum_values": [
             "app_insights", "cloudwatch", "gcp_error_reporting", "supabase",
-            "sentry", "datadog", "pagerduty", "opsgenie", "new_relic", "none"
+            "sentry", "datadog", "pagerduty", "opsgenie", "new_relic", "other", "none"
           ],
           "required": true,
           "consumed_by": "agent_core.integrations.observability"
@@ -194,7 +194,7 @@
           "label": "Ticketing system",
           "question": "What system tracks your tickets and work items?",
           "type": "enum",
-          "enum_values": ["azure_devops", "jira", "github_issues", "linear", "none"],
+          "enum_values": ["azure_devops", "jira", "github_issues", "linear", "other", "none"],
           "required": true,
           "consumed_by": "agent_core.agents (change-impact / feature-planning)"
         }
@@ -226,7 +226,7 @@
           "label": "Preferred notification channel",
           "question": "How would you like to be notified of approvals awaiting you — email, Slack, or in-app only?",
           "type": "enum",
-          "enum_values": ["email", "slack", "in_app_only"],
+          "enum_values": ["email", "slack", "in_app_only", "other"],
           "required": false,
           "consumed_by": "agent_monitoring.notifications"
         },

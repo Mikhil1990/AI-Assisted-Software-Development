@@ -535,12 +535,13 @@ export function withdrawProductNote(productId: string, noteId: string): Promise<
 // through `ingest_profile_answer` server-side, so a member answering one that changes
 // workspace settings still gets that route's 403 — the question stays `open` when it
 // does (Review Note 5). `unknown` is "I don't know"; `dismiss` is a person's decision
-// too, never the AI's.
+// too, never the AI's. ADR 0148: an enum answer that lands on "other" resolves fine but
+// comes back with a `warning` telling the person what will and won't read it.
 export function answerProductQuestion(
   productId: string,
   questionId: string,
   body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
-): Promise<ProductQuestion> {
+): Promise<ProductQuestion & { warning?: string }> {
   return request<ProductQuestion>(`/products/${productId}/questions/${questionId}/answer`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

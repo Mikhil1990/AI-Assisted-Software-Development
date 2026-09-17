@@ -256,3 +256,69 @@ Nothing here schedules work: A1/A2/A3/X1 stay gated on [ADR 0033](../decisions/0
 as amended, and items 1–4 would each need their own Mode A before any build. The same pass corrected
 this file's stale R12 gap list (F4/F5/F7 closed by R13/R16 — see the corrected bullets above) and
 struck the playbook's AWS-region row.
+
+---
+
+**2026-09-14 (answer lane) — Claude Code infra guidance on plugin↔app API exchange.** Asked what
+official Claude Code infrastructure guidance covers our plugin↔hosted-app sync. Checked the current
+docs (code.claude.com). Findings, recorded so the next session doesn't re-derive them:
+
+- Claude Code ships **transport primitives, not a sync framework** — there is no built-in
+  state-sync or session-persistence between a plugin and an external app. The sanctioned surfaces
+  are: **MCP servers** (pull / request-response; plugin ships `.mcp.json`), **hooks** (lifecycle,
+  deterministic, fail-closed), **channels** (push into a *running* session — research preview,
+  opt-in `--channels`, org allowlist, events lost when the session closes), and the **Agent SDK /
+  headless** mode (the app drives Claude Code, the inverse direction).
+- Channels' own docs state events "only arrive while the session is open" — official guidance
+  therefore points at exactly our settled posture: the hosted app is the source of truth
+  ([ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md)), the
+  plugin is a stateless runtime that pulls on demand and **fails closed when unreachable** (the
+  `require_admitted_packet` + `agent-cli doctor` probe pattern). "Perfect sync" via session state is
+  not an infra-supported concept; sync must live in idempotent API calls with the app owning state.
+- **Channels are not a candidate connector**: they are Claude-Code-specific and preview-gated —
+  building on them would break tool-agnosticism ([ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)).
+  Our webhook-receiver + queue pattern (ADR 0059, ADR 0068's push-triggered-never-polled rule)
+  already matches the channel use case without the tool lock-in.
+
+**Same pass — vendor precedents for "tool integration + own web app" (answer lane, no build).** Four
+precedents examined, all converging on the same shape our ADRs already picked:
+
+- **Sentry** (`mcp.sentry.dev/mcp/{org}/{project}`) — one hosted remote MCP, HTTP transport, OAuth
+  on every connection; authority is scoped **in the URL** (a project-scoped connection hides its
+  discovery tools and defaults every call); one server serves Claude Code, Cursor and VS Code —
+  no per-client fork.
+- **Linear** (`mcp.linear.app/mcp`) — OAuth 2.1 + dynamic client registration per the remote-MCP
+  spec; a separate `/mcp/readonly` endpoint **and** a scope-level read-only variant (requesting only
+  `read` yields a token that cannot reach write APIs); PAT/API-key only as a legacy fallback.
+- **Supabase** (`mcp.supabase.com/mcp`) — no PAT by default (dynamic client registration); PAT only
+  for CI, passed as an `Authorization` header from an env var, never stored in config; feature
+  groups and `read_only`/`project_ref` toggled by URL params; **skills (workflow knowledge) and MCP
+  (data access) shipped as separate surfaces** — same split as our SKILL.md + API design.
+- **Anthropic Remote Control** (claude.ai/code ↔ local session) — the closest topology to ours:
+  the web app is a **window into** the local session, execution stays local (our ADR 0015), and
+  sync is **reconnect-and-queue**: interruptions queue messages/permission prompts for delivery on
+  recovery, take-over is explicit ("another connection took over this session"), one owning
+  connection at a time. Not a real-time guarantee, and never a second state store.
+
+**Extracted best practices for our plugin↔app exchange:** (1) the web app hosts the API/MCP server
+and owns all state — the plugin is a stateless thin client, zero local database; (2) OAuth 2.1 +
+dynamic client registration as default auth, PAT-from-env only for CI; (3) authority shaped into
+URL/scopes (read-only endpoint, per-org/per-repo scoping) so an over-scoped token is structurally
+impossible; (4) reconnect-and-queue with idempotent operations — our signed packets are already
+idempotent artifacts, which matches; (5) sync surfaces are opt-in and admin-gated, never ambient.
+Gaps we have not built (no unit, not scheduled): a hosted **remote MCP** surface over the existing
+`/api/*` (today the plugin reaches it only through `agent-cli` + PAT), and OAuth-for-the-CLI vs
+the current `AGENT_PLATFORM_API_URL`/`_PAT` pairing.
+
+**Correction / clarification (same day, user question):** the "OAuth for the CLI" item above is
+**not a missing auth layer** — [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)
+already decided it: one identity model (Auth0 via the hosted app, ADR 0032), two credential shapes
+(browser ⇒ HttpOnly cookie; non-browser ⇒ revocable bearer PAT minted from web Settings, one
+verification point with two extractors). The vendors' dynamic-client-registration OAuth is an
+*ergonomic token-delivery* layer, not a different identity system, and ADR 0020 §Decision 5
+explicitly anticipates it ("a device-code flow … remains a valid ergonomic upgrade layered on top
+later, because it would produce the same bearer credential"). Keeping the REST API as the one
+surface is also consistent with the precedents: their MCP servers are thin façades over the same
+REST API and auth dependency — a future MCP surface here would be one adapter sharing the same
+`require_admitted_packet` validation, never a parallel path (the one-function-two-doors pattern
+already used for packet admission).

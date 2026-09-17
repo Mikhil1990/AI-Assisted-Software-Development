@@ -1,7 +1,15 @@
 # 0147. `deployment_model` is derived from a local connect flow — never asked
 
 **Status:** Accepted
+**Superseded in part by:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) — §1–§2: there is no `deployment_model` to derive. §3–§5 stand.
 **Date:** 2026-09-17
+**Amended by:** [ADR 0148](0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md)
+(2026-09-17) — §4's parenthetical "(every one left in the interview today)" was **false**:
+three asked enum fields (`observability_provider`, `ticketing_system`, `notification_channel`)
+had no `"other"` member, so typed answers to them were still rejected; and §4's raw-substring
+normalization could silently store a wrong value against a single-letter code. The §4
+mechanism stands; its premise is now enforced by a guard test and its matcher is whole-word
+with an authored alias vocabulary.
 **Amends:** [ADR 0140](0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)
 §1's field table (moves `deployment_model` from the "AI proposal / question" family to the
 "written by the connect flows only — never asked" family, alongside `repo_access_model`) and

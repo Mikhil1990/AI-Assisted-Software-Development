@@ -1,10 +1,12 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # Ticketing
 
 ## What is worth knowing
 
 `ticketing_system` — what tracks this product's tickets and work items:
-`azure_devops`, `jira`, `github_issues`, `linear`, or `none`. This is a must-know fact:
+`azure_devops`, `jira`, `github_issues`, `linear`, or `none`. (The field also carries
+an `"other"` member — the platform's own "Other" path uses it; never list it as an
+option yourself.) This is a must-know fact:
 change-impact and feature-planning read it to know where a work item lives and how to
 reference it.
 
@@ -33,5 +35,6 @@ which is authoritative).
 
 `ticketing_system` is an enum — `options` must be the literal `enum_values` given to
 you (`"azure_devops"`, `"jira"`, `"github_issues"`, `"linear"`, `"none"`), never a
-product-name label. Put the pattern actually observed ("we saw `PROJ-123`-style
+product-name label, and never `"other"` (the platform adds the Other path itself). Put
+the pattern actually observed ("we saw `PROJ-123`-style
 references") in the question's `evidence` field, not the option text.

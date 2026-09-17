@@ -1,4 +1,4 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # Team tools — chat and docs
 
 ## What is worth knowing
@@ -38,4 +38,6 @@ missing.
 `slack_workspace`/`confluence_space`/`notion_workspace` are free text — options (when
 asked at all) are the candidate names actually found in evidence. `notification_channel`
 is an enum: `options` must be its literal `enum_values` (`"email"`, `"slack"`,
-`"in_app_only"`), never a label — the platform displays each with its own name.
+`"in_app_only"`), never a label — the platform displays each with its own name — and
+never `"other"` (the field carries one for the platform's own Other path; do not list
+it).

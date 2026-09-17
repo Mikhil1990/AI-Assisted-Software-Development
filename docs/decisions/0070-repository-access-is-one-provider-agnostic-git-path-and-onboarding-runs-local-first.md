@@ -1,6 +1,7 @@
 # 0070. Repository access is one provider-agnostic git path, and onboarding runs local-first
 
 **Status:** Accepted — **built** (unit X3, spec phase-b/29, 2026-09-01 — X1 unblocked; a live private-repo clone remains the one unverified step)
+**Superseded in part by:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) — §4 only: onboarding always runs on our servers against a per-run clone; there is no `local` execution mode.
 **Date:** 2026-09-01
 
 ## Context

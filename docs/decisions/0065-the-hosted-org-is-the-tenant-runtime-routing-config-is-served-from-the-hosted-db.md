@@ -1,6 +1,7 @@
 # 0065. The hosted org is the tenant; runtime routing config is served from the hosted DB
 
 **Status:** Accepted
+**Superseded in part by:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) — the `deployment_model` (`A｜B｜A-prime`) field only; there is no company execution mode.
 **Date:** 2026-08-31
 **Builds on:** [0015](0015-hosted-app-never-executes-read-only-per-run-cache.md)
 (the hosted app never executes; a run works from an ephemeral read-only cache),

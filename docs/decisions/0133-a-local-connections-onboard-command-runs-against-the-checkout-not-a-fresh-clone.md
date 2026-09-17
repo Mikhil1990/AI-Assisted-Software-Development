@@ -1,6 +1,6 @@
 # 0133. A local connection's onboard command runs against the checkout, not a fresh clone
 
-**Status:** Accepted
+**Status:** Superseded by [0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
 **Date:** 2026-09-15
 **Unit:** gap M1 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `stakeholder-sync`
 **Applies:** [ADR 0070](0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md) §4 (local-first) to the command the product hands out. Supersedes nothing.

@@ -5,6 +5,13 @@
 
 **Front-door fix status (read, not assumed):** not yet landed. `agent_core/prompts/onboarding_interview/skills/cloud.md:34` still says *"`deployment_model` — always ask"*. The findings below do not depend on it.
 
+
+> **Resolved by [ADR 0149](docs/decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17).** The company mode and the per-repo execution mode are both removed. What happens to each finding:
+> - **Moot, since the switches are gone:** F1 (the skip is deleted; PR review always runs on our servers), F4 (onboarding always runs on our servers, so its understanding trigger applies), F9, F10 (no hosted code generation), F12.
+> - **Still a bug, with its fix now defined:** F2 and F3 (hosted jobs must run against the per-run clone, not `/app`, and plan approval stops queueing `build`); F5 (runs on our servers with a clone); F6 (a Claude Code draft must be written to the app); F8; F11. The F2 schedule-route allowlist gap is a separate bug fix.
+> - **Deferred to its own session:** F7 (context) and app↔plugin communication.
+> - **Answered:** G1–G3 and G5–G7. G4 falls under "automatic triggers run on our servers".
+
 ---
 
 ## 0. The headline, before the tables

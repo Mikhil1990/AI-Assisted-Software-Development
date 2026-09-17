@@ -1,11 +1,13 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # Observability
 
 ## What is worth knowing
 
 Where this product's logs, errors and alerts go today (`observability_provider`, a
 must-know fact): `app_insights`, `cloudwatch`, `gcp_error_reporting`, `supabase`,
-`sentry`, `datadog`, `pagerduty`, `opsgenie`, `new_relic`, or `none`. Also worth asking,
+`sentry`, `datadog`, `pagerduty`, `opsgenie`, `new_relic`, or `none`. (The field also
+carries an `"other"` member — the platform's own "Other" path uses it; never list it as
+an option yourself.) Also worth asking,
 optionally: `alerting_channel` — where an incident alert should actually be delivered
 (a Slack channel name, an email address, or similar) — but only when there is real doubt
 about it, never as a routine follow-up.
@@ -36,7 +38,8 @@ versus vestigial.
 `observability_provider` is an enum — `options` must be the literal `enum_values`
 given to you (`"app_insights"`, `"cloudwatch"`, `"gcp_error_reporting"`, `"supabase"`,
 `"sentry"`, `"datadog"`, `"pagerduty"`, `"opsgenie"`, `"new_relic"`, `"none"`), never a
-product-name label — the platform displays each with its own name. Always include the
+product-name label — the platform displays each with its own name, and never
+`"other"` (the platform adds the Other path itself). Always include the
 detected provider's code as one option when evidence pointed at it, even if not certain
 enough to propose outright. `alerting_channel` is a free-text field, not an enum — its
 options (when asked at all) are natural answers like "A Slack channel" / "An email

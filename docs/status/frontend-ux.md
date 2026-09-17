@@ -5,44 +5,47 @@
 
 ### Entry index — newest first
 
-34 entries, 1933 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+37 entries, 2052 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1935–1980 |
-| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1904–1934 |
-| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1859–1903 |
-| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1830–1858 |
-| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1761–1829 |
-| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1675–1760 |
-| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1581–1674 |
-| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1543–1580 |
-| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1463–1542 |
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1449–1462 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1430–1448 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1399–1429 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1359–1398 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1319–1358 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1229–1318 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1186–1228 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1141–1185 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1067–1140 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1041–1066 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1016–1040 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1006–1015 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 961–1005 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 924–960 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 887–923 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 737–886 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 570–736 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 468–569 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 348–467 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 208–347 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 123–207 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 116–122 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 74–115 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 67–73 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 63–66 |
+| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2073–2102 |
+| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2043–2072 |
+| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1985–2042 |
+| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1938–1984 |
+| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1907–1937 |
+| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1862–1906 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1833–1861 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1764–1832 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1678–1763 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1584–1677 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1546–1583 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1466–1545 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1452–1465 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1433–1451 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1402–1432 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1362–1401 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1322–1361 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1232–1321 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1189–1231 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1144–1188 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1070–1143 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1044–1069 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1019–1043 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1009–1018 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 964–1008 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 927–963 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 890–926 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 740–889 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 573–739 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 471–572 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 351–470 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 211–350 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 126–210 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 119–125 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 77–118 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 70–76 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 66–69 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1978,3 +1981,122 @@ Files: `agent_core/ontology/product_ontology.v3.json`,
 `docs/decisions/0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md`,
 `docs/constitution/product/map/04-data-contracts.md`,
 `docs/constitution/product/map/05-surface-map.md`. Uncommitted.
+
+### 2026-09-17 — every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `/tech-change`)
+
+Follow-up to the entry above, raised by user review: ADR 0147 §4 claimed every enum field the
+interview still asks has an `"other"` member ("every one left in the interview today") — nobody
+checked that against the question list, and it was false for three of the five asked enum fields
+(`observability_provider`, `ticketing_system`, `notification_channel`; `cloud_provider` and
+`parts.role` did have one). So a typed "Other" answer to those three still died in the friendly
+422 — the exact defect 0147 said it had closed. The interview's system prompt made the mirrored
+claim ("the platform adds Other automatically to every question it stores") — true of the UI
+(`QuestionCard` renders the Other radio + free-text box on every question), false at storage for
+those three.
+
+Fixed (ADR 0148):
+1. `product_ontology.v3.json`: `"other"` added to those three fields' `enum_values` — content-only,
+   no migration. Connect-flow fields (`deployment_model` etc.) stay exempt: `asked: false`, so no
+   typed answer can reach them, and their friendly-422 stands.
+2. **Better matching**: `Field` gains `aliases` (a `{enum value: [lowercase terms]}` map the loader
+   validates is a subset of `enum_values`) — "Cloud Logging" now normalizes to `gcp_error_reporting`
+   instead of landing in `"other"`. And `_normalize_enum_free_text` matches **whole-word**, never a
+   raw substring: the old matcher let `deployment_model`'s single-letter code `"a"` absorb any
+   sentence containing the letter "a" — i.e. 0147's normalization would have silently stored a wrong
+   `deployment_model` where the original bug 422'd. The new test suite caught this before it shipped
+   further. Terms shorter than 2 characters never match.
+3. **Guard test, not a claim** (user-approved addition, K7):
+   `tests/agent_core/test_product_ontology.py::test_every_asked_enum_field_in_v3_offers_other`
+   fails if any asked enum field in v3 (item fields included, `produced_by` exempt as per-part
+   provenance) lacks `"other"`. Plus normalization tests
+   (`tests/agent_monitoring/test_enum_free_text_normalization.py`): "Cloud Logging" →
+   `gcp_error_reporting`, unmatched text on the three fields → `"other"` without error, the
+   no-`"other"` friendly `ValueError` preserved, and the single-letter-code fix pinned.
+4. Consumers verified, not assumed: `query_observability` raises `ValueError` for an unknown
+   provider → `incident_learning.py` already catches it as a blind spot (ADR 0124 §3);
+   `ticketing_system`/`notification_channel` have no runtime reader today. Interview prompt updated
+   so the model never lists the literal `"other"` member itself (it would double-render next to the
+   platform's Other radio): `system.md` → `prompt_version: 3`, the three skill files → 2, their
+   hard-coded enum lists re-synced with the ontology.
+
+Docs: `docs/decisions/0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md`
+(new); ADR 0147 header gains a dated **Amended by** note (decision unchanged, premise corrected);
+`map/04-data-contracts.md` § product profiles gains `aliases` + the `"other"` guarantee
+(`map/05` unchanged — the Other radio's surface behavior didn't change).
+
+Verified: `uv run pytest` — before this session 668 passed / 12 skipped with the one known
+pre-existing failure (`test_org_runtime_config.py::test_get_defaults_when_unconfigured`, see the
+entry above); after the change 675 passed / 12 skipped, same single pre-existing failure, unchanged
+(7 new tests: 2 ontology guard + 5 normalization/behavior). **Not verified**: a live hosted re-run of an
+actual typed "Other" answer against a real org (needs the hosted app); the SPA's rendering of a
+stored `"other"` value (no UI change made — `optionLabel()` already renders a code's label).
+
+Files: `agent_core/ontology/product_ontology.v3.json`, `agent_core/ontology/loader.py`,
+`agent_monitoring/api/_helpers.py`, `agent_core/prompts/onboarding_interview/system.md`,
+`agent_core/prompts/onboarding_interview/skills/{observability,ticketing,team-tools}.md`,
+`tests/agent_core/test_product_ontology.py`,
+`tests/agent_monitoring/test_enum_free_text_normalization.py` (new),
+`docs/decisions/0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md` (new),
+`docs/decisions/0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md`,
+`docs/constitution/product/map/04-data-contracts.md`. Uncommitted.
+
+### 2026-09-17 — a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-change`)
+
+Review of the entry above found ADR 0148's alias/whole-word matcher picked the wrong option whenever
+an answer named two things ("Datadog on Azure" → `app_insights`, "Sentry, we are on AWS" →
+`cloudwatch`, "Linear, code is on GitHub" → `github_issues`). The user decided the match need not be
+deterministic — recorded in [ADR 0150](../decisions/0150-a-typed-other-answer-is-matched-to-an-option-by-one-small-llm-call.md)
+(supersedes ADR 0148 §3; ADR 0148 header notes it).
+
+Changed: new `agent_core/enum_answer_match.py::match_enum_answer` — one class-C call, agent key
+`enum_answer_match`, `glm-5p3-flash` pinned in code, temperature 0, max_tokens 1500 ceiling, 15 s
+timeout (`ENUM_ANSWER_MATCH_TIMEOUT_SECONDS`), reply `{"value": "<code>"}`.
+`_helpers._normalize_enum_free_text` stores an exact code/label with no call, otherwise asks the
+model; no match or any model failure → `"other"` (ADR 0148's `warning` still returned); fields with
+no `"other"` keep the friendly `ValueError`. `Field.aliases` removed from the loader and v3 artifact.
+
+Verified: live calls against Fireworks — all three wrong picks above now return `datadog` / `sentry` /
+`linear`; "Cloud Logging" → `gcp_error_reporting`; "Grafana against our own Loki" and "ping me on
+teams" → `other`; 0.9–3.8 s each; an exact "JIRA" makes no call. Tests: the 5 ADR 0148 normalization
+tests rewritten to fake the model (count unchanged), the alias-key ontology test removed with
+`aliases`. Full suite result in this session's reply. **Not verified**: the hosted app has
+`FIREWORKS_API_KEY` for this call (if absent, every typed answer lands on `"other"` with a log
+warning); one local run hung past 120 s once — a slow HTTP response holds its worker thread up to the
+client's 90 s request timeout even after our 15 s limit returns.
+
+Files: `agent_core/enum_answer_match.py` (new), `agent_monitoring/api/_helpers.py`,
+`agent_core/ontology/loader.py`, `agent_core/ontology/product_ontology.v3.json`,
+`config/config.example.json` (class-C pinned-model note),
+`tests/agent_monitoring/test_enum_free_text_normalization.py`, `tests/agent_core/test_product_ontology.py`,
+`docs/decisions/0150-…md` (new), `docs/decisions/0148-…md` (header), `map/04-data-contracts.md`. Uncommitted.
+
+### 2026-09-17 — the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR 0148 amended, `/tech-change`)
+
+Review of the separate implementation brief (`other-answer-warning-brief.md`, §4 "drafted, unverified")
+against the tree found three defects in the warning half:
+
+1. **`cloud_provider` "Other" still 422'd** — its enum had `"other"`, but
+   `_write_through_org_runtime_config` accepted only `azure｜aws｜gcp｜none` and runs before the save.
+   Reproduced (`HTTPException 422 cloud_provider must be one of ['azure', 'aws', 'gcp'] or 'none'`).
+   Fixed: `"other"` routes like `none` (runtime `cloud_provider` → `NULL`), the answer stores, the
+   connector warning returns.
+2. **The warning never showed** — it lived in `QuestionCard` state, but the reload after a save
+   drops the answered question from the open queue, unmounting the card. Fixed: `ProductQuestions`
+   holds the last warning and renders it under the heading until the next answer; `QuestionCard`'s
+   `onAnswer` back to `Promise<void>`.
+3. **`observability_provider` is not connector-backed** — nothing reads the profile answer
+   (`incident_learning` reads a postmortem's own field, with different codes). Now info-only;
+   `_CONNECTOR_BACKED_ENUM_FIELDS = {"cloud_provider"}`, message reworded to cloud only.
+
+Verified: backend probe on a scratch DB — `cloud_provider` / `observability_provider` /
+`ticketing_system` typed "Other" all store `"other"` with the right message, runtime
+`cloud_provider` went `azure` → `None`. Browser (local `agent-cli serve` + vite + Playwright,
+seeded admin, **real Fireworks match**): Other → "DigitalOcean droplets" on the cloud question →
+`201`, the question left the queue and the line *"Which cloud does this product run on?" — Saved —
+we don't have a connector for that cloud yet…* stayed on screen; picking `jira` next cleared it.
+`tsc --noEmit` 0; vitest 8 files / 60 tests (unchanged). pytest: see this session's reply.
+**Not verified**: hosted app. Brief §3 is stale on `aliases` (removed by ADR 0150, entry above).
+
+Files: `agent_monitoring/api/_helpers.py`, `agent_monitoring/frontend/src/pages/Product.tsx`,
+`docs/decisions/0148-…md` (dated amendment note), `map/05-surface-map.md` (answer route row +
+Questions-for-you anatomy). No new tests. Uncommitted.

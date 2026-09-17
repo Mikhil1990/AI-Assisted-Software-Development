@@ -1396,7 +1396,7 @@ function ProductQuestions({
   onAnswer: (
     id: string,
     body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
-  ) => Promise<void>;
+  ) => Promise<string | null>;
 }) {
   const ordered = useMemo(
     () =>
@@ -1406,6 +1406,20 @@ function ProductQuestions({
       }),
     [questions],
   );
+  // ADR 0148: an answer that landed on "other" comes back with a warning. The answered
+  // question leaves the open queue on the reload, unmounting its card — so the warning is
+  // held here, above the list, until the next answer.
+  const [lastWarning, setLastWarning] = useState<{ question: string; text: string } | null>(null);
+
+  async function answer(
+    id: string,
+    body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
+  ) {
+    setLastWarning(null);
+    const question = ordered.find((q) => q.id === id)?.question ?? "";
+    const warning = await onAnswer(id, body);
+    if (warning) setLastWarning({ question, text: warning });
+  }
 
   function body() {
     // 1 — we could not read the queue. Never "No open questions."
@@ -1464,7 +1478,7 @@ function ProductQuestions({
       <>
         <ul className="question-list">
           {ordered.map((q) => (
-            <QuestionCard key={q.id} question={q} repos={repos} onAnswer={onAnswer} />
+            <QuestionCard key={q.id} question={q} repos={repos} onAnswer={answer} />
           ))}
         </ul>
         {rerun}
@@ -1475,6 +1489,11 @@ function ProductQuestions({
   return (
     <section className="card" id="product-questions">
       <h2>Questions for you</h2>
+      {lastWarning ? (
+        <p className="hint" role="status" style={{ color: "#8a6d00", margin: "0 0 8px" }}>
+          &ldquo;{lastWarning.question}&rdquo; — {lastWarning.text}
+        </p>
+      ) : null}
       {body()}
     </section>
   );
@@ -2289,10 +2308,13 @@ export default function Product() {
   async function handleAnswerQuestion(
     questionId: string,
     body: { option?: string; text?: string; unknown?: boolean; dismiss?: boolean },
-  ) {
-    if (!productId) return;
-    await answerProductQuestion(productId, questionId, body);
+  ): Promise<string | null> {
+    if (!productId) return null;
+    // ADR 0148: the resolved question may carry a `warning` (an enum answer that landed
+    // on "other") — passed back so the card that asked shows it.
+    const res = await answerProductQuestion(productId, questionId, body);
     await reloadJourney(productId);
+    return res.warning ?? null;
   }
 
   // ADR 0141 §3: the click. Enqueues the cross-repo pass + derivation; admin-only on the
