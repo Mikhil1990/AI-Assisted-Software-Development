@@ -62,18 +62,8 @@ export class ApiClient {
     return this.request<RunContextResponse>(`/api/runs/${runId}/context`);
   }
 
-  // No CSRF token: a bearer PAT has auth_source == "token", which api.py's _check_csrf
-  // (api.py:354-361) exempts by construction — CSRF only applies to cookie sessions.
-  approve(approvalId: string): Promise<Approval> {
-    return this.request<Approval>(`/api/approvals/${approvalId}/approve`, { method: "POST" });
-  }
-
-  reject(approvalId: string, reason: string): Promise<Approval> {
-    const body = new URLSearchParams({ reason });
-    return this.request<Approval>(`/api/approvals/${approvalId}/reject`, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
-  }
+  // There is deliberately no approve/reject here (removed 2026-09-18). ADR 0151 §4 made
+  // every decision route cookie-only, and this client authenticates with a bearer PAT —
+  // the two methods that used to sit here could only ever return 403. The Inbox panel
+  // deep-links each approval into the web app, which is where a decision is made.
 }

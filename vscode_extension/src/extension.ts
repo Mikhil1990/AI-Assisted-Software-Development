@@ -242,7 +242,6 @@ export function activate(context: vscode.ExtensionContext) {
   const inboxPanel = new InboxPanel(
     () => session.getClient(),
     () => resolveRepoRoot(getConfig().repoPath),
-    () => session.refreshCount(),
     () => session.getOrgId(),
     () => session.getApiBaseUrl()
   );

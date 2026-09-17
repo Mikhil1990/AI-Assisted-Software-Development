@@ -53,12 +53,10 @@ function renderApprovalHtml(approval: Approval, webBaseUrl: string | undefined):
       </div>
       ${bodyHtml}
       <div class="actions">
-        <button class="approve" data-id="${escapeHtml(approval.id)}">Approve</button>
-        <input class="reason" type="text" placeholder="Reason (required to reject)" />
-        <button class="reject" data-id="${escapeHtml(approval.id)}">Reject</button>
         ${openInWeb}
+        <span class="muted">Decisions are made in the app — this panel signs in with an
+        API token, and a token may not decide (ADR 0151 §4).</span>
       </div>
-      <div class="error" data-error-for="${escapeHtml(approval.id)}"></div>
     </div>`;
 }
 
@@ -96,8 +94,6 @@ function renderPanelHtml(approvals: Approval[], runs: Run[], webBaseUrl: string 
   .muted { color: var(--vscode-descriptionForeground); font-size: 12px; }
   pre { background: var(--vscode-textCodeBlock-background); padding: 8px; overflow-x: auto; border-radius: 4px; }
   .actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-  .reason { flex: 1; }
-  .error { color: var(--vscode-errorForeground); font-size: 12px; margin-top: 4px; }
   .open-web { font-size: 12px; }
 </style>
 </head>
@@ -110,13 +106,7 @@ function renderPanelHtml(approvals: Approval[], runs: Run[], webBaseUrl: string 
     const vscodeApi = acquireVsCodeApi();
     document.body.addEventListener("click", (event) => {
       const target = event.target;
-      if (target.classList.contains("approve")) {
-        vscodeApi.postMessage({ command: "approve", id: target.dataset.id });
-      } else if (target.classList.contains("reject")) {
-        const container = target.closest(".approval");
-        const reason = container.querySelector(".reason").value;
-        vscodeApi.postMessage({ command: "reject", id: target.dataset.id, reason });
-      } else if (target.classList.contains("open-web")) {
+      if (target.classList.contains("open-web")) {
         event.preventDefault();
         vscodeApi.postMessage({ command: "openExternal", url: target.dataset.url });
       }
@@ -132,7 +122,6 @@ export class InboxPanel implements vscode.Disposable {
   constructor(
     private readonly getClient: () => Promise<ApiClient | undefined>,
     private readonly resolveRepoRoot: () => string | undefined,
-    private readonly onActioned: () => Promise<void>,
     private readonly getOrgId: () => Promise<string | undefined>,
     private readonly getApiBaseUrl: () => string,
   ) {}
@@ -149,7 +138,7 @@ export class InboxPanel implements vscode.Disposable {
         this.panel = undefined;
       });
       this.panel.webview.onDidReceiveMessage(
-        async (message: { command: string; id: string; reason?: string; url?: string }) => {
+        async (message: { command: string; url?: string }) => {
           await this.handleMessage(message);
         },
       );
@@ -192,28 +181,12 @@ export class InboxPanel implements vscode.Disposable {
     }
   }
 
-  private async handleMessage(message: { command: string; id: string; reason?: string; url?: string }): Promise<void> {
-    if (message.command === "openExternal") {
-      if (message.url) void vscode.env.openExternal(vscode.Uri.parse(message.url));
-      return;
-    }
-    const client = await this.getClient();
-    if (!client) return;
-    try {
-      if (message.command === "approve") {
-        await client.approve(message.id);
-      } else if (message.command === "reject") {
-        if (!message.reason || !message.reason.trim()) {
-          vscode.window.showErrorMessage("Agent Platform: a reject reason is required.");
-          return;
-        }
-        await client.reject(message.id, message.reason);
-      }
-      await this.refresh();
-      await this.onActioned();
-    } catch (err) {
-      const detail = err instanceof ApiError ? err.message : String(err);
-      vscode.window.showErrorMessage(`Agent Platform: action failed — ${detail}`);
+  // Read-only since 2026-09-18 (ADR 0151 §4): this panel authenticates with a bearer PAT,
+  // and every decision route now refuses one, so the Approve/Reject buttons that used to
+  // live here could only ever return 403. The card deep-links into the app instead.
+  private async handleMessage(message: { command: string; url?: string }): Promise<void> {
+    if (message.command === "openExternal" && message.url) {
+      void vscode.env.openExternal(vscode.Uri.parse(message.url));
     }
   }
 

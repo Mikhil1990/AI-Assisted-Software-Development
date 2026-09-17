@@ -1400,6 +1400,31 @@ def persona_packet_type_map() -> dict:
     }
 
 
+def ratifiable_personas() -> set:
+    """The personas a ratified set may name — **one vocabulary, used by both the
+    signer-edited path and the computed-set default** (`_approve_level_1_decision`).
+
+    A persona belongs here when ratifying it opens a persona gate
+    (`RATIFIED_PERSONA_APPROVAL_GATE`) or flips a dossier section
+    (`RATIFIED_PERSONA_SECTION_FLIP`) — the six the SPA's level-1 checkbox list already
+    offers. Before 2026-09-18 only the *edited* path filtered on this; the default path
+    stored the computed set unfiltered, so whether `architect`/`sre_ops`/`product_manager`
+    survived depended on whether the signer happened to touch the list.
+
+    **Deliberately NOT keyed on `persona_packet_type_map()`** (owner's call, 2026-09-18):
+    `architect` owes `repo_handoff` and `sre_ops` owes `deployment_view`, so a wider
+    vocabulary would make `_admit_ratified_set` demand those at `plan`/`build` Step 0.
+    `repo_handoff` is cut and signed by `_approve_level_1_decision` itself, so requiring it
+    is a check that satisfies itself; `deployment_view` needs an Infrastructure cloud audit
+    and would block the feature flow until one ran or a human declared the packet absent.
+    Neither persona is offered by any screen today. A real Architect sign-off is its own
+    unit, not a side effect of this vocabulary.
+
+    `product_manager` carries no gate, no section and no packet type — ratifying it is a
+    no-op in every direction (the PM's own step is the level-1 gate itself, ADR 0151 §1)."""
+    return set(RATIFIED_PERSONA_APPROVAL_GATE) | set(RATIFIED_PERSONA_SECTION_FLIP)
+
+
 def required_packet_types_for_personas(personas) -> list:
     """The packet types a ratified persona set owes, in `PACKET_TYPES` declaration order
     (a stable order for the admission loop — ADR 0103 §1). Personas that owe no packet
@@ -3593,10 +3618,17 @@ def _approve_level_1_decision(
     # the go/no-go (ADR 0100 §3, the dependency-bump path).
     rp = dossier_required_personas(dossier)
     prev_ratified = rp["ratified"]
+    # One vocabulary for both paths (2026-09-18) — see `ratifiable_personas`. Before this
+    # only the edited path filtered, so a persona that opens nothing survived or not
+    # depending on whether the signer happened to touch the list.
+    vocab = ratifiable_personas()
     if ratified_personas is None:
-        new_ratified = _proposed_persona_keys(dossier) if prev_ratified is None else list(prev_ratified)
+        new_ratified = (
+            [p for p in _proposed_persona_keys(dossier) if p in vocab]
+            if prev_ratified is None
+            else list(prev_ratified)
+        )
     else:
-        vocab = set(RATIFIED_PERSONA_APPROVAL_GATE) | set(RATIFIED_PERSONA_SECTION_FLIP)
         new_ratified = [p for p in dict.fromkeys(ratified_personas) if p in vocab]
 
     history = list(rp["history"])

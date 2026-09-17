@@ -291,6 +291,15 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
     fix_ready: List[dict] = []
     waiting_on_questions: List[dict] = []
 
+    # The packet ids a succeeded `feature-build` run has already been recorded against —
+    # read ONCE (2026-09-18). This used to be a full `list_runs` scan per approval, so a
+    # route the runtime polls cost O(approvals x runs) table reads. Same answer, one pass.
+    built_packet_ids = {
+        run.get("packet_id")
+        for run in db.list_runs(conn, org_id, limit=100000)
+        if run.get("action") == "feature-build" and run.get("status") == "succeeded"
+    }
+
     for approval in db.list_approvals(conn, org_id):
         if approval["type"] == "feature_spec_build":
             try:
@@ -317,13 +326,7 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
                 continue
             if not _mine(approval.get("assigned_to")):
                 continue
-            built = any(
-                run.get("packet_id") == packet_id
-                and run.get("action") == "feature-build"
-                and run.get("status") == "succeeded"
-                for run in db.list_runs(conn, org_id, limit=100000)
-            )
-            if not built:
+            if packet_id not in built_packet_ids:
                 ready.append({
                     "packet_id": packet_id,
                     "approval_id": approval["id"],

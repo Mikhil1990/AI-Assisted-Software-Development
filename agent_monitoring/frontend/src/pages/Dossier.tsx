@@ -1167,9 +1167,78 @@ export default function DossierPage() {
         />
       ))}
 
+      <SectionlessGates dossier={dossier} membersById={membersById} />
+
       <PacketInspector dossier={dossier} packets={packets} reloadPackets={loadPackets} onAction={load} />
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}
+    </div>
+  );
+}
+
+// The persona gates that ratify something OTHER than an arc42 section, so `SECTIONS`
+// above — which finds a gate by section key — could never show them (added 2026-09-18).
+// `ux_intent` and `security_review` are conditional on the ratified set (ADR 0100 §3,
+// ADR 0109 §1); `ui_review` opens at build time when the diff is UI-touching (ADR 0109
+// §3). Until now a signer on this page saw five section rows and no sign that UX or
+// Security were owed anything at all — the dossier was not a complete picture of its own
+// required set. Read-only by design: these resolve in the Inbox like every other gate,
+// and this page does not duplicate that (one place to act, ADR 0113's "a signer sees what
+// they sign" is about completeness here, not a second Approve button).
+const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] = [
+  { type: "ux_intent", persona: "ux_designer", ratifies: "the feature's UX intent, before the build runs" },
+  { type: "security_review", persona: "security_compliance", ratifies: "the feature's non-negotiable constraints" },
+  { type: "ui_review", persona: "ux_designer", ratifies: "the diff the build actually produced" },
+];
+
+function SectionlessGates({
+  dossier,
+  membersById,
+}: {
+  dossier: Dossier;
+  membersById: Map<string, OrgMember>;
+}) {
+  const rows = SECTIONLESS_GATES.map((g) => ({
+    ...g,
+    gate: dossier.approvals.find((a: Approval) => a.type === g.type),
+  })).filter((r) => r.gate);
+
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="card settings-section">
+      <div className="settings-row">
+        <strong>Sign-offs with no write-up section</strong>
+        <span className="hint">
+          — these ratify the feature itself rather than a part of the write-up, so they
+          have no row above. Resolve them in the Inbox.
+        </span>
+      </div>
+      {rows.map(({ type, persona, ratifies, gate }) => (
+        <div key={type} className="settings-row" style={{ marginTop: 8 }}>
+          {/* approved → green tick, pending → yellow "in review", and anything else
+              (rejected, withdrawn, killed) falls through to the neutral dashed circle
+              rather than borrowing one of the other two and reading as progress. */}
+          {statusIcon(
+            gate!.status === "approved"
+              ? "ratified"
+              : gate!.status === "pending"
+                ? "pending_review"
+                : undefined,
+          )}
+          <strong>{personaLabel(persona)}</strong>
+          <span className="hint">— {ratifies}</span>
+          <span className="hint">
+            {gate!.status === "pending"
+              ? `waiting on ${personaLabel(gate!.persona)}${
+                  gate!.assigned_to
+                    ? ` (${memberName(membersById.get(gate!.assigned_to), gate!.assigned_to)})`
+                    : ""
+                }`
+              : gate!.status}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 # Persona workflow review — what the code actually does, after R19
 
-**Date:** 2026-09-18 · **Mode:** review only — no code changes, no doc edits, no commits (K7/K8/N18)
+**Date:** 2026-09-18 · **Mode:** review. The review itself changed nothing; the two **regressions** it
+found (R0/R1) were then fixed in a follow-on `/tech-change` lane, same day, at the owner's direction —
+that work is recorded in [docs/status/deployment.md](docs/status/deployment.md), not here. No tests
+added (K7), no commit (K8), no branch (N18). Findings **F1–F7 remain open.**
 **Trigger:** R19 implementation landed (`d6a850c`). Question asked: review the whole code workflow as
 it runs on personas, and how "feature development" and the other work labels are implemented in
 actual code.
@@ -147,7 +150,11 @@ CLAUDE.md §8's recorded baseline is `669 passed`. The passing count is unchange
 **new failures introduced by R19**, not a shifted baseline. Both are real regressions in the workflow
 under review, not stale tests — R0 and R1 below.
 
-### R0 — `agent-cli plan` without `--dossier-id` is broken end to end *(regression, blocking)*
+**Both were fixed the same day** (`/tech-change`, suite back to **673 passed, 12 skipped**); the
+write-ups below are kept as the record of what was wrong and why. F1–F7 remain open. See the
+2026-09-18 entry in [docs/status/deployment.md](docs/status/deployment.md).
+
+### R0 — `agent-cli plan` without `--dossier-id` is broken end to end *(regression, blocking)* — **FIXED 2026-09-18**
 
 ```
 Error: could not submit the plan: NOT NULL constraint failed: packets.subject_id
@@ -170,7 +177,7 @@ every headless or CI plan. R19 made `--dossier-id` effectively mandatory without
 Fix is small — carry the run id in the body (and add the field to `PlanSubmissionRequest`) so `_subject`
 has the one thing it reads. The two sources for the run id are the actual defect.
 
-### R1 — every dossier close now opens a spurious `drift_check` on §03 *(regression, medium)*
+### R1 — every dossier close now opens a spurious `drift_check` on §03 *(regression, medium)* — **FIXED 2026-09-18**
 
 The failing assertion is `drift == []` on a true dependency bump; an extra pending `drift_check` is
 there.
