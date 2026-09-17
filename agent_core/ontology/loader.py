@@ -85,6 +85,12 @@ class Field:
     # never ask about — they are written only by the connect flows (repo access, cloud
     # binding, GitHub/ADO ids). Defaults true (every other field is askable).
     asked: bool = True
+    # ADR 0155: true for a field that feeds a live integration or `org_runtime_config`
+    # (a real consumer, not a cosmetic one) — dismissing or "I don't know"-ing it still
+    # counts as answered (never blocks), but is reported in `compute_completeness`'s
+    # `unresolved_critical` so the UI can warn without blocking. Defaults false
+    # ("good to have") for every other field.
+    critical: bool = False
 
     def to_dict(self) -> dict:
         return {
@@ -101,6 +107,7 @@ class Field:
             "item_fields": [f.to_dict() for f in self.item_fields] if self.item_fields else None,
             "option_labels": self.option_labels,
             "asked": self.asked,
+            "critical": self.critical,
         }
 
 
@@ -237,6 +244,10 @@ def _parse(raw: dict) -> Ontology:
             if not isinstance(asked, bool):
                 raise ValueError(f"field {key!r} 'asked' must be a boolean")
 
+            critical = f_raw.get("critical", False)
+            if not isinstance(critical, bool):
+                raise ValueError(f"field {key!r} 'critical' must be a boolean")
+
             fields.append(
                 Field(
                     key=key,
@@ -252,6 +263,7 @@ def _parse(raw: dict) -> Ontology:
                     item_fields=item_fields,
                     option_labels=option_labels,
                     asked=asked,
+                    critical=critical,
                 )
             )
         categories.append(Category(key=cat_raw["key"], label=cat_raw.get("label", cat_raw["key"]), fields=fields))
@@ -292,17 +304,23 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
     """Pure, deterministic completeness (VD7, `A8`) — no DB access, no model.
 
     `answers` is a list of dicts each carrying at least `field_key` and `value_json`
-    (a JSON-encoded value, possibly `UNKNOWN_ANSWER`). An "I don't know" answer counts
-    as unanswered and is reported in `missing_required`.
+    (a JSON-encoded value, possibly `UNKNOWN_ANSWER`). An "I don't know" answer (ADR
+    0155) now always counts as answered — it never blocks `missing_required`, for any
+    field. When the field is `critical` (feeds a live integration or
+    `org_runtime_config`, not a cosmetic one), it is instead reported in
+    `unresolved_critical` — a non-blocking warning signal, never a completeness gate.
+    A non-critical ("good to have") field resolved this way produces no signal at all.
 
     A `record_list` field (unit D8, ADR 0095 §1) counts as answered when its value is a
     list with **≥1 item** and every item has every `required` item-field answered; an
     incomplete item is reported per-item as `"<field_key>[<index>].<item_key>"` rather
-    than the bare field key.
+    than the bare field key. No `record_list` field is `critical` today, so per-item
+    "I don't know" handling is unchanged (still counts as missing, not `unresolved_critical`).
     """
     field_by_key = {f.key: f for f in ontology.all_fields()}
     answered_keys: set = set()
     record_list_missing: dict = {}
+    unresolved_critical: list = []
 
     for row in answers:
         value_json = row.get("value_json")
@@ -331,6 +349,12 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
             continue
 
         if value == UNKNOWN_ANSWER:
+            # ADR 0155: "I don't know" now always counts as answered — it no longer
+            # blocks `missing_required` for any field. A critical field still gets a
+            # non-blocking warning via `unresolved_critical`.
+            answered_keys.add(field_key)
+            if field is not None and field.critical:
+                unresolved_critical.append(field_key)
             continue
         if value is None or value == "":
             continue
@@ -360,4 +384,5 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
         "overall": overall,
         "by_category": by_category,
         "missing_required": missing_required,
+        "unresolved_critical": unresolved_critical,
     }

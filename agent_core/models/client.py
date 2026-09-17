@@ -107,6 +107,7 @@ class LLMConfig(BaseModel):
     temperature: float = Field(default=0.6, description="Sampling temperature")
     top_p: float = Field(default=1.0, description="Top-p sampling parameter")
     top_k: Optional[int] = Field(default=40, description="Top-k sampling parameter")
+    reasoning_effort: Optional[str] = Field(default=None, description="Fireworks reasoning_effort — low/medium/high/xhigh/max; None sends nothing (ADR 0156)")
     max_retries: int = Field(default=3, description="Maximum number of retries for API calls")
     retry_delay: float = Field(default=2.0, description="Initial delay between retries in seconds")
     session_affinity_key: Optional[str] = Field(
@@ -239,6 +240,8 @@ class UnifiedLLMClient:
             payload["top_p"] = self.config.top_p
         if self.config.top_k is not None:
             payload["top_k"] = self.config.top_k
+        if self.config.reasoning_effort:
+            payload["reasoning_effort"] = self.config.reasoning_effort
 
         response = self._call_with_retry(self.config.api_url, headers, payload)
         if response.status_code == 200:

@@ -338,7 +338,7 @@ def cmd_infra_propose(args: argparse.Namespace) -> int:
         metadata={"repo_root": str(repo_root), "cloud": cloud},
     )
 
-    config = load_config(repo_root, agent="infrastructure")
+    config = load_config(repo_root, agent="infrastructure_propose")
     try:
         proposal = InfrastructureAgent(build_llm_client(config)).propose_change(context)
     except Exception as exc:

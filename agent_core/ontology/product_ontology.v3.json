@@ -94,6 +94,7 @@
           "type": "enum",
           "enum_values": ["azure", "aws", "gcp", "other", "none"],
           "required": true,
+          "critical": true,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         },
@@ -114,6 +115,7 @@
           "type": "secret_ref",
           "required": false,
           "asked": false,
+          "critical": true,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         },
@@ -124,6 +126,7 @@
           "type": "string",
           "required": false,
           "asked": false,
+          "critical": true,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         },
@@ -134,6 +137,7 @@
           "type": "string",
           "required": false,
           "asked": false,
+          "critical": true,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         },
@@ -144,6 +148,7 @@
           "type": "string",
           "required": false,
           "asked": false,
+          "critical": true,
           "consumed_by": "org_runtime_config",
           "writes_through_to": "org_runtime_config"
         }
@@ -163,6 +168,7 @@
             "sentry", "datadog", "pagerduty", "opsgenie", "new_relic", "other", "none"
           ],
           "required": true,
+          "critical": true,
           "consumed_by": "agent_core.integrations.observability"
         },
         {
@@ -180,6 +186,7 @@
           "type": "enum",
           "enum_values": ["azure_devops", "jira", "github_issues", "linear", "other", "none"],
           "required": true,
+          "critical": true,
           "consumed_by": "agent_core.agents (change-impact / feature-planning)"
         }
       ]
@@ -203,6 +210,7 @@
           "question": "What Slack workspace should we post notifications to, if any?",
           "type": "string",
           "required": false,
+          "critical": true,
           "consumed_by": "agent_core.integrations.slack"
         },
         {
@@ -212,6 +220,7 @@
           "type": "enum",
           "enum_values": ["email", "slack", "in_app_only", "other"],
           "required": false,
+          "critical": true,
           "consumed_by": "agent_monitoring.notifications"
         },
         {
@@ -220,6 +229,7 @@
           "question": "What Confluence space, if any, holds documentation for this product?",
           "type": "string",
           "required": false,
+          "critical": true,
           "consumed_by": "agent_core.integrations (confluence)"
         },
         {
@@ -228,6 +238,7 @@
           "question": "What Notion workspace or page, if any, holds documentation for this product?",
           "type": "string",
           "required": false,
+          "critical": true,
           "consumed_by": "agent_core.integrations (notion)"
         }
       ]

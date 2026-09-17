@@ -417,6 +417,10 @@ export interface OntologyField {
   // connect-flow fields — written only by the connect flows, never asked).
   option_labels?: Record<string, string> | null;
   asked?: boolean;
+  // ADR 0155: feeds a live integration or org_runtime_config, not a cosmetic field —
+  // dismissing/"I don't know" still counts as answered but warns (unresolved_critical)
+  // instead of blocking.
+  critical?: boolean;
 }
 export interface OntologyCategory {
   key: string;
@@ -435,6 +439,21 @@ export interface ProfileCompleteness {
   overall: number;
   by_category: Record<string, ProfileCompletenessCategory>;
   missing_required: string[];
+  // ADR 0155: critical fields resolved via "I don't know"/dismiss rather than a real
+  // value — never blocks, but the UI warns for these (never for a good-to-have field).
+  unresolved_critical: string[];
+}
+
+// ADR 0155 — one proposed answer for a still-unresolved critical field, from the
+// free-text clarification box on the Product page.
+export interface CriticalClarificationProposal {
+  field_key: string;
+  label: string;
+  value: string;
+}
+export interface CriticalClarificationResponse {
+  proposals: CriticalClarificationProposal[];
+  unavailable: boolean;
 }
 export interface ProductProfile {
   id: string;

@@ -123,6 +123,14 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
     temperature = _first(agent_data.get("temperature"), llm_data.get("temperature"))
     if temperature is not None:
         config_dict["temperature"] = temperature
+    reasoning_effort = _first(
+        os.environ.get(f"AGENT_LLM_REASONING_EFFORT{agent_env_suffix}"),
+        agent_data.get("reasoning_effort"),
+        llm_data.get("reasoning_effort"),
+        os.environ.get("AGENT_LLM_REASONING_EFFORT"),
+    )
+    if reasoning_effort is not None:
+        config_dict["reasoning_effort"] = reasoning_effort
 
     config = create_config_from_dict(config_dict)
     config.session_affinity_key = _session_affinity_key(repo_root)

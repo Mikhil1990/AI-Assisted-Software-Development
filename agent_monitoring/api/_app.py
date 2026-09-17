@@ -3184,7 +3184,8 @@ def create_app(
         org_id: str, product_id: str, identity: Identity = Depends(get_identity)
     ):
         """Completeness computed from the schema and the stored answers (unit D6, ADR
-        0071 §7) — `{overall, by_category, missing_required}`, never stored (`A8`)."""
+        0071 §7) — `{overall, by_category, missing_required, unresolved_critical}`
+        (ADR 0155 added `unresolved_critical`), never stored (`A8`)."""
         from agent_core.ontology import compute_completeness, load_ontology
 
         conn = db.get_connection(app.state.db_path)
@@ -3198,6 +3199,58 @@ def create_app(
         finally:
             conn.close()
         return compute_completeness(ontology, answers)
+
+    @app.post("/api/orgs/{org_id}/products/{product_id}/profile/clarify-critical")
+    def api_clarify_critical_fields(
+        org_id: str,
+        product_id: str,
+        body: CriticalClarificationRequest,
+        identity: Identity = Depends(get_identity),
+    ):
+        """Propose answers for the product's still-unresolved critical fields from one
+        free-text note (ADR 0155) — never writes. The person reviews and confirms
+        (each accepted `{field_key, value}` is then posted through the existing
+        `POST /api/profile/answers`, unchanged from any other answer)."""
+        from agent_core.critical_field_clarification import (
+            ClarificationExtractionUnavailable,
+            extract_field_clarifications,
+        )
+        from agent_core.ontology import compute_completeness, load_ontology
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            profile = db.get_product_profile(conn, org_id, product_id)
+            if not profile:
+                raise HTTPException(status_code=404, detail="product profile not found")
+            answers = db.get_profile_answers(conn, org_id, product_id)
+            ontology = load_ontology(version=profile["ontology_version"])
+            completeness = compute_completeness(ontology, answers)
+            unresolved = completeness["unresolved_critical"]
+            if not unresolved:
+                return {"proposals": [], "unavailable": False}
+            fields = {f.key: f for f in ontology.all_fields()}
+            candidates = [
+                {"field_key": key, "label": fields[key].label, "question": fields[key].question}
+                for key in unresolved
+                if key in fields
+            ]
+        finally:
+            conn.close()
+
+        try:
+            resolutions = extract_field_clarifications(candidates, body.text)
+        except ClarificationExtractionUnavailable as exc:
+            logger.warning("critical field clarification unavailable: %s", exc)
+            return {"proposals": [], "unavailable": True}
+
+        by_key = {c["field_key"]: c for c in candidates}
+        proposals = [
+            {"field_key": key, "label": by_key[key]["label"], "value": value}
+            for key, value in resolutions.items()
+            if key in by_key
+        ]
+        return {"proposals": proposals, "unavailable": False}
 
     @app.post("/api/orgs/{org_id}/product-profile", status_code=200)
     def api_ensure_org_product_profile(

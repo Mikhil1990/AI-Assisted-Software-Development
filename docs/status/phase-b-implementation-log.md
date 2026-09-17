@@ -5,106 +5,108 @@
 
 ### Entry index — newest first
 
-96 entries, 10481 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+98 entries, 10582 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-17 | [phase-b/43 (unit U5) session C built: note box, out-of-date signal, inline sign-off — the spec c](#2026-09-17-phase-b43-unit-u5-session-c-built-note-box-out-of-date-signal-inline-sign-off-the-spec-closes-code-lane-tech-change) | 10484–10590 |
-| 2026-09-17 | [phase-b/43 (unit U5) session B built: five steps, the stepper is the page, skip link, product re](#2026-09-17-phase-b43-unit-u5-session-b-built-five-steps-the-stepper-is-the-page-skip-link-product-rename-code-lane-tech-change) | 10403–10483 |
-| 2026-09-17 | [phase-b/43 (unit U5) session A built: notes on the server, send-back withdraws them, product ren](#2026-09-17-phase-b43-unit-u5-session-a-built-notes-on-the-server-send-back-withdraws-them-product-rename-code-lane-tech-change) | 10344–10402 |
-| 2026-09-17 | [phase-b/43 (unit U5) Mode A addendum: the product can be renamed (ADR 0146) (docs lane, no code)](#2026-09-17-phase-b43-unit-u5-mode-a-addendum-the-product-can-be-renamed-adr-0146-docs-lane-no-code) | 10329–10343 |
-| 2026-09-17 | [phase-b/43 (unit U5) Mode A addendum: skip link added to session B (docs lane, no code)](#2026-09-17-phase-b43-unit-u5-mode-a-addendum-skip-link-added-to-session-b-docs-lane-no-code) | 10313–10328 |
-| 2026-09-17 | [phase-b/43 (unit U5) Mode A: the guided Product flow is decided; three task files written (docs](#2026-09-17-phase-b43-unit-u5-mode-a-the-guided-product-flow-is-decided-three-task-files-written-docs-lane-no-code) | 10261–10312 |
-| 2026-09-16 | [phase-b/42 (unit U4) session C: `tasks/03` — the run button reports its job; spec closes](#2026-09-16-phase-b42-unit-u4-session-c-tasks03-the-run-button-reports-its-job-spec-closes) | 10163–10260 |
-| 2026-09-16 | [phase-b/42 (unit U4) session B: `tasks/02` — the tree, `react-arborist` and per-node confirm](#2026-09-16-phase-b42-unit-u4-session-b-tasks02-the-tree-react-arborist-and-per-node-confirm) | 10029–10162 |
-| 2026-09-16 | [phase-b/42 (unit U4) session A: `tasks/01` — the folder report goes breadth-first, and a part ca](#2026-09-16-phase-b42-unit-u4-session-a-tasks01-the-folder-report-goes-breadth-first-and-a-part-carries-its-own-producedby) | 9954–10028 |
-| 2026-09-16 | [phase-b/42 (unit U4) Mode A: decisions closed, three task files — **no code**](#2026-09-16-phase-b42-unit-u4-mode-a-decisions-closed-three-task-files-no-code) | 9905–9953 |
-| 2026-09-16 | [phase-b/41 (unit U3) session E: `tasks/05` — Product's parts tree and "Questions for you" — **SP](#2026-09-16-phase-b41-unit-u3-session-e-tasks05-products-parts-tree-and-questions-for-you-spec-built) | 9688–9904 |
-| 2026-09-16 | [phase-b/41 (unit U3) session D: `tasks/04` — when understanding runs, first read to a click, nev](#2026-09-16-phase-b41-unit-u3-session-d-tasks04-when-understanding-runs-first-read-to-a-click-never-a-push-unit-u3-complete) | 9528–9687 |
-| 2026-09-16 | [phase-b/41 (unit U3) session C: `tasks/03` — questions store, skill files, and the AI-led interv](#2026-09-16-phase-b41-unit-u3-session-c-tasks03-questions-store-skill-files-and-the-ai-led-interview) | 9337–9527 |
-| 2026-09-16 | [phase-b/41 (unit U3) session B: `tasks/02` — questionnaire v3, the must-know facts](#2026-09-16-phase-b41-unit-u3-session-b-tasks02-questionnaire-v3-the-must-know-facts) | 9217–9336 |
-| 2026-09-16 | [phase-b/41 (unit U3) session A: `tasks/01` — Settings: declare, connect, read](#2026-09-16-phase-b41-unit-u3-session-a-tasks01-settings-declare-connect-read) | 9142–9216 |
-| 2026-09-15 | [phase-b/41 (unit U3) Mode A: decisions closed, five task files — **no code**](#2026-09-15-phase-b41-unit-u3-mode-a-decisions-closed-five-task-files-no-code) | 9114–9141 |
-| 2026-09-15 | [phase-b/40 (unit U2) session C: `tasks/06` — sign-offs, import, the roster, and the docs — **UNI](#2026-09-15-phase-b40-unit-u2-session-c-tasks06-sign-offs-import-the-roster-and-the-docs-unit-u2-complete) | 8977–9113 |
-| 2026-09-15 | [phase-b/40 (unit U2) session B: `tasks/04` + `tasks/05` — the stage strip, and answering the pro](#2026-09-15-phase-b40-unit-u2-session-b-tasks04-tasks05-the-stage-strip-and-answering-the-profile) | 8832–8976 |
-| 2026-09-15 | [phase-b/40 (unit U2) session A: `tasks/01` + `tasks/02` + `tasks/03` — honest server state](#2026-09-15-phase-b40-unit-u2-session-a-tasks01-tasks02-tasks03-honest-server-state) | 8708–8831 |
-| 2026-09-15 | [phase-b/39 (unit U1) session B: `tasks/02` + `tasks/03` — the minimal repo row, plain names — **](#2026-09-15-phase-b39-unit-u1-session-b-tasks02-tasks03-the-minimal-repo-row-plain-names-unit-u1-complete) | 8611–8707 |
-| 2026-09-15 | [phase-b/39 (unit U1) session A: `tasks/01` — the Product location](#2026-09-15-phase-b39-unit-u1-session-a-tasks01-the-product-location) | 8515–8610 |
-| 2026-09-14 | [phase-b/38 (unit X1) session C: `tasks/04` + `tasks/05` — local mode announces a missing PAT; th](#2026-09-14-phase-b38-unit-x1-session-c-tasks04-tasks05-local-mode-announces-a-missing-pat-the-help-pages-describe-what-shipped) | 8388–8514 |
-| 2026-09-14 | [phase-b/38 (unit X1) session B: `tasks/03` — the install flow and the connect form](#2026-09-14-phase-b38-unit-x1-session-b-tasks03-the-install-flow-and-the-connect-form) | 8259–8387 |
-| 2026-09-14 | [phase-b/38 (unit X1) session A: `tasks/01` + `tasks/02` — the App wired, the id per connection](#2026-09-14-phase-b38-unit-x1-session-a-tasks01-tasks02-the-app-wired-the-id-per-connection) | 8119–8258 |
-| 2026-09-13 | [Unit A4 Mode B: eval harness wired into CI as a live-model blocking gate ()](#unit-a4-mode-b-eval-harness-wired-into-ci-as-a-live-model-blocking-gate-2026-09-13) | 8050–8118 |
-| 2026-09-13 | [Unit A4 Mode A closed: eval harness wired into CI, live-model blocking gate ()](#unit-a4-mode-a-closed-eval-harness-wired-into-ci-live-model-blocking-gate-2026-09-13) | 7993–8049 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**](#2026-09-11-phase-b37-unit-s7-tasks03-packets-sections-the-spec-gate-unit-s7-complete) | 7847–7992 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card](#2026-09-11-phase-b37-unit-s7-tasks02-the-cloudchange-card-and-recommendations-on-every-card) | 7659–7846 |
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7547–7658 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7442–7546 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7307–7441 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7156–7306 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7036–7155 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6938–7035 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6826–6937 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6684–6825 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6572–6683 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6462–6571 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6270–6461 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6124–6269 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5937–6123 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5760–5936 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5594–5759 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5558–5593 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5395–5557 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5250–5394 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5126–5249 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 5002–5125 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4738–5001 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4701–4737 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4642–4700 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4551–4641 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4369–4550 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4162–4368 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3899–4161 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3753–3898 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3623–3752 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3486–3622 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3370–3485 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3257–3369 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3208–3256 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3129–3207 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3035–3128 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2951–3034 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2869–2950 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2774–2868 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2706–2773 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2607–2705 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2497–2606 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2419–2496 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2333–2418 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2233–2332 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2150–2232 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2047–2149 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1985–2046 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1915–1984 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1828–1914 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1683–1827 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1584–1682 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1455–1583 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1385–1454 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1295–1384 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1234–1294 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1173–1233 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1078–1172 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 974–1077 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 890–973 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 815–889 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 733–814 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 631–732 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 521–630 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 437–520 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 341–436 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 322–340 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 226–321 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 118–225 |
+| 2026-09-18 | [phase-b/44 Mode B `tasks/01` built: `reasoning_effort` plumbing, no values set yet](#2026-09-18-phase-b44-mode-b-tasks01-built-reasoningeffort-plumbing-no-values-set-yet) | 10655–10693 |
+| 2026-09-18 | [phase-b/44 Mode A: `reasoning_effort` joins the workload-class table — decisions closed, three t](#2026-09-18-phase-b44-mode-a-reasoningeffort-joins-the-workload-class-table-decisions-closed-three-task-files-no-code) | 10594–10654 |
+| 2026-09-17 | [phase-b/43 (unit U5) session C built: note box, out-of-date signal, inline sign-off — the spec c](#2026-09-17-phase-b43-unit-u5-session-c-built-note-box-out-of-date-signal-inline-sign-off-the-spec-closes-code-lane-tech-change) | 10486–10593 |
+| 2026-09-17 | [phase-b/43 (unit U5) session B built: five steps, the stepper is the page, skip link, product re](#2026-09-17-phase-b43-unit-u5-session-b-built-five-steps-the-stepper-is-the-page-skip-link-product-rename-code-lane-tech-change) | 10405–10485 |
+| 2026-09-17 | [phase-b/43 (unit U5) session A built: notes on the server, send-back withdraws them, product ren](#2026-09-17-phase-b43-unit-u5-session-a-built-notes-on-the-server-send-back-withdraws-them-product-rename-code-lane-tech-change) | 10346–10404 |
+| 2026-09-17 | [phase-b/43 (unit U5) Mode A addendum: the product can be renamed (ADR 0146) (docs lane, no code)](#2026-09-17-phase-b43-unit-u5-mode-a-addendum-the-product-can-be-renamed-adr-0146-docs-lane-no-code) | 10331–10345 |
+| 2026-09-17 | [phase-b/43 (unit U5) Mode A addendum: skip link added to session B (docs lane, no code)](#2026-09-17-phase-b43-unit-u5-mode-a-addendum-skip-link-added-to-session-b-docs-lane-no-code) | 10315–10330 |
+| 2026-09-17 | [phase-b/43 (unit U5) Mode A: the guided Product flow is decided; three task files written (docs](#2026-09-17-phase-b43-unit-u5-mode-a-the-guided-product-flow-is-decided-three-task-files-written-docs-lane-no-code) | 10263–10314 |
+| 2026-09-16 | [phase-b/42 (unit U4) session C: `tasks/03` — the run button reports its job; spec closes](#2026-09-16-phase-b42-unit-u4-session-c-tasks03-the-run-button-reports-its-job-spec-closes) | 10165–10262 |
+| 2026-09-16 | [phase-b/42 (unit U4) session B: `tasks/02` — the tree, `react-arborist` and per-node confirm](#2026-09-16-phase-b42-unit-u4-session-b-tasks02-the-tree-react-arborist-and-per-node-confirm) | 10031–10164 |
+| 2026-09-16 | [phase-b/42 (unit U4) session A: `tasks/01` — the folder report goes breadth-first, and a part ca](#2026-09-16-phase-b42-unit-u4-session-a-tasks01-the-folder-report-goes-breadth-first-and-a-part-carries-its-own-producedby) | 9956–10030 |
+| 2026-09-16 | [phase-b/42 (unit U4) Mode A: decisions closed, three task files — **no code**](#2026-09-16-phase-b42-unit-u4-mode-a-decisions-closed-three-task-files-no-code) | 9907–9955 |
+| 2026-09-16 | [phase-b/41 (unit U3) session E: `tasks/05` — Product's parts tree and "Questions for you" — **SP](#2026-09-16-phase-b41-unit-u3-session-e-tasks05-products-parts-tree-and-questions-for-you-spec-built) | 9690–9906 |
+| 2026-09-16 | [phase-b/41 (unit U3) session D: `tasks/04` — when understanding runs, first read to a click, nev](#2026-09-16-phase-b41-unit-u3-session-d-tasks04-when-understanding-runs-first-read-to-a-click-never-a-push-unit-u3-complete) | 9530–9689 |
+| 2026-09-16 | [phase-b/41 (unit U3) session C: `tasks/03` — questions store, skill files, and the AI-led interv](#2026-09-16-phase-b41-unit-u3-session-c-tasks03-questions-store-skill-files-and-the-ai-led-interview) | 9339–9529 |
+| 2026-09-16 | [phase-b/41 (unit U3) session B: `tasks/02` — questionnaire v3, the must-know facts](#2026-09-16-phase-b41-unit-u3-session-b-tasks02-questionnaire-v3-the-must-know-facts) | 9219–9338 |
+| 2026-09-16 | [phase-b/41 (unit U3) session A: `tasks/01` — Settings: declare, connect, read](#2026-09-16-phase-b41-unit-u3-session-a-tasks01-settings-declare-connect-read) | 9144–9218 |
+| 2026-09-15 | [phase-b/41 (unit U3) Mode A: decisions closed, five task files — **no code**](#2026-09-15-phase-b41-unit-u3-mode-a-decisions-closed-five-task-files-no-code) | 9116–9143 |
+| 2026-09-15 | [phase-b/40 (unit U2) session C: `tasks/06` — sign-offs, import, the roster, and the docs — **UNI](#2026-09-15-phase-b40-unit-u2-session-c-tasks06-sign-offs-import-the-roster-and-the-docs-unit-u2-complete) | 8979–9115 |
+| 2026-09-15 | [phase-b/40 (unit U2) session B: `tasks/04` + `tasks/05` — the stage strip, and answering the pro](#2026-09-15-phase-b40-unit-u2-session-b-tasks04-tasks05-the-stage-strip-and-answering-the-profile) | 8834–8978 |
+| 2026-09-15 | [phase-b/40 (unit U2) session A: `tasks/01` + `tasks/02` + `tasks/03` — honest server state](#2026-09-15-phase-b40-unit-u2-session-a-tasks01-tasks02-tasks03-honest-server-state) | 8710–8833 |
+| 2026-09-15 | [phase-b/39 (unit U1) session B: `tasks/02` + `tasks/03` — the minimal repo row, plain names — **](#2026-09-15-phase-b39-unit-u1-session-b-tasks02-tasks03-the-minimal-repo-row-plain-names-unit-u1-complete) | 8613–8709 |
+| 2026-09-15 | [phase-b/39 (unit U1) session A: `tasks/01` — the Product location](#2026-09-15-phase-b39-unit-u1-session-a-tasks01-the-product-location) | 8517–8612 |
+| 2026-09-14 | [phase-b/38 (unit X1) session C: `tasks/04` + `tasks/05` — local mode announces a missing PAT; th](#2026-09-14-phase-b38-unit-x1-session-c-tasks04-tasks05-local-mode-announces-a-missing-pat-the-help-pages-describe-what-shipped) | 8390–8516 |
+| 2026-09-14 | [phase-b/38 (unit X1) session B: `tasks/03` — the install flow and the connect form](#2026-09-14-phase-b38-unit-x1-session-b-tasks03-the-install-flow-and-the-connect-form) | 8261–8389 |
+| 2026-09-14 | [phase-b/38 (unit X1) session A: `tasks/01` + `tasks/02` — the App wired, the id per connection](#2026-09-14-phase-b38-unit-x1-session-a-tasks01-tasks02-the-app-wired-the-id-per-connection) | 8121–8260 |
+| 2026-09-13 | [Unit A4 Mode B: eval harness wired into CI as a live-model blocking gate ()](#unit-a4-mode-b-eval-harness-wired-into-ci-as-a-live-model-blocking-gate-2026-09-13) | 8052–8120 |
+| 2026-09-13 | [Unit A4 Mode A closed: eval harness wired into CI, live-model blocking gate ()](#unit-a4-mode-a-closed-eval-harness-wired-into-ci-live-model-blocking-gate-2026-09-13) | 7995–8051 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**](#2026-09-11-phase-b37-unit-s7-tasks03-packets-sections-the-spec-gate-unit-s7-complete) | 7849–7994 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card](#2026-09-11-phase-b37-unit-s7-tasks02-the-cloudchange-card-and-recommendations-on-every-card) | 7661–7848 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7549–7660 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7444–7548 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7309–7443 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7158–7308 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7038–7157 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6940–7037 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6828–6939 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6686–6827 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6574–6685 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6464–6573 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6272–6463 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6126–6271 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5939–6125 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5762–5938 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5596–5761 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5560–5595 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5397–5559 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5252–5396 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5128–5251 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 5004–5127 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4740–5003 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4703–4739 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4644–4702 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4553–4643 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4371–4552 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4164–4370 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3901–4163 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3755–3900 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3625–3754 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3488–3624 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3372–3487 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3259–3371 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3210–3258 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3131–3209 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3037–3130 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2953–3036 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2871–2952 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2776–2870 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2708–2775 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2609–2707 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2499–2608 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2421–2498 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2335–2420 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2235–2334 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2152–2234 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2049–2151 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1987–2048 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1917–1986 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1830–1916 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1685–1829 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1586–1684 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1457–1585 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1387–1456 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1297–1386 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1236–1296 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1175–1235 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1080–1174 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 976–1079 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 892–975 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 817–891 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 735–816 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 633–734 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 523–632 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 439–522 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 343–438 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 324–342 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 228–323 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 120–227 |
 
 <!-- END GENERATED: log-index -->
 
@@ -10588,3 +10590,104 @@ criterion 5 was exercised through the DB-timestamp route instead, not a live dra
 
 **Next session starts at:** nothing queued from U5 — see [unit-catalog.md](../roadmap/unit-catalog.md)
 for what's next.
+
+## 2026-09-18 — phase-b/44 Mode A: `reasoning_effort` joins the workload-class table — decisions closed, three task files, **no code**
+
+**Stream:** `agent-context`. **Mode A only** — no source edited in this entry's scope, except the
+live measurement calls in the paragraph below (evidence-gathering against the real Fireworks
+endpoint, not implementation).
+
+- **The session's opening premise was wrong, and correcting it changed the plan.** I was told
+  GLM-5.2-family models collapse `low`/`medium` reasoning_effort to `high` and default to `max`
+  when omitted. The model in use is `glm-5p3-flash` — **GLM 5.3**, not 5.2 — and Fireworks
+  documentation on this parameter is internally contradictory across three sources checked
+  (`docs.fireworks.ai/guides/reasoning`, the API reference, third-party writeups). The user's own
+  prior test (`reasoning_effort="low"` on `glm-5p3-flash` returned zero `reasoning_tokens`)
+  already contradicted the premise, and the user asked for live verification before any mapping
+  was decided.
+- **Live measurement run this session** (real key from `config/local.json`, two prompts — a
+  trivial one-word answer and a multi-step word problem — against `glm-5p3-flash` and
+  `deepseek-v4p1-flash`): `reasoning_effort="none"` is a hard HTTP 400 on GLM-5.3
+  ("thinking-only model"); `low`/`medium`/`high` behave as one cheap near-zero-reasoning tier
+  (0–19 reasoning tokens across both prompts) next to `max` (16–150); the unset default sits
+  *between* the cheap tier and `max` (24–49) and is not equivalent to `max` as originally assumed;
+  `xhigh` measured *above* `max` on the one prompt tested (71 vs 16), the reverse of the "xhigh
+  and max both mean Max" premise. DeepSeek V4.1 Flash accepts the same parameter with a real but
+  much milder effect (45–82 reasoning tokens across every value on the harder prompt). Full tables
+  in **ADR 0156**.
+- **Decided this session** (plain-language questions, recorded in ADR 0156 and this spec's
+  Verified Decisions): `reasoning_effort` is a column on the existing ADR 0069/0116 workload-class
+  table, resolved the same `_first()` priority chain as `max_tokens` — not a per-agent or
+  per-call-site scheme, with one named exception. `infrastructure.py`'s two calls (read-only
+  inventory narration vs. a cloud-mutation proposal with real `az`/`gcloud`/`aws` commands) split
+  into class C (`low`) and a new class C′ (`max`), mirroring how `change_impact` once split class
+  A into A′. Seven agents ADR 0116 had left out of the table — three on purpose
+  (`onboarding_interview`, `repo_profile_deriver`, `connector_remediation`), three never touched
+  (`connector_escalation`, `enum_answer_match`, today's brand-new `critical_field_clarification`
+  from ADR 0155) — join it now (class D or C, by the same stakes read run across every
+  `LLMClient.call()` site in `agent_core/`). `change_impact` (class A′) keeps `max` — the one call
+  ADR 0122 already found reasoning-hungry and truncation-prone, and it is real diff-risk analysis
+  a human leans on. ADR 0122's `max_tokens` ceilings are **not** reopened — they stay as insurance
+  regardless of the lower reasoning spend most classes now carry.
+- **Closed from repo evidence without asking:** that this is seam-shaped (K1) and needs an ADR
+  (LLMConfig crossing into the Fireworks API contract); that class E (`feature_build`,
+  `code_correction`) is out of scope (Claude Agent SDK engine, not the Fireworks HTTP path); that
+  `infrastructure.py`'s two calls already resolve `load_config` independently at two call sites in
+  `agent_core/cli/infra.py` (lines ~110 and ~341), so the class-C′ split needs no new plumbing
+  beyond a different `agent=` string at one of them.
+- **Deliberately not decided, and named as such:** `xhigh` is not assigned to any class — one
+  contradictory data point on a trivial prompt is not enough evidence, and adopting it without a
+  second, harder-prompt measurement would repeat the exact mistake this session corrected.
+- **Files:** `docs/decisions/0156-*` (new);
+  `docs/constitution/specs/phase-b/44-reasoning-effort-workload-classes/` spec-plan + `tasks/01`–`03`
+  (new spec, not yet in `unit-catalog.md` — add on next catalog touch, no unit number assigned).
+- **Test count:** not run — no code changed (Mode A). Baseline carried: `669 passed`, owed by the
+  user.
+- **Not verified / open:** DeepSeek's `reasoning_effort` behavior was only measured on one prompt
+  shape (the word problem) — `product_understanding`'s actual persona-classification prompt was
+  not itself tested, so class A's `high` pick is a reasonable extrapolation, not a direct
+  measurement of that call. `config/config.example.json` was not checked against the new
+  `config/local.json` entries — tasks/02 says to confirm this, not done here.
+- **Next session starts at:** `phase-b/44` tasks/01 (stream `agent-context`) — `LLMConfig` +
+  `cli_config.py` plumbing. Nothing to settle first; ADR 0156's table is the closed answer for
+  every value tasks/02 writes.
+
+## 2026-09-18 — phase-b/44 Mode B `tasks/01` built: `reasoning_effort` plumbing, no values set yet
+
+**Stream:** `agent-context`. Task file: `tasks/01-llmconfig-and-cli-config-plumbing.md`, the first
+of three — `tasks/02` (config/local.json values) and `tasks/03` (`infrastructure.py` call-site
+split) are not started; this entry does not touch the spec's Status line.
+
+- **What changed, three files, mirroring the existing `top_k`/`max_tokens` pattern exactly:**
+  `agent_core/models/client.py` — `LLMConfig` gains `reasoning_effort: Optional[str] = None`
+  (:110), and `_call_fireworks` sends it conditionally right after the `top_k` block
+  (`if self.config.reasoning_effort: payload["reasoning_effort"] = ...`, :243–244). Never added to
+  `_call_openai` or `_call_anthropic` — closed by ADR 0156 (only the Fireworks endpoint was
+  measured). `agent_core/models/providers.py` — `create_config_from_dict` passes it through the
+  same way the other optional fields do (:73–74). `agent_core/cli_config.py::load_config` resolves
+  it via the same four-source `_first()` priority chain as `max_tokens` (env var with agent suffix
+  → `agent_data` → `llm_data` → global env var), immediately after the `temperature` block
+  (:126–133) — with no hardcoded fallback, unlike `max_tokens`: an unset agent sends nothing and
+  gets GLM-5.3's unnamed default, a known pre-existing state per ADR 0156, not a new risk.
+- **All 5 Evaluation Criteria verified with real output:**
+  1. `python -c "from agent_core.models.client import LLMConfig; print(LLMConfig().reasoning_effort)"` → `None`.
+  2. `python -c "from agent_core.cli_config import load_config; from pathlib import Path; c = load_config(Path('.'), agent='audit'); print(c.reasoning_effort)"` → `None` (correct — `tasks/02` hasn't set `audit`'s value in `config/local.json` yet).
+  3. Same call with `AGENT_LLM_REASONING_EFFORT_AUDIT=max` set → `max`, confirming the env override outranks the (currently absent) config-file value.
+  4. `grep -n reasoning_effort agent_core/models/client.py` → three lines: the `LLMConfig` field
+     definition (:110) and the two-line conditional send in `_call_fireworks` (:243–244); confirmed
+     separately (`awk` over each function body) that `_call_openai` and `_call_anthropic` contain
+     zero occurrences.
+  5. `uv run pytest` — ran twice, once against the tree with these three edits reverted (a stray
+     `git stash` mid-session, immediately restored) and once with them applied: **673 passed, 12
+     skipped** both times, identical. (Carried baseline cited in the task brief was `669 passed`;
+     the live count today is 673/12-skipped because several other specs' uncommitted work already
+     sitting in this working tree — `phase-b/43`, `phase-b/42`, etc. — adds passing tests beyond
+     that older baseline. This task's own diff changed nothing test-visible, which is the expected
+     result for pure plumbing with no config values set yet.)
+- **Files touched:** `agent_core/models/client.py`, `agent_core/models/providers.py`,
+  `agent_core/cli_config.py`.
+- **Not verified / open:** nothing from this task file's own criteria. The field is plumbing only —
+  no class actually gets a non-`None` `reasoning_effort` until `tasks/02` writes `config/local.json`.
+- **Next session starts at:** `phase-b/44` `tasks/02` (stream `agent-context`) — `config/local.json`'s
+  `llm.agents` block gets the `reasoning_effort` column, the class-C′ split key, and the seven new
+  agent rows, per ADR 0156's table. Nothing to settle first.

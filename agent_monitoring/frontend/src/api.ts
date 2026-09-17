@@ -12,6 +12,7 @@ import type {
   CloudGrantTemplate,
   CloudGrantValidation,
   ApprovalDelta,
+  CriticalClarificationResponse,
   Dossier,
   DossierHandoff,
   DossierTouch,
@@ -499,6 +500,21 @@ export function postProfileAnswer(body: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, produced_by: "interview" }),
+  });
+}
+
+// ADR 0155 — propose answers for the product's still-unresolved critical fields from
+// one free-text note. Never writes; the person reviews and confirms each proposal
+// through the existing `postProfileAnswer` above.
+export function fetchCriticalClarificationProposals(
+  orgId: string,
+  productId: string,
+  text: string,
+): Promise<CriticalClarificationResponse> {
+  return request(`/orgs/${orgId}/products/${productId}/profile/clarify-critical`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
   });
 }
 

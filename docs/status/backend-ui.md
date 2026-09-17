@@ -23,27 +23,28 @@
 
 ### Entry index — newest first
 
-17 entries, 747 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+18 entries, 761 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–777 |
-| 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
-| 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
-| 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
-| 2026-09-06 | "yellow" is a derived label on the dossier, and it blocks nothing | 518–535 |
-| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 509–517 |
-| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 495–508 |
-| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 487–494 |
-| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 473–486 |
-| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 291–472 |
-| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 285–290 |
-| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 278–284 |
-| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 232–277 |
-| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 215–231 |
-| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 149–214 |
-| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 106–148 |
-| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 91–105 |
+| 2026-09-18 | Bug fix: a re-signed section stayed flagged stale forever (unit D3's `has_stale_ratification`). | 780–792 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 629–779 |
+| 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 587–628 |
+| 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 552–586 |
+| 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 537–551 |
+| 2026-09-06 | "yellow" is a derived label on the dossier, and it blocks nothing | 519–536 |
+| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 510–518 |
+| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 496–509 |
+| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 488–495 |
+| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 474–487 |
+| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 292–473 |
+| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 286–291 |
+| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 279–285 |
+| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 233–278 |
+| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 216–232 |
+| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 150–215 |
+| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 107–149 |
+| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 92–106 |
 
 <!-- END GENERATED: log-index -->
 
@@ -775,3 +776,17 @@ box; never on `VisionSections.tsx`) and the "your draft is older than your answe
 again**, and a send-back-with-notes copy that says the note was withdrawn without claiming the old
 text came back (there is no text history). Tests deferred by the user throughout — `pytest`/`vitest`
 were not run in any of the three sessions. Full detail: [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-09-18 — Bug fix: a re-signed section stayed flagged stale forever (unit D3's `has_stale_ratification`).**
+Both baseline-read routes (`GET /api/products/{id}/baseline` and `GET /api/orgs/{org_id}/repos/{repo_id}/baseline`
+in `agent_monitoring/api/_app.py`) derived the flag from `any(a.stale for a in list_resolved_section_ratifications(...))`
+— the *full history* of a section's ratifications, including the one row a fresh sign-off had already
+superseded. Since a staled row is never un-flagged by design (ADR 0039), a section that had gone stale
+once stayed red permanently, even after a person re-signed it at the exact current version (visibly
+"signed against v4, now v4" while still marked stale). Fixed with `_section_has_stale_ratification`,
+comparing the section's own denormalized `ratified_against_version`/`version` (which `ratify_baseline_section`
+already overwrites on every sign) instead of walking approval history. The three other callers of
+`list_resolved_section_ratifications` (`staleness.py`'s recompute, `benchmark.py`'s `_section_signer`,
+the `/approvals/{id}/delta` endpoint) each need one specific approval or the true newest-first row and
+were checked to not share the bug. No migration, no API shape change, no new test (K7) — `uv run pytest`:
+673 passed, 12 skipped, both before and after.

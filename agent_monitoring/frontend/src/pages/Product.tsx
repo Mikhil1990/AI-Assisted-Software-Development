@@ -24,8 +24,10 @@ import {
   createProductNote,
   ensureOrgProductProfile,
   fetchApprovals,
+  fetchCriticalClarificationProposals,
   fetchJob,
   fetchOnboarding,
+  fetchOntology,
   fetchOrgMembers,
   fetchProductBaseline,
   fetchProductBaselineSection,
@@ -61,7 +63,9 @@ import { useIdentity } from "../identity";
 import { memberName, membersById } from "../members";
 import type {
   Approval,
+  CriticalClarificationProposal,
   OnboardingChecklist,
+  Ontology,
   PartItem,
   ProductFolder,
   ProductProfile,
@@ -1383,6 +1387,8 @@ function ProductQuestions({
   lastUnderstoodAt,
   error,
   orgId,
+  resolvedCritical,
+  criticalFieldName,
   rerun,
   onAnswer,
 }: {
@@ -1397,6 +1403,10 @@ function ProductQuestions({
   lastUnderstoodAt: string | null;
   error: unknown;
   orgId: string;
+  // ADR 0155: fact-bound questions resolved via "I don't know"/dismiss whose field is
+  // still critical and unresolved — the per-question yellow marker's data.
+  resolvedCritical: ProductQuestion[];
+  criticalFieldName: (fieldKey: string) => string;
   rerun: JSX.Element;
   onAnswer: (
     id: string,
@@ -1514,6 +1524,25 @@ function ProductQuestions({
         </p>
       ) : null}
       {body()}
+      {resolvedCritical.length > 0 ? (
+        <ul className="question-list" style={{ marginTop: 12 }}>
+          {resolvedCritical.map((q) => {
+            const name = criticalFieldName(q.fact_key ?? "");
+            return (
+              <li key={q.id} className="question-card">
+                <span className="hint">{q.question}</span>{" "}
+                <span
+                  className="badge badge-pending_approval"
+                  title={`This affects ${name} — it may not work as expected.`}
+                >
+                  <span className="badge-dot" />
+                  needs attention
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
     </section>
   );
 }
@@ -1650,6 +1679,15 @@ function StepList({
                   <span className="badge badge-failed">
                     <span className="badge-dot" />
                     needs re-signing
+                  </span>
+                )}
+                {s.hasUnresolvedCritical && (
+                  <span
+                    className="badge badge-pending_approval"
+                    title="Some features may not work as expected — see below"
+                  >
+                    <span className="badge-dot" />
+                    needs attention
                   </span>
                 )}
               </button>
@@ -1920,6 +1958,18 @@ export default function Product() {
   const [onboarding, setOnboarding] = useState<Record<string, OnboardingChecklist | undefined>>({});
   const [completeness, setCompleteness] = useState<ProfileCompleteness | null>(null);
   const [answers, setAnswers] = useState<ProfileAnswer[]>([]);
+  // ADR 0155: the authored ontology, read once for its field labels/consumed_by — the
+  // one source for the yellow-warning names, never a second hardcoded copy of them.
+  // Degrades silently on failure (labels fall back to the raw field key, see `fieldMeta`).
+  const [ontology, setOntology] = useState<Ontology | null>(null);
+  // ADR 0155 — the free-text clarification box on the banner: one note, its proposed
+  // resolutions (after "Get suggestions"), which of them are checked, and busy/error state.
+  const [clarifyText, setClarifyText] = useState("");
+  const [clarifyProposals, setClarifyProposals] = useState<CriticalClarificationProposal[] | null>(null);
+  const [clarifyChecked, setClarifyChecked] = useState<Set<string>>(new Set());
+  const [clarifyBusy, setClarifyBusy] = useState(false);
+  const [clarifyUnavailable, setClarifyUnavailable] = useState(false);
+  const [clarifyError, setClarifyError] = useState<unknown>(null);
   const [baseline, setBaseline] = useState<BaselineSectionRow[] | null>(null);
   const [baselineError, setBaselineError] = useState<unknown>(null);
   const [approvals, setApprovals] = useState<Approval[] | null>(null);
@@ -2082,6 +2132,13 @@ export default function Product() {
         if (!cancelled) setMembers(membersById(list));
       })
       .catch(() => undefined);
+    // ADR 0155: a failed ontology read only means the yellow-warning names fall back to
+    // raw field keys — never a false statement, so swallowed like the member read above.
+    fetchOntology(orgId)
+      .then((o) => {
+        if (!cancelled) setOntology(o);
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -2141,6 +2198,22 @@ export default function Product() {
   }, [understandingJob, productId, reloadJourney]);
 
   const nameFor = useCallback((userId: string) => memberName(members.get(userId), userId), [members]);
+
+  // ADR 0155: `field_key -> label` from the authored ontology — the one source for a
+  // critical field's human name in the tooltip, badge and banner (never a second
+  // hardcoded copy of the same 11 names).
+  const fieldLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const cat of ontology?.categories ?? []) {
+      for (const f of cat.fields) map.set(f.key, f.label);
+    }
+    return map;
+  }, [ontology]);
+  const criticalFieldName = useCallback(
+    (fieldKey: string) => fieldLabels.get(fieldKey) ?? fieldKey,
+    [fieldLabels],
+  );
+  const unresolvedCritical = completeness?.unresolved_critical ?? [];
 
   // unit U5 (ADR 0145 §2, VD6): active (`status === "answered"`) notes, grouped by the
   // section they're on — `evidence` is `arc42_section:NN` (session A). Only `moment ===
@@ -2339,6 +2412,49 @@ export default function Product() {
     return res.warning ?? null;
   }
 
+  // ADR 0155: propose answers for the still-unresolved critical fields from one free-text
+  // note. Never writes — `handleConfirmClarifications` below applies what the person
+  // accepts through the existing `postProfileAnswer`.
+  async function handleGetClarificationSuggestions() {
+    if (!productId || !clarifyText.trim()) return;
+    setClarifyBusy(true);
+    setClarifyError(null);
+    setClarifyUnavailable(false);
+    try {
+      const res = await fetchCriticalClarificationProposals(orgId, productId, clarifyText.trim());
+      setClarifyProposals(res.proposals);
+      setClarifyUnavailable(res.unavailable);
+      setClarifyChecked(new Set(res.proposals.map((p) => p.field_key)));
+    } catch (e) {
+      setClarifyError(e);
+    } finally {
+      setClarifyBusy(false);
+    }
+  }
+
+  // The typed/derived text becomes the field's real answer (not a side note) — the same
+  // `postProfileAnswer` any other interview answer uses, so write-through and enum
+  // normalization apply exactly as they do anywhere else.
+  async function handleConfirmClarifications() {
+    if (!profile || !clarifyProposals) return;
+    setClarifyBusy(true);
+    setClarifyError(null);
+    try {
+      const accepted = clarifyProposals.filter((p) => clarifyChecked.has(p.field_key));
+      for (const p of accepted) {
+        await postProfileAnswer({ product_profile_id: profile.id, field_key: p.field_key, value: p.value });
+      }
+      setClarifyText("");
+      setClarifyProposals(null);
+      setClarifyChecked(new Set());
+      if (productId) await reloadJourney(productId);
+    } catch (e) {
+      setClarifyError(e);
+    } finally {
+      setClarifyBusy(false);
+    }
+  }
+
   // ADR 0141 §3: the click. Enqueues the cross-repo pass + derivation; admin-only on the
   // server, so a member never sees the button that calls this. Unit U4 (VD11): keeps the
   // job id instead of discarding it, and polls it via the effect above rather than
@@ -2423,6 +2539,13 @@ export default function Product() {
             lastUnderstoodAt={runtimeConfig?.last_understood_at ?? null}
             error={questionsError}
             orgId={orgId}
+            resolvedCritical={(allQuestions ?? []).filter(
+              (q) =>
+                (q.status === "answered" || q.status === "dismissed") &&
+                !!q.fact_key &&
+                unresolvedCritical.includes(q.fact_key),
+            )}
+            criticalFieldName={criticalFieldName}
             rerun={
               <RerunUnderstanding
                 isAdmin={isAdmin}
@@ -2507,6 +2630,81 @@ export default function Product() {
           We couldn&apos;t load everything this page is derived from — what&apos;s below may be
           incomplete. Reload to try again.
         </p>
+      ) : null}
+
+      {/* ADR 0155: a standing notice, not just a moment-of-dismissal toast — visible any
+          time a critical field is dismissed/"I don't know"-ed, until it gets a real
+          answer (directly, or through the clarification box below). */}
+      {unresolvedCritical.length > 0 ? (
+        <section className="card product-banner">
+          <p className="hint cloud-warning" style={{ margin: 0 }}>
+            Some features may not work as expected:{" "}
+            {unresolvedCritical.map(criticalFieldName).join(", ")}
+          </p>
+          <div style={{ marginTop: 10 }}>
+            <textarea
+              className="input"
+              style={{ width: "100%", minHeight: 60 }}
+              placeholder="Add anything that clarifies these — e.g. which cloud you use, your Slack workspace…"
+              value={clarifyText}
+              disabled={clarifyBusy}
+              onChange={(e) => setClarifyText(e.target.value)}
+            />
+            <div className="settings-row" style={{ marginTop: 6 }}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={clarifyBusy || !clarifyText.trim()}
+                onClick={handleGetClarificationSuggestions}
+              >
+                Get suggestions
+              </button>
+            </div>
+            {clarifyError ? <ErrorState error={clarifyError} /> : null}
+            {clarifyUnavailable ? (
+              <p className="hint" style={{ margin: "6px 0 0" }}>
+                We couldn&apos;t analyze this right now — try again in a moment.
+              </p>
+            ) : null}
+            {clarifyProposals && clarifyProposals.length === 0 && !clarifyUnavailable ? (
+              <p className="hint" style={{ margin: "6px 0 0" }}>
+                That didn&apos;t match any of the items above — try being more specific.
+              </p>
+            ) : null}
+            {clarifyProposals && clarifyProposals.length > 0 ? (
+              <div style={{ marginTop: 8 }}>
+                <ul className="question-list">
+                  {clarifyProposals.map((p) => (
+                    <li key={p.field_key} className="question-card">
+                      <label className="question-option">
+                        <input
+                          type="checkbox"
+                          checked={clarifyChecked.has(p.field_key)}
+                          disabled={clarifyBusy}
+                          onChange={(e) =>
+                            setClarifyChecked((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(p.field_key);
+                              else next.delete(p.field_key);
+                              return next;
+                            })
+                          }
+                        />{" "}
+                        <strong>{p.label}</strong>: {p.value}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={clarifyBusy || clarifyChecked.size === 0}
+                  onClick={handleConfirmClarifications}
+                >
+                  Confirm
+                </button>
+              </div>
+            ) : null}
+          </div>
+        </section>
       ) : null}
 
       {/* unit U5 (VD15, ADR 0146 §3): the product's own name — a separate fact from the

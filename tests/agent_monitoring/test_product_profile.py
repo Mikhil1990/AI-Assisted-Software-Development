@@ -98,9 +98,11 @@ def test_auto_detected_answer_does_not_count_toward_completeness_until_confirmed
         conn.close()
 
 
-def test_unknown_answer_state_leaves_field_in_missing_required(client):
-    """Unit D6 tasks/02 Evaluation Criteria — an "I don't know" answer records that the
-    field was asked but counts as unanswered for completeness."""
+def test_unknown_answer_state_counts_as_answered_but_warns_when_critical(client):
+    """ADR 0155 — an "I don't know" answer now always counts as answered (never blocks
+    `missing_required`), for every field. A non-critical field (`product_name`)
+    resolved this way produces no warning at all; a critical field
+    (`cloud_provider`, v3) is instead reported in `unresolved_critical`."""
     _tc, db_path = client
     conn = db.get_connection(db_path)
     try:
@@ -114,6 +116,20 @@ def test_unknown_answer_state_leaves_field_in_missing_required(client):
         ontology = load_ontology()
         answers = db.get_profile_answers(conn, "local", profile["id"])
         completeness = compute_completeness(ontology, answers)
-        assert "product_name" in completeness["missing_required"]
+        assert "product_name" not in completeness["missing_required"]
+        assert "product_name" not in completeness["unresolved_critical"]
+
+        profile_v3 = db.create_product_profile(
+            conn, "local", id="pp-5", name="Test Product 5", ontology_version=3
+        )
+        db.upsert_profile_answer(
+            conn, "local", id="pa-5", product_profile_id=profile_v3["id"],
+            field_key="cloud_provider", value=UNKNOWN_ANSWER, produced_by="interview",
+        )
+        ontology_v3 = load_ontology(version=3)
+        answers_v3 = db.get_profile_answers(conn, "local", profile_v3["id"])
+        completeness_v3 = compute_completeness(ontology_v3, answers_v3)
+        assert "cloud_provider" not in completeness_v3["missing_required"]
+        assert "cloud_provider" in completeness_v3["unresolved_critical"]
     finally:
         conn.close()

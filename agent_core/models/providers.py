@@ -70,5 +70,7 @@ def create_config_from_dict(data: Dict[str, Any]) -> LLMConfig:
         config.top_p = float(data["top_p"])
     if "top_k" in data:
         config.top_k = int(data["top_k"]) if data["top_k"] is not None else None
+    if "reasoning_effort" in data and data["reasoning_effort"]:
+        config.reasoning_effort = data["reasoning_effort"]
 
     return config

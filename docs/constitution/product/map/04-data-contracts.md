@@ -1250,12 +1250,24 @@ completeness agent_monitoring/migrations/` is empty by design). A `record_list` 
 in v2, `parts` in v3) counts as answered when its value is a list with ≥1 item and every item answers
 every `required` item-field;
 an incomplete item is reported per-item as `"<field_key>[<index>].<item_key>"` in `missing_required`
-rather than the bare field key. A field whose authoritative home is
+rather than the bare field key. **ADR 0155 (2026-09-18):** `UNKNOWN_ANSWER` (and, for a fact-bound
+`product_questions` row, a dismiss — `answer_product_question` now posts `unknown=True` through
+`ingest_profile_answer` for its field before marking the question `dismissed`) always counts as
+answered, never landing in `missing_required`, for any field. A field carrying the new ontology flag
+`critical: true` (11 fields that feed a live integration or `org_runtime_config` — see
+`product_ontology.v3.json`) resolved this way is instead listed in a fourth return key,
+`unresolved_critical: [field_key, ...]` — a non-blocking warning, never a completeness gate. A
+good-to-have (non-critical) field resolved the same way produces no signal anywhere. No
+`record_list` field is critical today, so this does not change the per-item `missing_required`
+behavior described above. A field whose authoritative home is
 `org_runtime_config`/`repo_connections` still gets an answer row here (`writes_through_to` in the
 ontology) — the row records that it was asked; the authoritative value stays where P7/phase-d/01 put
 it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org_id` query param),
 `GET /api/orgs/{org_id}/products/{product_id}/profile`,
-`GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`. `POST /api/profile/answers`
+`GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`,
+`POST /api/orgs/{org_id}/products/{product_id}/profile/clarify-critical` (ADR 0155 — proposes
+answers for `unresolved_critical` fields from one free-text note via
+`agent_core.critical_field_clarification`, never writes). `POST /api/profile/answers`
 (unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer through
 `api/_helpers.py::ingest_profile_answer` (ontology check → upsert → write-through), which the hosted
 worker also calls in-process when it has no PAT ([ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)).

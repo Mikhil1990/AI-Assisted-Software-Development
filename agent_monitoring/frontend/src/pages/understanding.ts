@@ -36,6 +36,9 @@ export interface Stage {
   detail: string;
   /** VD1: a signed section whose text moved on. Never a stage regression (ADR 0039). */
   needsReSigning?: boolean;
+  /** ADR 0155: `answer` is done but a critical field was dismissed/"I don't know"-ed —
+   *  a warning, never a stage regression (same shape as `needsReSigning`). */
+  hasUnresolvedCritical?: boolean;
   /** The one action this step's own body offers — never a second one elsewhere (Review Note 7). */
   action: NextAction;
 }
@@ -215,6 +218,9 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
   const everySectionRatified = rows.length > 0 && rows.every((r) => r.status === "ratified");
   const answerDone =
     reposAllRead && openQuestionCount === 0 && !!lastUnderstoodAt && answersComplete;
+  // ADR 0155: `answer` can be `done` and still have a critical field resolved via
+  // "I don't know"/dismiss rather than a real value — a warning, never a block.
+  const hasUnresolvedCritical = (completeness?.unresolved_critical.length ?? 0) > 0;
   const confirmedDone =
     draftedDone && answersComplete && openQuestionCount === 0 && everySectionRatified;
   const needsReSigning = rows.some((r) => r.has_stale_ratification);
@@ -386,7 +392,14 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
   const stages: Stage[] = [
     { key: "connect", label: "Connect your repositories", state: connectState, detail: connectDetail, action: connectAction },
     { key: "read", label: "Read the code", state: readState, detail: readDetail, action: readAction },
-    { key: "answer", label: "Answer our questions", state: answerState, detail: answerDetail, action: answerAction },
+    {
+      key: "answer",
+      label: "Answer our questions",
+      state: answerState,
+      detail: answerDetail,
+      action: answerAction,
+      hasUnresolvedCritical: answerDone && hasUnresolvedCritical,
+    },
     { key: "review", label: "Review what we drafted", state: reviewState, detail: reviewDetail, action: reviewAction },
     {
       key: "signoff",

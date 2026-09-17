@@ -646,6 +646,13 @@ class ProfileAnswerIngestRequest(BaseModel):
     unknown: bool = False
 
 
+class CriticalClarificationRequest(BaseModel):
+    """POST .../profile/clarify-critical body (ADR 0155) — one free-text note to match
+    against the product's still-unresolved critical fields. Proposes only; never writes."""
+
+    text: str
+
+
 class DocMirrorFileEntry(BaseModel):
     """One file in a `POST /api/docs-mirror/files` batch (unit D7, ADR 0075)."""
 
@@ -2751,9 +2758,14 @@ def answer_product_question(
     still fires, and fires **before** the question itself is marked answered: a
     `PermissionError` there must leave the question `open`, not half-resolved. "I don't
     know" is `answered` with both `answer_option`/`answer_text` left `None` and, for a
-    fact, posted to `ingest_profile_answer` as `unknown=True`. Dismiss never touches
-    `product_profile_answers` — it is a person setting the question aside, not
-    answering it."""
+    fact, posted to `ingest_profile_answer` as `unknown=True`. Dismiss never records an
+    `answer_option`/`answer_text` — it is a person setting the question aside, not
+    answering it — but (ADR 0155) a `fact_key`-bearing question still posts
+    `unknown=True` through to `ingest_profile_answer` so the field itself is not left
+    with no answer row at all: `compute_completeness` reasons only about
+    `product_profile_answers`, so a dismissed fact must land there the same way an "I
+    don't know" does, or it would stay in `missing_required` forever despite being
+    resolved from the person's point of view."""
     question = db.get_product_question(conn, org_id, product_id, question_id)
     if not question:
         raise LookupError("product question not found")
@@ -2761,6 +2773,17 @@ def answer_product_question(
         raise ProductQuestionResolved(f"question {question_id!r} is already {question['status']}")
 
     if dismiss:
+        fact_key = question.get("fact_key")
+        if fact_key:
+            ingest_profile_answer(
+                conn, org_id,
+                product_profile_id=product_id,
+                field_key=fact_key,
+                value=None,
+                produced_by="interview",
+                unknown=True,
+                updated_by=answered_by,
+            )
         resolved = db.resolve_product_question(
             conn, org_id, product_id, question_id, status="dismissed", answered_by=answered_by,
         )
