@@ -79,7 +79,7 @@ The flow deliberately **stops mid-feature** and resumes inside the web app.
 ## R4 — Feature request → draft PR (`plan` then `build`) ✅
 
 0. **Unit D13 (ADR 0103 §2/§3, spec phase-d/22 `tasks/02`):** on the **human-invoked** path (`--request` / `--request-file`) `cmd_plan` **requires `--packet-id`** and runs `require_admitted_packet(packet_id, expected_type="feature_intent")` before any LLM client or run record — fail-closed exactly as `cmd_build` (exit 1, four-part diagnostic, no `runs` row). Optional `--dossier-id` ⇒ also admits the dossier's whole ratified set and the packets below are `subject_type='dossier'`. The **`--from-ticket` worker path is exempt** — it *produces* a `draft` `feature_intent` (`producer='customer_upload'`, `produced_by='ado:<key>'`, never signed) right after `get_ticket`, then proceeds; it never calls `require_admitted_packet` (an ingress is a producer). That feature reads **yellow** (thin ticket ⇒ `shape_review_thin_or_missing`, else `unsigned`) from that point — blocks nothing.
-1. `cmd_plan` → `ContextBus(feature_request=...)` → **F1** Product Understanding → **F2** `IncidentLearningAgent` → **F5** `FeaturePlanningAgent`. **F2 on this path is new ([ADR 0122](../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5)** — before it, the identical code earned incident citations through `agent-cli impact` and none through `plan`. No LLM and no client: the agent is deterministic, and an absent `<repo>/incidents/` yields an empty list. F5's prompt gains a `{{PAST_INCIDENTS}}` section in its **stable half**, between the PU context and the feature request, so the clarifying-round prefix cache ([ADR 0117](../../../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) §3) survives
+1. `cmd_plan` → `ContextBus(feature_request=...)` → **F1** Product Understanding → **F2** `IncidentLearningAgent` → **F5** `FeaturePlanningAgent`. **F2 on this path is new ([ADR 0122](../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5)**. No LLM and no client: the agent is deterministic, and an absent `<repo>/incidents/` yields an empty list. F5's prompt gains a `{{PAST_INCIDENTS}}` section in its **stable half**, between the PU context and the feature request, so the clarifying-round prefix cache ([ADR 0117](../../../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) §3) survives
 2. `status == "needs_clarification"` → questions printed, **loop stops**; answers come back via `metadata["clarifying_answers"]`. **Headless / no `--dossier-id`: unchanged** — questions to stdout, run ends `pending_clarification`, exit 0. **Under `--dossier-id` (unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)):** see R4c
 2c. **R4c — the clarifying question is a routed gate (unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md), spec phase-d/25):** `FeaturePlanningAgent` tags each question with its target persona (`product_manager` / `domain_expert`); `cmd_plan` opens **one `planning_question` approval per distinct persona present**, each carrying only that persona's questions, the round number, and the stashed replay argv on `patch_data`. Assignee = the ratified persona's `dossiers.claims_json` claim → else a `level_1_decision`-eligible signer → else unassigned (org-admin substitute) — the same fallback `_maybe_open_closing_gate` runs. A human resolves it in the Inbox: `approve` with an `answers` payload (**422 without one**), or `approve_with_conditions`, or `reject` (the reason becomes the answer of record), or `hold`, or `kill` (abandons the run); **`recycle` is refused (422)**. When the **last** pending `planning_question` on the run resolves, `_maybe_resume_planning` checks the stashed argv for `--repo-connection-id` (unit R19 tasks/05, VD11) — **absent** (a pre-R19 stash naming only a local `--repo-path`) sets the triggering approval's `reason` and enqueues nothing, never replaying against `/app`; **present** writes the merged Q&A to a fresh scratch dir (`tempfile.mkdtemp(prefix="clarifying-answers-")`, not the ephemeral repo clone `cmd_plan`'s own `per_run_checkout` will delete on exit) and **re-enqueues `agent-cli plan … --clarifying-answers <file>` as a new job** — the orchestrator never suspends a live process. Rounds are surfaced, never capped (VD8). No migration — rides `approvals.patch_data`.
 3. `status == "planned"` → spec plan + task file written, then **submitted through the one shared `agent_monitoring.plan_submissions.submit_plan` helper** (unit R19, [ADR 0152](../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §3, spec phase-d/30 `tasks/07`, VD13) — **a draft `feature_spec` packet** is created (`subject_type='run'`, or `'dossier'` under `--dossier-id`) and its id is carried on the `feature_spec_build` approval (`FeatureSpecBuildApproval.feature_spec_packet_id`) — unit D11, [ADR 0101](../../../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md). **Two shapes call the same function, never two copies:** on a hosted worker or a bare local/CI invocation (no `AGENT_PLATFORM_PAT`), `_run_feature_planning` calls `submit_plan` DB-direct with `identity=None` (an automatic trigger, ADR 0151 §3 — no persona check); on a developer's machine (`AGENT_PLATFORM_PAT` set, not itself the hosted worker) it instead (a) pre-flights the drafting-persona check via `POST /api/runtime/plan-submissions?check_only=true` **before the LLM client is constructed** — a non-owner exits 1 having spent no model call — then (b) posts the drafted plan to `POST /api/runtime/plan-submissions` via `hosted_client.post_plan_submission`; **no `monitoring_db` write happens on that path.** A failed submit on a developer's machine exits 1 and keeps the drafted `task.md` on disk — it is never spooled (Review Note 8; ADR 0044's spool is for run *reporting*, not a plan the next person depends on). Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)): the packet's payload additionally carries `plain_summary`/`alternatives_considered` when Feature Planning produced them (omitted otherwise); step 2's `planning_question` `patch_data.questions[]` entries may carry an optional `options` list — shape owned by [map/04](04-data-contracts.md), not restated here. Step 2's `planning_question` gate-opening (`_open_planning_question_gates`) lives in `plan_submissions.py` too — moved from `plan_build.py`, not copied — reached the same way, through `submit_plan`'s `questions` branch.
@@ -147,10 +147,8 @@ installed plugin copy. Change it and old installs break silently.
 The three cloud entry points (`adapters/{azure_functions,gcp_functions,aws_lambda}.py`) are thin
 request/response shims. Each unwraps the provider request and calls one shared handler. **Deploy
 shape (unit R1 / [ADR 0058](../../../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md)):**
-one function per cloud, `POST /github-webhook` + `POST /ado-webhook` as routes on it. Both routes
-exist on all three entry points (phase-b/19 `tasks/02`, 2026-08-30 — Azure two `@app.route`s;
-GCP/AWS path dispatch inside the single entry point); `agent-cli package-webhook --cloud <c>`
-emits the per-cloud deploy bundle. `tasks/03` is the live deploy. **Full per-trigger contract
+one function per cloud, `POST /github-webhook` + `POST /ado-webhook` as routes on it (both routes
+on all three entry points — see F11, map/01). **Full per-trigger contract
 (auth, filter predicate, resolution key, job
 argv): [`map/05` §6.1 Adapter / trigger contract](05-surface-map.md#61-adapter--trigger-contract).**
 The summary:
@@ -223,9 +221,7 @@ customer-driven triggers (A1/A2).
    on — most specs never carried one)
 2b. Regenerates `architecture/09-architecture-decisions.md`'s ADR table between
    `<!-- BEGIN/END GENERATED: adr-index -->` markers — **a second authored source**: each ADR's own
-   `# NNNN. Title` heading and `**Status:**` line (`render_adrs`, `DECISIONS`). The hand table it
-   replaced had drifted to 39 rows topping out at 0050 while 66 ADRs existed
-   ([ADR 0066](../../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+   `# NNNN. Title` heading and `**Status:**` line (`render_adrs`, `DECISIONS`).
    Sibling links inside an ADR Status line (a bare `0030-slug.md` target) are rewritten to point at
    `../decisions/` because the table renders one directory across from where they were authored
 3. Regenerates the newest-first **entry index** (`<!-- BEGIN/END GENERATED: log-index -->`, with
@@ -450,9 +446,8 @@ agent-cli sre-digest [--cloud {azure,gcp,aws}] [--system {github,azure,aws}] [--
 ```
 
 All five Track C runtime flows now built: **R12a** infra Q&A, **R12b** infra propose + gate,
-**R12c** pipeline read + re-run proposal, **R12d** pipeline authoring, **R12e** SRE digest. Every one
-is read-and-propose only; the runtime issues no mutating cloud / pipeline / deploy call
-(grep-enforced, `tests/agent_core/test_cloud_query_readonly.py` — the consolidated Track C scan).
+**R12c** pipeline read + re-run proposal, **R12d** pipeline authoring, **R12e** SRE digest — all
+read-and-propose (the grep enforcement is R12's intro above).
 
 ---
 
@@ -671,9 +666,7 @@ Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSec
                     enterprise application. Saying "disconnected" without that leaves a live trust
                     relationship the admin believes they removed.
                     → AWS's command is `cloudRevocationCommand(cloud, grant)`, interpolating the
-                      grant's own `aws_stack_name` (ADR 0084 §1). It was a FIXED stack name until
-                      2026-09-05 and named a stack that does not exist — the one instruction that
-                      cuts our access, broken.
+                      grant's own `aws_stack_name` (ADR 0084 §1).
                     → on an `active` grant the dialog ALSO states what reconnecting costs
                       (`CLOUD_RECONNECT_COST`): a new audience is minted on the next POST (VD6, the
                       409), so AWS/GCP console work must be redone. Azure says the opposite, and
@@ -1148,7 +1141,8 @@ THE COMPLETENESS INVARIANT (tasks/06) — agent_monitoring/packet_types.py
 dossier refuses `test_plan` before `feature_build_pr` opens, with the draft PR left named and
 zero approval rows; `level-2` with the wrong `--repo-connection-id` refuses `repo_handoff`
 (`wrong_addressee`); `infra-propose` with no `--packet-id` refuses `deployment_view`) — four
-non-zero exits, four diagnostics, ad hoc (K7 — no committed test module), boundary-monkeypatched
+non-zero exits, four diagnostics, ad hoc (K7 — the transcript is in the phase-d implementation
+log's phase-d/22 entries), boundary-monkeypatched
 at the hosted-HTTP seam the same way the B1/B2 verify scripts were.
 
 **Not verified this session:** live cloud credentials / a real hosted app (the hosted-HTTP
@@ -1204,14 +1198,10 @@ enqueued for; D2/D3's staleness machinery surfaces the consequence, exactly as i
 via `customer_upload` or `absent`, so it never reaches the agent branch above.
 ```
 
-**Verified** (ad hoc script against a throwaway sqlite db, K7 — no committed test module):
-an agent-produced `feature_spec` recycle enqueues exactly one `plan` job carrying the reason
-verbatim in argv and marks the old packet `superseded` immediately; a seeded downstream
-`test_plan` packet is provably untouched (same id/version/payload/status) and zero jobs are
-enqueued for its producer; a `customer_upload` `ux_intent` recycle enqueues no job and leaves
-the packet row unchanged; an `absent` `ux_intent` recycle creates no new packet row; a
-`repo_handoff` and a `feature_intent` recycle each raise `ValueError` (400), enqueue no job,
-leave the packet row unchanged, and leave the approval `pending`.
+**Verified** ad hoc against a throwaway SQLite DB (K7 — the transcript is in the phase-d
+implementation log's phase-d/21 entry): every recycle path above exercised — one job per recycle
+with the reason verbatim in argv, downstream packets untouched, `ValueError` (400) on the
+non-replayable types, no packet row or approval side effects.
 
 **Not verified this session:** the regeneration job actually running to completion (the
 subprocess `agent-cli <action> <argv>` itself — LLM calls, sandbox tests, live cloud reads);
@@ -1269,16 +1259,8 @@ LEG 2 — materialize (one hosted read per run; ADR 0096 §6 shape reused)
     best-effort: a materialization failure never fails an onboard (VD11)
 ```
 
-**Verified** (ad hoc, K7): `scratchpad/verify_t03.py` — the no-op gate (2nd identical run =
-0 calls, no version/updated_at change), pages 1-5 byte-identical + the compiled-write guard
-raises, exactly one `learned:feature` page, creds-removed ⇒ exit 1 + `wiki_pages`
-byte-identical, empty tenant ⇒ 0 calls + skills == shipped seed, field-set drift ⇒ import
-`RuntimeError`; a `recycled` write adds no `compile-skills` job while a `closed` write adds
-exactly one. `scratchpad/verify_t04*.py` — nine-agent materialization (all-hosted /
-all-fallback / 4-hosted+5-fallback partial, zero blank), `git status` clean + `git
-check-ignore` names `.sdlc-agent*/`, fresh-tenant bodies byte-identical to the shipped files,
-`git diff --stat claude_plugin/skills/` empty. The `scope=agent:*` prefix route verified via
-the in-process TestClient.
+**Verified** ad hoc (K7 — the transcript is in the phase-d implementation log's D18 entry);
+the `scope=agent:*` prefix route verified via the in-process TestClient.
 
 **Not verified this session:** a live hosted deployment answering `get_compiled_skills` (the
 fetch was exercised against the in-process route, not a live hosted app); a real class-C model
@@ -1363,12 +1345,8 @@ document is a bug and fails loudly rather than returning a stale shape.
 
 Section **05** keeps its own derivation, prompt and trigger, byte-unmodified (VD6).
 
-**Verified** (ad hoc, K7 — no new tests) against a real SQLite fixture, 2026-09-15: a two-connection
-product derives once (3 model calls, `version` 1/1/1), a second derivation with no input change
-returns `skipped: True` on all three with `version` unchanged and **0** further model calls, a
-re-index of one connection with no content change likewise skips, and a changed mirrored README
-redrafts with `version` +1 exactly. The same three checks pass on a **one**-connection fixture
-(VD3 / Review Note 6), and the credential hard-fail raises `RuntimeError` naming the missing key.
+**Verified** ad hoc (K7 — the two-connection and one-connection fixture transcript is in the
+phase-d implementation log's phase-d/28 entry).
 
 **Not verified:** a live hosted onboard/re-index end-to-end against a real model and a real product
 with several connected repositories.
@@ -1445,16 +1423,10 @@ Journey payload (`_runtime_config_body`, GET /api/orgs/{id}/runtime-config): now
 last_reindexed_at newer than it) — the banner input `tasks/05`'s Product page renders.
 ```
 
-**Verified** (a recording stub `LLMClient`, no `pytest`/`vitest` this session — the user runs and
-verifies both): `--trigger webhook` and `--trigger reread` on a read fixture → 0 LLM calls,
-`last_understood_at` unchanged, `onboarding_state.last_reindexed_at` advanced; `cmd_reindex_push`'s
-enqueued job argv contains `--trigger webhook`; a two-repo fixture → first connection's read is one
-repo-pass call with no derivation, the second is repo pass + cross-repo pass + derivation with
-`last_understood_at` set; a third repo added afterward → its own repo pass + fit pass + derivation,
-with repos 1-2's `last_reindexed_at` unchanged; the click route as admin → job → cross-repo pass +
-derivation with no connection's `last_reindexed_at` touched, and 403 as a member; the folder report
-on this repo is ≤ 200 entries with no `node_modules`/`.git`/`dist` paths; after a webhook read,
-`code_changed_since_understood` is `true` on the journey payload.
+**Verified** against a recording-stub `LLMClient` (no `pytest`/`vitest` this session — the user
+runs and verifies both; the transcript is in the phase-b implementation log / the agent-context
+ledger): the trigger matrix, the per-repo/cross-repo/derivation call pattern, the admin-only
+click route, and the folder-report bounds all checked.
 
 **Not verified:** Postgres; a live hosted push end-to-end; `tasks/05`'s Product page (not started
 this session — it is the only remaining consumer of `code_changed_since_understood` and the parts

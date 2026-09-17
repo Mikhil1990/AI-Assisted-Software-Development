@@ -7,8 +7,7 @@ description: Check that the docs state what is true today and that every fact ha
 
 **First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md) — rule 2
 (analysis only, no exceptions), rule 11 (CONFIRMED / PLAUSIBLE) and rule 12 (**cap: ~10 docs per
-run**; name the rest under *Left unexamined*) bind this run. Every drift found here — including the
-pointer-level ones an earlier version of this skill used to fix by hand — is reported to
+run**; name the rest under *Left unexamined*) bind this run. Every drift found here is reported to
 `.audit-reports/docs-truth-check/<date>-<scope>.md`, never applied.
 
 Default scope `today`: the docs changed today, plus the docs that describe code changed today.

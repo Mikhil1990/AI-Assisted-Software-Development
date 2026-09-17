@@ -8,7 +8,7 @@
 
 ## Start here
 
-This spec ensures that an agent’s behavioural rules are authored once in the agent module and rendered into every execution path, eliminating duplicated rule copies. The generated rules block is byte‑identical across the native plugin skills and the subprocess path, with a drift check guaranteeing consistency. Additionally, a native run now records the dossier and packet it was admitted against, enabling provenance linking between the run and its work request. The change closes the defect where loop agents had divergent rule copies and missing provenance, providing a single source of truth and traceability.
+This spec ensures that an agent’s behavioural rules are authored once in the agent module and rendered into every execution path, eliminating duplicated rule copies. The generated rules block is byte‑identical across the native plugin skills and the subprocess path, with a drift check guaranteeing consistency. Additionally, a native run now records the dossier and packet it was admitted against, enabling provenance linking between the run and its work request.
 
   | Pair | Rules present on the subprocess path and absent from the native one |
   |---|---|

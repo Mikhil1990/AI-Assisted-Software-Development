@@ -12,10 +12,6 @@ needs somebody technical.
 Looking for security, compliance and audit detail, exact permission lists, or Terraform? That's the
 [Customer Onboarding & Security Guide](onboarding.md) — this page is the short version.
 
-> **Shipped 2026-09-17:** the per-repository choice between local and hosted mode is gone —
-> VyomGrid reads every connected repository on its own servers now. Your own copy of the code is
-> only ever needed by a developer writing code.
-
 ---
 
 ## Step 1 — Sign in and create your organization

@@ -24,6 +24,7 @@ table below.
 | `roadmap/implementation-plan.md` + `roadmap/phase-*.md` | Phases are retired as a way of scheduling work | [ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md), [unit-catalog.md](../roadmap/unit-catalog.md) |
 | `constitution/00-orchestrator.md` | Generic Mode A prompt sketch, superseded by CLAUDE.md §2.2 + `90-spec-synthesizer.md` + `99-execution-enforcement.md`; nothing routed to it by name | [CLAUDE.md](../../CLAUDE.md) §2.2, [constitution/90-spec-synthesizer.md](../constitution/90-spec-synthesizer.md), [constitution/99-execution-enforcement.md](../constitution/99-execution-enforcement.md) |
 | `status/mode-a-sync-plugin-workflow.md` | One-off Mode A session prompt for unit D14; D14 is built | [unit-catalog.md](../roadmap/unit-catalog.md) |
+| `vision/item-list.md` | The Phase 0/1 question list, fully superseded by its own banner (2026-08-27); moved here as a layer move | The stub at [vision/item-list.md](../vision/item-list.md) keeps the banner's "where it was settled" table; open questions: [open-questions.md](../vision/open-questions.md) |
 
 The phase-0/1/2/3/4/B/C/D **specs** under `docs/constitution/specs/` are *not* archived: they are
 review baselines (retrospective records of shipped code) and stay where the spec index can render

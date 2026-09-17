@@ -2650,6 +2650,15 @@ def create_app(
             "updated_at": row["updated_at"],
         }
 
+    def _section_has_stale_ratification(row: dict) -> bool:
+        """Is the section's *current* signature behind its *current* version — not
+        whether it was ever stale historically. `ratify_baseline_section` overwrites
+        `ratified_against_version` on every (re-)sign, so comparing it to `version`
+        reflects the live state; `list_resolved_section_ratifications` includes old,
+        permanently-flagged rows (unit D3, ADR 0039 — monotonic, never cleared) that a
+        fresh sign-off has already superseded and must not keep flagging red."""
+        return row["status"] == "ratified" and (row["ratified_against_version"] or 0) < row["version"]
+
     @app.get("/api/products/{product_id}/baseline")
     def api_get_product_baseline(
         product_id: str, identity: Identity = Depends(get_identity)
@@ -2663,13 +2672,10 @@ def create_app(
             if not product:
                 raise HTTPException(status_code=404, detail="Product profile not found")
             rows = db.get_baseline_sections(conn, identity.org_id, product_id)
-            out = []
-            for r in rows:
-                has_stale = any(
-                    a.get("stale")
-                    for a in db.list_resolved_section_ratifications(conn, identity.org_id, r["id"])
-                )
-                out.append({**_baseline_row_public(r), "has_stale_ratification": has_stale})
+            out = [
+                {**_baseline_row_public(r), "has_stale_ratification": _section_has_stale_ratification(r)}
+                for r in rows
+            ]
         finally:
             conn.close()
         return out
@@ -3063,13 +3069,10 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             product_id = _resolve_org_product_id(conn, org_id)
             rows = db.get_baseline_sections(conn, org_id, product_id)
-            out = []
-            for r in rows:
-                has_stale = any(
-                    a.get("stale")
-                    for a in db.list_resolved_section_ratifications(conn, org_id, r["id"])
-                )
-                out.append({**_baseline_row_public(r), "has_stale_ratification": has_stale})
+            out = [
+                {**_baseline_row_public(r), "has_stale_ratification": _section_has_stale_ratification(r)}
+                for r in rows
+            ]
         finally:
             conn.close()
         return out

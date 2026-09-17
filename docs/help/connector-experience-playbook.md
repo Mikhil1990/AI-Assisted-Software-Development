@@ -88,19 +88,11 @@ Each of these is a known gap with a reason, not an oversight. Several are the be
   widening them in our UI would **not** change the deployed role — it would produce `AccessDenied`
   at agent runtime, far from the screen where the mistake was made (AWS F9).
 - No AWS region field — because the backend key it would write to **does not exist** (§6).
-- ~~No CloudFormation quick-create link~~ — **built** (unit R13 `tasks/03`, ADR 0084 §3). The
-  template is served at a short-lived signed URL (no audience in it); the panel shows the
-  quick-create link **and** keeps download-and-upload, which is never removed.
-- ~~No evidence panel showing what the grant *cannot* read~~ — **built** (unit R14 `tasks/03`,
-  2026-09-04, ADR 0082 §5). Once a grant is `active` the card shows the not-requested scopes, any
-  read the cloud evaluated and refused (rendered as a **verified boundary** only when R13's class is
-  `permission_denied` — `service_disabled` shows as *inconclusive, in those words*), the
-  over-privilege warning beside the badge, and a pointer to the customer's own audit trail. Renders
-  from stored evidence only; no probe on view (ADR 0068). Still **never opened in a browser** — §9.
+- ~~No CloudFormation quick-create link~~ — **built** (R13 `tasks/03`; §6 item 9).
+- ~~No evidence panel~~ — **built** (R14 `tasks/03`; §6 item 5).
 - No detection of a partially-run GCP script, which leaves orphaned resources nothing cleans up
   (GCP §6.7).
-- ~~No `SERVICE_DISABLED` vs `PERMISSION_DENIED` classification~~ — **built** (unit R13 `tasks/02`,
-  ADR 0081 §3); the panel keys on the stored class, never on Google's prose (GCP §6.5).
+- ~~No `SERVICE_DISABLED` vs `PERMISSION_DENIED` classification~~ — **built** (R13 `tasks/02`; §6 item 6).
 - No prerequisite checks before step 1; they are stated as text, because we have no access yet by
   design and genuinely cannot check them.
 
@@ -380,10 +372,7 @@ implemented — unit R13 `tasks/03`, 2026-09-04.**
   Route `GET /api/cloud-grant-templates/aws?token=<JWT>` — public, purpose-scoped, ~30 min, no
   audience in the token.
   Download-and-upload is retained permanently — it is how a security reviewer reads the template
-  before running it. Original reasoning: Required for quick-create.
-  The template embeds the grant's opaque audience, so a public permanent URL leaks the isolation
-  control's value into a third party's fetch logs. Options: a short-lived signed URL, an
-  unguessable one-time path, or drop quick-create and keep upload-from-file.
+  before running it. (original reasoning: [AWS field record](aws-cloud-connect-field-record.md) §6 Q1).
 - ~~**Q2 — do the AWS role and stack names get per-grant suffixes?**~~ **Closed & built
   (`tasks/03`)** —
   [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1: yes,

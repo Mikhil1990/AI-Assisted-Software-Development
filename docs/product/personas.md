@@ -78,32 +78,6 @@ reused across every dossier.
 **"Does not normally own", never "never owns"** — every organisation has exceptions, and
 an absolute rule stated here is one people quietly route around in practice.
 
-> **Update 2026-09-08 — units D16 and D17 are built (spec phase-d/26 complete).** Product Manager and
-> Domain Expert have the `planning_question` decision point live (spec phase-d/25 complete). **Security
-> / Compliance's `security_review` gate is built** (`tasks/01`) — its close-condition interaction
-> verified end to end. **UX Designer's `ui_review` is built** (`tasks/02`+`tasks/03`, session B,
-> 2026-09-08): `cmd_build` opens it after the draft PR when `ux_designer` is ratified and the diff is
-> UI-touching by the frozen `agent_core.ui_touching` rule, returning non-zero with no
-> `feature_build_pr`; approving `ui_review` creates the merge gate, rejecting posts an ADR 0013
-> blocker and leaves the PR draft.
->
-> **Decided 2026-09-08 — three personas gain a decision point** (units **D16** /
-> **D17**, [ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)
-> + [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md);
-> specs [phase-d/25](../constitution/specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md)
-> and [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md)).
-> **Product Manager** and **Domain Expert** gain the `planning_question` gate — Feature Planning tags
-> each clarifying question with the persona it is for, and one approval opens per persona, so a
-> business-rule question never lands in a PM's queue. **UX Designer** gains `ui_review`, a review of
-> the diff Feature Build produced, **distinct from the `ux_intent` packet it already owns** — that one
-> is admitted before the build and ratifies the input intent. **Security / Compliance** gains
-> `security_review` (see its row — **built 2026-09-08**). All four are **conditional** on the ratified
-> persona set, so
-> [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
-> §7's cap of two mandatory touchpoints is preserved; all four are dossier-scoped; and **tier-3 auto
-> coverage reaches none of them** (ADR 0053 §3 names three gate types and these are not among them —
-> a recorded deferral). The roster's Status column is what is true.
-
 ## Documented but not a ratifiable persona
 
 Two roles are real elsewhere in the product but are **not** in the roster above, and this

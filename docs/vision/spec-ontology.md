@@ -225,12 +225,7 @@ correction this projection makes against
 [hitl-decision-model.md](../product/hitl-decision-model.md) row 6, which is the only place UX appears
 in the built routing today.
 
-**Bookending is the general shape, not two special personas.** Business Stakeholder gives priority
-intent at Ideation and go/no-go after QA; Customer Success / Marketing gives market-fit feasibility
-before build cost is spent and adoption readiness after release; Product Manager owns 01 at Ideation
-and accepts against it at validation; QA sets 10's targets at Architecture & Design and validates
-against them at QA. Every one of these is the same mechanism — **one persona, two engagements with the
-same section at different ratification points** — not a persona that appears once.
+All bookend pairs in the table above are product-vision §5's one mechanism.
 
 ## What this changes about the built system
 

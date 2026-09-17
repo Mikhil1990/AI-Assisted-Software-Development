@@ -74,10 +74,8 @@ Each skill tells you to read this section first. It is the one copy; the skills 
     - **PLAUSIBLE** — you could not fully trace it. Say what is missing.
 
     Drop everything that is neither. A short true list beats a long padded one, and every findings
-    table in every skill carries the mark. **This is a shared rule, not `eod-review`'s**, because the
-    most destructive output any of these skills produces is a delete proposal from `code-simplify` —
-    a wrong one costs working code — and it was the one with the weakest verification while each
-    skill was left to invent its own bar.
+    table in every skill carries the mark. **This is a shared rule, not `eod-review`'s** — a wrong
+    delete proposal from `code-simplify` costs working code.
 12. **Stop at a stated cap, and say what you left.** A run that quietly examines the first few files
     and writes a report that looks complete is worse than one that names its own edge. Defaults, per
     run:
@@ -223,13 +221,9 @@ When a loop agent runs the maintenance skills in sequence, use this order:
                                                earn their keep)
 ```
 
-`prompt-budget-review` is **outside** this loop. It is periodic, not diff-driven: run it weekly, or
-after any change under `agent_core/agents/`, `agent_core/prompts/`, `agent_core/models/` or
-`config/`. A day's diff is the wrong trigger for it — a prompt budget goes wrong by accumulation,
-not by the edit in front of you. `ui-ux-review` is outside it for the same reason, with the same
-cadence logic: run it weekly, after any change under `agent_monitoring/frontend/src/`, or whenever a
-user reports a UX gap — that last trigger is the one that has produced every real UI/UX review in
-this repo so far.
+`prompt-budget-review` and `ui-ux-review` sit outside this loop — periodic, not diff-driven
+(cadence table below): a day's diff is the wrong trigger; both go wrong by accumulation, not by the
+edit in front of you.
 
 Why this order — even though **no step edits anything**, each step's analysis assumes the state the
 earlier steps would have produced, so read them as if applied in this order before writing findings
@@ -277,16 +271,11 @@ file carry everything the next step needs.
 
 | When | Steps |
 |---|---|
-| **Daily, end of day** | 1 (scope `today`) → 2 → 3 → 4 → 6. **No step 0, deliberately:** the architecture walk's backward half re-reads the same neighbouring areas at a one-day interval and only pays for itself over a longer one. Step 5 (`docs-simplify`) is weekly for the same reason — a day's prose does not grow enough to be worth trimming. |
+| **Daily, end of day** | 1 (scope `today`) → 2 → 3 → 4 → 6. **No step 0, deliberately:** the architecture walk's backward half re-reads the same neighbouring areas at a one-day interval and only pays for itself over a longer one. Step 5 (`docs-simplify`) is weekly for the same reason — a day's prose does not grow enough to be worth trimming. Running step 0 only after a refactor loses the backward half's value. |
 | **Weekly** | **0** (scope `since-last-review`) → 1 (scope `path:<one package>`) → 2 → 3 → 4 → 5 (tier 1 + two big docs) → 6 |
 | **After a big merge or refactor** | **0** (`since:<ref>`) → 3 (`since:<ref>`) → 4 → 6 |
 | **Periodic, off the loop** | `prompt-budget-review` — weekly, or after any change under `agent_core/agents/`, `agent_core/prompts/`, `agent_core/models/` or `config/` |
 | **Periodic, off the loop** | `ui-ux-review` — weekly, after any change under `agent_monitoring/frontend/src/`, or when a user reports a UX gap (its §0 defaults to `since-last-review`) |
-
-`architecture-review` is the periodic one: its default `since-last-review` scope reads its own
-ledger, so running it weekly picks up everything changed since the last run *plus* a bounded set of
-neighbouring areas that have gone longest without a look. Running it daily is fine but mostly
-re-reads the same areas; running it only after a refactor loses the backward half's value.
 
 Every run in every cadence is analysis-only. Applying any of it — editing code, editing docs,
 appending a diary entry — is a separate, later `/tech-change` or `/product-change` session that

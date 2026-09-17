@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 225 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 204 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 241–242 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 201–240 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 189–200 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–188 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 220–221 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 180–219 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 168–179 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–167 |
 
 <!-- END GENERATED: log-index -->
 

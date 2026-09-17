@@ -40,12 +40,10 @@ which this unblocks now that a second real signed-in identity can exist). [ADR 0
 hosted HITL gate was **built 2026-08-31** (unit R11 / phase-b/28); [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md)
 is similarly unblocked.
 
-## Native Claude Code skill runs don't appear in dashboard history
+## ~~Native Claude Code skill runs don't appear in dashboard history~~
 
-The 2026-08-12 native SDK skill rewrite (`change-impact`/`code-correction` invoked directly as Claude
-Code skills) means those runs bypass `agent-cli`'s instrumentation — only the subprocess-based
-`agent-cli impact`/`correct` paths write to the dashboard's run history. Accepted while usage is low;
-becomes a real gap once native invocation is the common path.
+Resolved by [ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)
+(2026-08-29): native skill runs report through `POST /api/runs`.
 
 ## Monetization and MCP distribution are unresolved
 
@@ -67,32 +65,13 @@ still a documentation convention, not something the system enforces or audits, w
 
 ## The hosted webhook path has no HITL gate — RESOLVED 2026-08-31 (unit R11 / phase-b/28)
 
-Historically [06-runtime-view.md](06-runtime-view.md) Scenario E posted a PR comment and recorded a
-run with no human waiting in a dashboard — analysis-and-report, while the local path was
-analysis-and-gate. Two flows, two human contracts, one architecture.
-
-**Resolved** by unit R11 / [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md)
-([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md),
-implementing [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)): the
-`impact-pr` job now parks at a `pr_review` approval and posts nothing to the PR until a member
-approves or rejects it; the decision enqueues an `impact-pr-publish` job that posts the one sticky
-comment. The gate is **advisory** — no Check Run, no commit status, no merge block (ADR 0064 §3).
-
-**Residual, tracked as unit P7:** the `impact-pr` job's `org_id` is the Model B `tenant_id`; a gate
-whose tenant does not resolve to a real hosted `org_id` is created but appears in no member's inbox.
-The assessment is preserved in the run record and the approval payload.
+See [06-runtime-view.md](06-runtime-view.md) Scenario E; residual P7 tracked there.
 
 ## Rejection is terminal with no downstream effect
 
-Rejecting persists a reason and safely stops the pipeline, but nothing pushes it to the PR, marks
-the run, or regenerates from it — see [06-runtime-view.md](06-runtime-view.md) Scenario G. The
-`reason` field is collected for a Feedback Intelligence consumer that exists only as a vision spec.
-
-**Decided 2026-08-22, not yet built:** [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)
-resolves the PR-write-back half of this — rejection pushes a blocking comment to the PR, symmetric to
-approval's existing write-back. Marking the run and regenerating from the reason remain open
-questions in [product/approval-model.md](../product/approval-model.md). Tracked in
-[status/not-built.md](../status/not-built.md).
+PR write-back is built ([ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)) —
+see [06-runtime-view.md](06-runtime-view.md) Scenario G. Still open: marking the run and regenerating
+from the reason — [product/approval-model.md](../product/approval-model.md).
 
 ## Stale `codebase-map.json` degrades every score silently
 

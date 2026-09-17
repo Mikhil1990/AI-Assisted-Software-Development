@@ -1,9 +1,5 @@
 # Spec Index — all phases
 
-**Last reviewed: 2026-08-28. Build-status rows reconciled 2026-08-29** against the phase-b and
-phase-d implementation logs (units P1/P2/P6/S1/S2 built; **D1 `phase-d/10` complete — all three
-task files built and verified 2026-08-29, `145 passed`**).
-
 > **Phases are retired as a plan.** Work is now organised as a flat catalog of independent units —
 > [ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md),
 > catalog at [roadmap/unit-catalog.md](../../roadmap/unit-catalog.md). **This file remains the
@@ -83,7 +79,7 @@ while their contracts survive unchanged.
 
 ## Phase B — Agent Monitoring + Human Platform
 
-Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferred with stated triggers.
+Backend and UI for the loop.
 
 | # | Spec | Status |
 |---|------|--------|
@@ -150,12 +146,7 @@ roadmap in [phase-d-product-surfaces.md](../../archive/roadmap/phase-d-product-s
 **Phase D no longer exists as a phase (2026-08-28).** ADR 0014's product claim — one platform, three
 surfaces — stands; its "sequenced ahead of Phases 2, 3 and 4" framing is retired with the phase model
 ([ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md), which
-closes [open question #20](../../vision/open-questions.md)). Eight of the ten specs below are built or
-feature-complete; unit **D1** (`phase-d/10`) is **complete — all three task files built and verified
-2026-08-29 (`145 passed`)**; unit **P5** (`phase-d/09`, Mode B — `tasks/03`, the session-open trigger;
-[ADR 0049](../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
-under active development in a separate session as of 2026-08-29) have work left. They have no
-residual claim to be built together or first.
+closes [open question #20](../../vision/open-questions.md)).
 
 Scope here is **feature and workflow, not visual design**.
 
@@ -209,15 +200,7 @@ Scope here is **feature and workflow, not visual design**.
 | 29 | [§11 Is Derived from the Product's Incidents; §10 Stops Being Derived from a Dossier](phase-d/29-product-scoped-risk-section/spec-plan.md) | ✅ **Built 2026-09-15** — all three task files built 2026-09-15 (session A `tasks/01`+`tasks/02`, session B `tasks/03`) · gap G4b · stream `agent-context` · [ADR 0136](../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md), VD1–VD**10** · no migration · §11 derives product-scoped from the mirrored incident corpus; §10's dossier derivation is deleted; the `test_coverage` gate carries its own dossier's Feature Build evidence in `patch_data.build_evidence` (ADR 0073's shape) and its auto-persona verdict reads that, failing closed when absent. **One criterion was superseded in-session — see VD10.** `uv run pytest` owed to the user (no new tests, K7). |
 | 30 | [Our Servers Read, Claude Code Writes Code and Submits, and Every Step Has One Owner](phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md) | ✅ **Built 2026-09-17** (unit **R19**) — decisions closed; **session A built 2026-09-17** (`tasks/01` + `tasks/02`, pytest owed to the user); **session B built 2026-09-17** (`tasks/03`, pytest owed to the user; the App's widened GitHub permissions — Pull requests: write, Actions: read — not yet accepted on installation `161611809`, owner said before committing); **session C built 2026-09-17** (`tasks/04`, the one migration `0057_drop_execution_switches`, pytest owed to the user, Postgres round-trip not run — no local instance); **session D built 2026-09-17** (`tasks/05`, no migration, pytest owed to the user — the 7 Evaluation Criteria verified with real output against a local bare-repo fixture instead); **session E built 2026-09-17** (`tasks/06`, no migration, pytest owed to the user — all 8 Evaluation Criteria verified with real output against a live `agent-cli serve` process); **session F built 2026-09-17** (`tasks/07`, the last task file, no migration, pytest owed to the user — 9 of 10 Evaluation Criteria verified with real output against a live `agent-cli serve` process, criterion 8's grep names two unrelated packet types out of scope, see the implementation log) — **all seven task files built, unit R19 complete** · stream `deployment` · ADRs 0151/0152/0153, VD1–VD15 · seven task files, six sessions A–F · tests owed per task (K7: no new tests unless the user asks). |
 
-**All 53 blocking decisions are collected in
-[phase-d/decisions-required.md](phase-d/decisions-required.md)** — they are not 53 independent
-questions. Nine root decisions are each asked by several specs; answering those first collapses
-about half the register. Start there, not in the individual specs.
-
-**`tasks/` files are written when a spec is scheduled**, not up front — every Phase D spec has
-unresolved blocking decisions, and task files written before those are answered would encode
-guesses. [01](phase-d/01-accounts-orgs-and-repo-connections/tasks/) has its tasks because it
-gates the phase.
+Spec-level decision records: [phase-d/decisions-required.md](phase-d/decisions-required.md) (closed register).
 
 ---
 
@@ -248,7 +231,6 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
 
 Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion triggers were not.
-01, 02, 05, 06 and 07 are built; 03 is deferred and 04 is on hold.
 
 | # | Spec | Status |
 |---|------|--------|
@@ -265,8 +247,7 @@ Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion 
 
 ## Phase 4 — Operational & Compliance Audits (Cases 6 & 7)
 
-The shared scheduler blocker (03) is resolved. 01 and 03 are done; 02 is decision-complete for a
-template-only slice, not yet built.
+The shared scheduler blocker (03) is resolved. 01 and 03 are done.
 
 | # | Spec | Status |
 |---|------|--------|

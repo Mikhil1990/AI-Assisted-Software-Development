@@ -153,8 +153,6 @@ skill — reproducing against a live server is a separate session's job.
 
 ## 3. What this never does
 
-- Edit, create, move or delete anything — rule 2, same as every maintenance skill. Its only writes
-  are its report and ledger line under `.audit-reports/`.
 - **Propose a change of scope, vision or a closed decision.** "The screen should also show X" is
   out of scope unless X's absence fails a standard in §1; anything beyond that is a
   `/product-change` question, reported as a question. Never propose editing an ADR, a guardrail, or

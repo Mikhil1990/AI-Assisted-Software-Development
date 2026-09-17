@@ -156,12 +156,9 @@ written to prevent, and it fails silently on a reworded report.
 
 ## 3. What this skill never does
 
-Same boundary as every maintenance skill (README rule 2), restated because the temptation here is
-specific: **never** edit a prompt under `agent_core/prompts/` or a `SHARED_RULES` string (K9 — Ask
-First), **never** edit `config/config.example.json` or `config/local.json`, **never** change a model
-default (K6), **never** run `render_agent_rules.py --write`. Name the problem and the shape of the
-fix (agent key, current value, proposed value, and why) precisely enough that a `/tech-change`
-session with an explicit ask can apply it.
+Never edit a prompt or `SHARED_RULES` string (K9), a config file or model default (K6), or run
+`render_agent_rules.py --write` (rule 7) — same boundary as every maintenance skill (README rule 2).
+Name agent key, current value, proposed value, and why.
 
 ## 4. Ledger
 

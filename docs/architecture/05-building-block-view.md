@@ -100,9 +100,10 @@ agent_core/
 
 ### Deterministic vs. LLM-produced content
 
-`codebase_map.py` produces every number a persona sees; the `LLMClient` produces every narrative.
-They are assembled but never blended — see
-[ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md).
+`codebase_map.py` produces every number a persona sees; the `LLMClient` produces every narrative —
+the full split, the eval-split and the "any future score" rule are in
+[08-crosscutting-concepts.md](08-crosscutting-concepts.md) § Deterministic vs. LLM-generated content
+([ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
 
 ---
 

@@ -8,7 +8,7 @@ description: End-of-day in-depth review of everything that changed today, commit
 **First:** read the *Ground rules* in [../README.md](../README.md) — they bind this run, including
 rule 2 (analysis only), rule 11 (CONFIRMED / PLAUSIBLE) and rule 12 (state your cap). This skill
 adds nothing to them; its only output is its report at
-`.audit-reports/eod-review/<date>-<scope>.md`. The diary-entry-shaped paragraph in §7 is text
+`.audit-reports/eod-review/<date>-<scope>.md`. The diary-entry-shaped paragraph in §6 is text
 *inside* that report, never an edit to `docs/status/agent-context.md`.
 
 **No cap** (rule 12): this step gates the whole day, so it reads everything in scope. Past ~3,000
@@ -90,37 +90,21 @@ For each changed function:
 
 **No failure scenario (inputs → wrong outcome), no finding.**
 
-## 4. Simplicity pass — read step 1's report, don't re-derive it
+## 4. Carried-in passes — read steps 1 and 3's reports, don't re-derive them
 
-`code-simplify` already ran this analysis at step 1 of the loop. Read its report for **this same
-`BASE`** — `ls .audit-reports/code-simplify/` and pick the run whose ledger line carries the chain's
-`BASE` commit — and record its findings here as low-severity lines, by their ids, without
-re-deriving them.
-
-**When there is no report for this `BASE`** — the loop was not run, or step 1 ran against a
-different commit: fall back to [../code-simplify/SKILL.md](../code-simplify/SKILL.md) §1's ladder as
-a **mechanical** pass over today's diff only — dead code, a duplicated helper, a stdlib
-re-implementation you can see in the diff itself. Never run its full judgment pass (§3 dead-code
-proof, §4 folder structure) from here; that is a whole skill's worth of work and this step is a
-gate, not a rerun. Mark every finding you produce this way **PLAUSIBLE** (rule 11), and say in the
-report which `BASE` the missing report would have needed.
-
-## 5. Docs pass — read step 3's report, don't re-derive it
-
-Same rule for `code-docs-align`: read its report for this same `BASE` from
-`.audit-reports/code-docs-align/` and carry its findings in as medium-severity lines by id. Absent a
-report for this `BASE`, run only [../code-docs-align/SKILL.md](../code-docs-align/SKILL.md) §1's
-mechanical signals (`repo_audit.py surface refs mirror`, `bridge` on today's source files) — never
-its §2 judgment pass — and mark what you find **PLAUSIBLE**.
+| Step | Report home | If no report for this `BASE` |
+|---|---|---|
+| step 1 code-simplify (→ low sev) | `.audit-reports/code-simplify/` | absent → run its §1 ladder mechanically over today's diff only, never §3/§4; mark PLAUSIBLE; say which BASE the missing report would have needed |
+| step 3 code-docs-align (→ medium sev) | `.audit-reports/code-docs-align/` | absent → run only its §1 mechanical signals (repo_audit surface refs mirror, bridge), never §2; mark PLAUSIBLE |
 
 Either way, then confirm A3 yourself: each session today wrote exactly one diary entry, in an
 implementation log or a stream ledger but not both. And `map/` changed wherever a surface, contract
 or module edge did.
 
-## 6. Critic pass — before reporting
+## 5. Critic pass — before reporting
 
-Ground rule 11 in [../README.md](../README.md). It used to live here; it is now shared, because
-every maintenance skill needs the same bar. Mark each finding CONFIRMED or PLAUSIBLE, drop the rest.
+Ground rule 11 in [../README.md](../README.md): mark each finding CONFIRMED or PLAUSIBLE, drop the
+rest.
 
 ## Ledger
 
@@ -133,7 +117,7 @@ The ledger is history, not a to-do list: reading back a month of lines shows whe
 column shows which earlier runs' findings are still being carried. Name any finding id that appears
 in three or more consecutive lines — it is not being fixed.
 
-## 7. Report and verdict
+## 6. Report and verdict
 
 **Severity scale:**
 - **critical:** data loss, a cross-tenant read or write, an auth bypass, a committed secret, a broken
@@ -161,6 +145,5 @@ Verdict: SHIP | FIX FIRST (#…)
 earlier steps' reports proposed changing>
 ```
 
-Only include the diary-entry block if the day's loop found something to change, or a high/critical
-finding is open — ground rule 10's "no repo file is ever written" means the diary block is just
-text in the report, and a clean run carries none, since this skill was never going to write it to `agent-context.md` directly either way.
+Only include the diary-entry block if the day's loop found something to change or a high/critical
+finding is open — it is text inside the report (§6), never an edit to `docs/status/agent-context.md`.

@@ -157,21 +157,15 @@ that means done. It **names no block and no seam**, it is **never signed or vers
 freshness signal is a **check** (the commands run or they do not), not a signature. It does **not**
 update at feature close.
 
-**Placement decided the same day, and it is hosted.** **We write nothing into a customer's git.** The
-repo file is a hosted object per `repo_connection`, materialized into the working tree at run time and
-never committed — which is what `repo_connections.product_rules_override` already physically does, with
-the wrong contents. A repo that already has its own `AGENTS.md` keeps it untouched; we add our header
-and our own materialized folder, **suffixed** if the name collides. The customer **edits the hosted
-file freely in the web app, with no approval gate** — that is what turns a drafted file into a
-human-written one, which is the only variant research found to help. Staleness is caught by **running
+**Placement decided the same day, and it is hosted** — see
+[knowledge-placement.md](knowledge-placement.md) § the repo constitution moves to the hosted desk.
+Staleness is caught by **running
 the commands** the file names, in the developer's own runtime or the customer's CI — **never on our servers** (**settled 2026-09-17
 by [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §5**:
 customers keep their own CI/CD and we only read; running a repo's commands executes its code, which
 [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
 §2 keeps off our infrastructure), riding runs we
-already make rather than on a schedule. This **reverses**
-[knowledge-placement.md](knowledge-placement.md)'s "GitHub is source of truth for code *and* the repo
-constitution" — git is now source of truth for **code only** — and it is reconciled there.
+already make rather than on a schedule.
 
 **Accepted cost:** a developer in their own checkout, without our runtime, sees nothing we wrote.
 
@@ -334,19 +328,7 @@ Putting a `constitution/product/` folder into each repo and calling that “comm
 the join**. Copies drift. Most of the file is this-tree facts. There is no sibling-repo roster, no
 “this service is building block X”, and nothing for an agent in repo B to load from repo A’s copy.
 
-**What is built today (so the gap is concrete):**
-
-| Object | Scope | Connects repos? |
-|---|---|---|
-| `product_profiles` + answers | **One per org** ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)) | **No** — interview record. Useful, not the how-to, not the brain (D) |
-| `org_runtime_config`, `org_agent_settings` | Org | Config, not product knowledge |
-| `repo_connections.product_rules_override` | **Per connection** | A starter `product-rules.md` body for the *next* ephemeral clone. A second repo does not read the first’s override |
-| `baseline_sections` | **Per connection** (`UNIQUE(repo_connection_id, arc42_section)`) | A second repo starts its own 01/03/12 snapshot. It does not join the first brain |
-| `section_correspondence_edges` | Per connection, repo-relative paths | Points at files in *that* tree only. No edge from a product section to two repos |
-| Code graph / `codebase-map.json` | Per repo (isolated index) | Correct — code is not the product story. Two teams sharing a monorepo even get **two** indexes on purpose ([ADR 0067](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md)); that isolation is not the multi-repo-of-one-product problem |
-
-So: the only org-wide knowledge object that exists is the **profile**, and it is the wrong object
-for agents to share as “how we work” or “what this product is.”
+What exists today: see [the-product-brain.md](the-product-brain.md) § What exists today.
 
 **What is missing** for repos of one product to share knowledge and see each other:
 
@@ -467,20 +449,9 @@ signed** (content hash, free, same row shape as `baseline_sections`); the origin
 argument rested on git ownership and dies with it, but the conclusion holds because an executable check
 makes a signature redundant.
 
-**Closed 2026-09-05, third session** — Mode A for unit **D9**, ending in
+**Closed 2026-09-05** — unit **D9**'s Mode A; every mechanic is carried by
 [ADRs 0096–0098](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
-and spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md). Every mechanic this
-paragraph listed is decided: the policy-guardrail writer becomes a hosted profile update and
-`policy_guardrail_pr` is retired loudly (0097 §1/§2); the materialized path is `.sdlc-agent/AGENTS.md`
-with an explicit collision-suffix ladder (0096 §6); a local coding tool reaches it because
-materialization is the tool-neutral base path and the plugin hook only points (0096 §7); invocation
-failure (127/126, unresolvable command) means the profile is stale while a test that ran and failed
-never does, with ambiguity defaulting to "the tests fail" (0098 §2); `ProductRules` is retargeted and
-collapsed, not deleted, and `templates/pu_context.py`'s duplicate collapses with it (0097 §3); the
-growth check is **>150 lines or an off-template heading → a note on the run**, never an approvals row
-(0098 §4); one profile per **connection**, not per `scan_root` (0096 §1); the file is `AGENTS.md` and
-**no `CLAUDE.md` is rendered** (0096 §6); and `agents` — plus `claude` — join
-`DOC_MIRROR_TOPLEVEL_PREFIXES` (0096 §3).
+and spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md).
 
 **No longer open — closed 2026-09-10 by unit D18.** The **WikiSkill page list for artifact 2**, the
 hosted product how-to, is fixed by

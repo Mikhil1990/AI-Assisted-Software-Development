@@ -11,92 +11,17 @@ question asked from different specs, and answering the nine *root* questions bel
 half the register. It is a worksheet, not a spec — the authoritative wording of each decision stays
 in its own spec plan, and this page never overrides one.
 
-**Spec 03's remaining decisions were closed 2026-08-23** (D2, D3, D4, plus the D6 naming collision
-against `dashboard-spec.md`) — see [status/direction-wedge.md](../../../status/direction-wedge.md)
-2026-08-23 for what this unblocks. **Spec 04's remaining decisions were closed the same day** (D1, D3,
-D4 — see [ADR 0021](../../../decisions/0021-retire-server-rendered-ui-spa-only.md) for D1). **Specs
-01, 02, 03, and 04 are decision-complete; 05–09 are not.**
-
-**All nine root decisions (R1–R9) are now answered** — see the table below for what was decided and
-where it's recorded. Of the 53 original decisions: **31 are resolved** (recorded as Verified Decisions
-in their spec plans, or as ADRs 0015–0021), and the remaining ~22 are genuinely local to a spec
-(live transport, mid-run feedback, session boundary, etc.) and get answered when that spec is
-scheduled.
-
-**Spec 06's decisions were closed 2026-08-23** (D2–D6; D1 was already resolved). D5 required a new
-ADR — [0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
-— narrowing root decision **R3** ("no roles in v1") for the Feature Dossier ratification flow
-specifically; R3's answer stands unchanged everywhere else. **Specs 01, 02, 03, 04, and 06 are now
-decision-complete; 05, 07, 08, 09 are not.**
-
-**Spec 07's remaining decisions were closed 2026-08-24** (D1's acquisition ergonomics, D4, D5 — D5
-required an amendment to [ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md),
-closing [vision open-question #18](../../../vision/open-questions.md)). D2, D3 were already resolved.
-One `tasks/01` file written covering Implementation Plan steps 1–3; steps 4–9 (inbox, actioning,
-deep links, entry points) are a second task file, written when that session starts. **Specs 01, 02,
-03, 04, 06, and 07 are now decision-complete; 05, 08, 09 are not.**
-
-**Spec 08's decisions were closed 2026-08-24** (D1, D2, D3, D4, D6; D5 was already resolved
-2026-08-23). D1 resolved to *notify-and-link only for v1* — no actionable Slack app or signed
-callbacks — which simplified D3 down to "the account's OIDC-verified email is the authenticated
-link," since D2 resolved to email shipping first with real per-user routing while Slack stays its
-existing unrouted single-webhook broadcast. **Specs 01, 02, 03, 04, 06, 07, and 08 are now
-decision-complete; 05, 09 are not.**
-
-**Spec 09's decisions were closed 2026-08-24** (D1–D6, all six). D1 resolved to *explicit
-open/close by the user*, matching the `POST /api/sessions/{id}/close` already sketched in the
-spec's own API Contract. D2 resolved to *platform-side storage, projected into a second doc root*
-`build_index()` walks — not a commit into the customer's repo, which would need a write path this
-system doesn't have and conflicts with [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
-read-only, evicted cache. D3 resolved to *optional review with an unreviewed marker*, avoiding a
-second mandatory gate on top of the existing pre-apply patch gate. D4 resolved to *drop scope item
-7* (ownership/dependency context) — no CODEOWNERS or service-catalog integration exists anywhere
-in this codebase to back it. D5 resolved to *Product Understanding only*, the established
-context-loader seam. D6 resolved to *expire after N months*, since no conflict-detection mechanism
-exists to support "supersede on conflict." No new ADR was needed — all six are spec-local,
-recorded as Verified Decisions D1–D6 in the spec plan directly. `tasks/01` (session entity +
-lifecycle, digest writer, bridge indexing) and `tasks/02` (retrieval into Product Understanding,
-session/file-context UI, review/correct-digest flow) were written in the same session, and
-**`tasks/01` was implemented and verified in the same session** — see
-[phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md)'s dated entry.
-**Specs 01, 02, 03, 04, 06, 07, 08, and 09 are now decision-complete; only 05 is not.**
-
-**Spec 05's remaining decisions were closed 2026-08-24** (D2, D3 — D1, D4, D5 were already resolved
-2026-08-23). D2 resolved to **SSE** — no WebSocket infrastructure exists anywhere in this codebase
-today (confirmed by search), and every write in this spec (enqueue/pause/resume/cancel) already goes
-through a POST to the existing job endpoints, so a one-way server→client stream is the smallest real
-answer, not a compromise. D3 resolved to **defer** mid-run feedback entirely — no agent in this
-codebase polls for input mid-execution (every agent is a batch process over `ContextBus`), so
-shipping it would mean changing every agent's execution loop, not adding a UI feature; the terminal
-approve/reject gate stays the only feedback channel. Both are spec-local (implementation-shape), no
-new ADR needed, recorded as Verified Decisions D2/D3 in the spec plan directly. `tasks/01` (unified
-status vocabulary, `/api/activity` merged feed, SQL-side filters — Implementation Plan steps 1–3) is
-written; steps 4–8 (SSE transport, the fleet view UI, row controls, persisted view state, command
-palette) are frontend scope for a second task file, written once `tasks/01` is verified working.
-**All nine Phase D specs (01–09) are now decision-complete.**
-
-**Spec 01 has no open decisions left.** A follow-up pass on 2026-08-23 closed its last register item
-(D3, org creation model) *and* the five implementation gaps the answered roots had left underspecified
-— the Alembic adoption plan, the OIDC session/token form, the hosted-vs-local mode switch, the
-default-deny mechanism, and the `repo_connections` / `platform_roles` schema. Two of those became
-[ADR 0019](../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) and
-[ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md); the rest are
-Verified Decisions D9–D11 in [01](01-accounts-orgs-and-repo-connections/spec-plan.md). Its three
-`tasks/` files were rewritten against the resolved text. **Spec 01 is buildable; 02–09 are not.**
-
 **The document-layer specs (D2, D3) are outside this register.** [phase-d/11](11-correspondence-edges/spec-plan.md)
 (unit D2) and [phase-d/12](12-staleness-propagation/spec-plan.md) (unit D3) were added 2026-08-30 with
 their *Decisions Required* tables shipping resolved — no root question, no register row. D2 closed as
 VD1–VD7, D3 as VD1–VD8, both with no new ADR (see each spec plan and
-[status/direction-wedge.md](../../../status/direction-wedge.md) 2026-08-30). D3's Mode B is blocked on
-D2's. This register's counts (31 of 53 across specs 01–09) are unchanged.
+[status/direction-wedge.md](../../../status/direction-wedge.md) 2026-08-30).
 
 **The product-brain spec (D8) is outside this register.** [phase-d/17](17-product-brain-and-block-roster/spec-plan.md)
 was added 2026-09-05 with its *Decisions Required* table shipping **empty** — no root question, no
 register row. Its decisions are [ADRs 0092–0095](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
 plus VD1–VD23 in the spec plan itself, and it supersedes part of
-[phase-d/11](11-correspondence-edges/spec-plan.md) (unit D2). This register's counts (31 of 53 across
-specs 01–09) are unchanged.
+[phase-d/11](11-correspondence-edges/spec-plan.md) (unit D2).
 
 **The repo-profile spec (D9) is outside this register too.** [phase-d/18](18-repo-profile/spec-plan.md)
 was added 2026-09-05, also with an **empty** *Decisions Required* table. Its decisions are
@@ -104,7 +29,7 @@ was added 2026-09-05, also with an **empty** *Decisions Required* table. Its dec
 plus VD1–VD23 in the spec plan, on top of the eight user decisions of 2026-09-05. It **supersedes the
 write path** of [phase-3/05](../phase-3/05-policy-guardrail-flow/spec-plan.md) `tasks/02` (branch →
 commit → push → PR) and **consumes** [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
-without re-deciding it. This register's counts (31 of 53 across specs 01–09) are unchanged.
+without re-deciding it.
 
 > **For a coding tool:** do not implement from this page. Answer the roots with the user, record the
 > answers where the § *Recording answers* section below says, then open the spec plan and follow its
@@ -136,8 +61,7 @@ R6, and R9 are implementation-shape and are recorded as Verified Decisions in ea
 directly. R4 is mostly implementation-shape but is recorded once, in [01](01-accounts-orgs-and-repo-connections/spec-plan.md)
 D1, since it's the spec that actually owns login.
 
-[01](01-accounts-orgs-and-repo-connections/spec-plan.md) has **no open decisions left** — D3 was
-closed in the follow-up pass described above. See
+[01](01-accounts-orgs-and-repo-connections/spec-plan.md) has **no open decisions left**. See
 [status/direction-wedge.md](../../../status/direction-wedge.md) 2026-08-23 for what this unblocks.
 
 ---
@@ -159,21 +83,15 @@ scheduled.
 | [08 — Notifications](08-notification-and-async-approval/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *notify-and-link only for v1*, no actions from the notification; D2 resolved to *email first, real per-user routing*, Slack stays an unchanged broadcast, PR comment gains the ADR 0013 rejection write-back; D3 resolved to *the account's OIDC-verified email is the authenticated link*, no per-channel linking flow needed since only email is routed per-user in v1; D4 resolved to *immediate for approvals, digest for everything else*; D6 resolved to *link to the app only*, no inline action links. D5 was already resolved 2026-08-23 |
 | [09 — Session Memory](09-session-and-org-context-memory/spec-plan.md) | **None.** D1–D6 closed 2026-08-24 (D1 *explicit open/close*; D2 *platform-side, second doc root*; D3 *optional review + marker*; D4 *drop scope item 7*; D5 *Product Understanding only*; D6 *expire after N months*). **D7–D10 closed 2026-08-29** (unit P5 Mode A — [ADR 0049](../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): the built machinery had no trigger, so a session now binds 1:1 to a Feature Dossier (D7, narrows D1), `session_runs` = the dossier's 1–2 runs (D8), the digest is a two-stage write — deterministic at close + input-gated LLM re-draft job (D9), and `AGENT_REPO_ROOT` stays the single-repo seam (D10). `tasks/03` written; Mode B |
 
+Register closed — all 53 decisions resolved; per-spec dispositions in the table above and each
+spec's §Verified Decisions.
+
 ---
 
 ## Sequencing note
 
-D1 (specs 01–03) is the only group where every root is a hard prerequisite. D2 and D3 can be
-re-scoped or cut without invalidating D1 — see [vision open question #20](../../../vision/open-questions.md)
-("is Phase D one phase or a program?"), which is unanswered and is the reason no cut line is drawn
-here.
-
-All nine specs — [01](01-accounts-orgs-and-repo-connections/tasks/),
-[02](02-agent-registry-and-capability-card/tasks/), [03](03-actor-chain-and-attribution/tasks/),
-[04](04-workspace-shell-and-navigation/tasks/), [05](05-command-center-fleet-view/tasks/),
-[06](06-onboarding-and-first-run/tasks/), [07](07-vscode-surface-parity/tasks/),
-[08](08-notification-and-async-approval/tasks/), and [09](09-session-and-org-context-memory/tasks/)
-— now have `tasks/` files.
+All nine built; phases retired by
+[ADR 0041](../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md).
 
 **A note on how the first draft of 01's tasks failed, so the next eight don't repeat it:** they
 restated resolved decisions as forks ("either introduce the migration tool that was chosen, or add

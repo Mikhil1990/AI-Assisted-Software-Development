@@ -17,9 +17,7 @@ candidate for a human, or a later `/tech-change` session, to actually act on.
 **This is not a coverage-gap skill.** It has two equally-required halves: what behaviour has no
 assertion behind it (§1), and which existing tests do not earn their keep (§2). A run that reports
 only gaps has done half the job — say so in the report header (§4) so it's visible which half(s) a
-given run actually covered. The weight half exists because the suite is large enough that the user's
-standing concern is real: a test that is green but could never fail buys false confidence and still
-has to be maintained forever.
+given run actually covered.
 
 ## 0. Scope — the two halves scope differently
 

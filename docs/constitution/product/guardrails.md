@@ -1,8 +1,7 @@
 # Guardrails — Always Do / Ask First / Never Do
 
 The **behavioral half** of the Product Constitution. `product-rules.md` §6 carries a binding
-summary (so the `ProductRules` parser always sees it); this file carries the full set with the
-rationale that makes each rule checkable.
+summary; this file carries the full set with the rationale that makes each rule checkable.
 
 Category meaning: **Always Do** = autopilot-safe, no confirmation needed. **Ask First** = do the
 work, but surface the decision before it lands. **Never Do** = a boundary; if the task seems to

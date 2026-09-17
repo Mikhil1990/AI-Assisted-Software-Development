@@ -24,29 +24,13 @@ after) — [ADR 0111](../../decisions/0111-cbm-0-10-x-account-daemon-retires-onb
 
 ## 2. Code lookup order
 
-```
-search_graph(query=..., limit=15)          # always pass limit; default 200 costs ~1.6k tokens
-get_code_snippet(qualified_name)           # exact symbol source, cheaper than the file
-trace_path(function_name, mode=calls|data_flow)
-search_code(pattern, mode="compact", limit=10)
-get_architecture(aspects=["overview"])     # skip file_tree
-```
-
-`Read` a whole module only when you are about to edit it (and you must Read before editing).
+Code lookup: the ranked tool order lives in [CLAUDE.md §7](../../../CLAUDE.md).
 
 ---
 
 ## 3. Doc lookup order
 
-`Section` nodes carry the heading and its line number, not the body — that is what makes them
-cheap. Route, then slice:
-
-```
-search_graph(label="Section", name_pattern=".*[Aa]pproval.*", limit=10)
-query_graph("MATCH (s:Section) WHERE s.file_path = 'docs/status/backend-ui.md'
-             RETURN s.name, s.start_line ORDER BY s.start_line")
-sed -n '<start>,<next-start>p' docs/status/backend-ui.md
-```
+Doc lookup: route via `Section` nodes — [CLAUDE.md §7](../../../CLAUDE.md).
 
 ---
 
@@ -54,9 +38,6 @@ sed -n '<start>,<next-start>p' docs/status/backend-ui.md
 
 **Moved.** The domain→document routing table is [CLAUDE.md §6](../../../CLAUDE.md), the single
 authored copy ([ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
-The copy that used to sit here had gone stale — it still said "ADRs 0001–0013" when 66 existed, and
-still routed "what each persona sees" to `dashboard-spec.md` without saying it was superseded. That
-is exactly the drift one authored copy prevents.
 
 `docs/README.md` maps the docs tree. **Never route to [`docs/archive/`](../../archive/README.md)** —
 it holds superseded material only.
@@ -73,7 +54,7 @@ Documents live in a folder named for volatility and audience ([ADR 0004](../../d
 - `decisions/` — why; **append-only**.
 - `status/` — what's true today; **dated ledgers**, append an entry, never rewrite history, never
   re-argue a decision (link to `decisions/`).
-- `roadmap/` — what's next, per phase.
+- `roadmap/` — what's next ([unit-catalog.md](../../roadmap/unit-catalog.md)).
 - `vision/` — where this ends up; never written as though built. When it disagrees with
   `architecture/`, **`architecture/` wins**.
 - `constitution/` — how to ask, decide and specify (this folder).

@@ -46,7 +46,7 @@ the response is judged by a **measure**.
 | Q10 | A persona rejects an item | The reason is persisted and retrievable | 100% | ✅ |
 | Q11 | A persona approves an item | The PR reflects the same state within N seconds | `TODO(target)` — suggest 30s | ⚠️ pushed, unmeasured |
 | Q12 | A human acts on the PR directly instead of the dashboard | The dashboard reflects it | **Never** — reverse sync is not built | ⬜ |
-| Q13 | An agent runs as a native Claude Code skill | The run appears in dashboard history | `TODO(target)` — today: **it does not** | ⬜ |
+| Q13 | An agent runs as a native Claude Code skill | The run appears in dashboard history | `TODO(target)` — today: it does, via `POST /api/runs` ([ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)) | ✅ |
 
 ### Correctness of judgement
 

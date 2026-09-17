@@ -59,7 +59,7 @@ snapshots and the SPA's run-detail view.
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
 | `GuardrailWriteResult.status` (phase-3/05 task 02; write path retargeted unit D9 `tasks/06`, ADR 0097 §1) | `write_failed` · `proposed` — **no longer** carries a `branch`/`pr_url` for this path (those fields are left in the model, vestigial, since `code_correction_pr` still populates the same shape); `write_failed` now means a genuine repo-profile store failure or a missing `repo_connection_id` on the candidate, never a branch/commit/push/PR failure (none of those steps exist any more) |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
-| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_pr_review`'s failure status when `enqueue_job` raises; `_approve_feature_spec_build_approval` wrote it too until 2026-09-17, when marking a plan ready stopped enqueueing anything (ADR 0152 §4); distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02, retargeted unit D9 `tasks/06` — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a new repo-profile version; the approval is never resolved `approved` when nothing was written). **`policy_guardrail_pr` gets no new rows since `tasks/06`** (ADR 0097 §2) — the type is unchanged and still resolves/renders/notifies for any row created before this change |
+| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_pr_review`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02, retargeted unit D9 `tasks/06` — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a new repo-profile version; the approval is never resolved `approved` when nothing was written). **`policy_guardrail_pr` gets no new rows since `tasks/06`** (ADR 0097 §2) — the type is unchanged and still resolves/renders/notifies for any row created before this change |
 | `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
 | `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
@@ -94,6 +94,9 @@ lazily inside `init_db` so the base install (`agent-cli` with no extras) stays i
 ([ADR 0016](../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md)).
 Schema changes are now revisions, one per logical change, never edits to `init_db`.
 
+**Every store helper named below is paired across `db_sqlite.py`/`db_postgres.py` and re-exported
+from `db.py` unless stated otherwise.**
+
 **`runs`** — `run_id` PK · `tenant_id` · `repo` · `pr_number` · `action` · `deployment_model` ·
 `status` · `started_at` · `completed_at` · `error` · `report_chars` · `comment_action` ·
 `initiated_by` (added by revision `0005`, nullable text — phase-d/03 D5; a `users.id` for a
@@ -104,13 +107,13 @@ resolves) · `cost_usd` (`REAL`/`DOUBLE PRECISION`, nullable), `input_tokens` / 
 (`INTEGER`, nullable), `prompt_hash` (`TEXT`, nullable) — all added by revision `0016`
 ([phase-b/11](../../specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) unit P6,
 [ADR 0046](../../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md)).
-Written from the `ContextBus` totals by `finish_run_record` → `record_run_complete` (both backends).
+Written from the `ContextBus` totals by `finish_run_record` → `record_run_complete`.
 **`NULL` means "not captured for this engine", never `$0` / `0 tokens`:** SDK engine → cost +
 tokens; legacy HTTP engine → tokens only (`cost_usd` `NULL`, no rate table); native-skill and
 pre-`0016` runs → all four `NULL`. `POST /api/runs` (`RunIngestRequest`) takes optional `cost_usd` /
 `input_tokens` / `output_tokens` passthrough (task 03; no `prompt_hash` — a native run has no single
 effective prompt our code composed; `agent-cli report-run` has no flags to populate them yet).
-`GET /api/stats` returns `total_cost_usd` = `SUM(cost_usd)` over the org's runs (both backends), `NULL`
+`GET /api/stats` returns `total_cost_usd` = `SUM(cost_usd)` over the org's runs, `NULL`
 skipped, `None`/`null` when every row is `NULL` (the UI shows "—", never "$0")
 
 `dossier_id` / `packet_id` (`TEXT`, nullable, added by revision `0048`) — unit D14
@@ -170,7 +173,7 @@ populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` �
 `feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review` (`business_stakeholder`/`product_manager`/
 `qa_test_owner`/`ux_designer`/`security_compliance` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) and `security_review` by unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1 — both section-less persona gates), `level_1_decision` (`product_manager` since ADR 0151 §1, 2026-09-17 — was `architect`; resolving it is the PM or the org-admin substitute alone, superseding unit D15's set: unit D15, [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5 grants any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute, via `_require_level_1_eligible_or_substitute` — not a persona value the `patch_data`/`persona` column itself carries), `feature_spec_build` (`tech_lead` since ADR 0151 §1 / spec phase-d/30 VD7, 2026-09-17 — was `product_manager`; `assigned_to` = dossier Tech Lead claim → org `tech_lead` slot → earliest admin, with `patch_data.assignee_is_substitute`; phase-2/04, task 01 done
 2026-08-24), `planning_question` (`product_manager｜domain_expert｜NULL` — unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md); one row per target persona, `assigned_to` resolved down VD4's fallback chain so it may be a *different* persona's claim or `NULL`) — **not** the same type as the dossier's `feature_spec`, despite the identical
-persona; see §4's `feature_spec_build` payload note — and `ui_review` (`ux_designer` — unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4; opened by `cmd_build` after the draft PR when `ux_designer` is ratified **and** the diff is UI-touching by the frozen `agent_core.ui_touching` rule; `assigned_to` = the dossier's `ux_designer` claim; store helper `create_ui_review_approval`, both backends mirrored; **not** in `DOSSIER_GATE_TYPES` — it opens at build time, dispatched by `_approve_ui_review`/`_reject_ui_review`); `NULL` on every other type) · `assigned_to`
+persona; see §4's `feature_spec_build` payload note — and `ui_review` (`ux_designer` — unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4; opened by `cmd_build` after the draft PR when `ux_designer` is ratified **and** the diff is UI-touching by the frozen `agent_core.ui_touching` rule; `assigned_to` = the dossier's `ux_designer` claim; store helper `create_ui_review_approval`; **not** in `DOSSIER_GATE_TYPES` — it opens at build time, dispatched by `_approve_ui_review`/`_reject_ui_review`); `NULL` on every other type) · `assigned_to`
 (added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
 [phase-b/14](../../specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / ADR 0035 —
 the specific person a gate is assigned to, resolved from `dossiers.claims_json` at gate-creation
@@ -183,7 +186,7 @@ which look up the run's `tenant_id` themselves rather than taking it as a caller
 — `create_pr_review_approval` (unit R11, below) follows the same rule)
 · `job_id` (added by revision `0011`, nullable text, phase-2/04 task 02 — the `jobs.job_id` a
 `feature_spec_build` approval's build was submitted as; `resolve_approval` accepts it as an
-optional kwarg, both backends mirrored; also set on a `pr_review` approval when **approve**
+optional kwarg; also set on a `pr_review` approval when **approve**
 enqueues its `impact-pr-publish` job (unit R11); `NULL` for every other type today, since
 `code_correction_patch` still acts inline via `apply_and_propose_patch` rather than through
 `enqueue_job`)
@@ -192,7 +195,7 @@ enqueues its `impact-pr-publish` job (unit R11); `NULL` for every other type tod
 unit S5 / [ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
 amendment — a stakeholder **other than the item's `assigned_to`** marks a pending decision
 urgent *with a written reason*; `POST /api/approvals/{id}/urgency` sets all three via
-`set_approval_urgency`, both backends mirrored. Missing reason → `400`, self-raise → `403`,
+`set_approval_urgency`. Missing reason → `400`, self-raise → `403`,
 resolved decision → `409`. There is **no** `priority` column — urgency is always another
 stakeholder + a reason. **Age is not stored**: `GET /api/approvals` derives `age_days` from
 `created_at` on read (`api._age_days`); the SPA maps it to a colour band. No LLM in this path
@@ -256,7 +259,7 @@ is a new approval. `GET /api/approvals?stale=true` surfaces the flagged rows;
 `GET /api/approvals/{id}/delta` returns a `difflib` prose diff of the snapshot vs current text plus
 D2's `get_section_artifacts`. **No enforcement anywhere** — surfaced, not blocked (ADR 0039).
 `db.set_ratification_snapshot` / `mark_ratification_stale` / `list_resolved_section_ratifications` /
-`find_open_section_ratification` (both backends), `list_approvals` gains a `stale` filter.
+`find_open_section_ratification`, `list_approvals` gains a `stale` filter.
 
 **`section_ratification`, `persona='sre_ops'`** (unit D4, spec [phase-d/14](../../specs/phase-d/14-release-signoff/spec-plan.md),
 [ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md) /
@@ -311,8 +314,7 @@ or `POST /api/approvals/{id}/decision`: `approve`/`approve_with_conditions` reco
 `_maybe_resume_planning` writes the merged Q&A to `feature-plans/clarifying-answers/<run_id>.md` and
 re-enqueues `plan … --clarifying-answers <file>` via `agent_core.orchestrator.enqueue_job`. Rounds
 are surfaced (`patch_data.round`, one past the highest already opened for the dossier), never capped
-(VD8). Store helpers `create_planning_question_approval` / `find_planning_question_approvals`, paired
-across both backends.
+(VD8). Store helpers `create_planning_question_approval` / `find_planning_question_approvals`.
 
 **Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
 §4, spec [phase-3/07](../../specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
@@ -335,7 +337,7 @@ packet type** — same app-constant `type` pattern. `run_id` → the **build** r
 `persona` is always `ux_designer`; `assigned_to` = the dossier's `ux_designer` claim, or `NULL`
 (org-admin tier-1b substitute). `patch_data` carries `{dossier_id, pr_url, matched_paths}` — the
 UI-touching paths the frozen `agent_core.ui_touching` rule matched, so the reviewer sees why they
-were asked. Opened by `cmd_build` (`db.create_ui_review_approval`, both backends) after the draft PR,
+were asked. Opened by `cmd_build` (`db.create_ui_review_approval`) after the draft PR,
 **only when** `ux_designer` is ratified **and** `diff_is_ui_touching(changed_paths_in_patch(result.patch))`;
 `cmd_build` then returns non-zero and creates **no** `feature_build_pr`. Resolved through
 `/approve` or `/decision`: `approve`/`approve_with_conditions` (`_approve_ui_review`, gated by
@@ -353,7 +355,7 @@ the held diff — the `planning_question` precedent). **Not** in `DOSSIER_GATE_T
 `user_id` (a current member of `org_id`) · `assigned_by` · `assigned_at`. Written by
 `POST /api/orgs/{id}/personas` (admin-only; upsert; an `sre_ops` assignment re-points pending `cloud_change` gates), read by
 `GET /api/orgs/{id}/personas`. Store helpers `set_org_persona` / `get_org_persona` /
-`list_org_personas` / `reassign_pending_cloud_change_approvals`, paired across both backends.
+`list_org_personas` / `reassign_pending_cloud_change_approvals`.
 
 **`org_runtime_config`** (added by revision `0026`, unit P7 / [ADR 0065](../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md))
 — one row per `org_id` (`org_id ≡ tenant_id`): the hosted-DB per-org runtime routing config that
@@ -371,7 +373,7 @@ org's artifacts come from the per-run cache (ADR 0015). Written by
 `PUT /api/orgs/{id}/runtime-config` (admin-only, ADR 0045; validates the `cloud_provider` literal
 set, the binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
-Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
+Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`.
 
 `expected_repo_count` (added by revision `0054`, unit U3 / [ADR 0139](../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)
 VD1) — nullable `INTEGER`, DB `CHECK (expected_repo_count IS NULL OR expected_repo_count >= 1)`.
@@ -464,8 +466,7 @@ recipient first loads the grant under the link — first-open, not last), `deleg
 (set on an immediate revoke, which also clears `delegation_jti`). Written **only** by three
 new keyword-only helpers — `set_org_cloud_grant_delegation` (issue / re-issue: fresh `jti`,
 resets `opened_at`/`revoked_at`), `mark_org_cloud_grant_delegation_opened` (idempotent),
-`revoke_org_cloud_grant_delegation` — paired across both backends and re-exported from
-`db.py`. **`audience` and `external_id` are in none of those statements**, so issuing or
+`revoke_org_cloud_grant_delegation`. **`audience` and `external_id` are in none of those statements**, so issuing or
 re-issuing a link never re-mints them (VD2). `_cloud_grant_body` exposes the wait state as
 `grant.delegation` (`recipient｜issued_by｜issued_at｜expires_at｜opened_at｜revoked_at｜active`,
 or `null` — never the `jti` or the token). Enforced server-side by
@@ -479,9 +480,8 @@ issue and revoke it (admin-only + CSRF).
 **Evidence-panel derived fields (unit R14 `tasks/03`, 2026-09-04, ADR 0081 §5) — response
 only, no new column.** `_cloud_grant_body` adds `validation_denial_is_evidence` (top-level
 bool) and a `denial_is_evidence` bool on every entry of `checks[]`, both computed by
-`agent_core.connector_failures.is_evidence_of_least_privilege` — `True` for a
-`permission_denied` denial and no other class (a `service_disabled` denial is byte-identical
-on an over-privileged account, so it is `False`). This is the single place that judgment is
+`agent_core.connector_failures.is_evidence_of_least_privilege` (the [failure
+taxonomy](#connector-failure-taxonomy) owns the rule). This is the single place that judgment is
 made: the evidence panel in `components/ConnectCloud/` reads the booleans and never
 re-derives the rule or matches a provider message. `CloudGrant` / `CloudGrantCheck` in
 `frontend/src/types.ts` declare them. `CloudGrantCheck` also carries an optional `region`
@@ -642,8 +642,7 @@ new parallel array, same order as `repos`, built from the same `repo_connections
 webhook resolves the repo to clone against from this cached field, without a live DB query in the
 request path (ADR 0059/0060). `?tenant_id=`｜`?repo=`｜`?installation_id=`｜`?ado_project=`
 selectors resolve another key to an org via `db.find_org_id_by_repo_full_name` /
-`find_org_id_by_installation_id` / `find_org_id_by_ado_project` (all cross-org, all paired across
-backends), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is otherwise
+`find_org_id_by_installation_id` / `find_org_id_by_ado_project` (all cross-org), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is otherwise
 unchanged on disk and stays the wire shape; `TenantRegistry` resolves through this endpoint when
 `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (cached per process), the JSON file
 otherwise — behind its **unchanged** `lookup_by_*` signatures, no caller changed.
@@ -778,7 +777,7 @@ validated) · `source` (nullable — e.g. `level_1`, `close`) · `created_at`.
 `actual` are separate rows and neither overwrites the other** — the callback benchmark (B5) is
 exactly the comparison between them (ADR 0094 §5). `db.add_dossier_touches` (idempotent insert on
 the unique key — inserts only, never updates across `kind`) / `db.list_dossier_touches(dossier_id,
-kind=None)` (both backends). Writers land in `tasks/07` (`predicted`, at level 1) and `tasks/09`
+kind=None)`. Writers land in `tasks/07` (`predicted`, at level 1) and `tasks/09`
 (`actual`, at close); `GET /api/dossiers/{id}/touches` reads.
 
 **`experience_entries`** (added by revision `0049`, unit D18 / [ADR 0112](../../../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md) §2/§3,
@@ -796,8 +795,8 @@ deterministic snapshot — work kind, request text, ratified sections, resolved 
 D8 drift classifications; and for `recycled` a `recycled_packet` digest) · `sequence` (monotonic per
 `(tenant_id, dossier_id)` so recycles keep order) · `occurred_at`. Indexes
 `(tenant_id, work_kind, occurred_at)` and `(tenant_id, dossier_id, sequence)`. `db.write_experience_entry`
-/ `db.list_experience_entries(work_kind=, since_sequence=, limit=)` / `db.next_experience_sequence`
-(both backends). **Every write is best-effort** — `_record_experience_entry` in
+/ `db.list_experience_entries(work_kind=, since_sequence=, limit=)` / `db.next_experience_sequence`.
+**Every write is best-effort** — `_record_experience_entry` in
 `agent_monitoring/api/_helpers.py` wraps the write in a log-and-continue `try`/`except`; a recording
 failure never fails a close, a kill, or a recycle (spec Review Note 5). **`tasks/03` wired:**
 `_record_experience_entry` also `db.create_job(action="compile-skills", argv=["--tenant", org,
@@ -817,10 +816,10 @@ pages · `learned:<work_kind>` for the compiled page 6 · `skill` when `scope` i
 Unique index `(tenant_id, scope, page_key)`; index `(tenant_id, origin)`. **No `signed_by` /
 `signed_at` / `signed_against` / `stale` column** — a compiled skill is `observed` and unsignable
 (VD10, ADR 0035). **Pages 1–5 are always `authored`**: `agent_monitoring/wiki.py::AUTHORED_PAGE_KEYS`
-+ `guard_wiki_write` (called by `db.upsert_wiki_page` in both backends) **raise `WikiPageOriginError`**
++ `guard_wiki_write` (called by `db.upsert_wiki_page`) **raise `WikiPageOriginError`**
 if `origin='compiled'` targets one of the five — a structural guard, not a prompt instruction (spec
 Review Note 2). `db.upsert_wiki_page` / `db.get_wiki_page` /
-`db.list_wiki_pages(scope=, origin=)` / `db.delete_wiki_page` (both backends).
+`db.list_wiki_pages(scope=, origin=)` / `db.delete_wiki_page`.
 `wiki.ensure_wiki_seeded(conn, org_id)` first-use-seeds the five authored pages (short starter text)
 + nine `agent:<key>` skill rows (`body_md` byte-identical to `claude_plugin/skills/*/SKILL.md`) — the
 **nine skill rows are overwritable seeds, not a protected floor** (VD10/D-7); **no `learned:` page is
@@ -835,8 +834,7 @@ shipped files.
 **`packets`** (added by revision `0044`, unit D10 / [ADR 0099](../../../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §1/§2/§3,
 spec [phase-d/19](../../specs/phase-d/19-typed-handoff-packets/spec-plan.md)) — **one table with a
 `type` discriminator is the unit of every agent-to-agent hand-off**, replacing the single-purpose
-`dossier_handoffs` (revision `0042`, dropped by this migration — its rows folded in as
-`type='repo_handoff'`, `section_05_version` becoming `signed_against`). `id` PK · `tenant_id` ·
+`dossier_handoffs` (revision `0042`, dropped by this migration). `id` PK · `tenant_id` ·
 `type` (exactly six: `feature_intent｜feature_spec｜ux_intent｜test_plan｜repo_handoff｜deployment_view`
 — `packet_types.PACKET_TYPES`, frozen dispatch, no `security`/go-live/marketing type) · `version`
 (`INTEGER NOT NULL`, monotonic per `(tenant_id, subject_id, type)`) · `producer`
@@ -861,7 +859,7 @@ ADR 0035/ADR 0099 §5) / `db.supersede_packet` (new draft version, `supersedes` 
 `patch_data.packet_id`, nothing about `approvals` changes here.
 
 **`producer` is validated on write** (`tasks/03`): `db.create_packet` rejects any value ∉
-`{agent, customer_upload, absent}` in both backends (`PACKET_PRODUCERS`). A packet is declared
+`{agent, customer_upload, absent}` (`PACKET_PRODUCERS`). A packet is declared
 **absent** through `POST /api/packets/absent` `{type, subject_id, reason}` — `producer='absent'`,
 `produced_by=NULL`, `payload_json={"reason": …}`, `status='signed'` (the declaration is the
 signature). Blank reason ⇒ `400`. `GET /api/dossiers/{id}/required-packets` publishes, per required
@@ -978,7 +976,7 @@ sections 11/12 have no `approvals` row to carry the payload, so auto is out of s
 (ADR 0053 rejected alt): every reader of `claims_json` expects a bare `user_id`. Deleting the row
 (admin turns auto off) does **not** un-resolve a past auto decision — the durable record is the
 approval's `patch_data` (§4). Store helpers `set_persona_delegation` / `delete_persona_delegation` /
-`list_persona_delegations`, paired across both backends, re-exported from `db.py`.
+`list_persona_delegations`.
 `GET /api/dossiers/{id}` surfaces it as `auto_delegations` (`{persona: {enabled_by, enabled_at,
 model_ref}}`), member-open.
 
@@ -990,8 +988,7 @@ model_ref}}`), member-open.
 `author_email` (nullable, display-only) · `body` (`NOT NULL`) · `created_at` (ISO8601). **Its own table,
 not an `approvals.type`** (ADR 0062 rejected alt): every gate-resolution path scans `approvals`, so a
 recommendation is kept structurally unable to close a decision — no filter to forget. `approvals.patch_data`
-and every existing route contract are untouched. Store helpers `create_recommendation` / `list_recommendations`,
-paired across both backends, re-exported from `db.py`. Surfaced by `GET｜POST /api/approvals/{id}/recommendations`
+and every existing route contract are untouched. Store helpers `create_recommendation` / `list_recommendations`. Surfaced by `GET｜POST /api/approvals/{id}/recommendations`
 and as `recommendations` (`{approval_id: [...]}`) on `GET /api/dossiers/{id}`, member-open. A `POST` against
 a non-`pending` approval is `409`.
 
@@ -1023,7 +1020,7 @@ through to the content-hash rule. `db.upsert_baseline_section` (with a `product_
 second resolver, no `repo_connections → product_profiles` FK — an `input_digest` kwarg, plus a
 `status` kwarg that **raises `ValueError`** for anything but `observed` — the unit D1 invariant guard) /
 `get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
-(both backends, `org_id` a required positional — D10). **Not** a
+(`org_id` a required positional — D10). **Not** a
 `Section`/staleness graph — a flat table of the 3–6 sections an agent can derive
 (01/03/12 **and 11** product-scoped — units G4/G4b, see below; **05 from the block/seam roster** —
 unit D8 `tasks/05`; **10 hand-authored only**), no placeholder rows for the rest.
@@ -1064,9 +1061,7 @@ entry with an empty `readme_files`, never an omitted one.** The old keys — `pr
 the `codebase_map` summary and §03's map-derived `dependencies` — are **gone**: no codebase map is
 stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
 instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **4** (§05 is **2**, §11 is **4**) — bumped by
-ADR 0143 because each prompt now names `remote_url`/`scan_root` where it named the UUID. Its first
-run after that change redrafts 01/03/05/11/12 once and re-stales their signatures once, since no
-stored `input_digest` was computed under the new scheme; accepted, with no backfill. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
+ADR 0143 because each prompt now names `remote_url`/`scan_root` where it named the UUID. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
 `structural_artifacts` still takes the old kwargs and is unchanged, but **no production caller
 reaches it any more**: no 01/03/12 call did after G4's `tasks/02` (§05's template writes no
 `structural_paths`, and with no stored map there are none to write), and gap G4b `tasks/02` deleted
@@ -1103,10 +1098,7 @@ key — the ingest and hand-authoring paths use it — but `PRODUCED_BY` no long
 `POST /api/baseline/sections`, which stamps `authored:<email>`
 ([ADR 0076](../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md) §1).
 A Feature Build's test-run evidence **attaches** to the `test_coverage` gate's `patch_data` instead
-(spec phase-d/29 `tasks/03`, **built 2026-09-15** — see the `test_coverage` payload in §4). **Existing §11 and §10 rows are left in place**, not
-deleted or reset (VD9): §11's next product-scoped derivation bumps it once, legitimately — the digest
-cannot match — and §10's row simply stops moving until a human authors it.
-**The trigger (`tasks/02`, 2026-09-15 — ADR 0135 §2):** `product_import.derive_product_sections_from_inputs(conn,
+(spec phase-d/29 `tasks/03`, **built 2026-09-15** — see the `test_coverage` payload in §4). **The trigger (`tasks/02`, 2026-09-15 — ADR 0135 §2):** `product_import.derive_product_sections_from_inputs(conn,
 org_id, product_id)` is the DB-direct orchestrator, `derive_section_05_from_roster`'s sibling in the
 same shape. `cli/onboard.py::_derive_onboarding_baseline_sections` and the `derive_baseline`
 onboarding callback are **deleted** — nothing derives these three from a clone any more. **One
@@ -1115,9 +1107,7 @@ sites: the end of `run_product_import` (beside `_maybe_derive_section_05`) and t
 `cmd_onboard_repo`'s DB-direct `org_id`+`connection_id` branch, which covers a lone onboard *and* a
 re-index (the same `onboard-repo` invocation with `--reindex`). The D11 credential **hard-fail moved
 with it** — `_product_baseline_llm_client` raises, and `onboard-repo` exits 1 while the onboard itself
-is still recorded `succeeded`, because onboarding no longer needs a model. Verified 2026-09-15 against
-a real SQLite fixture: a second derivation with no input change returns `skipped: True` with `version`
-unchanged and no model call, for a two-connection *and* a one-connection product.
+is still recorded `succeeded`, because onboarding no longer needs a model.
 **Persona validation on `POST /api/baseline/sections/{id}/ratification` (unit D8, ADR 0092 §5):**
 `api_open_section_ratification` now rejects `422` unless `body.persona` equals
 `_helpers.SECTION_ACCOUNTABLE_PERSONA[arc42_section]` (transcribed from
@@ -1129,11 +1119,11 @@ other persona including `architect`.
 profile (creating one if absent) and, on a `(product_id, arc42_section)` collision, keeps the single
 `ratified` row (else the highest `version`) and **fails the migration outright** if two or more
 colliding rows are `ratified` — nothing may quietly clear a human signature (ADR 0039).
-Unit D2's `section_correspondence_edges` (connection-scoped) was **retired by revision `0041`**
-(unit D8 `tasks/03`, [ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md))
-into `block_realizations` (below), product-scoped — `GET /api/approvals/{id}/delta` and the
-`arc42_section == "11"` release-sign-off attach (`api_open_section_ratification`) now join through
-`product_blocks.describing_section` instead of merging every connection in the org.
+`GET /api/approvals/{id}/delta` and the
+`arc42_section == "11"` release-sign-off attach (`api_open_section_ratification`) join through
+`product_blocks.describing_section` instead of merging every connection in the org — Realization
+lives in `block_realizations` (below; ADR 0093 §4, which retired the connection-scoped
+`section_correspondence_edges`).
 
 **`product_blocks`** / **`product_seams`** / **`seam_consumers`** / **`block_realizations`**
 (added by revision `0041`, unit D8 / [ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md),
@@ -1166,7 +1156,7 @@ a roster row stales §05 through the **unmodified** D3 path once `tasks/05` land
   one block may span repos, one repo may own several blocks (ADR 0093 §4). Populated by unit D8
   `tasks/04`'s ordered import — see [map/03](03-runtime-flows.md#r14--the-ordered-first-import-that-populates-the-product-roster) R14.
 
-Store functions (both backends, `org_id`/`product_id` required positionals, plain CRUD — `tasks/04`'s
+Store functions (`org_id`/`product_id` required positionals, plain CRUD — `tasks/04`'s
 import decides conflicts, not the store): `list_product_blocks`/`get_product_block`/
 `upsert_product_block`/`delete_product_block`, `list_product_seams`/`get_product_seam`/
 `upsert_product_seam`/`delete_product_seam`, `list_seam_consumers`/`upsert_seam_consumer`/
@@ -1250,7 +1240,7 @@ field_key)`) · `field_key` (stable forever — a rename orphans answers) · `va
 (monotonic, content-hash-diffed) · `content_hash` · `status` (`observed` → `ratified`, default
 `observed`) · `ratified_against_version`/`ratified_by`/`ratified_at` (nullable, set **only** by
 `ratify_profile_answers`) · `produced_by` · `created_at`/`updated_at`. `db.upsert_profile_answer`
-(both backends, `org_id` a required positional; a `status` kwarg **raises `ValueError`** for anything
+(`org_id` a required positional; a `status` kwarg **raises `ValueError`** for anything
 but `observed` — the same unit-invariant guard `upsert_baseline_section` uses) looks up the field's
 `type` via the profile's own `ontology_version` and, for a `secret_ref` field, rejects a
 token-looking value through `agent_monitoring.secret_refs.reject_if_credential_shaped` (`HTTPException`
@@ -1276,14 +1266,13 @@ a *confirmed* guess. `db.create_profile_ratification_approval`/`find_open_profil
 the resolve-path handler (`_approve_profile_ratification`, §*Approvals patch_data*
 `type='profile_ratification'`) stay: an already-open or previously-approved gate is neither deleted
 nor auto-resolved, only never opened again. See `agent_core/onboarding_interview.py`
-for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) added the admin
-checklist surface (`Settings/ProductProfilePanel.tsx` — **deleted by unit U3 on 2026-09-16**, ADR
-0140 §5; Product shows a parts tree and a question queue instead, see `map/05`) and closed the
-wiring gap:
+for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) closed the
+wiring gap (Product shows a parts tree and a question queue instead of the former admin checklist —
+see `map/05`):
 **[ADR 0077](../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)**
 — **one product profile per org, auto-provisioned** (org ≡ tenant, ADR 0067); a conceptually separate
 second product is a separate org. `db.get_or_create_org_product_profile(conn, org_id, *, name,
-ontology_version)` (both backends) returns the org's single row, creating it named after the org;
+ontology_version)` returns the org's single row, creating it named after the org;
 `POST /api/orgs/{org_id}/product-profile` exposes the same get-or-create (membership- or
 scoped-PAT-gated, idempotent). `cmd_onboard_repo` still builds a `run_interview` callback
 (`cli._resolve_org_product_profile_id` — DB on the hosted worker,
@@ -1310,14 +1299,14 @@ cascade dismiss) · `prompt_version` · `created_at`/`answered_at`. `product_pro
 "code changed since we last understood" banner (VD14, `tasks/04`'s job, not built here).
 
 Store (`db.create_product_questions`/`get_product_question`/`list_product_questions`/
-`resolve_product_question`/`dismiss_product_questions_for_repo`/`set_product_last_understood_at`,
-both backends): `answer_product_question` (`api/_helpers.py`) is the one write path for a person's
+`resolve_product_question`/`dismiss_product_questions_for_repo`/`set_product_last_understood_at`):
+`answer_product_question` (`api/_helpers.py`) is the one write path for a person's
 answer or dismiss — a `fact_key`-bearing question writes through `ingest_profile_answer` **first**
 (`produced_by='interview'`, never `'auto'` — Review Note 2), so its existing admin-only write-through
 check still fires and, on a `PermissionError`, leaves the question `open` rather than half-resolved;
 only then is the question itself marked `answered`. Dismiss never touches
 `product_profile_answers`. `dismiss_product_questions_for_repo` is VD3's repo-removal cascade,
-wired into `delete_repo_connection` (both backends): a question naming **only** the removed repo is
+wired into `delete_repo_connection`: a question naming **only** the removed repo is
 deleted outright, one naming it **and** others is `dismissed` (`answered_by=NULL`, a system action) —
 other repos' parts and answered cross-repo questions are never touched.
 
@@ -1328,8 +1317,8 @@ other repos' parts and answered cross-repo questions are never touched.
 `status='answered'` **from the insert** (never `open` then answered in a second call — a note must
 never appear in `?status=open`), `answer_text` = the note, `answered_by` = the writer,
 `answered_at` = now, `prompt_version='note-v1'`. Only `01`/`03`/`12` — the sections whose input
-document reads `clarifications`. No new column, no migration; `db.create_product_note` (both
-backends) is the one insert path, `db.withdraw_product_notes` (`moment='note' AND status='answered'`
+document reads `clarifications`. No new column, no migration; `db.create_product_note` is the one
+insert path, `db.withdraw_product_notes` (`moment='note' AND status='answered'`
 → `dismissed`, filtered so it never touches a real answered question) the one withdraw path — called
 either directly (`POST /api/products/{product_id}/notes/{note_id}/withdraw`) or from the
 `section_ratification` reject branch (`map/05` § `POST /api/approvals/{id}/reject`) for every active
@@ -1376,7 +1365,7 @@ ADR 0075 Decision 2/3). Written only via runtime → backend ingest (`POST /api/
 `agent-cli report-docs-mirror`), which **reconciles the connection's full row set** to the reported list
 (`db.replace_doc_mirror_files` — upsert each path by content hash, delete any row whose path is not
 reported). `db.upsert_doc_mirror_file` / `replace_doc_mirror_files` / `get_doc_mirror_files` /
-`get_doc_mirror_file` (both backends, `org_id` a required positional). `db.delete_repo_connection`
+`get_doc_mirror_file` (`org_id` a required positional). `db.delete_repo_connection`
 **cascades** to this table (ADR 0075 Decision 4 — a condition of the custody promise; it does *not*
 retroactively fix `baseline_sections`' own missing cascade). Unit U3 (ADR 0139 VD3, spec phase-b/41
 `tasks/01`) extends the same cascade — now scoped by an optional `product_id` keyword — to
@@ -1462,7 +1451,7 @@ is the only caller that passes it.
   a data migration. **Wire contracts (phase-b/10 task 02):** `GET /api/orgs/{org_id}/members` rows
   carry `role` (`list_org_members` `SELECT`s `m.role`; `OrgMember` TS type gains it);
   `PUT /api/orgs/{org_id}/members/{user_id}` takes `{role: "admin"｜"member"}` and returns
-  `{user_id, role}` (`db.set_org_role` / `db.count_org_admins`, both backends — the last-admin guard
+  `{user_id, role}` (`db.set_org_role` / `db.count_org_admins` — the last-admin guard
   refuses to drop an org's `admin` count below 1). **(phase-b/10 task 03):** `GET /api/me` and the
   `POST /api/session/switch-org` response (both built by `_me_payload`) carry `role` = the caller's
   role in the *effective* org (Review Note 7 — per-current-org, not global; the switch-org override
@@ -1555,16 +1544,14 @@ is the only caller that passes it.
   `agent_core/git_credentials.py::_github_adapter` prefers this column, falls back to the org-level
   id, and returns `None` (ambient git auth) when neither is set. An installation **id**, not a
   credential — ADR 0070 §2's no-credential rule stands. Written only through
-  `set_repo_connection_github_installation_id` (both backends), whose one intended caller is the
+  `set_repo_connection_github_installation_id`, whose one intended caller is the
   install callback (spec phase-b/38 `tasks/03`, not yet built); returned read-only on
   `GET /api/orgs/{org_id}/repos[/{id}]`)
   · `scan_root` (text, `NOT NULL DEFAULT 'src'`, added by revision `0052` — G6 Layer 2, ADR 0045.
-  Originally exposed as a plain-language "where does your code live?" field on the connect form and
-  the onboarding checklist; both UI inputs were removed 2026-09-15 (user decision, Option A, after a
-  review found the column scoped nothing) — see the scan-root-ui-review. Set on
+  Removed from both UI pages 2026-09-15 (ADR 0139). Set on
   `POST /api/orgs/{org_id}/repos` (`RepoConnectionCreateRequest.scan_root`) and correctable via an
-  optional body on `POST .../onboard` and `.../reindex` (`update_repo_connection_scan_root`, both
-  backends), still reachable from the API bodies and `agent-cli --scan-root`, just no longer from
+  optional body on `POST .../onboard` and `.../reindex` (`update_repo_connection_scan_root`), still
+  reachable from the API bodies and `agent-cli --scan-root`, just no longer from
   either page. Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal;
   `local_onboard_command`, its sibling reader, was dropped with unit R19, spec phase-d/30
   `tasks/04`, 2026-09-17). **Correction to the original G6

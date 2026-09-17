@@ -6,7 +6,7 @@ description: Analysis of over-engineering in this repo's code, after Ponytail's 
 # Code simplify — the best code is the code you can delete
 
 **First:** read the *Ground rules* in [../README.md](../README.md) — rule 2 (analysis only; this
-skill has no `apply` mode and no review-only variant — that mode never existed), rule 11 (CONFIRMED / PLAUSIBLE — written for exactly
+skill has no `apply` mode), rule 11 (CONFIRMED / PLAUSIBLE — written for exactly
 this skill: a wrong delete proposal is the most expensive thing the loop can produce) and rule 12
 (**cap: ~12 source files, or one package**; name the rest under *Left unexamined*). The report at
 `.audit-reports/code-simplify/<date>-<scope>.md` names every cut, for a later `/tech-change` session
@@ -14,8 +14,7 @@ this skill: a wrong delete proposal is the most expensive thing the loop can pro
 
 Adapted from [Ponytail](https://github.com/DietrichGebert/ponytail): *lazy means efficient, not
 careless.* Understand the code before proposing a cut. Trace the real flow end to end, then climb
-the ladder. The smallest change in the wrong place is not a simplification, it is a second bug —
-that risk is exactly why this skill never applies its own findings.
+the ladder. The smallest change in the wrong place is not a simplification, it is a second bug.
 
 ## 1. The ladder — stop at the first rung that holds
 

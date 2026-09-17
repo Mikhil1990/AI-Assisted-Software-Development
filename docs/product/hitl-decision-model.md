@@ -47,14 +47,7 @@ Nothing about that is scheduled, and this table stays the operational truth for 
 Recorded here only so the two models are known to be the same decisions at different scopes — see
 [vision/open-questions.md](../vision/open-questions.md) #11–#16.
 
-## Hosted tenants get the same gates
-
-**Decided 2026-08-22, not yet built:** per
-[ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md), the rows above apply
-to a hosted webhook tenant's run the same way they apply to a local run — a hosted PR pauses on a
-dashboard approval instead of only posting an analysis comment. Blocked on dashboard auth (see
-[11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)) before it is
-buildable for a real external tenant.
+**Hosted tenants get the same gates** — built (unit R11, 2026-08-31, [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)): a hosted run pauses on the same dashboard approvals a local run does.
 
 ## Dashboard ↔ PR sync rule
 
@@ -145,48 +138,7 @@ the persona set's own `history`; never re-runs the LLM pass — the hosted app n
 **The requester may not resolve their own level-1 decision**, even as an org admin acting as
 substitute — the same rule as the existing self-raise refusal on urgency (row 10's verb UI).
 
-**Update 2026-09-08 — rows 2, 3 and 6 are decided and scheduled, and Security/Compliance gets a gate
-(units D16 + D17, [ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)
-+ [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md),
-specs [phase-d/25](../constitution/specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md)
-and [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md)).**
-Mode A closed 2026-09-08. **Update 2026-09-08 — units D16 and D17 are now built** (specs phase-d/25
-and phase-d/26 complete): **rows 2, 3, 6 and 13 are all ✅**. What was decided:
-
-- **The 2026-08-27 note below saying rows 2, 3 and 6 "have no equivalent in the dossier flow either"
-  is now corrected for all three** — unit D16 shipped 2026-09-08 (spec phase-d/25 `tasks/03`) and
-  unit D17 shipped 2026-09-08 (spec phase-d/26 `tasks/02`+`tasks/03`); the note carries a dated
-  correction block. **The claim no longer stands for row 6**: a dossier-bound `agent-cli build` with
-  a UI-touching diff and `ux_designer` ratified opens a `ui_review` gate.
-- **A clarifying question is a routed approval, not a mid-run pause** (row 2/3, [ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)).
-  Feature Planning already emits questions and already accepts `--clarifying-answers`; what was
-  missing is that the questions reached nobody. They become one `planning_question` approval **per
-  target persona**, and when the last one resolves, planning is re-enqueued as a **new job**. The
-  orchestrator does not learn to suspend a running subprocess — that was named, costed and rejected
-  (§5), one week after [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
-  §8 rejected the workflow layer it belongs to.
-- **Row 6 is `ui_review`, not a second `ux_intent`** ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3;
-  **built 2026-09-08**, spec phase-d/26 `tasks/02`+`tasks/03`). Row 12's `ux_intent` is a packet
-  admitted *before* the build and ratifies the input intent; row 6 reviews the diff that came out.
-  "UI-touching" is the **frozen, deterministic, over-inclusive** constant `agent_core.ui_touching`
-  (UI suffixes + conventional UI directory segments) — never inferred, because a model deciding
-  whether a human reviews is what ADR 0104 §1 forbids. `cmd_build` opens `ui_review` (persona
-  `ux_designer`, assigned from `claims_json`) and returns non-zero **without** creating
-  `feature_build_pr`; approving `ui_review` creates the merge gate (`_approve_ui_review`), rejecting
-  creates none and posts an ADR 0013 blocking comment to the still-draft PR.
-- **`security_compliance` stopped being vocabulary-only on 2026-09-08** ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1,
-  spec phase-d/26 `tasks/01`). It had been requestable by `compute_required_personas` since D15 with
-  nothing to resolve, which is worse than absent — it produces the appearance of a control. Row 13's
-  section-less `security_review` gate is now built and live.
-- **Every one of these gates is conditional** on the ratified persona set (and, for `ui_review`,
-  additionally on file paths), so [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
-  §7's cap of **two** mandatory human touchpoints is preserved, not raised. **All four are
-  dossier-scoped**, per [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)'s
-  standing rule that making a gate general is its own decision, which nobody has made. **Tier-3 auto
-  coverage ([ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §3)
-  reaches none of them** — a recorded deferral, since a model answering a clarifying question on a
-  human's behalf is a materially different act from a model ratifying a finished artifact.
-- **Rows 1, 4, 5 and 7–12 were not touched.** Neither unit alters a built gate's mechanism.
+**Update 2026-09-08 — rows 2, 3, 6 and 13 built** (units D16/D17, [ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) / [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md); details in the rows above and those ADRs).
 
 **Update 2026-09-15 — every architecture sign-off has an owner (unit U2, [ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md)
 §3, spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md) `tasks/03`). Built 2026-09-15.**

@@ -95,7 +95,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built; the connector-experience chain (R13→R14→R15) closing removed the last standing risk-reducer named in R15's spec. **Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md), decisions closed 2026-09-13 ([ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md))** — a real onboarding attempt stalled at Settings → Connected repos; the spec built (2026-09-14) the one-click GitHub App install, the per-connection installation id, and a local-mode command that no longer fails silently. **What is left is the milestone itself:** a real external org completing a connection unaided. The spec being built does **not** achieve X1. | onboarding | `stakeholder-sync` |
+| **X1** | The "wedge proven" milestone — first external org connected & running (guided onboarding, not code). **Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md)** (built; building the spec does **not** achieve X1) — see X1 detail below. | onboarding | `stakeholder-sync` |
 | **U2** | The understanding journey on Product — four stages, one next action each, and entry points for profile answers, architecture sign-off requests and import conflicts. **Spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md), decisions closed 2026-09-15 ([ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md))** — six task files in three named sessions (A server, B strip + answers, C sign-offs + import + docs). | Mode B | `frontend-ux` |
 | **U3** | Repos in Settings, AI-led understanding on Product — Settings is declare/connect/read (how many repos, reached, read); Product is a parts tree the AI pre-labels + AI-written clarifying questions with options from per-topic skill files over a 7-fact v3; understanding runs on first read / all read / new repo / a click, never on a push. **Spec [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md), decisions closed 2026-09-15 ([ADRs 0139](../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)/[0140](../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)/[0141](../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md))** — five task files, five sessions A–E, three migrations. | Mode B | `deployment` → `agent-context` → `frontend-ux` |
 | **U5** | The guided Product flow — the Product page becomes one five-step list (connect → read → answer → review the draft → sign off) with a tick per step; a derived §01/§03/§12 is corrected by a note the model reads, redrafted by the existing re-run, and signed or sent back inline. **Spec [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md), decisions closed 2026-09-17 ([ADR 0145](../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md))** — also a skip link past the parts tree and an admin product rename ([ADR 0146](../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md)) — three task files, three sessions A–C, no migration, tests deferred by the user. | Mode B | `frontend-ux` |
@@ -108,27 +108,17 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
 | **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
 | **R19** | **ADR 0149's code work — decisions closed 2026-09-17, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md), nothing built.** [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removes the company-wide `deployment_model` and the per-repo `execution_mode`: our servers do all repo reading and non-code work against a per-run clone, and code is written only by a developer's Claude Code, which submits to the app. Its three deferred items are closed by [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) (one owning persona per step; only it or the admin acts; a token never decides), [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) (one pinned context read, plan submissions, ready work pulled) and [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) (servers never merge, push, apply a patch or run customer commands; the App reads and comments only). **Done when** the spec's seven task files are built and verified (six sessions A–F, one migration in C) — prompts in § *Session prompts — unit R19 `phase-d/30`* above. Until this lands, the help pages and `architecture/07` describe the old local/hosted choice, marked with a pointer here. | Mode B | `deployment` |
-| **D19** | **The Architect's sections are captured from real records — decisions closed 2026-09-17, no spec yet, nothing built.** [ADR 0154](../decisions/0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md): §09 is drafted only from the customer's own mirrored decision records (none → no row; a code contradiction is surfaced to the Architect, never rewritten); a closed feature proposes §02/04/06/08 text only when its signed record states a change, as a never-blocking `section_ratification` request for the org Architect slot; §06 has no deriver. **Done when** (1) a product whose mirror holds decision records gets an `observed` §09 listing exactly those records, and a product with none gets no §09 row; (2) closing a dossier whose signed record states a constraint change opens one Architect `section_ratification` request for that section, and closing one that states none opens nothing; (3) a pending proposal never delays or reopens the dossier's close. **Depends on** R19 `tasks/01` (the org-scoped Architect slot). Next: a synthesis session for ADR 0154 §4's implementation-shape items, then task files — prompt in § *Session prompt — unit D19* above. | Mode A (task synthesis), then Mode B | `agent-context` |
+| **D19** | **The Architect's sections are captured from real records — decisions closed 2026-09-17, no spec yet, nothing built.** §1–§3 are closed in [ADR 0154](../decisions/0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md) — read it; do not re-ask them. **Done when** (1) a product whose mirror holds decision records gets an `observed` §09 listing exactly those records, and a product with none gets no §09 row; (2) closing a dossier whose signed record states a constraint change opens one Architect `section_ratification` request for that section, and closing one that states none opens nothing; (3) a pending proposal never delays or reopens the dossier's close. **Depends on** R19 `tasks/01` (the org-scoped Architect slot). Next: a synthesis session for ADR 0154 §4's implementation-shape items, then task files — prompt in § *Session prompt — unit D19* above. | Mode A (task synthesis), then Mode B | `agent-context` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
 last step. Everything else above is either a milestone (X1, X2), a usage-gated follow-on (R18),
 or customer-gated (A1, A2, A3, A5, R5).
 
-**A12 closed 2026-09-13** — spec [phase-3/10](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md)
-built (one task file, pytest 669 unchanged, no ADR). One-shot `agent-cli logdigest` merges live log
-file(s) and a bounded App Insights window (`azure_monitor.py::query_azure_monitor_window`) into one
-timestamp-sorted JSONL file; never polls (ADR 0068). The App Insights half was verified live with a
-swapped CLI credential only — see the phase-3 implementation log.
+**A12 closed 2026-09-13** — spec [phase-3/10](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md) built; the App Insights half was verified live with a swapped CLI credential only — see the phase-3 implementation log.
 
-**A8 closed 2026-09-13** — spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
-built (both task files, pytest 656 → 660), [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md).
-`IncidentLearningAgent` is now A6's first production caller. See its detail entry below.
+**A8 closed 2026-09-13** — spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md) built, [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md); see the phase-3 implementation log.
 
-**A9 closed 2026-09-13** — spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
-built (both task files), [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md).
-`IncidentLearningAgent` now additionally matches a postmortem's file against a candidate one graph
-hop away, recording `match_basis` (`exact_path`/`basename`/`graph_neighbor`) per matched file;
-`correct`'s refusal gate is untouched. **Verification is fixture-based** — this repo has no
+**A9 closed 2026-09-13** — spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md) built, [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md); see the phase-3 implementation log. `correct`'s refusal gate is untouched. **Verification is fixture-based** — this repo has no
 `incidents/` directory, so the fixture corpus under `tests/fixtures/incidents/` proves the matcher's
 logic, not real-world precision on real incidents; that remains a named, unverified follow-up.
 
@@ -151,20 +141,6 @@ external PR.
 No agent consumes the reliability or drift digest; both already reach a human at their release-gate
 (§07 merge, §11 attach, both unit D4). See its detail entry below.
 
-**A8 / A9 emerged 2026-09-12** — the survivors of
-[the context-sharing audit](../status/context-sharing-audit-2026-09-12.md) after
-[ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)
-closed CX.1, G1.1, G1.3, G2.1 and G2.2 and withdrew G5.1 and G10.1 as false, and
-[ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)
-closed A10 (no build) and further narrowed G6.1 and the agent-reuse half of G7.1. **Read that ADR's
-correction notes before starting A9** — the audit's original wording overstates a gap that does not
-exist.
-
-**A8 built 2026-09-13** — the honest "A8 may be gated on A2" outcome the catalog anticipated **did
-not hold**: `IncidentLearningAgent` already read `<repo>/incidents/*.md` on every run, and that read
-was the trigger, with no live alert route and no tenant/org plumbing added (ADR 0124). See the
-build-closed note above.
-
 **The whole D-track is built.** D1–D18 (specs `phase-d/10`–`27`) closed between 2026-08-29 and
 2026-09-10 — the document layer, typed packets, the admission boundary, decision verbs, work
 requests, one-execution-model-per-agent, the routed clarifying question, the UI/Security review
@@ -181,50 +157,49 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 
 ### Session prompts — unit R19 `phase-d/30` (six sessions A–F; one migration, in C)
 
-Mode A closed 2026-09-17 — [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
-(one owner per step, admin overrides, a token never decides), [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
-(context read, plan submissions, ready work) and [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
-(servers never change or run customer code; GitHub App scope), on top of [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).
+Mode A closed 2026-09-17 — [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md), [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) and [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md), on top of [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).
 Spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md).
 
-**Seven task files, six sessions — the grouping is the spec's.** Order: A → B → C → D → E → F. Session F
-depends on A, B and E being recorded as verified. Session C holds the spec's only migration; do not fold
-anything into it.
+Order: A → B → C → D → E → F. Session F depends on A, B and E being recorded as verified. Session C
+holds the spec's only migration; do not fold anything into it.
+
+Every session: do not run pytest — I verify it myself; state pytest criteria as owed. No new tests
+(K7); no migration unless the session's task names one.
 
 **Session A — `tasks/01` + `tasks/02`, one owner per gate:**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task files tasks/01 AND tasks/02 (the named group, session A). Do not start tasks/03. Read ADR 0151 in full (§1 the owner table, §2 org-scoped slots for dossier-less gates, §4 tokens never decide) and ADR 0149 §4–§6, the spec's § Start here + § Verified Decisions VD1–VD7 + § Review Notes 1–5, and each task's ⚠️ Before you start. Settle FIRST and write into the implementation log: for each of the nine unguarded gate types, whether a dossier is reachable from the approval. Reuse `_require_assigned_or_substitute` / `_resolve_org_persona_assignee` — no permission framework, no policy registry. The check runs BEFORE any write (Review Note 2), covers all six decision verbs including `hold` (Review Note 1), and the token refusal is decision routes ONLY — reads keep accepting a PAT (Review Note 3). Level-1 is PM-only and the requester rule still binds the admin (Review Note 4); a dossier assignment beats the org slot (Review Note 5). Verify tasks/01's criteria IN FULL with real printed output before tasks/02 starts. In tasks/02, marking a plan ready signs the packet and queues NOTHING (ADR 0152 §4) — there is no hosted-build branch to keep; legacy pending `feature_spec` gates drain, they are not migrated (VD5). No migration. Update any existing test that asserts a superseded behaviour to the new decision and name it in the log — never delete one to go green; do not add tests (K7). Do not run pytest — I will run and verify it myself at the end, so state the pytest criteria as owed to me. Close the loop: reconcile every doc section the docs_sync hook names (map/05 decision-route and personas rows, architecture/06 Scenario B, product/hitl-decision-model.md), append to docs/status/phase-d-implementation-log.md naming stream `deployment`. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task files tasks/01 AND tasks/02 (the named group, session A). Do not start tasks/03. Read ADR 0151 in full (§1 the owner table, §2 org-scoped slots for dossier-less gates, §4 tokens never decide) and ADR 0149 §4–§6, the spec's § Start here + § Verified Decisions VD1–VD7 + § Review Notes 1–5, and each task's ⚠️ Before you start. Settle FIRST and write into the implementation log: for each of the nine unguarded gate types, whether a dossier is reachable from the approval. Reuse `_require_assigned_or_substitute` / `_resolve_org_persona_assignee` — no permission framework, no policy registry. The check runs BEFORE any write (Review Note 2), covers all six decision verbs including `hold` (Review Note 1), and the token refusal is decision routes ONLY — reads keep accepting a PAT (Review Note 3). Level-1 is PM-only and the requester rule still binds the admin (Review Note 4); a dossier assignment beats the org slot (Review Note 5). Verify tasks/01's criteria IN FULL with real printed output before tasks/02 starts. In tasks/02, marking a plan ready signs the packet and queues NOTHING (ADR 0152 §4) — there is no hosted-build branch to keep; legacy pending `feature_spec` gates drain, they are not migrated (VD5). Update any existing test that asserts a superseded behaviour to the new decision and name it in the log — never delete one to go green. Close the loop: reconcile every doc section the docs_sync hook names (map/05 decision-route and personas rows, architecture/06 Scenario B, product/hitl-decision-model.md), append to docs/status/phase-d-implementation-log.md naming stream `deployment`. Do not commit without being asked (K8).
 ```
 
 **Session B — `tasks/03`, servers never change customer code; one GitHub token path:**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/03. Confirm from docs/status/phase-d-implementation-log.md that session A (tasks/01 + tasks/02) is recorded verified; if not, stop and say so. Read ADR 0153 in full (§1 the four permissions, §2 one token path, §3 loud 403, §4 no merge / no PR / no patch, §5 no customer commands), the spec's VD8–VD9 and Review Note 11, and tasks/03's ⚠️ Before you start. There is ONE GitHub App — do not create or reference a second credential. Remove server-side merge and server-side patch application outright; `open_draft_pr` and `--open-pr` stay usable on a developer's machine and are refused only when the worker sets AGENT_PLATFORM_HOSTED_WORKER=1 (which you add in JobWorkerPool._run_job — no marker exists today). A 403 on a PR comment fails loudly on the run and the approval, with no fallback credential. You do NOT change the App's permissions on GitHub — at Step 7 ask me whether I widened them and accepted them on installation 161611809, and record my answer. Verify all nine Evaluation Criteria with real output (monkeypatched HTTP/subprocess call recorders, printed). Do not run pytest — I will run and verify it myself, so state that criterion as owed to me. No new tests (K7), no migration. Close the loop: architecture/07's App row and the removed GITHUB_APP_INSTALLATION_ID rows, blocks/code-correction.md, architecture/06 merge step, map/03, devops SKILL.md's one sentence; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/03. Confirm from docs/status/phase-d-implementation-log.md that session A (tasks/01 + tasks/02) is recorded verified; if not, stop and say so. Read ADR 0153 in full (§1 the four permissions, §2 one token path, §3 loud 403, §4 no merge / no PR / no patch, §5 no customer commands), the spec's VD8–VD9 and Review Note 11, and tasks/03's ⚠️ Before you start. There is ONE GitHub App — do not create or reference a second credential. Remove server-side merge and server-side patch application outright; `open_draft_pr` and `--open-pr` stay usable on a developer's machine and are refused only when the worker sets AGENT_PLATFORM_HOSTED_WORKER=1 (which you add in JobWorkerPool._run_job — no marker exists today). A 403 on a PR comment fails loudly on the run and the approval, with no fallback credential. You do NOT change the App's permissions on GitHub — at Step 7 ask me whether I widened them and accepted them on installation 161611809, and record my answer. Verify all nine Evaluation Criteria with real output (monkeypatched HTTP/subprocess call recorders, printed). Close the loop: architecture/07's App row and the removed GITHUB_APP_INSTALLATION_ID rows, blocks/code-correction.md, architecture/06 merge step, map/03, devops SKILL.md's one sentence; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
 ```
 
 **Session C — `tasks/04`, remove the two switches (the one migration):**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/04. Confirm sessions A and B are recorded verified; if not, stop. Read ADR 0149 § Consequences (Removed), the spec's VD10 and Review Note 6, the audit's §3.1 in deployment-model-workflow-audit-report.md, and tasks/04's ⚠️ Before you start. Paste the starting grep counts into the log BEFORE editing. ONE migration: drop org_runtime_config.deployment_model and repo_connections.execution_mode on both backends, numbered after the highest file in migrations/versions/ at session start; verify upgrade → downgrade → upgrade. The report_over_http, awaiting_runtime and local_onboard_command paths are DELETED, not folded into the hosted path under a new name (Review Note 6). Keep runs.deployment_model as history and ADR 0107's "native" literal (VD10). Remove the Settings runtime row, the connect form's hosted/local choice, the onboarding-interview field and cloud.md's "always ask" line, and the azure_functions.py:92 skip. Verify all eight Evaluation Criteria with real output (the migration round-trip, the re-run grep, the SPA build, the extension compile, `claude plugin validate --strict`). If no local Postgres is available, say so in the log rather than claiming it. Do not run pytest — I will run and verify it myself, so state that criterion as owed to me. Update superseded tests, never delete them; no new tests (K7). Close the loop: docs/help/onboarding.md, architecture/07 (the ADR 0149 pointer becomes the current statement), map/04 and map/05 rows; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/04. Confirm sessions A and B are recorded verified; if not, stop. Read ADR 0149 § Consequences (Removed), the spec's VD10 and Review Note 6, the audit's §3.1 in deployment-model-workflow-audit-report.md, and tasks/04's ⚠️ Before you start. Paste the starting grep counts into the log BEFORE editing. ONE migration: drop org_runtime_config.deployment_model and repo_connections.execution_mode on both backends, numbered after the highest file in migrations/versions/ at session start; verify upgrade → downgrade → upgrade. The report_over_http, awaiting_runtime and local_onboard_command paths are DELETED, not folded into the hosted path under a new name (Review Note 6). Keep runs.deployment_model as history and ADR 0107's "native" literal (VD10). Remove the Settings runtime row, the connect form's hosted/local choice, the onboarding-interview field and cloud.md's "always ask" line, and the azure_functions.py:92 skip. Verify all eight Evaluation Criteria with real output (the migration round-trip, the re-run grep, the SPA build, the extension compile, `claude plugin validate --strict`). If no local Postgres is available, say so in the log rather than claiming it. Update superseded tests, never delete them. Close the loop: docs/help/onboarding.md, architecture/07 (the ADR 0149 pointer becomes the current statement), map/04 and map/05 rows; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
 ```
 
 **Session D — `tasks/05`, hosted jobs run against the per-run clone:**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/05. Confirm session C is recorded verified; if not, stop. Read ADR 0149 §1 and § Changed, ADR 0015 (the never-at-rest rule is the part NOT amended), ADR 0153 §5, the spec's VD11 and Review Note 7, audit findings F2/F3/F5, and tasks/05's ⚠️ Before you start. Write ONE helper, agent_core/cli/_clone.py::per_run_checkout, reusing RepoOnboarder._clone and resolve_git_credential — no second clone implementation — and it deletes the checkout on exit AND on exception. Every hosted enqueue site emits --repo-connection-id and never "--repo-path", "."; a replay whose stash holds only a local path is refused with a reason, never replayed against /app; the ADO webhook with no mapped connection returns ignored. Agents read files in the clone; nothing executes a customer command (ADR 0153 §5). build and correct are not in scope — they never run hosted. Verify all seven Evaluation Criteria with real output against a local bare-repo fixture (print the checkout contents, its absence afterwards including after a raised exception, and the enqueued args_json). Do not run pytest — I will run and verify it myself, so state that criterion as owed to me. No new tests (K7), no migration. Close the loop: architecture/06 Scenarios B and H, map/03 job rows, architecture/07 clone lifetime; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/05. Confirm session C is recorded verified; if not, stop. Read ADR 0149 §1 and § Changed, ADR 0015 (the never-at-rest rule is the part NOT amended), ADR 0153 §5, the spec's VD11 and Review Note 7, audit findings F2/F3/F5, and tasks/05's ⚠️ Before you start. Write ONE helper, agent_core/cli/_clone.py::per_run_checkout, reusing RepoOnboarder._clone and resolve_git_credential — no second clone implementation — and it deletes the checkout on exit AND on exception. Every hosted enqueue site emits --repo-connection-id and never "--repo-path", "."; a replay whose stash holds only a local path is refused with a reason, never replayed against /app; the ADO webhook with no mapped connection returns ignored. Agents read files in the clone; nothing executes a customer command (ADR 0153 §5). build and correct are not in scope — they never run hosted. Verify all seven Evaluation Criteria with real output against a local bare-repo fixture (print the checkout contents, its absence afterwards including after a raised exception, and the enqueued args_json). Close the loop: architecture/06 Scenarios B and H, map/03 job rows, architecture/07 clone lifetime; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
 ```
 
 **Session E — `tasks/06`, the runtime context read:**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/06. Read ADR 0152 §1–§2 and ADR 0107 §4, the spec's VD12 and Review Notes 3 and 9, and tasks/06's ⚠️ Before you start. GET /api/runtime/context is ONE endpoint, composed from the db functions behind the existing GETs it names — write no new SQL where a db. function exists, and say in the log if one join had none. It returns exactly repo, product (with `absent`), blocks, optional dossier, and context_version per VD12 — sorted before hashing so two calls give the same version. It NEVER includes work_kind, the docs mirror, compiled skills or the digest. hosted_client stays standard-library only. plan-context/context materialize the repo profile to .sdlc-agent/AGENTS.md without it showing in git status. Verify all eight Evaluation Criteria with real printed output (the response keys, three context_version values, the work_kind absence check, the cross-org 404, the AGENTS.md diff). Do not run pytest — I will run and verify it myself, so state that criterion as owed to me. No new tests (K7), no migration. Close the loop: map/05 route + client rows, map/03 native-context flow; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, task file tasks/06. Read ADR 0152 §1–§2 and ADR 0107 §4, the spec's VD12 and Review Notes 3 and 9, and tasks/06's ⚠️ Before you start. GET /api/runtime/context is ONE endpoint, composed from the db functions behind the existing GETs it names — write no new SQL where a db. function exists, and say in the log if one join had none. It returns exactly repo, product (with `absent`), blocks, optional dossier, and context_version per VD12 — sorted before hashing so two calls give the same version. It NEVER includes work_kind, the docs mirror, compiled skills or the digest. hosted_client stays standard-library only. plan-context/context materialize the repo profile to .sdlc-agent/AGENTS.md without it showing in git status. Verify all eight Evaluation Criteria with real printed output (the response keys, three context_version values, the work_kind absence check, the cross-org 404, the AGENTS.md diff). Close the loop: map/05 route + client rows, map/03 native-context flow; append to docs/status/phase-d-implementation-log.md. Do not commit without being asked (K8).
 ```
 
 **Session F — `tasks/07`, plan submissions, ready work and the skills (closes the spec):**
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, the LAST task file tasks/07. Confirm from docs/status/phase-d-implementation-log.md that tasks/01, 02, 03 and 06 are recorded verified; if any is not, stop and say so. Read ADR 0152 §3–§7, ADR 0151 §3, ADR 0108 and ADR 0107 §4, the spec's VD13–VD15 and Review Notes 8 and 10, and tasks/07's ⚠️ Before you start. ONE server helper, agent_monitoring/plan_submissions.py::submit_plan, used by BOTH the route and the hosted planning path — the planning_question opening is MOVED there from plan_build.py, not copied. A submit never signs or approves. A failed native submit exits 1 and keeps task.md on disk — it NEVER spools (Review Note 8). The drafting check pre-flights via ?check_only=true BEFORE any LLM client is constructed. `ready` leaves the list once a succeeded feature_build run carries the packet id (Review Note 10). No SKILL.md reads or branches on the work kind. feature-planning's in-chat confirmation stops being an approval — it submits; feature-build starts from agent-cli ready-work. Bump the plugin patch version. Verify all ten Evaluation Criteria with real output (row counts before/after, the check_only zero-write proof, the spool count, the LLM-factory-never-called proof, `claude plugin validate --strict`). Do not run pytest — I will run and verify it myself, so state that criterion as owed to me. No new tests (K7), no migration. Close the loop: map/05 and map/03 rows, architecture/06 Scenario B, blocks/feature-planning.md and blocks/feature-build.md; append to docs/status/phase-d-implementation-log.md; flip phase-d/30's Status line to `built` only if every task file's criteria are recorded verified (name any that are not). Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R19 — spec phase-d/30, the LAST task file tasks/07. Confirm from docs/status/phase-d-implementation-log.md that tasks/01, 02, 03 and 06 are recorded verified; if any is not, stop and say so. Read ADR 0152 §3–§7, ADR 0151 §3, ADR 0108 and ADR 0107 §4, the spec's VD13–VD15 and Review Notes 8 and 10, and tasks/07's ⚠️ Before you start. ONE server helper, agent_monitoring/plan_submissions.py::submit_plan, used by BOTH the route and the hosted planning path — the planning_question opening is MOVED there from plan_build.py, not copied. A submit never signs or approves. A failed native submit exits 1 and keeps task.md on disk — it NEVER spools (Review Note 8). The drafting check pre-flights via ?check_only=true BEFORE any LLM client is constructed. `ready` leaves the list once a succeeded feature_build run carries the packet id (Review Note 10). No SKILL.md reads or branches on the work kind. feature-planning's in-chat confirmation stops being an approval — it submits; feature-build starts from agent-cli ready-work. Bump the plugin patch version. Verify all ten Evaluation Criteria with real output (row counts before/after, the check_only zero-write proof, the spool count, the LLM-factory-never-called proof, `claude plugin validate --strict`). Close the loop: map/05 and map/03 rows, architecture/06 Scenario B, blocks/feature-planning.md and blocks/feature-build.md; append to docs/status/phase-d-implementation-log.md; flip phase-d/30's Status line to `built` only if every task file's criteria are recorded verified (name any that are not). Do not commit without being asked (K8).
 ```
 
 ### Session prompt — unit D19 (Mode A task synthesis; depends on R19 `tasks/01`)
@@ -234,7 +209,7 @@ Only its §4 implementation-shape items are open, so this is task synthesis, not
 Schedule it after R19 session A lands: the Architect's product-level requests need the org-scoped Architect slot.
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode A decision & task synthesis session, stream `agent-context`, for unit D19. No code. Read ADR 0154 in full — §1–§3 are CLOSED (§09 only from the customer's own mirrored decision records, none → no row, a code contradiction is surfaced to the Architect and never rewritten; a closed feature proposes §02/04/06/08 text only when its signed record states a change, as a never-blocking section_ratification request for the org Architect slot; §06 has no deriver) — do not re-ask them. Also read ADRs 0048, 0075, 0112, 0135, 0136 and 0151 §2, 90-spec-synthesizer.md, 99-execution-enforcement.md, and the phase-d/28 and phase-d/29 spec plans (the product-scoped derivation shape §09 copies). Confirm from docs/status/phase-d-implementation-log.md whether R19 tasks/01 (org-scoped Architect slot) is built; if not, say so and write the dependency into the spec's Start here. Open by telling me which of ADR 0154 §4's four items you can close from repository evidence and which need my answer: (1) which mirrored paths and file shapes count as a decision record, and whether the mirror scope widens to a top-level adr/ folder; (2) where the close-time proposal pass hooks in, relative to where ADR 0112's experience entry is written; (3) the pass's workload class within ADR 0069/0116's non-code classes; (4) how the proposed amendment renders on the approval card (ADR 0113). Interrogate one at a time with a recommendation, record answers as Verified Decisions (a product-shape answer becomes a new ADR), then write spec-plan.md under docs/constitution/specs/phase-d/ (next free number) with tasks/ in dependency order — each with ⚠️ Before you start, Steps and measurable Evaluation Criteria, sessions named, at most one migration per session. Flip the spec's Status to `decisions-closed`, point D19's unit-catalog row at it, add its Mode B session prompts under § What is left, and append one dated entry to docs/status/agent-context.md. Stop — do not implement. Do not commit without being asked (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode A decision & task synthesis session, stream `agent-context`, for unit D19. No code. Read ADR 0154 in full — §1–§3 are CLOSED; follow them, do not re-ask them. Also read ADRs 0048, 0075, 0112, 0135, 0136 and 0151 §2, 90-spec-synthesizer.md, 99-execution-enforcement.md, and the phase-d/28 and phase-d/29 spec plans (the product-scoped derivation shape §09 copies). Confirm from docs/status/phase-d-implementation-log.md whether R19 tasks/01 (org-scoped Architect slot) is built; if not, say so and write the dependency into the spec's Start here. Open by telling me which of ADR 0154 §4's four items you can close from repository evidence and which need my answer: (1) which mirrored paths and file shapes count as a decision record, and whether the mirror scope widens to a top-level adr/ folder; (2) where the close-time proposal pass hooks in, relative to where ADR 0112's experience entry is written; (3) the pass's workload class within ADR 0069/0116's non-code classes; (4) how the proposed amendment renders on the approval card (ADR 0113). For the interrogation, recording and spec-writing procedure, follow CLAUDE.md §2.2. Flip the spec's Status to `decisions-closed`, point D19's unit-catalog row at it, add its Mode B session prompts under § What is left, and append one dated entry to docs/status/agent-context.md. Stop — do not implement. Do not commit without being asked (K8).
 ```
 
 ### Follow-up — verify A4's eval-gate.yml against a real GitHub Actions run
@@ -250,17 +225,7 @@ Branches, once it has run green at least once.
 
 ## The open chains
 
-**Every declared chain is closed** — all links built: S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10, D1→D4,
-D1→D5, A6, R12, R13→R14→R15, D10→D11/D12/D13, D10→D15, and the D14/D16/D17/D18 units that finished
-the D-track (2026-09-07 → 09-10). A2/A3 consume A6 (built) but stay customer-gated; X1 is a
-milestone, not code.
-
-**No unit below is blocked on another unqueued unit.** **A9 is built** (2026-09-13, ADR 0125) —
-this repo still has no `incidents/` directory, so verification is against a fixture corpus,
-named plainly as such. R1 `tasks/03`, X1 and X2 are each independently startable. R18 is gated on S7's card
-being *used*, not merely
-built — the same staging [ADR 0110](../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md)
-applies to its Stage B.
+Every declared chain is closed — all links built (2026-09-07 → 09-10). The units still open are the rows in the *What is left* table above.
 
 ## The separability test
 
@@ -276,16 +241,6 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Take an open unit, schedule it as a spec under `docs/constitution/specs/`, and build it through
   Mode A / Mode B exactly as [CLAUDE.md §2](../../CLAUDE.md) describes.
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
-- Specs are never renumbered. Units with no existing spec: **X2**, **R18**,
-  **A11**. **X1**'s spec is `phase-b/38` (built); **U1**'s is `phase-b/39` (built 2026-09-15); **U2**'s is `phase-b/40` (decisions closed 2026-09-15). **A10** closed with no spec — its Mode A's ADR was the deliverable
-  ([ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)).
-  **A8** is built — `phase-3/08`. **A9** is built — spec `phase-3/09`,
-  [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md).
-  The
-  next free Phase B number is **40** (phase-b/39 is U1). The Phase D chain ran
-  through `phase-d/27` (D18, 2026-09-10); `phase-d/28` is gap G4's spec (decisions closed
-  2026-09-15) — the next free Phase D number is **29**. The next free
-  Phase 3 number is **10** (phase-3/09 is A9).
 
 ### Set thinking effort before you start
 
@@ -437,61 +392,13 @@ Confirmed by your team), derived in the SPA; a queued / failed-before-first-step
 admin-only on the server; architecture sign-offs assigned to the earliest admin as substitute; import
 admin-only from Product; v1 profiles → v2 by one migration; blocks/seams shown read-only, mirror and
 wiki not shown. Sessions: **A** `tasks/01`–`03` (server, the one migration), **B** `tasks/04`–`05`,
-**C** `tasks/06`. The description below is the pre-synthesis record.
+**C** `tasks/06`.
 
-What "the platform understands my product" means as visible stages on the Product location, what
-"done" is for each, whether that needs new API fields, and the review actions that have **no entry point
-today** (evidence map in phase-b/39): answering or confirming a product-profile question (the
-interview's `auto` proposals are stored but never shown), opening a sign-off on a derived architecture
-section (`section_ratification` is only opened by Vision Sections and the staleness re-gate), and
-resolving a product-import conflict (CLI/API only). Also decides whether v1 product profiles move to
-questionnaire v2, and whether the documentation mirror, wiki and blocks/seams get shown. Depends on U1
-(it lands on Product).
-
-**Added by the 2026-09-14 production diagnostic** (evidence: that day's `frontend-ux.md` entry): a
-queued or failed onboarding job is invisible on the page (the checklist polls only on
-`status == "running"`, and a job that fails before its first step leaves `onboarding_state` null);
-`default_branch` is never written for a connection made from the SPA; the hosted runtime has no model
-credential setting, so the architecture description cannot be drafted there; the interview's `auto`
-answers have never been observed in production. **Not U2 — new unit candidate, code lane:** hosted
-GitHub App token minting sends `owner/name` in `repositories` (`git_credentials.py:108`,
-`pipeline.py:127`) and GitHub answers 422, so every hosted GitHub onboard fails before its first step.
-**Second code-lane candidate, also not U2 or U1** (evidence: `frontend-ux.md` § 2026-09-14 *hosted
-onboarding progress lands only at the end*): a hosted onboard runs clone + index in a sandboxed
-subprocess that writes progress to a file, and the parent replays that file into `onboarding_state`
-only **after the subprocess exits** (`agent_core/cli/onboard.py` `_run_materialize_sandboxed`). So the
-checklist shows no step change for the whole clone/index (up to the 30-minute sandbox timeout), and a
-container restart mid-run loses every step. Done-condition: the parent persists new progress lines
-while the subprocess runs, and a job orphaned by a restart ends `failed` rather than `running` forever.
-**Third code-lane candidate, the most serious — also not U1 or U2** (evidence: `frontend-ux.md` §
-2026-09-14 *a succeeded hosted onboard saves nothing it produced*): on the hosted worker,
-`derive_baseline`, `mirror_docs` and the interview's profile answers report **only over HTTP with
-`AGENT_PLATFORM_PAT`**, which the worker has by design never had; they spool to
-`/root/.agent-platform/spool/` inside the container (not the persistent `/home` mount) and nothing
-hosted ever flushes it. Only `onboarding_state` has a direct-DB path. The job still ends `succeeded`
-and the steps say `done`. Verified live: `baseline_sections`, `doc_mirror_files`,
-`product_profile_answers` all 0 rows; spool holds 3 baseline / 1 mirror / 2 answer records. Also in the
-same run: `draft_repo_profile` errored — reasoning model cut off at `max_tokens=4000` (the ADR 0122
-ceiling raise did not reach this agent). Done-condition: a hosted onboard writes baseline sections,
-mirror files and profile answers to the database (same direct path `onboarding_state` uses), a step
-whose output was only spooled is not reported `done`, and `draft_repo_profile` completes.
-
-**Code-lane status, 2026-09-15** (evidence: `frontend-ux.md` § 2026-09-15 *hosted onboarding saves its
-output*): **candidate 1 (422) closed** — `github_app.get_installation_token` strips the owner for every
-caller (`f91e7c1`); job `9cbb3b31` cloned through it on production. **Candidate 3 fixed in code** —
-[ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)
-(in-process ingest through the routes' own functions, spooled step → `error`), plus
-`AGENT_LLM_MAX_TOKENS_{REPO_PROFILE_DERIVER,ONBOARDING_INTERVIEW}=12000`. **Candidate 2 fixed in code** —
-progress relayed every 2 s while the sandboxed step runs. Both verified by a local no-PAT hosted-mode
-onboard; **production is not verified until deployed and re-scanned**. Also fixed in code: a restart
-mid-onboard now fails the checklist as well as the `jobs` row (`fail_orphaned_jobs`, both backends;
-verified 2026-09-15 on SQLite — the four-state matrix and idempotency both hold; Postgres is not run in
-this deployment, so its leg is out of scope, and a pre-existing, unrelated Alembic bug
+**Still owed:** production is not verified until the fixes are deployed and re-scanned;
+`default_branch` stays U2's; and a pre-existing, unrelated Alembic bug
 (`alembic_version.version_num` VARCHAR(32) too narrow for 5 revision ids) means Postgres has never
 actually reached migration head in this repo — see `frontend-ux.md` § 2026-09-15 *Orphaned-onboarding
-cleanup verified on SQLite*), and a reply the model provider marks as cut off raises at the client
-([ADR 0132](../decisions/0132-any-reply-the-provider-marks-as-cut-off-raises-at-the-client.md)) so broken
-JSON is never stored as a baseline section. `default_branch` stays U2's.
+cleanup verified on SQLite*.
 
 ### U3 — Repos in Settings, AI-led understanding on Product · `deployment` → `agent-context` → `frontend-ux` — **decisions closed 2026-09-15, spec [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)**
 
@@ -533,7 +440,7 @@ verified before the next starts.
 |---|---|
 | **Spec** | [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md) · Status `decisions-closed` 2026-09-16 · VD1–VD13 · 9 Review Notes |
 | **ADR** | [0142](../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md) — amends ADR 0141 §1 and ADR 0139 §4, both a day older |
-| **Migrations** | **none, in any session.** Head is `0056` (U3 `tasks/03`) — re-check at session start, do not add one |
+| **Migrations** | **none, in any session.** Re-check at session start, do not add one |
 | **Test baseline** | `669 passed`, **owed by the user** since U3. No session in this spec runs pytest or vitest |
 | **Sessions** | A `tasks/01` `agent-context` → B `tasks/02` `frontend-ux` → C `tasks/03` `frontend-ux`. Each closed in the phase-b implementation log before the next starts |
 | **Known workaround** | A Settings **Re-read** on any repo already repopulates `map_built.folders` at no model cost (ADR 0141 §3). That is the live fix for a tree showing nothing today — session B makes the UI offer it |
@@ -564,17 +471,10 @@ verified before the next starts. **Tests deferred by the user** — no session r
 |---|---|
 | **Spec** | [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md) · Status `decisions-closed` 2026-09-17 · VD1–VD15 · 10 Review Notes |
 | **ADR** | [0145](../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) — supersedes ADR 0134 §1; completes ADR 0144 §2 · [0146](../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md) — the product name is its own fact, admin rename |
-| **Migrations** | **none, in any session.** Head is `0056` — re-check at session start, do not add one |
+| **Migrations** | **none, in any session.** Re-check at session start, do not add one |
 | **Test baseline** | last recorded `1 failed, 668 passed, 12 skipped` (pre-existing failure) and vitest `8 files, 60 tests`; **owed by the user**, no session runs either |
 | **Sessions** | A `tasks/01` server (notes + rename) → B `tasks/02` steps + page + skip link + rename control → C `tasks/03` notes UI + inline sign-off + close. All stream `frontend-ux` |
 | **Out of scope in all three** | anything under `agent_core/`, `Approvals.tsx`, `VisionSections.tsx` note controls, any migration, `OrgSection.tsx` / `update_org_name`, arrow-key-only tree navigation (P7's larger fix — only the skip link is in, VD13) |
-
-### Customer-driven and on-hold
-
-**A1 / A2 / X1 / X2 / A3 / A5 / R5** — see the *What is left* table above. A1/A2 wait on a signed
-customer (A2's A6 substrate is built); X1's spec (`phase-b/38`) is built and what is left is the
-milestone itself — a real external org connecting unaided; X2 is the one real end-to-end run; A3 needs
-production traffic; A5 and R5 are named but not queued.
 
 ---
 
@@ -623,31 +523,8 @@ Found 2026-09-15 while verifying the hosted-ingest fixes (`frontend-ux.md` § 20
 developer machine only**: the hosted image bakes its own cbm and runs no MCP servers beside it.
 Diagnosed and closed the same day — full evidence in `docs/status/agent-context.md` § 2026-09-15.
 
-**Evidence from the finding session:**
-
-| Signal | Value |
-|---|---|
-| Symptom | `agent-cli onboard-repo --repo-url file://<small fixture> --org-id … --connection-id …` (hosted-mode connection, no PAT) → `map_built: error`, `Failed to generate codebase-map.json: Command '[…/codebase-memory-mcp', 'cli', 'list_projects']' timed out after 300 seconds`. 3 of 3 attempts between ~00:05 and ~00:45 local time on 2026-09-15; a run of the same command at 23:49 on 2026-09-14 succeeded in 2 m 3 s |
-| Where the timeout is | `agent_core/context/codebase_map_project.py::find_project` → `run_tool(binary, "list_projects", timeout=300)`; `generate_map_file` calls `find_project`, then `index_repository` (timeout 1800), then `find_project` again, then `_cleanup_project` (ADR 0111) |
-| Not the sandbox env | the same `list_projects` run with `agent_core.sandbox._sandboxed_env()` returned in 1.3 s, rc 0, minutes later |
-| Other processes | cbm 0.10.8: one `--cbm-daemon-internal` (pid started 21:38) + five bare `codebase-memory-mcp` MCP servers, each the child of an open Claude Code VS Code session. None was a leftover from the onboards |
-| cbm config | `auto_index = false`, **`auto_watch = true`**, `auto_index_limit = 50000`, UI on 9749 |
-| Daemon log | `~/.cache/codebase-memory-mcp/logs/cbm-daemon.log` (no timestamps): 4,073 `watcher.changed project=home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development strategy=git`, 4,996 `index.supervisor.reap`, 6 `index.supervisor.worker_cancelled outcome=killed`, 86 daemon start/stop cycles; no `busy`/`lock`/`timeout` strings |
-| Store | `~/.cache/codebase-memory-mcp/`: this repo's DB 56 MB (rewritten at 00:51), `deepseek-harness` 335 MB, `personalAgent` 4 MB |
-| Hypothesis | the watcher re-indexes this repo after each edit, holds the daemon's single writer, and `cli list_projects` queues behind it past 300 s — **refuted 2026-09-15, see below** |
-
-**Evidence added by the diagnosis session (2026-09-15):**
-
-| Signal | Value |
-|---|---|
-| Re-index timestamps exist after all | each re-index writes `~/.cache/codebase-memory-mcp/logs/<project>-<epoch>.log`; the epoch in the name is the re-index time |
-| In the failure window | only **3** re-indexes of this repo between 00:05 and 00:45 (00:16:13, 00:16:45, 00:17:27), each seconds long — cannot explain three 300 s timeouts |
-| Reproduction | 9 onboards of a 3-file fixture, 01:12–01:29, all `map_built: done` (29–98 s), with MCP servers open: quiet, small edit loop, and a 30-file burst edit. In two runs this repo re-indexed **during** the onboard (01:19:42/01:19:54; 01:28:45/01:28:56/01:29:09) and `list_projects` stayed at 1.3–2.6 s. The 300 s stall did not recur |
-| `cli` talks to the daemon | strace: `connect(/tmp/cbm-daemon-1000/cbm-<id>.sock)`; with no daemon, a `cli` call starts a temporary one — 4.1–6.5 s (the hosted image's path) |
-| cbm knobs (0.10.8) | `config list`: `auto_index`, `auto_index_limit`, `auto_watch`, `ui*` only. Upstream `docs/CONFIGURATION.md` adds `watcher_enabled`; no debounce, no per-project watch exclusion, no `cli` timeout flag |
-| Known upstream bug | [#1953](https://github.com/DeusData/codebase-memory-mcp/issues/1953): 0.10.8 watcher self-triggers endless re-indexes because each re-index rewrites `.codebase-memory/`; fixed by [PR #2096](https://github.com/DeusData/codebase-memory-mcp/pull/2096) (merged 2026-09-08), **not released** (0.10.8 is still latest). Not active here during the session — the watcher count stayed flat when nothing was edited |
-| `auto_watch` is not redundant | no hook in `~/.claude/settings.json` or `.claude/settings.json` re-indexes this repo; turning `auto_watch` off leaves the graph stale until someone calls the MCP `index_repository` |
-| `index_status` instead of the listing | needs `--project <name>`, not a path — would copy cbm's private naming rule; the listing is not the slow part anyway |
+Symptom: `agent-cli onboard-repo` against a hosted-mode connection with no PAT failed `map_built`
+with a 300 s `list_projects` timeout, three of three attempts in the 00:05–00:45 window.
 
 **Outcome:** the cause of the 00:05–00:45 stall is **not proven**; the closest upstream match is cbm
 [#1195](https://github.com/DeusData/codebase-memory-mcp/issues/1195) (`list_projects` hangs forever,
@@ -656,7 +533,11 @@ clone **no longer calls `list_projects`** — a 60 s "does cbm answer" check, in
 the index result, build, delete exactly that project; a `--repo-path` checkout is reused and **never
 deleted** (it previously was — a bug); any `cli` timeout raises an error naming the stuck daemon, so a
 hung cbm fails the step in 61 s. `enqueue_reindex_job` reuses an already-queued run for the same
-connection. No cbm config, version or ADR 0111 change. **If the stall returns:** capture
+connection. No cbm config, version or ADR 0111 change. Upstream, cbm
+[#1953](https://github.com/DeusData/codebase-memory-mcp/issues/1953) — the 0.10.8 watcher
+self-triggers endless re-indexes because each re-index rewrites `.codebase-memory/` — is fixed by
+[PR #2096](https://github.com/DeusData/codebase-memory-mcp/pull/2096) (merged 2026-09-08), **not
+released** (0.10.8 is still latest), so that bug is still live. **If the stall returns:** capture
 `ls -t ~/.cache/codebase-memory-mcp/logs | head` and `/tmp/cbm-daemon-1000/` at that moment, before
 restarting anything.
 

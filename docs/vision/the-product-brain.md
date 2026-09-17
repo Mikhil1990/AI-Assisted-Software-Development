@@ -133,6 +133,7 @@ Real objects, and whether they connect repos:
 | Object | Scope | Connects repos? |
 |---|---|---|
 | `product_profiles` ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)) | **Org** | No — an onboarding interview record; the only org-wide knowledge object that exists |
+| `org_runtime_config`, `org_agent_settings` | Org | Config, not product knowledge |
 | `baseline_sections` ([ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)) | Per connection | No — repo two starts its own story |
 | `section_correspondence_edges` | Per connection, repo-relative paths | No — a section cannot realize through two repos |
 | `dossiers` (the work object) | Per connection | No |
@@ -223,10 +224,7 @@ identity, owner and consumer list; this is why Backstage models `API` as its own
 `realizes` (connection→block) · `provides` (block→seam) · `consumes` (block→seam) · `describes`
 (section→block｜seam) · `touches` (dossier→block｜seam｜section).
 
-**Cut: authored section→section correspondence.** It has no evidence source and would be
-hand-maintained, which the traceability literature identifies as the first thing to decay. Pages flag
-each other only when they **share a block**. Accepted, permanent loss: amending §01 no longer stales
-§04 — [spec-ontology.md](spec-ontology.md)'s 01→04→05 chain does not survive in its authored form.
+Cut: authored correspondence — see [spec-ontology.md](spec-ontology.md) § What ADRs 0092–0095 do.
 
 ### Seams live in neither §05 white-box nor §08
 

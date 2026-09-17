@@ -4,9 +4,10 @@
 Authored via Constitutional Discovery Mode (`../coding-tool-prompt.md` §1) from repository
 evidence on **2026-08-22**.
 
-This file is **machine-read**: `agent_core/context/codebase_map.py::ProductRules` slices it by
-heading and keyword, and falls back to the **Guardrails** section when nothing matches. Keep
-headings stable, keep rules as single self-contained lines, and keep file paths literal.
+Read whole by agents as prompt context (no structural parsing); the machine-read surface is the
+repo profile that onboarding materializes
+([ADR 0097 §3](../../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md)).
+Keep headings stable, keep rules as single self-contained lines, and keep file paths literal.
 
 Companion files: [README.md](README.md) · [knowledge-architecture.md](knowledge-architecture.md) ·
 [guardrails.md](guardrails.md) · [skills-handbook.md](skills-handbook.md) · [map/](map/README.md)
@@ -197,4 +198,4 @@ fan-in ranking is [map/02-module-graph.md](map/02-module-graph.md); the shared-f
 |---|---|---|
 | P-01 | Does this Product Constitution also govern onboarded target repos, or only this repo? | **Only this repo.** Today, onboarding may inject a starter `product-rules.md` into a throwaway clone (or keep it on the connection). Wanted: a short repo file in their git plus a hosted how-to they subscribe to — [future-activities.md](../../../vision/future-activities.md) D and F. Not built. |
 | P-02 | Is Fireworks or the Claude Agent SDK the default engine for new agent work? | Config decides; `config/config.example.json` still ships Fireworks defaults. |
-| P-03 | Should `guardrails.md` be merged into this file so `ProductRules` can slice it? | Kept separate for humans; the binding summary above is duplicated here deliberately so the parser always sees it. |
+| P-03 | Should `guardrails.md` be merged into this file so `ProductRules` can slice it? | Kept separate for humans; the §6 binding summary here is what agents read whole as prompt context, and `guardrails.md` stays the full human-facing source. |

@@ -299,10 +299,6 @@ patch should be regenerable from its reason. See
 
 ## Concurrency note (applies to A, B, and E)
 
-`POST /api/approvals/{id}/approve` on a `code_correction_patch` item no longer calls
-`apply_and_propose_patch()` at all (unit R19, ADR 0153 §4) — it only marks the patch
-`ready_for_developer` and resolves. Two `agent-cli correct`/`build` invocations run **locally**, on
-whatever machine calls them, and can still race each other against the same checkout by doing
-`git checkout -b` on one working tree; `orchestrator.RepoLock` serializes those. `JobWorkerPool`
-additionally caps global and per-tenant concurrency and kills a hosted job that exceeds its
-wall-clock budget. See [05-building-block-view.md](05-building-block-view.md) § Level 2a.
+Approve no longer applies server-side ([ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
+§4 — Scenario A step 5); RepoLock/JobWorkerPool semantics: [05-building-block-view.md](05-building-block-view.md)
+§ Level 2a and [08-crosscutting-concepts.md](08-crosscutting-concepts.md).

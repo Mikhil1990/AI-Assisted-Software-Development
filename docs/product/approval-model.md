@@ -122,30 +122,6 @@ six-agent loop, outside a dossier) is **still ⬜** — building that is a separ
 [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)'s
 own scoping.
 
-**Updated 2026-09-08 — `planning_question` is built** (unit **D16**, spec phase-d/25 complete
-2026-09-08: the question thread renders on the Inbox card with one answer field per question, the
-round number is shown, `recycle` is hidden, `approve` is disabled until every answer is filled, and
-the server-side 422 stays as the guarantee). **`security_review` is built** (unit **D17** `tasks/01`,
-[ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1,
-spec [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md), 2026-09-08 — a
-section-less persona gate on `RATIFIED_PERSONA_APPROVAL_GATE`, no migration). **`ui_review` is built**
-(unit **D17** `tasks/02`+`tasks/03`, session B, 2026-09-08,
-[ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4):
-`cmd_build` opens it after the draft PR when `ux_designer` is ratified and `agent_core.ui_touching`
-matches a changed path, returning non-zero with no `feature_build_pr`; `_approve_ui_review` creates
-the merge gate on approval, `_reject_ui_review` posts the ADR 0013 blocker and creates none. No
-packet type, no migration. The two blockers this paragraph used to name are both answered. `planning_question` does **not** need
-a payload column — `patch_data` carries the questions, the round and the replay argv, so there is no
-migration in either spec. `ui_review`'s missing classification mechanism is a **frozen, deterministic,
-over-inclusive** suffix-and-path rule, never an inferred one: a false positive costs one click, a
-false negative ships UI with no review at all, and a model deciding whether a human reviews is what
-[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
-§1 forbids. All three gates stay **conditional** and dossier-scoped, so
-[ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
-§7's cap of two mandatory touchpoints is preserved, not raised. Tier-3 auto coverage
-([ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §3)
-reaches none of them — a recorded deferral, not an omission.
-
 ## Rules for adding a gate
 
 1. **Add the row to [hitl-decision-model.md](hitl-decision-model.md) before writing code** — stage,

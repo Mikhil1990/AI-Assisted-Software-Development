@@ -41,9 +41,4 @@ what this architecture actually ships today:
 
 ## Why this order
 
-The governance/audit/learning loop (Change Impact → Incident Learning → Code Correction) plus a
-dashboard a human actually trusts is the cheapest-to-prove, least-crowded differentiator — see
-[01-introduction-and-goals.md](01-introduction-and-goals.md). Generic code generation (Feature
-Planning/Build) is scoped narrow (single-repo, draft PR only, human approves) precisely because it's
-the most crowded ground and the highest solo-build risk; it closes the loop end-to-end without trying
-to out-build well-funded coding-agent incumbents on their own turf.
+Why this order: see [01-introduction-and-goals.md](01-introduction-and-goals.md) § Why this, not the broader platform first.

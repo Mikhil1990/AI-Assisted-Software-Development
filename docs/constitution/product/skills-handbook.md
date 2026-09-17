@@ -100,14 +100,10 @@ No LLM calls, no git, no long work inside the request. A new route **family** is
 
 ## S7 — Onboard a target repository
 
-`uv run agent-cli onboard-repo` (plain clone or `--repo-path`, isolated index). **Today:** hosted
-onboarding does **not** commit files into their git — map and an optional starter `product-rules.md`
-live on a throwaway clone / the connection. Guinea-pig `scripts/bootstrap_repo.py` is an internal
+`uv run agent-cli onboard-repo` (plain clone or `--repo-path`, isolated index). Onboarding does
+not write a constitution into a customer's git — decision record P-01 in
+[product-rules.md](product-rules.md). Guinea-pig `scripts/bootstrap_repo.py` is an internal
 sandbox only (ADR 0056), not customer onboarding.
-
-**Wanted:** a short repo-only file in **their git**, plus subscribe to a hosted product how-to and
-brain — [future-activities.md](../../../vision/future-activities.md) D and F. Not built. This folder
-still governs **this** platform only.
 
 ---
 

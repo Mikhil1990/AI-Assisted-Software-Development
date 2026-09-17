@@ -11,11 +11,6 @@
 > **Staying here? Start with [Section 0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
 > **Everything on this page describes what the product does today.**
 
-> **Shipped 2026-09-17:** the per-repository choice between local and hosted mode is gone —
-> VyomGrid reads every connected repository on its own servers now, so there is nothing to run
-> yourself to connect a repo. Your own copy of the code is only ever needed by a developer
-> writing code with Claude Code or another coding tool.
-
 ---
 
 ## ⚡ Fast Track for Startups & Solo Teams (3-Minute Setup)
@@ -70,7 +65,7 @@ to run yourself.
 | Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it |
 | Who runs the analysis | VyomGrid's servers |
 | What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form; on GitLab, Azure DevOps or Bitbucket, a read-only access token in your org's own secret store (Step 2) |
-| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (text files under `docs/`, `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files — see the Data Custody Matrix in Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
+| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (exact file list in the Data Custody Matrix, §1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
 
 A developer writing code still works from their own checkout with Claude Code (or another coding
 tool) — that path is unaffected; this section is about how a repository is *read* for onboarding,
@@ -279,10 +274,7 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > you because we have no access to your cloud yet. Every step leads with what the grant will be able
 > to read, in your terms, and keeps the exact CloudFormation / `gcloud` / `az` text behind an
 > always-present **"show me exactly what this runs"** — collapsed by default, one click, never
-> hidden. On GCP you paste the script's last two `echo` lines into **one** box and the panel pulls
-> both values out and cross-checks them before it calls anything. On AWS the card carries a region
-> multi-select — you choose which region(s) this platform reads, and the connection cannot be
-> verified until at least one is chosen (see the AWS section below).
+> hidden.
 >
 > **Handing the cloud step to someone else.** If the person setting up the
 > organization is not the person who can create an IAM role / service account / enterprise
@@ -1167,18 +1159,7 @@ tick adds only its own row:
 | Observability read | `logs:FilterLogEvents`, `logs:DescribeLogGroups` | `roles/errorreporting.viewer`, `roles/logging.viewer` | `Log Analytics Reader` on the workspace |
 | Pipeline read | `codepipeline:ListPipelines`, `codepipeline:ListPipelineExecutions` | — | — |
 
-**Broad managed read-all policies are rejected, not merely discouraged** — `ReadOnlyAccess`,
-`ViewOnlyAccess`, `SecurityAudit` and `roles/viewer` all grant data-plane reads across every service
-in the account, which is far more than anything VyomGrid calls. The generated AWS template attaches
-no managed policy at all and uses an inline statement instead, so one cannot arrive by accident; the
-generated GCP script binds only the roles in this table's GCP column, and never `roles/viewer`.
-
-The pipeline row being AWS-only is deliberate, not an omission: Azure Pipelines authenticates with an
-ADO personal access token and GitHub Actions with a GitHub App token, so neither sits on a cloud IAM
-plane and neither can be part of a cloud grant. Granting infrastructure visibility never grants CI
-visibility.
-
-No policy grants permissions to create, update, or delete cloud infrastructure, or to access storage bucket contents.
+Broad read-all policies are rejected (see each cloud's section in Step 3); the pipeline row is AWS-only — see the GCP section.
 
 ### How does VyomGrid handle Supabase when we store sensitive user/clinical data?
 VyomGrid enforces a strict separation between application data and observability:

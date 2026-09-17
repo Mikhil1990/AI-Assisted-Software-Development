@@ -8,7 +8,8 @@
 
 ## Start here
 
-When a baseline section’s `version` advances past the `ratified_against_version` of a signed ratification, that ratification is marked **stale** and a fresh `section_ratification` gate is opened for the original signer. The stale record shows a **delta** – a unified prose diff plus current correspondence artifacts – and remains in the persona’s queue until re‑ratified. This propagation surfaces, but does not enforce, staleness, fulfilling the product‑vision core capability of surfacing what a sign‑off was signed against and whether it still holds.
+A version bump marks a ratification stale and opens a fresh `section_ratification` gate; the delta
+is a unified prose diff plus current correspondence artifacts; surfaced, never enforced. See VD1–VD5.
 
 ---
 
