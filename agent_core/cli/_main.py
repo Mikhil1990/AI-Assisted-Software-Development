@@ -772,7 +772,13 @@ def main() -> int:
         "--submission-key", required=True,
         help="Caller-chosen idempotency key — a repeat with the same key returns the same ids",
     )
-    submit_plan_parser.add_argument("--dossier-id", help="This plan's Feature Dossier, if any")
+    submit_plan_parser.add_argument(
+        "--dossier-id",
+        help=(
+            "This plan's Feature Dossier — required: a natively-drafted plan has no run "
+            "record of its own, so the dossier is the only subject this path can name"
+        ),
+    )
     submit_plan_parser.add_argument("--repo-connection-id", help="This plan's hosted repo connection, if any")
     submit_plan_parser.add_argument(
         "--supersedes-packet-id",

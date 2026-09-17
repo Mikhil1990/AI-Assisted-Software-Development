@@ -131,6 +131,10 @@ def submit_plan(
     `check_only=True` runs only that check and writes nothing, returning `None` (VD15) —
     the caller only wanted the 403-or-not answer, before it spends any model tokens.
 
+    A writing call must name its subject — `dossier_id`, else `run_id` (the ticket-ingress,
+    headless and CI shapes) — or it raises `ValueError` for the caller to map to `422`. A
+    `check_only` call is exempt: it asks only the drafting-persona question.
+
     Otherwise returns `{"packet_id", "approval_id", "idempotent", "questions"}`.
     `packet_id`/`approval_id` are `None` when the submission carried **questions** and
     opened `planning_question` gates instead of a plan (VD2). A repeat with the same
@@ -141,7 +145,19 @@ def submit_plan(
     if identity is not None:
         _require_packet_owner(conn, org_id, "feature_spec", subject_type, subject_id, identity)
     if check_only:
+        # Deliberately BEFORE the subject guard below: the `POST /api/jobs` pre-flight for
+        # a ticket-ingress `plan` has no `--dossier-id` to pass and is only asking the
+        # drafting-persona question, which needs no subject.
         return None
+
+    if not subject_id:
+        # `packets.subject_id` is NOT NULL, so a body naming neither subject used to reach
+        # the insert and fail with an opaque IntegrityError. Refuse here instead — one
+        # guard for every writing caller, rather than each one remembering the field.
+        raise ValueError(
+            "a plan submission must name its subject: 'dossier_id' for dossier-bound "
+            "work, else 'run_id' for the ticket-ingress, headless and CI shapes"
+        )
 
     submission_key = body.get("submission_key")
     existing = _existing_submission(conn, org_id, subject_type, subject_id, submission_key)

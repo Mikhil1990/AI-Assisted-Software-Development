@@ -42,11 +42,23 @@ def _describing_section(conn, org_id: str, product_id: str, target_type: str, ta
     return None
 
 
+# Sections whose `ratified` status is an automatic consequence of the flow rather than a
+# signal of what the work touched, so they can never be a real `actual` touch. §03 joined
+# this list with ADR 0151 §1 (unit R19): the Product Manager's `feature_spec` gate is gone
+# and `_approve_level_1_decision` now flips §03 to `ratified` for EVERY dossier. §03 is a
+# dossier section, so it is never a block's or seam's `describing_section` and so never
+# lands in `predicted` — counting it here put `("section", "03")` in the symmetric
+# difference on every close and opened a `drift_check` on every feature, a third mandatory
+# human touchpoint where ADR 0094 §7 allows exactly two.
+_NOT_A_TOUCH_SECTIONS = frozenset({"03"})
+
+
 def write_actual_touches(conn, org_id: str, dossier: dict) -> int:
     """Record `actual` `dossier_touches` at close (task 09 Step 1). Derived from the
     `seam_change` approvals this dossier raised (each names a seam; its provider and
     consumer blocks and its describing section are pulled from the roster) plus every
-    section this dossier actually ratified — real signals, not the `predicted` set.
+    section this dossier actually ratified, except `_NOT_A_TOUCH_SECTIONS` — real signals,
+    not the `predicted` set.
     Returns the number of rows inserted (idempotent — a second close-adjacent call
     inserts nothing new)."""
     product_id = dossier["product_id"]
@@ -71,6 +83,8 @@ def write_actual_touches(conn, org_id: str, dossier: dict) -> int:
 
     sections = json.loads(dossier.get("sections_json") or "{}")
     for section, status in sections.items():
+        if section in _NOT_A_TOUCH_SECTIONS:
+            continue
         if status == "ratified":
             touches[("section", section)] = True
 

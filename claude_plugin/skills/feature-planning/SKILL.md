@@ -195,7 +195,7 @@ uv run agent-cli submit-plan \
   --spec-file feature-plans/<slug>/spec.md --task-file feature-plans/<slug>/task.md \
   --summary "<one-line summary of the feature>" \
   --submission-key "<a key you won't reuse for a different draft>" \
-  [--dossier-id <the dossier id you admitted at Step 0>] \
+  --dossier-id <the dossier id you admitted at Step 0> \
   [--supersedes-packet-id <packet id, when revising a plan the Tech Lead sent back>]
 ```
 

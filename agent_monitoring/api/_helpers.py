@@ -379,10 +379,19 @@ class PlanSubmissionRequest(BaseModel):
     a submission with `questions` opens `planning_question` gates and creates no packet.
     `submission_key` is caller-chosen and makes a repeat submission idempotent within the
     same org/subject. `supersedes_packet_id` resubmits a sent-back plan; the server
-    supersedes that packet and withdraws its still-pending approval."""
+    supersedes that packet and withdraws its still-pending approval.
+
+    `run_id` is the subject when there is no `dossier_id` — the ticket-ingress, headless
+    and CI shapes, which draft a plan against a run rather than a dossier (`map/03` §
+    Feature Planning: the packet is `subject_type='run'`, or `'dossier'` under
+    `--dossier-id`). It names the packet's subject only; the `feature_spec_build`
+    approval's own `run_id` still comes from `submit_plan`'s parameter, because
+    `approvals.run_id` is a foreign key into `runs` and a run drafted on a developer's
+    machine need not exist in the hosted database."""
 
     submission_key: Optional[str] = None
     dossier_id: Optional[str] = None
+    run_id: Optional[str] = None
     handoff_packet_id: Optional[str] = None
     repo_connection_id: Optional[str] = None
     context_version: Optional[str] = None

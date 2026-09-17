@@ -1761,6 +1761,10 @@ def create_app(
                 )
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+            except ValueError as exc:
+                # A body naming no subject at all (neither `dossier_id` nor `run_id`) —
+                # `submit_plan`'s own guard, surfaced as the 422 it is rather than a 500.
+                raise HTTPException(status_code=422, detail=str(exc))
             if check_only:
                 return Response(status_code=204)
             status_code = 200 if result["idempotent"] else 201

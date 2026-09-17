@@ -454,6 +454,18 @@ def cmd_submit_plan(args: argparse.Namespace) -> int:
         )
         return 1
 
+    if not args.dossier_id:
+        # A natively drafted plan has no run record of its own to be the subject, so the
+        # dossier is the only subject this path can name. Say so here rather than letting
+        # the route refuse a subject-less body.
+        print(
+            "Error: --dossier-id is required — a plan drafted in Claude Code is submitted "
+            "against the Feature Dossier whose ratified set Step 0 admitted, and that "
+            "dossier is the only subject this path can name.",
+            file=sys.stderr,
+        )
+        return 1
+
     from agent_core.hosted_client import HostedClientError, post_plan_submission
 
     body = {

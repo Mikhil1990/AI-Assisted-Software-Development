@@ -514,6 +514,13 @@ def _run_feature_planning(
         submission_body: Dict = {"feature_spec": feature_spec_payload, "task_file": task_file_text}
         if subject_type == "dossier":
             submission_body["dossier_id"] = subject_id
+        else:
+            # `submit_plan._subject` reads the subject off the BODY, so a run-subject
+            # submission has to carry its run id or `packets.subject_id` goes NULL — the
+            # ticket-ingress, headless and CI shapes (`map/03`: the packet is
+            # `subject_type='run'`, or `'dossier'` under `--dossier-id`). `submit_plan`'s
+            # own `run_id=` parameter is the approval's, not the subject's.
+            submission_body["run_id"] = subject_id
         if repo_connection_ids:
             submission_body["repo_connection_id"] = repo_connection_ids[0]
         if recycle_producer_action and recycle_producer_argv:

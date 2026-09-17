@@ -115,9 +115,12 @@ is the whole point of [ADR 0008](../../../decisions/0008-local-first-distributio
 the `feature-planning` skill writes its Spec Plan/Task File itself (native reasoning, no
 `agent-cli plan` subprocess) — the in-chat confirmation of that draft **stops being the
 approval** (ADR 0107 §3). Once the user confirms, the skill calls `agent-cli submit-plan
---spec-file … --task-file … --summary … --submission-key …`, which requires
+--spec-file … --task-file … --summary … --submission-key … --dossier-id …`, which requires
 `AGENT_PLATFORM_PAT` (no local-database fallback — a plan drafted in chat has nowhere else
-to land) and posts straight to `POST /api/runtime/plan-submissions` via
+to land) and **`--dossier-id`** (2026-09-18: a natively drafted plan has no run record of
+its own, so the dossier is the only subject this path can name; it used to be optional and
+a submission without it reached `packets.subject_id`, NOT NULL, as an opaque server error)
+and posts straight to `POST /api/runtime/plan-submissions` via
 `hosted_client.post_plan_submission`, the same route and the same `submit_plan` helper R4
 step 3 uses. The `feature-build` skill starts its Step 0 with `agent-cli ready-work` →
 `GET /api/runtime/ready-work` → `plan_submissions.ready_work` instead of asking the user
@@ -959,7 +962,12 @@ POST /api/approvals/{id}/reject   (type == seam_change)   → writes NOTHING —
   → benchmark.write_actual_touches(conn, org, dossier)
       actual = seams named by this dossier's seam_change approvals + their provider/consumer
       blocks + describing_section, UNION sections this dossier actually ratified — real
-      signals, NEVER copied from `predicted` (task 09 Step 1)
+      signals, NEVER copied from `predicted` (task 09 Step 1). §03 is EXCLUDED
+      (`benchmark._NOT_A_TOUCH_SECTIONS`, 2026-09-18): since ADR 0151 §1 dropped the PM's
+      `feature_spec` gate, level-1 approval ratifies §03 on every dossier, so its status is
+      an automatic consequence of the flow, not a signal of what the work touched — and
+      §03, a dossier section, is never a block's or seam's describing_section and so never
+      lands in `predicted`. Counting it opened a drift_check on EVERY close
   → benchmark.open_drift_checks(conn, org, dossier)
       diff = predicted ^ actual (symmetric — either direction).  no diff ⇒ nothing opens.
       diff ⇒ one drift_check approval PER AFFECTED SECTION (not per block/seam), assigned to
