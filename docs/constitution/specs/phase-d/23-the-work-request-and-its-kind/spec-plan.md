@@ -14,6 +14,7 @@ A human can raise a **work request** (free‑text + kind label) that opens the e
   |---|---|---|---|
   | **B1** | `01` + `02` | one, in `02` | `01` collapses four persona lists into one derived roster and adds `security_compliance`; `02` is the request object that the roster's `owns` column is immediately used by. `01` alone ships a refactor with nothing consuming it. **`01`'s Evaluation Criteria are verified in full before `02` starts** — a session that reaches the migration with the roster unverified has already failed |
   | **B2** | `03` | none | The kind reaches the LLM pass and the level-1 gate widens. Separate because it touches a prompt, an approval's eligibility rule and the SPA in one step, and because `02`'s migration must be verified on a real database first |
+
 | Task | Delivers | Migration |
 |---|---|---|
 | [`01`](tasks/01-one-persona-roster.md) — one authored roster in a new leaf module `agent_monitoring/personas.py` (VD12), with an `owns` / `does not normally own` column; every runtime persona list derived from it; `security_compliance` added; `personas.md` reconciled to what the code actually has | none |
@@ -56,10 +57,6 @@ success criteria.
    once in Python.
 8. **The intake surface is not a workflow builder.** A dropdown and a textarea. If a task starts
    drawing stage pickers, persona orderers or step editors, it has crossed into VD1's rejection.
-
-## Success Criteria
-
-
 
 ---
 

@@ -1031,13 +1031,13 @@ unit D8 `tasks/05`; **10 hand-authored only**), no placeholder rows for the rest
 `BASELINE_SECTIONS` gains `"05"` (`produced_by = "baseline-deriver:product-roster"`); its input
 document is the roster (`product_blocks` + `product_seams` with their `seam_consumers` + `block_realizations`,
 projected and key-sorted so row order can't move the digest), assembled by
-**Each realization names its repository by `(remote_url, scan_root)`, resolved at `_load_roster`
-from the `block_realizations` row's `repo_connection_id`** — that UUID is re-minted on every
-delete + re-add and no longer reaches the document or the digest ([ADR 0143](../../../decisions/0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md) §4).
+`baseline_deriver.assemble_input_document("05", roster=…)` and drafted through the **unmodified**
+ADR 0048 input gate. **Each realization names its repository by `(remote_url, scan_root)`, resolved
+at `_load_roster` from the `block_realizations` row's `repo_connection_id`** — that UUID is
+re-minted on every delete + re-add and no longer reaches the document or the digest ([ADR 0143](../../../decisions/0143-baseline-input-documents-identify-a-repository-by-remote-url-and-scan-root-never-by-connection-id.md) §4).
 §01/03/12 embed this projection, so the UUID moved five sections' digests, not one.
 `prompt_version` for `05` is **2**.
-`baseline_deriver.assemble_input_document("05", roster=…)` and drafted through the **unmodified**
-ADR 0048 input gate. `agent_core.agents.product_import.derive_section_05_from_roster(conn, org_id,
+`agent_core.agents.product_import.derive_section_05_from_roster(conn, org_id,
 product_id)` is the DB-direct orchestrator — the ordered import calls it once at the end,
 `tasks/08`'s `seam_change` resolve will call it again; it re-runs D3's **unmodified**
 `recompute_section_staleness` after a version bump (no second staleness path — ADR 0092 §3).
@@ -1474,7 +1474,9 @@ is the only caller that passes it.
   (`minted_at` + 7 days) · `consumed_at` (nullable) · `consumed_by_user_id` (nullable, `users.id`).
   Added by revision `0039` (unit P8, [ADR 0091](../../../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md),
   spec phase-b/36 `tasks/02`) — the only path left to create an `orgs` row (`POST /api/orgs` is
-  still live pending `tasks/03`'s removal, per VD13 sequencing). `db.consume_founder_link`'s
+  retired-but-kept: unit P8 `tasks/03` ran; ADR 0091 VD10 kept the route registered but it 403s
+  unconditionally for every caller — in-app org creation is retired, the route remains for the
+  hosted flow). `db.consume_founder_link`'s
   `UPDATE ... WHERE consumed_at IS NULL` is the single-use guard — a second consume attempt is a
   no-op, not a race. No index beyond the PK: mint/consume both look up by `token` alone.
 - **`platform_roles`** — `(user_id, role)` composite PK → `users` · `created_at`. Reserved per

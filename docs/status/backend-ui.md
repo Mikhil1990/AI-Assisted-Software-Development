@@ -9,8 +9,8 @@
 > now false.** The 2026-08-10 narrative that follows still says the API "binds `127.0.0.1` only, no
 > auth", that there is "no migration framework", and that the suite is "50 tests". None of those has
 > been true since 2026-08-23 — auth is hosted-only on Auth0, Alembic runs the schema, and the suite
-> is at `145 passed`. The later entries say so; nothing has been deleted to make the early ones look
-> right.
+> is several times the 50 it was. The later entries say so; nothing has been deleted to make the
+> early ones look right.
 >
 > **For what is true today, do not read this file:** build status is generated into
 > [specs/README.md](../constitution/specs/README.md) and [not-built.md](not-built.md) from each

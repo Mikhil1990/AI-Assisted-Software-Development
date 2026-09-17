@@ -16,6 +16,7 @@ One hosted **packets** table provides every agent‑to‑agent hand‑off with a
   | **B2** | `03` + `04` | none | Provenance is the input to the yellow computation; splitting them ships a flag with nothing to compute from |
   | **B3** | `05` + `06` | none | `06` ratifies exactly what `05` computes; either alone is half a decision |
   | **B4** | `07` | none | The upload path and its shape-review pass, end to end |
+
 | Task | Delivers | Migration |
 |---|---|---|
 | [`01`](tasks/01-the-packets-table-and-the-folded-handoff.md) — the `packets` table, the envelope, the store functions, and `dossier_handoffs` migrated in and dropped | one (expected `0044`) |
@@ -72,10 +73,6 @@ success criteria.
 12. **No cascade.** A superseded or recycled packet must not trigger regeneration of anything derived
     from it. That is D12's decision and it was decided *against* cascading; a helpful fan-out added
     here is a regression.
-
-## Success Criteria
-
-
 
 ---
 

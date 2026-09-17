@@ -1,9 +1,9 @@
 # Persona workflow review — what the code actually does, after R19
 
-**Date:** 2026-09-18 · **Mode:** review. The review itself changed nothing; the two **regressions** it
-found (R0/R1) were then fixed in a follow-on `/tech-change` lane, same day, at the owner's direction —
+**Date:** 2026-09-18 · **Mode:** review. The review itself changed nothing; the regressions and code
+findings below (R0, R1, F2–F5) were then fixed in a follow-on `/tech-change` lane, same day —
 that work is recorded in [docs/status/deployment.md](docs/status/deployment.md), not here. No tests
-added (K7), no commit (K8), no branch (N18). Findings **F1–F7 remain open.**
+added (K7), no commit (K8), no branch (N18). Findings **F1, F1a, F1b, F6 and F7 remain open**; R0/R1 and F2–F5 are fixed.
 **Trigger:** R19 implementation landed (`d6a850c`). Question asked: review the whole code workflow as
 it runs on personas, and how "feature development" and the other work labels are implemented in
 actual code.
@@ -151,7 +151,9 @@ CLAUDE.md §8's recorded baseline is `669 passed`. The passing count is unchange
 under review, not stale tests — R0 and R1 below.
 
 **Both were fixed the same day** (`/tech-change`, suite back to **673 passed, 12 skipped**); the
-write-ups below are kept as the record of what was wrong and why. F1–F7 remain open. See the
+write-ups below are kept as the record of what was wrong and why. **F2–F5 were fixed in the same
+follow-on lane**; F2 took the NARROW vocabulary by the owner's decision — see the correction under F2.
+**F1, F1a, F1b, F6 and F7 remain open**, and F1/F1a/F1b need a product call rather than a fix. See the
 2026-09-18 entry in [docs/status/deployment.md](docs/status/deployment.md).
 
 ### R0 — `agent-cli plan` without `--dossier-id` is broken end to end *(regression, blocking)* — **FIXED 2026-09-18**
@@ -246,7 +248,7 @@ Two concrete consequences worth deciding on:
   and never self-answers by construction, and every ratified persona gate stands. That is right for a
   feature and questionable for a production incident.
 
-### F2 — the ratified persona set is filtered inconsistently *(correctness, medium)*
+### F2 — the ratified persona set is filtered inconsistently *(correctness, medium)* — **FIXED 2026-09-18**
 
 In `_approve_level_1_decision` (`_helpers.py:3588-3593`):
 
@@ -255,13 +257,27 @@ In `_approve_level_1_decision` (`_helpers.py:3588-3593`):
 - signer **left it alone** (`ratified_personas is None`) → `_proposed_persona_keys(dossier)` is stored
   **unfiltered**, and the LLM's vocabulary is all **nine**.
 
-So `architect`, `product_manager` and `sre_ops` can end up in the stored ratified set. They open no
-gate (`_open_ratified_persona_gates` iterates the four-entry map), flip no section, and owe no packet
-(`required_packet_types_for_personas`: *"Personas that owe no packet type contribute nothing"*). They
-are a silent no-op that shows up in the required-persona display — and whether they survive depends on
-whether the signer happened to touch the checkbox list. The two paths should agree.
+So `architect`, `product_manager` and `sre_ops` can end up in the stored ratified set, and whether
+they survive depends on whether the signer happened to touch the checkbox list. The two paths should
+agree.
 
-### F3 — the Dossier page cannot show whether UX or Security signed *(traceability, medium)*
+> **Correction (made while fixing this, 2026-09-18).** The first version of this finding called all
+> three "a silent no-op". That is wrong for two of them: `persona_packet_type_map()` is keyed on
+> `DOSSIER_PERSONAS | ALLOWED_ORG_PERSONAS`, and the frozen registry has
+> **`architect` → `repo_handoff`** and **`sre_ops` → `deployment_view`**. Both therefore add a required
+> type to `_admit_ratified_set`'s Step-0 loop at `plan`/`build`. So the *edited* path — the one that
+> filters — was the one silently weakening the admission boundary, not the default path. Only
+> `product_manager` is a true no-op (no gate, no section, no packet type).
+>
+> **Resolved narrow, by the owner's decision.** Both paths now use `_helpers.ratifiable_personas()` =
+> gate ∪ section-flip — the same six the SPA's level-1 list offers. The wider vocabulary was rejected
+> because `repo_handoff` is cut and signed by `_approve_level_1_decision` itself (a check that
+> satisfies itself), while `deployment_view` needs an Infrastructure cloud audit and would block
+> `plan`/`build` until one ran or a human declared the packet absent — and no screen offers either
+> persona today. **An Architect sign-off that actually audits architecture is a separate unit**, not a
+> side effect of this vocabulary.
+
+### F3 — the Dossier page cannot show whether UX or Security signed *(traceability, medium)* — **FIXED 2026-09-18**
 
 `Dossier.tsx:88-100` renders exactly five section rows, and `findGateApproval` matches gates **by
 section key only** (`Dossier.tsx:128`). `ux_intent`, `security_review` and `ui_review` have no arc42
@@ -269,7 +285,7 @@ section by design (ADR 0109 §2), so they appear only in the Approvals location
 (`Approvals.tsx:108-114`) — `grep -rn "ux_intent|security_review|ui_review" frontend/src/` confirms no
 Dossier reference. A PM looking at the dossier sees an incomplete picture of its own ratified set.
 
-### F4 — the VS Code extension's approve/reject is now dead *(medium)*
+### F4 — the VS Code extension's approve/reject is now dead *(medium)* — **FIXED 2026-09-18**
 
 `vscode_extension/src/apiClient.ts:25` sends `Authorization: Bearer <PAT>`; `:67` and `:71` POST to
 `/api/approvals/{id}/approve` and `/reject`, both of which now carry `require_cookie_decider`. Every
@@ -277,7 +293,7 @@ call is a guaranteed `403`. The comment at `:65` still explains why no CSRF toke
 bearer PAT — written before ADR 0151 §4. Either route the extension to the browser or remove the two
 methods; leaving them is a 403 a user will hit.
 
-### F5 — `ready_work` full-scans runs inside a per-approval loop *(efficiency, medium)*
+### F5 — `ready_work` full-scans runs inside a per-approval loop *(efficiency, medium)* — **FIXED 2026-09-18**
 
 `plan_submissions.py:311` calls `db.list_runs(conn, org_id, limit=100000)` **inside** the loop over
 every approval in the org — O(approvals × runs) full table reads on a route the runtime polls. Hoist

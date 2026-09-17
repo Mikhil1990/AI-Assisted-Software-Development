@@ -42,27 +42,6 @@ and appends its outcome to that stream's ledger.
       level-2 session / `repo_handoff`, the `cloud_change` gate / `deployment_view`, ratified-set
       conditional admission, and the completeness sweep. No code, per N17.
 
-- [ ] (agent-context) **D13 session B1 — `tasks/01` + `tasks/02` (Mode B).** The ratified-set spine
-      (narrow `required-packets`, the runtime read, `admit-packet --dossier-id`), then `agent-cli plan`'s
-      required `--packet-id` and the ADO ticket ingress that **produces** a `customer_upload`
-      `feature_intent` instead of consuming one. No migration. **Read ADR 0103 §3 twice before touching
-      the ADO path.** Baseline: 653 passed, 12 skipped.
-
-- [ ] (agent-context) **D13 session B2 — `tasks/03` + `tasks/04` (Mode B).** Conditional `ux_intent` on
-      the build, the QA merge gate at PR-gate-open (not Step 0), then `agent-cli level-2` and its
-      per-repo fan-out from level-1 approval. No migration. Needs B1 verified.
-
-- [ ] (agent-context) **D13 session B3 — `tasks/05` + `tasks/06` (Mode B).** Infrastructure produces
-      `deployment_view`, DevOps admits it before proposing, SRE gets neither; then the completeness
-      invariant, the Status flip and the rollup. No migration. Needs B2 verified.
-
-- [ ] (agent-context) **D14 — one execution model per agent (Mode A).** The native-skill path invokes no
-      `agent_core` agent while `agent-cli` runs them as subprocesses, so agent behaviour is authored
-      twice with nothing enforcing agreement. Named by ADR 0101 §3, deferred by
-      [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
-      §8. **Not urgent** — the admission boundary itself is single-implementation. See unit-catalog.md
-      § *D14*.
-
 - [x] (agent-context) **Refactor Cleaner / Doc Updater — are these roles we want? (Mode A).** Raised
       2026-09-07 while mapping the *"Everything Claude Code"* role decomposition onto our six agents:
       those two are the only ones of theirs with no counterpart here. **Done 2026-09-07 —

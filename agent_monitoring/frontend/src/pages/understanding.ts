@@ -140,7 +140,13 @@ export function openSectionGates(approvals: Approval[]): Map<string, Approval> {
   for (const a of approvals) {
     if (a.type !== "section_ratification" || a.status !== "pending") continue;
     const sectionId = patchData(a).baseline_section_id;
-    if (typeof sectionId === "string") out.set(sectionId, a);
+    if (typeof sectionId !== "string") continue;
+    // "Ask again" opens a fresh gate without closing the stale one, so a section can
+    // briefly carry more than one pending gate. `list_approvals` orders `created_at DESC`,
+    // so the newest one for a section is whichever we see first — never let an older
+    // one (a later iteration) overwrite it.
+    const existing = out.get(sectionId);
+    if (!existing || a.created_at > existing.created_at) out.set(sectionId, a);
   }
   return out;
 }

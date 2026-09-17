@@ -16,10 +16,12 @@ This spec ensures that an agent’s behavioural rules are authored once in the a
   | `code_correction` | stack-agnostic; repo-profile-wins |
   | `feature_build` | *"the Task File is an approved, ratified plan — implement it as written; do not re-plan, re-scope, or substitute"*; stack-agnostic; the widened refuse-if-unimplementable escape hatch |
   | `feature_planning` | **all of them — there is no quote at all.** Including *"scope is settled before you are called… ask about **how**, never **whether**"*. Step 2 currently invites the *whether* question that rule forbids |
+
   | Session | Task files | Why grouped |
   |---|---|---|
   | **A** | `01` + `02` | `01` builds the renderer and proves it end-to-end on one agent; `02` is its mechanical application to the other three. Splitting them strands a renderer with one consumer. **No migration.** `02` may not start until every criterion of `01` is verified. |
   | **B** | `03` | The one migration, a public CLI surface change, a hosted contract change and a plugin bump. Its own session by the one-migration rule. |
+
 | # | Task file | Session | Delivers |
 |---|---|---|---|
 | 01 | [the shared rules block and the renderer](tasks/01-the-shared-rules-block-and-the-renderer.md) | A | `SHARED_RULES` factored out of one agent; `scripts/render_agent_rules.py --write｜--check`; the generated block in one `SKILL.md`; the Stop hook wired |
@@ -76,11 +78,7 @@ not at review time.*
 
 | # | Decision | Where recorded |
 |---|---|---|
-| **D5. Which agents are in scope?**~~ **VD5 — exactly the four loop agents that reason natively:** `change_impact`, `code_correction`, `feature_planning`, `feature_build`. Closed from repository evidence, not asked: the other five skills (`product-understanding`, `incident-learning`, `infrastructure`, `devops`, `sre`) carry **zero** quoted rule lines and shell to subprocess commands, so they have no second copy to converge. **`feature-planning` is in scope despite having no quote** — absence is the more severe case, not an exemption.
-
-## Success Criteria
-
-
+| VD5 | **Exactly the four loop agents that reason natively:** `change_impact`, `code_correction`, `feature_planning`, `feature_build`. Closed from repository evidence, not asked: the other five skills (`product-understanding`, `incident-learning`, `infrastructure`, `devops`, `sre`) carry **zero** quoted rule lines and shell to subprocess commands, so they have no second copy to converge. **`feature-planning` is in scope despite having no quote** — absence is the more severe case, not an exemption. | ADR 0106 (verbatim-render pipeline); the §Review Notes footer |
 
 ---
 

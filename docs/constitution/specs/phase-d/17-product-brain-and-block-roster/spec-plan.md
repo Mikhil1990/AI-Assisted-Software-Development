@@ -17,6 +17,7 @@ This unit creates a product‑scoped architecture baseline (one arc42 section pe
   | **B3** | `05` + `06` | `0042` |
   | **B4** | `07` alone | none |
   | **B5** | `08` + `09` | none |
+
 | Task | Change-order step | Migration |
 |---|---|---|
 | [`01`](tasks/01-product-scope-lift.md) — lift `baseline_sections` to product scope | 1 | `0040` |

@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-64 entries, 2427 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+64 entries, 2476 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | [Two R19 regressions fixed: subject-less plan submissions, and a drift_check on every close (`/te](#2026-09-18-two-r19-regressions-fixed-subject-less-plan-submissions-and-a-driftcheck-on-every-close-tech-change) | 2437–2504 |
+| 2026-09-18 | [Two R19 regressions fixed: subject-less plan submissions, and a drift_check on every close (`/te](#2026-09-18-two-r19-regressions-fixed-subject-less-plan-submissions-and-a-driftcheck-on-every-close-tech-change) | 2437–2553 |
 | 2026-09-17 | [R19 Mode A closed: one owner per step, the Claude Code ↔ app contract, GitHub App scope; Part B](#2026-09-17-r19-mode-a-closed-one-owner-per-step-the-claude-code-app-contract-github-app-scope-part-b-section-capture-decided) | 2417–2436 |
 | 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2409–2416 |
 | 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2394–2408 |
@@ -2502,3 +2502,52 @@ filtered on the edited path but not the default one; `ux_intent`/`security_revie
 appear on the Dossier page; the VS Code extension's approve/reject is a guaranteed `403` since
 ADR 0151 §4; `ready_work` full-scans `runs` inside a per-approval loop. Details and anchors in
 `persona-workflow-review-report.md`.
+
+**Later the same session — four more findings from the same review fixed (F2–F5).** Same lane, same
+entry per [ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)
+(one diary entry per session). R0/R1 above were committed by the owner as `b6bfb5f`; this half is not
+committed (K8).
+
+- **F2 — the ratified persona set was filtered inconsistently.** `_approve_level_1_decision` filtered
+  the signer's *edited* set to the six personas with a gate or a section flip, but stored the computed
+  set **unfiltered** when the signer left it alone — so whether `architect`/`sre_ops`/`product_manager`
+  survived depended on whether anyone touched the checkbox list. Now one `_helpers.ratifiable_personas()`
+  serves both paths. **Owner's call: the NARROW vocabulary** (the six; the same six the SPA's level-1
+  list already offers). The wider option — keying it on `persona_packet_type_map()` so `architect`
+  (`repo_handoff`) and `sre_ops` (`deployment_view`) count — was rejected: `repo_handoff` is cut and
+  signed by `_approve_level_1_decision` itself so requiring it is a check that satisfies itself, while
+  `deployment_view` needs an Infrastructure cloud audit and would block `plan`/`build` at Step 0 until
+  one ran or a human declared the packet absent; neither persona is offered by any screen today.
+  **A real Architect sign-off gate is its own unit** — the owner's first customer wants architecture
+  audited on a schedule, and that is not reachable by widening this vocabulary. Nothing here touches
+  execution mode ([ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
+  is about where code runs; this is about who must sign).
+- **F3 — the Dossier page could not show whether UX or Security had signed.** `ux_intent`,
+  `security_review` and `ui_review` ratify the feature, not an arc42 section, and `Dossier.tsx` finds a
+  gate by section key — so its five section rows could never render them and the page was not a
+  complete picture of its own ratified set. New read-only `SectionlessGates` block: persona, what each
+  ratifies, status, and who it waits on. They still resolve in the Inbox — no second Approve button.
+- **F4 — the VS Code extension's approve/reject could only ever 403.** The panel authenticates with a
+  bearer PAT and ADR 0151 §4 made every decision route cookie-only; `map/05` had carried this as
+  "⚠️ Broken since 2026-09-17 … not yet reconciled". Both `ApiClient` methods and the webview buttons
+  are removed, with the now-orphaned `onActioned` callback, `.reason` input and `.error` div. Each card
+  deep-links into the app and says why. Reading the inbox is unchanged.
+- **F5 — `ready_work` full-scanned `runs` inside its per-approval loop** (`db.list_runs(limit=100000)`
+  once per approval, on a route the runtime polls). Hoisted to one pass into a `built_packet_ids` set.
+
+**Verified:** `uv run pytest` → **673 passed, 12 skipped** — identical to the R0/R1 result, so these
+four added no regressions and no tests (K7). `npx tsc --noEmit` clean for both `agent_monitoring/frontend`
+and `vscode_extension`. `spec_status_rollup.py --check` → consistent across 107 specs.
+
+**Not verified:** the new `SectionlessGates` block was type-checked but **not viewed in a browser**, and
+the VS Code panel was compiled but **not loaded in an Extension Host**. No live hosted app was exercised.
+
+**Files:** `agent_monitoring/api/_helpers.py`, `agent_monitoring/plan_submissions.py`,
+`agent_monitoring/frontend/src/pages/Dossier.tsx`, `vscode_extension/src/{apiClient,inboxPanel,extension}.ts`.
+Docs: `map/01-feature-map.md` (two new F7c rows — the ratifiable vocabulary, and the section-less gates),
+`map/05-surface-map.md` (the extension row now reads read-only rather than broken).
+
+**Still open from the review, needing a product decision, not a fix:** F1 — the nine `work_kind` values
+have no behavioural branch anywhere in the tree; F1a — a `bug` dossier cannot reach Code Correction
+(`correct` has no `--dossier-id`); F1b — no expedited path for `hotfix`/`incident`. Plus the Architect
+sign-off gate named under F2. `persona-workflow-review-report.md` holds the anchors.

@@ -13,7 +13,7 @@ It does **not** connect sibling repos; that join is the brain
 | File | What it holds |
 |---|---|
 | [hitl-decision-model.md](hitl-decision-model.md) | Pipeline stage → decision → persona → screen. Start here |
-| [personas.md](personas.md) | The eight named roles (and four vision-only roles not decided) |
+| [personas.md](personas.md) | The nine named roles (and one vision-only role not decided) |
 | [approval-model.md](approval-model.md) | Schema, state machine, gate types, reject path |
 | [journeys.md](journeys.md) | Persona-first walkthroughs of the same gates |
 

@@ -38,13 +38,10 @@ All planned work is specified as one **spec plan** per shippable capability unde
 [specs/README.md](docs/constitution/specs/README.md).
 
 **The session unit is one *or more* task files — never more than one spec.** A spec is normally
-several sessions, and a task file may itself be split when its spec says so (phase-d/01's task 01 is
-explicitly **two** sessions: Alembic adoption first, verified against the baseline, *then* tables +
-scoping). Sizing a session to a whole spec is how a session ends with code written and docs
-unreconciled.
+several sessions, and a task file may itself be split when its spec says so. Sizing a session to a
+whole spec is how a session ends with code written and docs unreconciled.
 
-**A spec may group its task files into named sessions** (2026-09-05; phase-d/17 and phase-d/18 are the
-first). When it does, its *Start here* names the groups and **that grouping is the session unit** — do
+**A spec may group its task files into named sessions.** When it does, its *Start here* names the groups and **that grouping is the session unit** — do
 not silently take more than the group, and do not split it without saying so. **Two conditions bind
 every grouped session, and they are what keep a group from becoming a spec-sized dump:**
 
@@ -190,9 +187,8 @@ Each entry:
   table is Mode A.
 - Phases 0/1/B/C specs are **review baselines**, not build instructions (§8 *What is settled*);
   phase-3/04's hold is in the §8 table.
-- **The vision's document layer is built as a fifteen-unit chain** (D1–D15, specs `phase-d/10`–`23`)
-  — the full map, ADR links and the *Still absent* list live in §8 *What is settled*. If a request
-  sounds like the document graph, read the unit catalog before assuming any part of it is unbuilt *or* built.
+- If a request sounds like the document graph, read the unit catalog before assuming any part of it
+  is unbuilt *or* built — the D1–D15 map and its *Still absent* list live in §8 *What is settled*.
 
 ---
 
@@ -206,7 +202,7 @@ a product rule fit** (N14). The **product constitution**
 ### 3.1 Load order
 
 1. [guardrails.md](docs/constitution/product/guardrails.md) — adopt the boundaries before writing anything.
-2. [product-rules.md](docs/constitution/product/product-rules.md) — layout, seams, change-impact hints (also the file `agent_core/context/codebase_map.py::ProductRules` parses).
+2. [product-rules.md](docs/constitution/product/product-rules.md) — layout, seams, change-impact hints.
 3. [knowledge-architecture.md](docs/constitution/product/knowledge-architecture.md) — route to the doc slab you need.
 4. [skills-handbook.md](docs/constitution/product/skills-handbook.md) — S1–S11, the procedure for a task you've done before.
 5. [map/](docs/constitution/product/map/README.md) — the implementation graph: feature→file, module edges, runtime flows, data contracts, public surfaces. **Read before changing code**, and answer "what breaks if I touch this?" by joining its edge tables rather than grepping.
@@ -219,9 +215,9 @@ the Ask-First list, so **if a change needed an ask, it needs a map edit.**
 
 The full Always Do / Ask First / Never Do table, with rationale, lives in
 [guardrails.md](docs/constitution/product/guardrails.md) — that is the source of truth, load it
-before writing anything. `product-rules.md` §6 carries a binding summary because
-`agent_core/context/codebase_map.py::ProductRules` parses that file programmatically; this file does
-not restate the table — nothing here parses it, and a third copy would drift.
+before writing anything. `product-rules.md` §6 carries a binding summary that agents read whole as
+prompt context; this file does not restate the table — a third copy would drift. (The machine-read
+surface is the materialized repo profile, ADR 0097 §3.)
 
 **Always Do** = autopilot-safe. **Ask First** = do the work, surface the decision before it lands.
 **Never Do** = a boundary; if the task requires it, stop and say so. The handful of rule IDs cited
@@ -232,12 +228,10 @@ hit most often; the rest are in `guardrails.md`.
 
 ### 3.3 Escalation protocol
 
-When a task appears to require a **Never Do** or an unresolved **Ask First**:
-
-1. Stop before the boundary; **do every part of the task that does not cross it.**
-2. Name the rule (`N9`), the evidence, and the smallest alternative that stays inside it.
-3. If the user reaffirms, that is the decision — proceed, and record it as an ADR when the rule was
-   seam-shaped (K1/N9).
+When a task appears to require a **Never Do** or an unresolved **Ask First**: follow
+[guardrails.md](docs/constitution/product/guardrails.md) § Escalation protocol — stop before the
+boundary, do the part that doesn't cross it, name the rule and evidence, and record an ADR when
+the rule was seam-shaped (K1/N9).
 
 ---
 
@@ -249,23 +243,14 @@ When a task appears to require a **Never Do** or an unresolved **Ask First**:
 | A change to the code | `/tech-change` | **docs → code → docs**, never code first |
 | Maintenance: architecture shape, docs truth, code↔docs alignment, docs/code simplification, end-of-day review — never feature work | `/architecture-review`, `/code-simplify`, `/code-docs-align`, `/docs-truth-check`, `/docs-simplify`, `/eod-review` | ground rules, scope and loop order in [.claude/skills/README.md](.claude/skills/README.md) |
 
-`/tech-change` is not advisory — it is S1 in the handbook: route to the governing doc slab and read
-it → locate via `map/01-feature-map.md` then the graph → check reach via `map/02-module-graph.md`
-fan-in and `product-rules.md` §7 (seam → ADR → ask) → check `map/04-data-contracts.md` if a contract
-is involved → smallest diff that works → `uv sync --extra dev --extra monitoring && uv run pytest`
-→ reconcile every doc section the hook named and append a dated `docs/status/` entry.
-
-`/product-change` is S2: decide the layer (scope/priority → `status/` or `roadmap/`; who-approves-what
-→ `product/`; why → a new ADR; long-term → `vision/`), write it once, link from the others, and
+`/tech-change` is not advisory — it is S1 in the handbook, and its SKILL.md carries the full
+docs → code → docs loop. Load the skill and follow it. `/product-change` is S2 the same way, and
 **never re-argue a decision inside `status/`.**
 
 The `docs_sync` PostToolUse hook (`scripts/hooks/docs_sync_nudge.py`) names the doc sections bound to
-each file you edit, from the Phase C bridge index (`.agent-docs-bridge.db`, rebuilt by
-`scripts/hooks/docs_bridge_refresh.py` on Stop). **That list is the reconcile set, not a suggestion.**
+each file you edit. **That list is the reconcile set, not a suggestion.**
 
-Other recurring procedures are S3–S11 in the [skills handbook](docs/constitution/product/skills-handbook.md):
-add/modify an agent (S3), a plugin skill (S4), a store function (S5), an API route (S6), onboard a
-target repo (S7), refresh the graph (S8), write a spec (S9), verify (S10), add a cloud adapter (S11).
+Other recurring procedures are S3–S11 in the [skills handbook](docs/constitution/product/skills-handbook.md).
 
 ---
 
@@ -457,10 +442,9 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
 - **Private-repo onboarding clone auth is built** (unit X3, spec phase-b/29, 2026-09-01 —
   [ADR 0070](docs/decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)):
   one provider-agnostic git path, per-provider credential adapters GIT_ASKPASS-injected and never
-  persisted. A live private-repo clone remains the one unverified step. `github_app.py::get_installation_token`
-  has been wired in since X3 (`git_credentials.py::_github_adapter`); what was absent — installing
-  the App from the web app, one VyomGrid-owned App with a per-connection installation id — is unit X1
-  (spec phase-b/38, [ADR 0127](docs/decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md)/[0128](docs/decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md)).
+  persisted. A live private-repo clone remains the one unverified step. Installing the App from the
+  web app — one VyomGrid-owned App, per-connection installation id — is unit X1 (spec phase-b/38,
+  [ADR 0127](docs/decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md)/[0128](docs/decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md)).
 - **Phases are retired as a plan** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) —
   work is the flat [unit catalog](docs/roadmap/unit-catalog.md). Phases 0/1/B/C specs are **review
   baselines** (retrospective records), not build instructions.
