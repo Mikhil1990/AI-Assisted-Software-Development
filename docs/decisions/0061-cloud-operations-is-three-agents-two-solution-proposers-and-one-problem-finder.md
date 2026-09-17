@@ -144,3 +144,9 @@ moves resolution out of `SecretResolver` into the dedicated `cloud_credentials` 
 implementing Track C from §5 alone would re-derive the dead model — read 0078 §5's per-feature
 least-privilege scopes and 0079's seam instead. The agent split (two proposers + SRE problem-finder),
 propose-never-apply, and the human's-terminal execution model are unchanged.
+
+## Amendment (2026-09-17) — §3's draft PR is opened from a developer's runtime, never by our servers
+
+[ADR 0153](0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
+§4: a template edit stays a proposal in the app; the draft PR is opened from a developer's own Claude
+Code session with their own git credentials. Hosted jobs refuse `open_draft_pr`. Decided, not built (unit R19).

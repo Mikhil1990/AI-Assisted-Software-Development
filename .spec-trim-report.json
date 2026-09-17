@@ -1,0 +1,20 @@
+[
+  {
+    "spec": "docs/constitution/specs/phase-2/01-feature-planning-agent/spec-plan.md",
+    "text": "Full spec\u2011plan details (functional behavior, contracts, risks, alignment, success criteria) are not recorded elsewhere.",
+    "reason": "Unique documentation not captured in any ADR.",
+    "suggest": "Create ADR documenting design decisions and add tests to cover behavior."
+  },
+  {
+    "spec": "docs/constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md",
+    "text": "\"Never write the constitution without approval.\"",
+    "reason": "Critical safety constraint not recorded elsewhere; ensures self\u2011modification is gated by human review.",
+    "suggest": "ADR"
+  },
+  {
+    "spec": "docs/constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md",
+    "text": "\"The invariant to encode in code, not prompt: follow `_approve_patch_approval` line for line on failure handling; when the post\u2011approval action fails, resolve with a distinct status and a reason, and mark the run failed.\"",
+    "reason": "Specific failure\u2011handling rule unique to this spec; needed for correct implementation but not captured in any ADR.",
+    "suggest": "ADR"
+  }
+]

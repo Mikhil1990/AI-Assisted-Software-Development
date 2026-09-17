@@ -101,3 +101,11 @@ nothing to the PR until a human has decided. That decision is the gate.
 pattern) for T3 escalations — phase-b/33 built that form, while phase-b/28 built the unassigned
 member-open form decided here. A new `pr_review` consumer should pick deliberately between the two
 routings; "the gate has no persona" is no longer the only shape.
+
+## Amendment (2026-09-17) — decision 4's member-open gate is superseded by ADR 0151
+
+[ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
+§1 gives the `pr_review` gate to the **Tech Lead** (dossier-less, so the org-scoped Tech Lead slot), with
+the org admin as substitute. The comment it posts goes through the one GitHub App with
+*Pull requests: write* ([ADR 0153](0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §1–§2).
+Decided, not built (unit R19).

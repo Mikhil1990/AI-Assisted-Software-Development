@@ -14,6 +14,8 @@ should be a new row here before it's a new row of code.
 machine behind every row here (including what happens on **reject**);
 [dashboard-spec.md](../archive/product/dashboard-spec.md) is the screen each row needs and the order to build them in.
 
+> **Decided 2026-09-17, not built — [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) (unit R19, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md)).** Every step has one owning persona; only that persona or the org admin acts, and never through an API token. Changes to this table once built: level-1 is the **Product Manager's** alone; row 4's plan approval moves to the **Tech Lead** as "mark ready to build" (it queues no build); the PM's dossier `feature_spec` §03 gate stops opening (level-1 ratifies §03); the merge gate and `pr_review` become the **Tech Lead's**. ADR 0151 §1 is the owner table until the rows below are rewritten.
+
 **Legend:** ✅ built · ⚠️ partially built · ⬜ not started.
 
 | # | Pipeline stage | Decision | Persona | Dashboard screen | Status |

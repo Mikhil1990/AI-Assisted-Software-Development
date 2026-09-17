@@ -5,72 +5,73 @@
 
 ### Entry index — newest first
 
-62 entries, 2338 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+63 entries, 2358 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2407–2413 |
-| 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2392–2406 |
-| 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2331–2391 |
-| 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2230–2330 |
-| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2212–2229 |
-| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2149–2211 |
-| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2137–2148 |
-| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2102–2136 |
-| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2016–2101 |
-| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 2003–2015 |
-| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1960–2002 |
-| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1890–1959 |
-| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1869–1889 |
-| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1777–1868 |
-| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1722–1776 |
-| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1670–1721 |
-| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1570–1669 |
-| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1549–1569 |
-| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1520–1548 |
-| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1485–1519 |
-| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1402–1484 |
-| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1344–1401 |
-| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1297–1343 |
-| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1209–1296 |
-| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1171–1208 |
-| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1006–1170 |
-| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 980–1005 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 921–979 |
-| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 888–920 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 869–887 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 855–868 |
-| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 841–854 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 822–840 |
-| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 784–821 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 765–783 |
-| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 723–764 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 709–722 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 697–708 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 685–696 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 669–684 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 656–668 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 646–655 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 633–645 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 564–632 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 547–563 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 523–546 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 496–522 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 449–495 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 426–448 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 401–425 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 377–400 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 333–376 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 306–332 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 273–305 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 238–272 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 208–237 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 175–207 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 165–174 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 133–164 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 115–132 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 96–114 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 92–95 |
+| 2026-09-17 | [R19 Mode A closed: one owner per step, the Claude Code ↔ app contract, GitHub App scope; Part B](#2026-09-17-r19-mode-a-closed-one-owner-per-step-the-claude-code-app-contract-github-app-scope-part-b-section-capture-decided) | 2416–2434 |
+| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2408–2415 |
+| 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2393–2407 |
+| 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2332–2392 |
+| 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2231–2331 |
+| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2213–2230 |
+| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2150–2212 |
+| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2138–2149 |
+| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2103–2137 |
+| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2017–2102 |
+| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 2004–2016 |
+| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1961–2003 |
+| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1891–1960 |
+| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1870–1890 |
+| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1778–1869 |
+| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1723–1777 |
+| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1671–1722 |
+| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1571–1670 |
+| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1550–1570 |
+| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1521–1549 |
+| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1486–1520 |
+| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1403–1485 |
+| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1345–1402 |
+| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1298–1344 |
+| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1210–1297 |
+| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1172–1209 |
+| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1007–1171 |
+| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 981–1006 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 922–980 |
+| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 889–921 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 870–888 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 856–869 |
+| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 842–855 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 823–841 |
+| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 785–822 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 766–784 |
+| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 724–765 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 710–723 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 698–709 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 686–697 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 670–685 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 657–669 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 647–656 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 634–646 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 565–633 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 548–564 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 524–547 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 497–523 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 450–496 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 427–449 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 402–426 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 378–401 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 334–377 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 307–333 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 274–306 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 239–273 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 209–238 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 176–208 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 166–175 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 134–165 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 116–133 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 97–115 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 93–96 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2411,3 +2412,23 @@ Stream `deployment`. `deployment-model-workflow-audit-report.md` found `deployme
 **Not built. Nothing in code changed this session.** The removal and change list is ADR 0149 § Consequences. A spec is needed before a code session picks it up. The audit's schedule-route allowlist gap (any member can schedule any `agent-cli` action) is a separate bug fix and still open. **Next:** a separate decision session on (1) how Claude Code reads server-side context mid-task and (2) the app↔plugin communication contract.
 
 **Correction, same day:** the "anyone may draft" line in ADR 0149 §4 was wrong — the owner corrected it: drafting a workflow's steps is persona-gated the same as approving them (only the owning persona or the admin substitute), open-to-anyone applies only to raising an informal proposal (§6, new). Neither drafting- nor approval-gating exists in code today for `agent-cli plan`/`level-2` — this is new work, not a restatement. Also added: attribution already works (`POST /api/tokens` is per-person, not just per-org — no new plumbing needed there), and a new deferred item — the installed GitHub App (`vyomgrid-sdlc`) can only read, not post PR comments or read issues; PR comments go through a separate, older app credential. ADR 0149 updated in place (append-only within its own body is not required for a same-day, pre-anyone-else-reading correction; still nothing built).
+
+## 2026-09-17 — R19 Mode A closed: one owner per step, the Claude Code ↔ app contract, GitHub App scope; Part B (section capture) decided
+
+Stream `deployment`. Mode A decision & task synthesis from `r19-mode-a-brief.md`. **No code.** Docs lane only.
+
+**Decisions closed (all with the product owner, in this session):**
+- **A4 → [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md).** Tech Lead drafts plans, marks them ready in the app (that click signs the plan) and builds. The PM approves a feature **once**, at level-1: the PM's plan approval and dossier `feature_spec` §03 gate go. Level-1 is PM-only (supersedes ADR 0104 §5's three signers). Merge gate and `pr_review` → Tech Lead (supersedes ADR 0064 decision 4). **The owner widened it:** "each persona does its role; only the admin overrides". A sweep found nine gate types and two packet routes that any member can resolve, plus `hold` on any gate, and **a PAT passes every decision route** (CSRF was the only cookie/bearer difference). All are closed by the one owner table in 0151 §1; tokens are refused on decision routes (§4). Amendment notes appended to ADRs 0104, 0064, 0100; pointer added to `product/hitl-decision-model.md`.
+- **A1 + A2 → [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md).** One pinned `GET /api/runtime/context`; `POST /api/runtime/plan-submissions` (draft only, persona-checked, idempotent, a failed submit is an error — not spooled); `GET /api/runtime/ready-work` pulled by Claude Code (owner chose pull); a sent-back plan is revised and resubmitted (owner's choice); questions go through ADR 0108's gate. Correction to the audit: `POST /api/packets` **does** exist (draft only); what is missing is the approval create and the client calls.
+- **A3 + F12 → [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md).** Correction to ADR 0149: there is **one** GitHub App, not two. `GITHUB_APP_ID` already holds `vyomgrid-sdlc`, and the split is only the installation-id source. Permissions: metadata read, contents read, pull requests write, actions read. The owner ruled that a Track C draft PR is code, so our servers never open one. The owner also ruled that the server never merges: merging happens in GitHub. Found and closed from existing decisions: approving `code_correction_patch` applied the patch and **ran the repo's test command on our server**, which stops. F12: our servers never run a customer's build/test commands; `vision/future-activities.md` §D marker updated to cite it. Amendment notes appended to ADRs 0061 and 0001.
+- **Part B → [ADR 0154](../decisions/0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md)** (B1 §09 from the customer's own mirrored decision records only, none → no row; B2 a closed feature proposes §02/04/06/08 text as a never-blocking Architect ratification; B3 §06 has no deriver). New unit **D19** row; its implementation-shape items (0154 §4) need a synthesis session before task files.
+
+**Decisions left open:** none of A1–A4 or B1–B3. Deliberately out of scope and recorded as such: GitHub App event subscriptions (0153 §1), the `POST /api/schedules` allowlist gap (0149 Unaffected).
+
+**Written:** ADRs 0151–0154; spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md) (Status `decisions-closed`, VD1–VD15, 11 Review Notes, seven task files in six sessions A–F, one migration in session C); `unit-catalog.md` R19 row → the spec, new D19 row, "units with no spec" note; ADR amendment notes (0001, 0061, 0064, 0100, 0104); `product/hitl-decision-model.md` pointer; `vision/future-activities.md` §D.
+
+**Verified:** every relative link in the new/edited files resolves (script over the files, `broken: 0`). `spec_status_rollup.py --check` reports only `phase-d/30: no row in specs/README.md` — the generated row the Stop hook writes. **Not verified:** no tests run (docs only); `map/` rows are owed by the build sessions (they change surfaces), not by this one.
+
+**Working tree note:** `scripts/trim_spec_plans.py` (modified) and `.github/workflows/trim-spec-plans.yml` (new) are from another session — untouched. The brief's named carry-over edits (`map/05`, `Product.tsx`, `packet_shape_review.py`) were not dirty at session start.
+
+**Next session starts:** R19 Mode B, session A = phase-d/30 `tasks/01` + `tasks/02`. First settle `tasks/01`'s Before-you-start item (for each gate type, is a dossier reachable from the approval). Separately, D19 needs its synthesis session; it depends on R19 `tasks/01`. **Owner action outside the code:** widen `vyomgrid-sdlc`'s permissions on GitHub and accept them on installation `161611809` (R19 `tasks/03` Step 7 records it).

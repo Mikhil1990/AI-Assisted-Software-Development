@@ -28,8 +28,7 @@ Usage:
   # in-place (run scripts/spec_status_rollup.py --check afterwards)
   python scripts/trim_spec_plans.py --spec <path> --apply
 
-Requires FIREWORKS_API_KEY in the environment (locally exported, or injected
-as a GitHub Actions secret when run as a workflow).
+Requires FIREWORKS_API_KEY in the environment (export it locally before running).
 """
 
 from __future__ import annotations
@@ -38,8 +37,10 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -47,11 +48,17 @@ REPO = Path(__file__).resolve().parent.parent
 SPECS_ROOT = REPO / "docs" / "constitution" / "specs"
 DEFAULT_MODEL = "accounts/fireworks/models/gpt-oss-120b"
 FIREWORKS_URL = "https://api.fireworks.ai/inference/v1/chat/completions"
+# The deploy flow (deploy-dashboard.yml) copies the Fireworks key into Azure Key
+# Vault at deploy time; the value is readable there with `az login` — unlike the
+# GitHub Actions secret, which is write-only by platform design.
+KV_VAULT = os.environ.get("FIREWORKS_KV_VAULT", "vyomgriddashboardkv")
+KV_SECRET = os.environ.get("FIREWORKS_KV_SECRET", "fireworks-api-key")
 # Phases 0/1/B/C specs are review baselines, not build instructions (CLAUDE.md §8).
 BASELINE_PHASES = {"phase-0", "phase-1", "phase-b", "phase-c"}
 
 STATUS_BLOCK_RE = re.compile(r"^\*\*Status:\*\*", re.MULTILINE)
 TITLE_RE = re.compile(r"^# Spec Plan\b", re.MULTILINE)
+TRIM_MARKER = "> Demoted to an acceptance record"
 
 
 # ---------------------------------------------------------------- extraction
@@ -105,6 +112,26 @@ def table_lines(body: str) -> list[str]:
 
 # ------------------------------------------------------------------- the LLM
 
+def resolve_key_from_keyvault() -> str | None:
+    """Read the Fireworks key from Azure Key Vault via the local az CLI.
+    Returns None if az is missing, not logged in, or the secret is denied."""
+    try:
+        out = subprocess.run(
+            ["az", "keyvault", "secret", "show",
+             "--vault-name", KV_VAULT, "--name", KV_SECRET,
+             "--query", "value", "-o", "tsv"],
+            capture_output=True, text=True, timeout=60,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    if out.returncode != 0:
+        return None
+    key = out.stdout.strip()
+    return key or None
+
+
+
+
 SYSTEM_PROMPT = """You shrink built spec-plan documents for a software process.
 A spec is BUILT: the code exists, the tests pass, decisions are recorded in ADRs.
 The final document is a thin acceptance record. You will receive the original
@@ -135,7 +162,7 @@ Respond with ONLY a JSON object:
 }"""
 
 
-def call_fireworks(api_key: str, model: str, user_prompt: str, max_retries: int = 3) -> dict:
+def call_fireworks(api_key: str, model: str, user_prompt: str, max_retries: int = 6) -> dict:
     body = json.dumps({
         "model": model,
         "messages": [
@@ -143,27 +170,50 @@ def call_fireworks(api_key: str, model: str, user_prompt: str, max_retries: int 
             {"role": "user", "content": user_prompt},
         ],
         "temperature": 0.1,
-        "max_tokens": 4096,
+        "max_tokens": 8192,
     }).encode()
-    req = urllib.request.Request(
-        FIREWORKS_URL, data=body, method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
-    )
-    last_err = None
+
+    def once() -> dict:
+        req = urllib.request.Request(
+            FIREWORKS_URL, data=body, method="POST",
+            headers={"Content-Type": "application/json",
+                     "Authorization": f"Bearer {api_key}"},
+        )
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            payload = json.load(resp)
+        content = payload["choices"][0]["message"]["content"]
+        # gpt-oss may wrap JSON in reasoning or code fences; grab the object
+        m = re.search(r"\{.*\}", content, re.DOTALL)
+        if not m:
+            raise ValueError(f"no JSON object in model output: {content[:200]!r}")
+        return json.loads(m.group(0))
+
+    last_err: Exception | None = None
     for attempt in range(max_retries):
         try:
-            with urllib.request.urlopen(req, timeout=180) as resp:
-                payload = json.load(resp)
-            content = payload["choices"][0]["message"]["content"]
-            # gpt-oss may wrap JSON in reasoning or code fences; grab the object
-            m = re.search(r"\{.*\}", content, re.DOTALL)
-            if not m:
-                raise ValueError(f"no JSON object in model output: {content[:200]!r}")
-            return json.loads(m.group(0))
-        except Exception as err:  # noqa: BLE001 - retry any transient failure
+            return once()
+        except urllib.error.HTTPError as err:
             last_err = err
-            if attempt < max_retries - 1:
-                time.sleep(5 * (attempt + 1))
+            if err.code in (400, 401, 403, 404):
+                # never recoverable — retrying only wastes the quota you have left
+                raise RuntimeError(f"non-retryable HTTP {err.code}: "
+                                   f"{err.read()[:200]!r}") from err
+            # 429 rate limit / 5xx: honor Retry-After, else exponential backoff
+            retry_after = err.headers.get("Retry-After") if err.headers else None
+            wait = float(retry_after) if retry_after else min(90.0, 2.0 ** attempt * 5.0)
+            if attempt == max_retries - 1:
+                break
+            print(f"    HTTP {err.code} — backing off {wait:.0f}s "
+                  f"(attempt {attempt + 1}/{max_retries})")
+            time.sleep(wait)
+        except Exception as err:  # noqa: BLE001 - timeouts, JSON, network hiccups
+            last_err = err
+            if attempt == max_retries - 1:
+                break
+            wait = min(90.0, 2.0 ** attempt * 5.0)
+            print(f"    {type(err).__name__} — retrying in {wait:.0f}s "
+                  f"(attempt {attempt + 1}/{max_retries})")
+            time.sleep(wait)
     raise RuntimeError(f"Fireworks call failed after {max_retries} attempts: {last_err}")
 
 
@@ -196,9 +246,19 @@ def build_trimmed(spec_path: Path, original: str, llm: dict) -> str:
         parts += [""]
 
     parts += ["## Success Criteria", "", sections.get("Success Criteria", "").strip(), ""]
+
+    # Governing ADRs: re-emit every decisions/ link the original carried, even
+    # when it lived in a dropped header line or prose section (deterministic).
+    adrs = linked_adrs_from(spec_path, original)
+    if adrs:
+        parts += ["## Governing ADRs", ""]
+        parts += [f"- [{p.stem}]({os.path.relpath(p, spec_path.parent)})"
+                  for p in adrs]
+        parts += [""]
+
     parts += ["---", "",
-              f"> Demoted to an acceptance record {time.strftime('%Y-%m-%d')} by"
-              " `scripts/trim_spec_plans.py`; build narration lives in the implementation"
+              f"{TRIM_MARKER} {time.strftime('%Y-%m-%d')} by `scripts/trim_spec_plans.py`;"
+              " build narration lives in the implementation"
               " log, decisions in the linked ADRs, full original in git history.", ""]
     return "\n".join(parts)
 
@@ -227,6 +287,14 @@ def find_built_specs() -> list[Path]:
     return out
 
 
+def criteria_stats(text: str) -> tuple[int, int]:
+    """(checked, unchecked) Success-Criteria checkboxes — deterministic signal
+    for whether every executed task's criteria closed."""
+    boxes = re.findall(r"^- \[(x| |)\]", text, re.MULTILINE)
+    checked = sum(1 for b in boxes if b.lower() == "x")
+    return checked, len(boxes) - checked
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     scope = ap.add_mutually_exclusive_group(required=True)
@@ -239,15 +307,9 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="stop after N specs (pilot)")
     ap.add_argument("--include-baselines", action="store_true",
                     help="also trim phase-0/1/b/c review baselines (not advised)")
+    ap.add_argument("--list", action="store_true",
+                    help="print deterministic candidates and exit (no API calls)")
     args = ap.parse_args()
-
-    api_key = os.environ.get("FIREWORKS_API_KEY")
-    if not api_key:
-        print("FIREWORKS_API_KEY is not set.\n"
-              "  locally:  export FIREWORKS_API_KEY=...   (paste once from the Fireworks dashboard)\n"
-              "  in CI:    it is already a repo Actions secret — run this script from a workflow\n"
-              "            where it is injected as env; GitHub cannot read secret values back via gh.")
-        return 2
 
     specs = ([Path(p) for p in args.spec] if args.spec else find_built_specs())
     if not args.include_baselines and not args.spec:
@@ -258,6 +320,26 @@ def main() -> int:
         print("nothing to do")
         return 0
 
+    if args.list:
+        print(f"{len(specs)} trimmable built specs (baselines excluded, "
+              "already-trimmed skipped on run):\n")
+        for s in specs:
+            text = s.read_text()
+            chk, unchk = criteria_stats(text)
+            done = "all criteria closed" if unchk == 0 else f"{unchk} criterion/ta OPEN"
+            print(f"  {s.relative_to(REPO)}  [{done}]")
+        return 0
+
+    api_key = os.environ.get("FIREWORKS_API_KEY")
+    if not api_key:
+        api_key = resolve_key_from_keyvault()
+    if not api_key:
+        print("FIREWORKS_API_KEY not found.\n"
+              "  1. export FIREWORKS_API_KEY=...   (from the Fireworks dashboard), or\n"
+              "  2. az login + read it from Azure Key Vault (what the deploy flow uses):\n"
+              f"     az keyvault secret show --vault-name {KV_VAULT} --name {KV_SECRET} --query value -o tsv")
+        return 2
+
     out_root = Path("/tmp/spec-trim-preview")
 
     flags: list[dict] = []
@@ -266,6 +348,9 @@ def main() -> int:
         rel = spec.relative_to(REPO)
         print(f"[{i}/{len(specs)}] {rel}")
         original = spec.read_text()
+        if TRIM_MARKER in original:
+            print("    already trimmed — skipped (resume-safe)")
+            continue
         try:
             adrs = linked_adrs_from(spec, original)
             adr_text = "\n\n".join(

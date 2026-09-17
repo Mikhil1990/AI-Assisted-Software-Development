@@ -215,3 +215,9 @@ workflow engine" is the expensive branch of a question this ADR answers.
 - **What a customer sees change:** they can report a bug, an incident or a security issue as such,
   from a place that makes sense, and get an approver list sized to it. What they will *not* get from
   this unit is the ability to define their own process.
+
+## Amendment (2026-09-17) — §5's eligible signer set is superseded by ADR 0151
+
+[ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
+§1 makes the level-1 decision the **Product Manager's** alone, with the org admin as substitute. §5's
+requester rule and the admin-as-bookkeeper framing stand. Decided, not built (unit R19).

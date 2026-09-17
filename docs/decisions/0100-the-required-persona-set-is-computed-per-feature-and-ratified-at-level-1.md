@@ -140,3 +140,10 @@ personas dropped by the new set are withdrawn, not deleted, and say why.
 the org-admin substitute) resolves it — never all three — and the dossier's own requester is refused
 even as an admin substitute. The "assigned to the `architect` persona" line in §3 above is the display
 slot, not the eligibility rule.
+
+## Amendment (2026-09-17) — the Product Manager's `feature_spec` gate stops opening (ADR 0151)
+
+[ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
+§1: the PM approves a feature once, at level-1, and that decision ratifies dossier §03. A ratified
+`product_manager` no longer opens a `feature_spec` gate. The computed, ratified persona set stands.
+Decided, not built (unit R19).

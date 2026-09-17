@@ -164,10 +164,11 @@ the wrong contents. A repo that already has its own `AGENTS.md` keeps it untouch
 and our own materialized folder, **suffixed** if the name collides. The customer **edits the hosted
 file freely in the web app, with no approval gate** — that is what turns a drafted file into a
 human-written one, which is the only variant research found to help. Staleness is caught by **running
-the commands** the file names, in the execution runtime (never hosted —
-[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); **unsettled since
-[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)** moved non-code work onto our servers without deciding whether running a
-repo's build/test commands counts as code execution), riding runs we
+the commands** the file names, in the developer's own runtime or the customer's CI — **never on our servers** (**settled 2026-09-17
+by [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §5**:
+customers keep their own CI/CD and we only read; running a repo's commands executes its code, which
+[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
+§2 keeps off our infrastructure), riding runs we
 already make rather than on a schedule. This **reverses**
 [knowledge-placement.md](knowledge-placement.md)'s "GitHub is source of truth for code *and* the repo
 constitution" — git is now source of truth for **code only** — and it is reconciled there.

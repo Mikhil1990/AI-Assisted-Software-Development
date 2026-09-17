@@ -45,3 +45,9 @@ Check Run, no draft→ready transition**, which would make the platform a merge-
 ADR's surviving core — the dashboard (today the hosted app's approval inbox) is the primary decision
 surface and a PR-side action is never authoritative — is unchanged. Architecture prose that still
 describes comment/status-check/draft→ready write-back on every approval predates 0064 and defers to it.
+
+## Amendment (2026-09-17) — approving a merge gate no longer merges
+
+[ADR 0153](0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
+§4: the Tech Lead's approval is recorded in the app; the merge happens in GitHub under the customer's
+own branch rules. Our GitHub App holds no *Contents: write*. Decided, not built (unit R19).
