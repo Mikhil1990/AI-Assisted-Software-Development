@@ -12,7 +12,9 @@ needs somebody technical.
 Looking for security, compliance and audit detail, exact permission lists, or Terraform? That's the
 [Customer Onboarding & Security Guide](onboarding.md) — this page is the short version.
 
-> **Coming change (decided 2026-09-17):** the per-repository choice between local and hosted mode is being removed — VyomGrid will read every connected repository on its own servers, and your own copy of the code will only be needed by a developer writing code. This page updates when that work ships; until then it describes the product as it works today.
+> **Shipped 2026-09-17:** the per-repository choice between local and hosted mode is gone —
+> VyomGrid reads every connected repository on its own servers now. Your own copy of the code is
+> only ever needed by a developer writing code.
 
 ---
 
@@ -44,21 +46,19 @@ Go to **Settings → Connected repos**, say where the repository is hosted (GitH
 DevOps or Bitbucket), and paste its URL. An org admin does this. Once one repository is connected,
 the form is tucked behind a **Connect another repo** button.
 
-### Which mode should I pick?
+### How is my repo read?
 
-It's a per-repository choice, and **local mode is the default**. The two are compared side by side in
-[the onboarding guide](onboarding.md#two-ways-to-connect-your-repo--pick-one).
+The same way for every provider: VyomGrid clones it into a temporary sandbox, indexes it, then wipes
+the clone. Nothing is installed on your computer, and there's nothing to run yourself.
 
-**The providers differ in how hosted mode is set up.** GitHub has an app you install in a couple of
-clicks, so hosted mode is offered right in the form. GitLab, Azure DevOps and Bitbucket have no app
-to install: for those the form connects the repository in local mode, and hosted onboarding needs a
-read-only access token stored in your org's own secret store — under the name `gitlab-token`,
-`ado-pat` or `bitbucket-token` — which we never hold.
+**The providers differ only in how that access is granted.** GitHub has an app you install in a
+couple of clicks, offered right in the form. GitLab, Azure DevOps and Bitbucket have no app to
+install: those need a read-only access token stored in your org's own secret store — under the name
+`gitlab-token`, `ado-pat` or `bitbucket-token` — which we never hold.
 
-### What does hosted mode involve? (GitHub)
+### What does connecting a GitHub repo involve?
 
-Choose **Hosted, by installing the VyomGrid GitHub App**, then **Connect and install GitHub App**.
-GitHub shows you two screens of its own:
+Choose **Connect and install GitHub App**. GitHub shows you two screens of its own:
 
 1. **Install** — tick only the repositories VyomGrid may read. The app can read repository contents
    and metadata, and nothing else: no write access, no issues, no pull requests, no webhooks.
@@ -68,47 +68,14 @@ You're returned to Settings, and the repository's **Access** column shows *GitHu
 If you closed GitHub before finishing, the column shows *install not finished* — click **Finish
 installing** to pick up where you left off. Nothing is installed on your computer.
 
-### What does local mode involve?
-
-Keep **On your own machine or CI** selected and click **Connect**. The repository's onboarding
-checklist then shows the exact command to run, with your organization and connection already filled
-in. Run it from the root of your copy of the repository. It reads the files there without cloning anything; what it sends back is listed under *What actually gets uploaded?* below:
-
-```bash
-export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
-agent-cli onboard --repo-path . --org-id <filled-in> --connection-id <filled-in>
-```
-
-### Where do I get the token it asks for?
-
-Click **Mint a token for this command** right under the command, or mint one at **Settings → API
-tokens → Mint token**. Copy it straight away — it's shown once — and put it in place of
-`<paste-your-api-token-here>`.
-
-This is the one step nobody can do for you — the token is per-user and it's what proves who you are.
-**Without it the command still runs, but nothing reaches your dashboard**, and the command prints a
-warning saying so. You don't need to set a server address; it defaults to `https://app.vyomgrid.com`.
-
-### How do I check I'm set up correctly before running anything?
-
-Run this in your project root — it reads your setup, changes nothing, and names anything missing:
-
-```bash
-agent-cli doctor --repo-path .
-```
-
-Every line is one prerequisite, marked `[OK  ]` or not, followed by what was found. When they all
-pass you're ready. Run it any time a command behaves oddly; the failing line is usually the whole
-answer.
-
 ### What actually gets uploaded?
 
 The first-draft architecture description, a draft repository profile, the answers and labels you
 give on Product, run progress, and a **word-for-word copy of your existing documentation** — text files under `docs/`,
 `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE
 files — which is kept until you disconnect the repository. **Never your source code or your
-secrets.** The structural map of your code is built during the run and not kept. In hosted mode your code is cloned into a
-temporary sandbox for the run and wiped straight afterwards; it is never stored.
+secrets.** Your code is cloned into a temporary sandbox for the run and wiped straight afterwards;
+the structural map built from it is never stored either.
 
 ### What if our product spans several repositories?
 
@@ -200,8 +167,8 @@ If a connection turns out to have more access than it needs, the card warns you 
 ### Do I have to connect a cloud to use the product?
 
 No. Connecting your code is enough to get started, and cloud access is a separate decision you can
-make later. Local mode and a cloud connection are independent: one decides where your *code* is
-read, the other whether we may read your *cloud configuration*.
+make later. How your code is read (Step 2, always hosted) and a cloud connection are independent:
+one decides where your *code* is read, the other whether we may read your *cloud configuration*.
 
 ---
 
@@ -308,19 +275,18 @@ claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
 The marketplace is private to your organization, so you don't need a copy of our code — the Git
 access your org was granted covers it.
 
-### What do I get, and what's the quickest way to finish setup?
+### What do I get?
 
-Seven skills: the six-part development loop (`/sdlc-agent-loop:product-understanding`,
-`incident-learning`, `change-impact`, `code-correction`, `feature-planning`, `feature-build`) plus
-`local-onboard`. Ask Claude Code to run **`local-onboard`** and it chains the rest of the setup for
-you — installing the command-line tool at the right version, running the health check, and running
-the onboard command, asking you for your token and IDs rather than guessing.
+The six-part development loop: `/sdlc-agent-loop:product-understanding`, `incident-learning`,
+`change-impact`, `code-correction`, `feature-planning`, `feature-build`. Each shells to the
+`agent-cli` command-line tool, which you install once (see the plugin's own README for the pinned
+install command).
 
 ### Which version of the command-line tool do I install?
 
-Don't pick one by hand. The dashboard shows the current install command when you connect a
-repository, and the `local-onboard` skill reads the right version itself. The plugin and the tool are
-released as a matched pair, so taking what you're shown keeps them in step.
+Don't pick one by hand. The plugin's own README, shown when you install it, carries the exact
+pinned command. The plugin and the tool are released as a matched pair, so taking what you're
+shown keeps them in step.
 
 ### Do I have to use Claude Code?
 
@@ -335,8 +301,7 @@ plugin is just the most automated route.
 |---|---|
 | `codebase-memory-mcp` not found | It installs separately — it's a Python tool, not an npm package. Install it and make sure it's on your `PATH`. |
 | Authentication / "no token set" failures | The token isn't exported in the terminal you're actually using. Re-run the `export` line, or add it to your shell profile. |
-| `agent-cli` isn't a recognized command | The tool isn't installed, or isn't on your `PATH`. Use the install command from your dashboard, or let `local-onboard` do it. |
-| You onboarded but the dashboard shows nothing | Usually the token wasn't set, so the run reported nowhere — look for the `WARNING: AGENT_PLATFORM_PAT is not set` block in its output. Export the token and run again. Otherwise, check you copied the command from *this* repository's checklist: the connection is per repository. |
+| `agent-cli` isn't a recognized command | The tool isn't installed, or isn't on your `PATH`. Use the pinned install command from the plugin's own README. |
 | A repository shows *install not finished* | GitHub was closed before the install completed. Click **Finish installing** on that repository. |
 | "No cloud credentials could be resolved" | Either connect a read-only cloud grant in the web app, or set your own cloud credentials locally. The message names both. |
 | A connection won't verify | On AWS, check you picked at least one region; on GCP, that you pasted both values the script printed. The card says which check failed. |

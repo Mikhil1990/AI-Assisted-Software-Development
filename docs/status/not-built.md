@@ -7,14 +7,13 @@
 
 ### Specs not finished
 
-4 of 107 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+3 of 107 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
 | [phase-3/03](../constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md) | — | ❌ Not built | deferred until a customer needs it — the agent exists, the live trigger does not |
 | [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) | — | ⏸ On hold | Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
 | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | R1 | 🟡 Partial | Mode A closed ([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md) one-function-per-cloud + [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) catcher-only-in-customer-cloud + VD1–VD4). **`tasks/01`–`02` implemented** — contract table `map/05` §6.1, manifest `webhook-bundle.json`, `map/03`/`phase-1/07` reconciled (`01`); `agent-cli package-webhook --cloud azure｜gcp｜aws`, the per-cloud ADO route on all three entry points, `enqueue_webhook_job` → `POST /api/jobs` via `hosted_client.post_job` (`02`); pytest 161, no new tests (K7). **`tasks/03` is the only step left** — live deploy against real cloud credentials + a signed-webhook `200` check, a separate session; it flips this line to `built`. |
-| [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md) | R19 | 🟡 Decisions closed | decisions closed; ready to schedule — not built · stream `deployment` · ADRs 0151/0152/0153, VD1–VD15 · seven task files, six sessions A–F · **one migration** (session C) · tests owed per task (K7: no new tests unless the user asks). |
 
 <!-- END GENERATED: spec-status -->
 

@@ -78,6 +78,24 @@ class AdoBoardsWebhookHandler:
             logger.warning("No tenant configuration found for ADO project: %s", project)
             return {"status": "error", "message": "Tenant not configured"}
 
+        # unit R19 tasks/05 (VD11, audit finding F5): `plan` now runs against a
+        # per-run clone, never `/app` — it needs a repo connection to clone. Resolved
+        # the same way the tenant itself is (`repo_connection_ids`, cached alongside
+        # `repos` on the same tenant-config fetch) — no DB query in the request path
+        # (ADR 0059/0060). Zero or more than one connected repo is unresolvable here
+        # without guessing, so it is `ignored`, not enqueued.
+        repo_connection_ids = getattr(tenant_config, "repo_connection_ids", None) or []
+        if len(repo_connection_ids) != 1:
+            logger.info(
+                "ADO project %s (org %s) has %d connected repo(s) — cannot resolve one "
+                "to clone, ignoring", project, tenant_config.tenant_id, len(repo_connection_ids),
+            )
+            return {
+                "status": "ignored",
+                "message": f"ADO project '{project}' maps to no single connected repo",
+            }
+        repo_connection_id = repo_connection_ids[0]
+
         # 5. Enqueue the work-item *reference* only — never fetch the ticket here
         # (ADR 0059). `agent-cli plan --from-ticket` (the worker) calls `get_ticket`,
         # builds the request text, and carries the D5 thin signal, all out of the
@@ -89,6 +107,8 @@ class AdoBoardsWebhookHandler:
                 "--ticket-provider", "ado",
                 "--ado-organization", tenant_config.ado_organization or "",
                 "--ado-project", project,
+                "--repo-connection-id", repo_connection_id,
+                "--org-id", tenant_config.tenant_id,
                 "--initiated-by", "ado-boards-webhook",
             ]
             job_id = enqueue_webhook_job("plan", argv, org_id=tenant_config.tenant_id)

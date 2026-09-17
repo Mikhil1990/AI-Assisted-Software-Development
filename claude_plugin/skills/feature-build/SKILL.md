@@ -33,14 +33,29 @@ call reasoning with none of this conversation's context.
   `npm test`). Without one, write and show the patch but don't apply it — ask the user for
   the right test command.
 
-## Step 0 — admit the input packet (required, fails closed)
+## Step 0 — find the work, then admit the input packet (required, fails closed)
 
-Feature Build consumes a signed **`feature_spec`** packet — the Spec Plan the
-`feature-planning` skill produced, ratified by the PM's approval of the
-`feature_spec_build` gate (unit D11,
-[ADR 0101](../../../docs/decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)).
-Ask the user for its id and check it **before anything else** — this reaches the exact
-same validation function `agent-cli build --packet-id` uses, never a second copy:
+**Start with what is ready for you** (unit R19, ADR 0152 §5, spec phase-d/30 `tasks/07`),
+never a bare "ask the user for a packet id":
+
+```bash
+uv run agent-cli ready-work
+```
+
+- `ready` — a signed plan with no successful build against it yet. Pick one (ask the user
+  if more than one is ready) and use its `packet_id` below.
+- `sent_back` — a plan the Tech Lead rejected, with a reason. Tell the user the reason and
+  offer to revise it via the `feature-planning` skill, passing
+  `--supersedes-packet-id <packet_id>` on the resubmit — do not build a sent-back plan.
+- `waiting_on_questions` — a submission still waiting on a clarifying-question answer;
+  nothing to build yet.
+
+Once you have a `ready` item's `packet_id`, admit it — this reaches the exact same
+validation function `agent-cli build --packet-id` uses, never a second copy. Feature Build
+consumes a signed **`feature_spec`** packet — the Spec Plan the `feature-planning` skill
+produced, ratified by the Tech Lead's approval of the `feature_spec_build` gate (unit D11,
+[ADR 0101](../../../docs/decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md);
+ADR 0151 §1 / ADR 0152 §4 moved the approving persona from the PM to the Tech Lead):
 
 ```bash
 uv run agent-cli admit-packet --packet-id <feature_spec packet id> --expected-type feature_spec

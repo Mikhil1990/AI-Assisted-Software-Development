@@ -422,15 +422,17 @@ def create_pr_review_approval(
 
 def create_planning_question_approval(
     conn,
-    run_id: str,
+    run_id: Optional[str],
     patch_data_json: str,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    tenant_id: Optional[str] = None,
 ) -> str:
     """Create a `type='planning_question'` gate — see db_sqlite.py's version of this
-    function for the full rationale, unchanged here."""
+    function for the full rationale, unchanged here. `tenant_id`, given explicitly,
+    is used as-is instead of derived from `run_id` (unit R19 tasks/07)."""
     approval_id = str(uuid.uuid4())
-    tenant_id = _run_tenant_id(conn, run_id)
+    tenant_id = tenant_id or _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -764,18 +766,22 @@ def find_open_section_ratification(
     return None
 
 
-def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
+def create_feature_spec_build_approval(
+    conn, run_id: Optional[str], spec_json: str, persona: str = "tech_lead", assigned_to: Optional[str] = None,
+    tenant_id: Optional[str] = None,
+) -> str:
     """Create a `type='feature_spec_build'` approval — see db_sqlite.py's version of this
-    function for the full rationale, unchanged here."""
+    function for the full rationale, unchanged here. `tenant_id`, given explicitly, is
+    used as-is instead of derived from `run_id` (unit R19 tasks/07)."""
     approval_id = str(uuid.uuid4())
-    tenant_id = _run_tenant_id(conn, run_id)
+    tenant_id = tenant_id or _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-            VALUES (%s, %s, 'feature_spec_build', 'pending', NULL, NULL, %s, %s, NULL, %s, 'product_manager')
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, 'feature_spec_build', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
             """,
-            (approval_id, run_id, spec_json, _now(), tenant_id),
+            (approval_id, run_id, spec_json, _now(), tenant_id, persona, assigned_to),
         )
     conn.commit()
     return approval_id
@@ -866,6 +872,18 @@ def update_approval_patch_data(conn, approval_id: str, patch_data_json: str) -> 
         cur.execute(
             "UPDATE approvals SET patch_data = %s WHERE id = %s",
             (patch_data_json, approval_id),
+        )
+    conn.commit()
+
+
+def set_approval_reason(conn, approval_id: str, reason: str) -> None:
+    """Overwrite just `approvals.reason` (unit R19, ADR 0153 §3, VD9) — see
+    `db_sqlite.set_approval_reason` for the contract: column-only, for an approval that
+    already resolved before `impact-pr-publish` discovered a missing permission."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET reason = %s WHERE id = %s",
+            (reason, approval_id),
         )
     conn.commit()
 
@@ -1479,7 +1497,6 @@ def create_repo_connection(
     default_branch: Optional[str],
     cache_mode: str,
     cache_config: Optional[str],
-    execution_mode: str = "local",
     github_installation_id: Optional[int] = None,
     scan_root: str = "src",
 ) -> None:
@@ -1487,10 +1504,10 @@ def create_repo_connection(
         cur.execute(
             """
             INSERT INTO repo_connections
-                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, created_at, last_verified_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, github_installation_id, scan_root, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
             """,
-            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, _now()),
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, github_installation_id, scan_root, _now()),
         )
     conn.commit()
 
@@ -3042,7 +3059,7 @@ def get_org_runtime_config(conn, org_id: str) -> Optional[dict]:
     *reference*, never a resolved secret."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
+            "SELECT org_id, cloud_provider, key_vault_uri, "
             "secrets_manager_arn, secret_manager_project, github_installation_id, "
             "ado_organization, ado_project, updated_at, updated_by, expected_repo_count "
             "FROM org_runtime_config WHERE org_id = %s",
@@ -3080,7 +3097,6 @@ def upsert_org_runtime_config(
     conn,
     org_id: str,
     *,
-    deployment_model: str = "B",
     cloud_provider: Optional[str] = None,
     key_vault_uri: Optional[str] = None,
     secrets_manager_arn: Optional[str] = None,
@@ -3098,12 +3114,11 @@ def upsert_org_runtime_config(
         cur.execute(
             """
             INSERT INTO org_runtime_config
-                (org_id, deployment_model, cloud_provider, key_vault_uri,
+                (org_id, cloud_provider, key_vault_uri,
                  secrets_manager_arn, secret_manager_project, github_installation_id,
                  ado_organization, ado_project, updated_at, updated_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (org_id) DO UPDATE SET
-                deployment_model = EXCLUDED.deployment_model,
                 cloud_provider = EXCLUDED.cloud_provider,
                 key_vault_uri = EXCLUDED.key_vault_uri,
                 secrets_manager_arn = EXCLUDED.secrets_manager_arn,
@@ -3116,7 +3131,6 @@ def upsert_org_runtime_config(
             """,
             (
                 org_id,
-                deployment_model,
                 cloud_provider,
                 key_vault_uri,
                 secrets_manager_arn,

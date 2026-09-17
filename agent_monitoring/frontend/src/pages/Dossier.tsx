@@ -52,21 +52,25 @@ import type {
   WorkKind,
 } from "../types";
 
-// phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the three
-// approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS`.
-const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "product_manager", "qa_test_owner"]);
+// phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the
+// approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS` — the PM left
+// it with its `feature_spec` gate (ADR 0151 §1).
+const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "qa_test_owner"]);
 
 // unit D10 (ADR 0100 §3): the persona vocabulary a computed set draws from, and which
 // gate each ratified persona opens on level-1 approval. Mirrors the backend
 // `DOSSIER_PERSONAS` + `RATIFIED_PERSONA_APPROVAL_GATE` / `RATIFIED_PERSONA_SECTION_FLIP`.
 // Display text lives in ../copy; the keys here are the wire values and are unchanged.
 const REQUIRED_PERSONA_GATE = REQUIRED_PERSONA_GATE_COPY;
-const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter((p) => p !== "architect");
+// `product_manager` is not offered: the PM approves the feature at level-1 itself and has
+// no separate gate to open (ADR 0151 §1).
+const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter(
+  (p) => p !== "architect" && p !== "product_manager",
+);
 
-// unit D15 (ADR 0104 §5, VD7, spec phase-d/23 `tasks/03`): level-1's eligible signer
-// set. Mirrors the backend `LEVEL_1_ELIGIBLE_PERSONAS` — any ONE resolves it, plus the
-// org admin as substitute (handled separately via `isAdmin` below).
-const LEVEL_1_ELIGIBLE_PERSONAS = ["architect", "product_manager", "tech_lead"];
+// Level-1's signer. Mirrors the backend `LEVEL_1_ELIGIBLE_PERSONAS` — the Product Manager
+// alone since ADR 0151 §1, plus the org admin as substitute (handled via `isAdmin` below).
+const LEVEL_1_ELIGIBLE_PERSONAS = ["product_manager"];
 
 function safeParse<T>(raw: string | null): T | null {
   if (!raw) return null;
@@ -329,6 +333,10 @@ function SectionRow({
         <FeatureScoreBlock dossier={dossier} canEdit={canAct} onAction={onAction} />
       )}
 
+      {section.key === "03" && !gate && status === "ratified" && (
+        <p className="hint">Signed off with the product manager's approval of the feature.</p>
+      )}
+
       {section.key === "03" && (
         <div className="card">
           <strong className="hint">The spec</strong>
@@ -541,9 +549,7 @@ function Level1Panel({
     ? safeParse<{ dispatch: Level1Dispatch }>(gate.patch_data)?.dispatch ?? null
     : null;
   const handoffs: DossierHandoff[] = dossier.handoffs ?? [];
-  // unit D15 (ADR 0104 §5, VD7/VD8, spec phase-d/23 `tasks/03`): level-1 is resolvable
-  // by any ONE of architect | product_manager | tech_lead, plus the org admin as
-  // substitute — never all of them (not multi-signature). The requester-cannot-
+  // Level-1 is the Product Manager's, plus the org admin as substitute (ADR 0151 §1). The requester-cannot-
   // self-resolve rule (VD8) is enforced server-side (`_require_not_requester`) and
   // surfaces here as the ordinary error banner on a rejected approve/reject, since
   // `requested_by` may be an email the SPA's own identity does not carry.

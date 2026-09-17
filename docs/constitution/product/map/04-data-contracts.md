@@ -59,7 +59,7 @@ snapshots and the SPA's run-detail view.
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
 | `GuardrailWriteResult.status` (phase-3/05 task 02; write path retargeted unit D9 `tasks/06`, ADR 0097 §1) | `write_failed` · `proposed` — **no longer** carries a `branch`/`pr_url` for this path (those fields are left in the model, vestigial, since `code_correction_pr` still populates the same shape); `write_failed` now means a genuine repo-profile store failure or a missing `repo_connection_id` on the candidate, never a branch/commit/push/PR failure (none of those steps exist any more) |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
-| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02, retargeted unit D9 `tasks/06` — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a new repo-profile version; the approval is never resolved `approved` when nothing was written). **`policy_guardrail_pr` gets no new rows since `tasks/06`** (ADR 0097 §2) — the type is unchanged and still resolves/renders/notifies for any row created before this change |
+| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_pr_review`'s failure status when `enqueue_job` raises; `_approve_feature_spec_build_approval` wrote it too until 2026-09-17, when marking a plan ready stopped enqueueing anything (ADR 0152 §4); distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02, retargeted unit D9 `tasks/06` — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a new repo-profile version; the approval is never resolved `approved` when nothing was written). **`policy_guardrail_pr` gets no new rows since `tasks/06`** (ADR 0097 §2) — the type is unchanged and still resolves/renders/notifies for any row created before this change |
 | `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
 | `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
@@ -168,7 +168,7 @@ phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`
 [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
 populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` — phase-3/05 task 02, 2026-08-24), the dossier gate types
 `feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review` (`business_stakeholder`/`product_manager`/
-`qa_test_owner`/`ux_designer`/`security_compliance` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) and `security_review` by unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1 — both section-less persona gates), `level_1_decision` (`architect` — the row's `persona`/`assigned_to` stay the architect slot for display, but **resolving it** is no longer architect-only: unit D15, [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5 grants any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute, via `_require_level_1_eligible_or_substitute` — not a persona value the `patch_data`/`persona` column itself carries), `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
+`qa_test_owner`/`ux_designer`/`security_compliance` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) and `security_review` by unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1 — both section-less persona gates), `level_1_decision` (`product_manager` since ADR 0151 §1, 2026-09-17 — was `architect`; resolving it is the PM or the org-admin substitute alone, superseding unit D15's set: unit D15, [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5 grants any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute, via `_require_level_1_eligible_or_substitute` — not a persona value the `patch_data`/`persona` column itself carries), `feature_spec_build` (`tech_lead` since ADR 0151 §1 / spec phase-d/30 VD7, 2026-09-17 — was `product_manager`; `assigned_to` = dossier Tech Lead claim → org `tech_lead` slot → earliest admin, with `patch_data.assignee_is_substitute`; phase-2/04, task 01 done
 2026-08-24), `planning_question` (`product_manager｜domain_expert｜NULL` — unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md); one row per target persona, `assigned_to` resolved down VD4's fallback chain so it may be a *different* persona's claim or `NULL`) — **not** the same type as the dossier's `feature_spec`, despite the identical
 persona; see §4's `feature_spec_build` payload note — and `ui_review` (`ux_designer` — unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4; opened by `cmd_build` after the draft PR when `ux_designer` is ratified **and** the diff is UI-touching by the frozen `agent_core.ui_touching` rule; `assigned_to` = the dossier's `ux_designer` claim; store helper `create_ui_review_approval`, both backends mirrored; **not** in `DOSSIER_GATE_TYPES` — it opens at build time, dispatched by `_approve_ui_review`/`_reject_ui_review`); `NULL` on every other type) · `assigned_to`
 (added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
@@ -349,16 +349,17 @@ the held diff — the `planning_question` precedent). **Not** in `DOSSIER_GATE_T
 
 **`org_personas`** (added by revision `0023`, unit R7 / ADR 0063) — one row per `(org_id, persona)`
 (composite PK): the org-scoped persona slot the SRE/Ops `cloud_change` approver lives in.
-`org_id` · `persona` (`'sre_ops'` in v1; a column so a later slot is a value, not a migration) ·
+`org_id` · `persona` (`'sre_ops'` in v1; since ADR 0151 §2 / spec phase-d/30 VD3 also `'tech_lead'`, `'product_manager'`, `'architect'` — the owner of a gate with no dossier; no migration, the column is untyped) ·
 `user_id` (a current member of `org_id`) · `assigned_by` · `assigned_at`. Written by
-`POST /api/orgs/{id}/personas` (admin-only; upsert, re-points pending `cloud_change` gates), read by
+`POST /api/orgs/{id}/personas` (admin-only; upsert; an `sre_ops` assignment re-points pending `cloud_change` gates), read by
 `GET /api/orgs/{id}/personas`. Store helpers `set_org_persona` / `get_org_persona` /
 `list_org_personas` / `reassign_pending_cloud_change_approvals`, paired across both backends.
 
 **`org_runtime_config`** (added by revision `0026`, unit P7 / [ADR 0065](../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md))
 — one row per `org_id` (`org_id ≡ tenant_id`): the hosted-DB per-org runtime routing config that
-replaces a hand-edited `config/tenants.json` entry on the hosted path. `org_id` PK ·
-`deployment_model` (`A｜B｜A-prime`, `NOT NULL DEFAULT 'B'`, DB `CHECK`) · `cloud_provider`
+replaces a hand-edited `config/tenants.json` entry on the hosted path. `org_id` PK · `deployment_model`
+dropped by revision `0057` (unit R19, [ADR 0149](../../../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), spec phase-d/30 `tasks/04`, 2026-09-17) — there is no more
+company-wide deployment-mode switch · `cloud_provider`
 (`azure｜aws｜gcp`, nullable, DB `CHECK`) · `key_vault_uri` / `secrets_manager_arn` /
 `secret_manager_project` — the per-cloud secret-store **binding reference** (an
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) reference
@@ -367,8 +368,8 @@ exactly one is non-null and matches `cloud_provider`, enforced in the write path
 `github_installation_id` (nullable int) · `ado_organization` / `ado_project` (nullable) ·
 `updated_at` / `updated_by`. Deliberately **no** `codebase_map_uri` / `constitution_uri` — a hosted
 org's artifacts come from the per-run cache (ADR 0015). Written by
-`PUT /api/orgs/{id}/runtime-config` (admin-only, ADR 0045; validates the literal sets, the
-binding↔provider match, and rejects a token-looking binding value), read by
+`PUT /api/orgs/{id}/runtime-config` (admin-only, ADR 0045; validates the `cloud_provider` literal
+set, the binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
@@ -636,17 +637,20 @@ are untouched (ADR 0082 §1). A CloudFormation `AlreadyExistsException` still cl
 The **execution runtime** reads this store over a separate path, `GET /api/runtime/tenant-config`
 (unit P7 task 02, ADR 0065 §3) — scoped-PAT via `get_identity`, a `TenantConfig`-shaped body
 (`agent_core/models/tenant.py`), `repos` derived from the org's `repo_connections`, `environment`
-carrying the binding **reference** only. `?tenant_id=`｜`?repo=`｜`?installation_id=`｜`?ado_project=`
+carrying the binding **reference** only. **`repo_connection_ids`** (unit R19 tasks/05, VD11) is a
+new parallel array, same order as `repos`, built from the same `repo_connections` loop — the ADO
+webhook resolves the repo to clone against from this cached field, without a live DB query in the
+request path (ADR 0059/0060). `?tenant_id=`｜`?repo=`｜`?installation_id=`｜`?ado_project=`
 selectors resolve another key to an org via `db.find_org_id_by_repo_full_name` /
 `find_org_id_by_installation_id` / `find_org_id_by_ado_project` (all cross-org, all paired across
-backends), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is unchanged
-on disk and stays the wire shape; `TenantRegistry` resolves through this endpoint when
+backends), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is otherwise
+unchanged on disk and stays the wire shape; `TenantRegistry` resolves through this endpoint when
 `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (cached per process), the JSON file
 otherwise — behind its **unchanged** `lookup_by_*` signatures, no caller changed.
 
 The SPA-facing `GET /api/tenants` (unit P7 task 04, spec § API Contract) is a **deliberately
-narrower projection** of the same source — `[{tenant_id, deployment_model, repos[],
-cloud_provider}]` and nothing else. It carries **no** secret-store binding
+narrower projection** of the same source — `[{tenant_id, repos[], cloud_provider}]` (`deployment_model`
+dropped, unit R19, 2026-09-17) and nothing else. It carries **no** secret-store binding
 (`key_vault_uri` / `secrets_manager_arn` / `secret_manager_project`) and no credential:
 the list has no per-tenant isolation and `tenant_id` is not an authorization decision
 (ADR 0065 §6). It resolves through `TenantRegistry.list_tenants()`, so it is the file
@@ -1181,21 +1185,21 @@ added a `record_list` field type (a list of objects with a declared per-item sch
 — no nested `record_list`) and one field, `repositories` (`url`/`role` [`backend｜frontend｜database｜other`]
 /`build_command`/`test_command` per item). **v3** (unit U3, [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)
 §1, spec [phase-b/41](../../specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)
-`tasks/02`) shrinks the ontology to **exactly 18 fields some code reads — 7 required, 11 optional** —
+`tasks/02`) shrinks the ontology to **17 fields some code reads — 6 required, 11 optional**
+(unit R19, spec phase-d/30 `tasks/04`, 2026-09-17 dropped `deployment_model`, the field ADR 0147
+derived rather than asked — there is no more deployment-mode switch to derive it for; was 18/7/11) —
 and drops every other v2 field, including the whole `build_and_test`/`cicd_pipelines`/`environments`/
 `data_stores`/`compliance_and_constraints` categories and `persona_owners` ([ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)/[0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
 own persona ownership now). `repositories` is replaced by `parts` (`repo_url`/`path` [`""` = whole
 repo]/`role`/`build_command`/`test_command` per item, the last two now optional). `Field` gained two
 attributes: `option_labels` (a `{enum value: label}` map the loader validates is a subset of
-`enum_values` — `deployment_model`'s `A｜B｜A-prime` → "Your infrastructure"/"VyomGrid-hosted"/"Hybrid",
-read by the SPA's `copy.ts::optionLabel` instead of its old hard-coded map) and `asked` (default
-`true`; `false` for the connect-flow fields — `repo_access_model`, `cloud_secret_binding`,
-`github_installation_id`, `ado_organization`, `ado_project`, and (as of [ADR 0147](../../../decisions/0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md),
-2026-09-17) `deployment_model` — written only by the connect flows, never a question).
+`enum_values`, read by the SPA's `copy.ts::optionLabel` instead of its old hard-coded map) and
+`asked` (default `true`; `false` for the connect-flow fields — `repo_access_model`,
+`cloud_secret_binding`, `github_installation_id`, `ado_organization`, `ado_project`).
 **[ADR 0148](../../../decisions/0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md)
 (2026-09-17):** **every asked enum field carries an `"other"` member**
-(`observability_provider`/`ticketing_system`/`notification_channel` gained it; `deployment_model`
-and the other connect-flow fields are exempt — `asked: false`, never typed into), guarded by
+(`observability_provider`/`ticketing_system`/`notification_channel` gained it; the connect-flow
+fields are exempt — `asked: false`, never typed into), guarded by
 `tests/agent_core/test_product_ontology.py::test_every_asked_enum_field_in_v3_offers_other`.
 **[ADR 0150](../../../decisions/0150-a-typed-other-answer-is-matched-to-an-option-by-one-small-llm-call.md)
 (2026-09-17):** `ingest_profile_answer`'s free-text normalization (`_normalize_enum_free_text`)
@@ -1203,9 +1207,7 @@ stores an exact code/label match with no model call; anything else goes to one c
 (`agent_core/enum_answer_match.py::match_enum_answer`, `glm-5p3-flash` pinned in code, reply
 `{"value": "<code>"}`). No match or a model failure lands on `"other"` (ADR 0148's `warning`
 comes back on the row). ADR 0148's `aliases` attribute is removed.
-`deployment_model` is derived at `POST /api/orgs/{id}/repos` from the new connection's
-`execution_mode` (`_helpers._derive_deployment_model_from_connect`), not proposed or asked by the
-interview. Drafting (`agent_core.agents.product_import._load_product_inputs`) filters
+Drafting (`agent_core.agents.product_import._load_product_inputs`) filters
 `profile_answers` to keys in the **profile's own `ontology_version`**'s field set ([ADR 0137](../../../decisions/0137-profile-questionnaire-v3-drops-persona-owners-and-asks-only-what-something-uses.md)
 §4, kept) — a dropped key's rows stay in the table (never deleted) and simply stop reaching
 `_product_input_document` the same way any future drop would, with no per-key special case.
@@ -1539,14 +1541,11 @@ is the only caller that passes it.
   scoring column, per D6's "no scheduled cron" / this task's "no new scoring mechanism" instruction)
   · `execution_mode` (text, `NOT NULL DEFAULT 'local'`, added by revision `0027` — unit X3 /
   [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
-  §4: `'local'` = the customer's own runtime clones/indexes and reports back over
-  `POST .../onboarding-state`; `'hosted'` = the hosted job worker does it, an explicit opt-in.
-  Enforced in the API write path (`api.py::_validate_execution_mode`), not a schema `CHECK` — the
-  `0026` pattern. Backfill: an existing row with a non-null `last_reindexed_at` (already completed a
-  hosted onboard) migrates to `'hosted'`; every other row to `'local'`, so a working customer is not
-  silently switched. Read by `agent_monitoring.api.enqueue_reindex_job` — the one onboard/reindex
-  gate shared by `/onboard`, `/reindex`, and `cmd_reindex_push` — to decide whether to enqueue a
-  hosted `onboard-repo` job or mark `onboarding_state.awaiting_runtime=true` instead)
+  §4) **dropped by revision `0057`** (unit R19, [ADR 0149](../../../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md),
+  spec phase-d/30 `tasks/04`, 2026-09-17) — there is no more per-repo local/hosted choice, every
+  connection is hosted. `agent_monitoring.api.enqueue_reindex_job` — the one onboard/reindex gate
+  shared by `/onboard`, `/reindex`, and `cmd_reindex_push` — now always enqueues a hosted
+  `onboard-repo` job)
   · `github_installation_id` (bigint, **nullable, no default**, added by revision `0051` — unit X1 /
   [ADR 0127](../../../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md)
   §2: the connection's own install of the VyomGrid GitHub App. `NULL` = use the org's
@@ -1564,8 +1563,9 @@ is the only caller that passes it.
   `POST /api/orgs/{org_id}/repos` (`RepoConnectionCreateRequest.scan_root`) and correctable via an
   optional body on `POST .../onboard` and `.../reindex` (`update_repo_connection_scan_root`, both
   backends), still reachable from the API bodies and `agent-cli --scan-root`, just no longer from
-  either page. Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal)
-  and `local_onboard_command` (into the pasted `--scan-root` flag). **Correction to the original G6
+  either page. Read by `enqueue_reindex_job` (into the job argv, replacing the old hardcoded literal;
+  `local_onboard_command`, its sibling reader, was dropped with unit R19, spec phase-d/30
+  `tasks/04`, 2026-09-17). **Correction to the original G6
   write-up:** passed through to `codebase_map_project.generate_map_file`'s `root` argument, but
   `build_map`'s Cypher query never filters `File` nodes by it — indexing always covers the whole
   checkout. This column is honest per-connection metadata, not a scoping control; a 0-file map

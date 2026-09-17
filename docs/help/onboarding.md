@@ -2,7 +2,7 @@
 
 > **Audience:** anyone onboarding an organization. **Sections 0 and 2 need no technical
 > background** — they are for the org admin. **Sections 1 and 3–5** are for the person doing the
-> technical setup (cloud access, or local-mode install).  
+> technical setup (cloud access).  
 > **Platform:** VyomGrid SDLC Agent Platform (`https://app.vyomgrid.com`)  
 > **Security classification:** public / customer-facing.  
 > **Want the short version?** [Getting started: connect your code and your cloud](connect-your-repo-and-cloud.md)
@@ -11,7 +11,10 @@
 > **Staying here? Start with [Section 0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
 > **Everything on this page describes what the product does today.**
 
-> **Coming change (decided 2026-09-17):** the per-repository choice between local and hosted mode is being removed — VyomGrid will read every connected repository on its own servers, and your own copy of the code will only be needed by a developer writing code. This page updates when that work ships; until then it describes the product as it works today.
+> **Shipped 2026-09-17:** the per-repository choice between local and hosted mode is gone —
+> VyomGrid reads every connected repository on its own servers now, so there is nothing to run
+> yourself to connect a repo. Your own copy of the code is only ever needed by a developer
+> writing code with Claude Code or another coding tool.
 
 ---
 
@@ -23,15 +26,14 @@ If you are a fast-moving team looking to get started immediately, follow these t
    Workspace) using the founder-link invite the product owner sent you. That link is what creates
    your organization and makes you its admin. Signing in without one leaves your account in a
    waiting state until an existing admin adds you to a team.
-2. **Connect Repo (Local Mode — Zero Code Sent to Servers)**:
-   In **Settings → Connected repos → Connect a repo**, paste your repo URL and click **Connect**. The
-   repository's onboarding checklist then shows the command to run, with your org and connection
-   already filled in — copy it from there. Click **Mint a token for this command** beside it for the
-   token. Run `agent-cli doctor --repo-path .`, then the command, inside your project directory —
-   exactly as [Section 3.3–3.4](#33-preflight-health-check) shows. Without the token the onboard
-   still runs but reports nothing, and it prints a warning saying so.
-3. **Confirm your profile**: Open the link displayed in your terminal, review the auto-detected
-   stack, then open the item waiting in your **Inbox** and click **Approve**. You are live!
+2. **Connect Repo**:
+   In **Settings → Connected repos → Connect a repo**, pick where it's hosted, paste your repo URL
+   and click **Connect**. On GitHub you're sent to install the VyomGrid GitHub App (read-only,
+   only the repositories you pick); on GitLab, Azure DevOps or Bitbucket, onboarding needs a
+   read-only access token stored in your org's own secret store (Section 2, Step 2). VyomGrid's own
+   servers then clone and index it — there is nothing to run on your own machine.
+3. **Confirm your profile**: Open the **Product** page, review the auto-detected stack, then
+   open the item waiting in your **Inbox** and click **Approve**. You are live!
 
 *(For enterprise infrastructure, federated cloud grants, Terraform modules, and compliance guarantees, see below).*
 
@@ -57,15 +59,22 @@ If the admin can't do the cloud step, they generate a **hand-off link** from the
 panel and send it to the right person. That person needs no account, and the link does exactly
 one thing.
 
-### Two ways to connect your repo — pick one
+### How your repo is connected
 
-|  | **Hosted mode** | **Local mode** |
-|---|---|---|
-| Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it | Only on your own machine or CI — **it never leaves** |
-| Who runs the analysis | VyomGrid's servers | You do, with a one-line command |
-| What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form (other providers: see Step 2) | A small command-line tool (see Section 3) |
-| Best for | Teams who want VyomGrid to run PR reviews and background analysis automatically | Teams with strict "code stays in-house" rules |
-| Uploaded either way | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (text files under `docs/`, `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files — see the Data Custody Matrix in Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
+Every connected repository is read the same way: VyomGrid clones it into a temporary sandbox,
+indexes it, then wipes the clone. Nothing is installed on your own machine, and there is nothing
+to run yourself.
+
+| | |
+|---|---|
+| Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it |
+| Who runs the analysis | VyomGrid's servers |
+| What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form; on GitLab, Azure DevOps or Bitbucket, a read-only access token in your org's own secret store (Step 2) |
+| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (text files under `docs/`, `constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files — see the Data Custody Matrix in Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
+
+A developer writing code still works from their own checkout with Claude Code (or another coding
+tool) — that path is unaffected; this section is about how a repository is *read* for onboarding,
+review and background analysis.
 
 ### What onboarding creates
 
@@ -78,8 +87,8 @@ By the time you've confirmed it, the platform holds:
   files from your mirrored documentation, and your questionnaire answers. So connecting a second
   repository *adds* to that one description rather than replacing what the first one said — and
   re-scanning a repository that hasn't changed leaves it, and anyone's sign-off on it, alone. The
-  structural map itself is built during the run and is **not kept** on VyomGrid's servers; in local
-  mode it stays in your checkout;
+  structural map itself is built during the run and is **not kept** — the clone it was built from
+  is wiped once the run finishes;
 - a draft **repository profile** — build and test commands and conventions for that repository;
 - a **verbatim copy of your existing documentation** (the files listed in Section 1.1), for reference and
   for checking the profile against what your own docs say;
@@ -182,39 +191,29 @@ The end-to-end web onboarding workflow:
 
 In the dashboard, an org admin navigates to **Settings → Connected repos → Connect a repo**, picks
 where the repository is hosted — **GitHub**, **GitLab**, **Azure DevOps** or **Bitbucket** — and
-pastes its URL. **Local mode is the default for every provider.**
+pastes its URL. Every connection is read the same way, by VyomGrid's own servers; the providers
+differ only in how that read access is granted.
 
-> **The providers differ in how hosted mode is set up — a difference in mechanism, not in support.**
-> GitHub has an app you install, so the form offers GitHub repositories a one-click hosted option.
-> GitLab, Azure DevOps and Bitbucket have no app to install: the form connects those repositories in
-> local mode, and hosted onboarding for them needs a read-only access token stored in your org's own
-> secret store under the name `gitlab-token`, `ado-pat` or `bitbucket-token`. We never hold that
-> token.
-
-#### Option A: Local Mode (Zero Code Leaves Your Machine) — the default
-* Keep **On your own machine or CI** selected and click **Connect**.
-* The repository's onboarding checklist shows the command to run, with your org and connection
-  already filled in, and a **Mint a token for this command** button for the token it needs (see
-  Section 3 below).
-
-#### Option B: Hosted Mode (Cloud Cloned & Sandboxed) — GitHub
-* Choose **Hosted, by installing the VyomGrid GitHub App** if you want a VyomGrid worker to clone and
-  index the repository for you, then click **Connect and install GitHub App**.
-* **The app is VyomGrid's, and it can read only what you pick.** Its permissions are repository
-  contents (read) and metadata (read), on only the repositories you select — no write access, no
-  issues, no pull requests, no webhooks. We store the installation's number and nothing else. It is a
-  **GitHub-side integration**, not a program on your computer.
-* **GitHub shows you two screens.** First **Install**, where you choose the repositories; then
-  **Authorize**, which VyomGrid uses once to confirm the installation belongs to you and then throws
-  away. GitHub then returns you to Settings, and the repository's **Access** column reads *GitHub App
-  installed*.
-* **If you close GitHub part-way**, the connection stays, marked *install not finished*. Click
-  **Finish installing** on it to resume — nothing is lost.
-* Each clone uses a token GitHub issues for about an hour, limited to that one repository, handed to
-  git only at clone time and never written to disk; the clone runs in an isolated, unprivileged
-  sandbox.
-* **To revoke:** GitHub → **Settings → Applications → Installed GitHub Apps → VyomGrid →
-  Uninstall**. The connection then stops cloning. You don't need to contact us.
+* **GitHub** has an app you install: choose **Connect and install GitHub App**.
+  * **The app is VyomGrid's, and it can read only what you pick.** Its permissions are repository
+    contents (read) and metadata (read), on only the repositories you select — no write access, no
+    issues, no pull requests, no webhooks. We store the installation's number and nothing else. It
+    is a **GitHub-side integration**, not a program on your computer.
+  * **GitHub shows you two screens.** First **Install**, where you choose the repositories; then
+    **Authorize**, which VyomGrid uses once to confirm the installation belongs to you and then
+    throws away. GitHub then returns you to Settings, and the repository's **Access** column reads
+    *GitHub App installed*.
+  * **If you close GitHub part-way**, the connection stays, marked *install not finished*. Click
+    **Finish installing** on it to resume — nothing is lost.
+  * Each clone uses a token GitHub issues for about an hour, limited to that one repository, handed
+    to git only at clone time and never written to disk; the clone runs in an isolated, unprivileged
+    sandbox.
+  * **To revoke:** GitHub → **Settings → Applications → Installed GitHub Apps → VyomGrid →
+    Uninstall**. The connection then stops cloning. You don't need to contact us.
+* **GitLab, Azure DevOps and Bitbucket** have no app to install: onboarding for them needs a
+  read-only access token stored in your org's own secret store, under the name `gitlab-token`,
+  `ado-pat` or `bitbucket-token`. We never hold that token ourselves — the runtime resolves it from
+  your store at read time.
 
 #### If your product spans several repositories
 
@@ -516,9 +515,9 @@ recorded as a failed row on that pair — it does not hold your other, correctly
 back from activating.
 
 `AGENT_AWS_REGION` still applies, but only to the **non-federated** path — a self-hosted deployment
-or `execution_mode=local` that resolves static AWS keys from the operator's own environment. It is
-never consulted for a federated grant. (Local mode is being removed — see the notice at the top of
-this page.)
+that resolves static AWS keys from the operator's own environment for a Track C command run from a
+developer's machine (Section 3). It is never consulted for a federated grant, and has nothing to do
+with how a repository is onboarded (Section 2), which is always hosted now.
 
 ---
 
@@ -958,35 +957,29 @@ under about 256 KB.
 
 ---
 
-## 3. Local-First Onboarding (Using Your Local Coding Tool)
+## 3. Using `agent-cli` locally (writing code, reviews, cloud operations)
 
-If your team uses local AI coding assistants (such as **Claude Code**, **Cursor**, **Windsurf**, or a CLI agent), you can run the entire repository onboarding locally.
+Connecting and reading a repository (Section 2) is always hosted now — there is nothing to run on
+your own machine for that. Your own machine or CI still runs `agent-cli` for everything a developer
+does with the six-agent loop and Claude Code (writing code, reviewing a PR, proposing a safeguard,
+Track C cloud-operations reads) — that is what this section covers.
 
-> **In plain terms:** in local mode the platform never touches your repository. You install a
-> small command-line tool and *you* run one command, inside a checkout you already have on your
-> machine or CI. It reads the files locally, builds the structural map (which stays in your
-> checkout), and sends back to your dashboard over HTTPS what the "Uploaded either way" row in Section 0 lists —
-> the drafted description, your answers, a verbatim copy of your documentation files, and a progress
-> report. Your source code and secrets are never uploaded and never stored. If the platform can't be reached, the report
-> waits in a local file and is delivered on the next run. **Without a token, nothing is sent at
-> all** — the command still runs, and prints a warning that your dashboard will show nothing.
->
-> **You install two things** — the `agent-platform` CLI and the `codebase-memory-mcp` graph
-> engine (Section 3.1) — plus an API token from the web app that tells the platform which
-> org the run belongs to. Run `agent-cli doctor` first: it lists exactly what is missing before
+> **In plain terms:** you install a small command-line tool and the `codebase-memory-mcp` graph
+> engine. An API token from the web app tells the platform which org a run belongs to when it
+> reports back. If the platform can't be reached, the report waits in a local file and is
+> delivered on the next run. Run `agent-cli doctor` first: it lists exactly what is missing before
 > you go any further.
 
 ### 3.1 Local Environment Prerequisites
 Ensure you have the following installed on your workstation:
 1. **Python ≥ 3.10** and [`uv`](https://docs.astral.sh/uv/) (or standard `pip`).
 2. **`codebase-memory-mcp`** (codebase graph engine).
-3. **`agent-platform`** command-line tool. Install it with the command your dashboard shows when
-   you connect a repository — it names the version matching your plugin. Don't pick a version by
+3. **`agent-platform`** command-line tool. Install it with the pinned command the plugin's own
+   README shows (Section 4.1) — it names the version matching your plugin. Don't pick a version by
    hand; the plugin and the tool are released as a matched pair.
 4. **Platform Authentication:**
-   * In `https://app.vyomgrid.com`, click **Mint a token for this command** under the repository's
-     onboarding command, or go to **Settings → API tokens** and click **Mint token**. The token is
-     scoped to your organization and shown once — copy it straight away.
+   * In `https://app.vyomgrid.com`, go to **Settings → API tokens** and click **Mint token**. The
+     token is scoped to your organization and shown once — copy it straight away.
    * Set the token in your terminal (this is the one step that must be done by hand — it's
      per-user, so nothing can do it for you):
      ```bash
@@ -995,11 +988,12 @@ Ensure you have the following installed on your workstation:
    * `AGENT_PLATFORM_API_URL` defaults to `https://app.vyomgrid.com` — only set it if you're
      pointing at a self-hosted deployment.
 
-### 3.2 Cloud Configuration Variations in Local Mode
+### 3.2 Cloud Configuration for Local Commands
 
-When running onboarding and agents in Local Mode, the runtime uses your ambient developer
-credentials or your own secret store. These are the variable names the runtime actually reads — note
-the `AGENT_` prefix, which keeps them from colliding with the cloud CLIs' own variables:
+When running Track C cloud-operations commands from your own machine, the runtime uses your
+ambient developer credentials or your own secret store. These are the variable names the runtime
+actually reads — note the `AGENT_` prefix, which keeps them from colliding with the cloud CLIs'
+own variables:
 
 | Cloud / Backend | Ambient Credential Used | Variables the runtime reads |
 |---|---|---|
@@ -1012,10 +1006,11 @@ Each value may equally live in the secret store bound to your org (`secrets_mana
 `secret_manager_project` / `key_vault_uri`) under the matching name — `aws-region`,
 `aws-access-key-id`, and so on. The environment variable is checked first.
 
-> **A cloud grant and Local Mode are independent choices.** Connecting a repository in Local Mode
-> decides where *your source code* is cloned and indexed. A cloud grant decides *whose cloud control
-> plane* we may read. You can run entirely in Local Mode and still hold a federated cloud grant, and
-> that combination is supported — they are not the same switch.
+> **A cloud grant and these ambient credentials are independent choices.** Connecting a repository
+> (Section 2) decides where *your source code* is read from — always VyomGrid's own servers now. A
+> cloud grant decides *whose cloud control plane* we may read for Track C. You can run Track C
+> commands from your own machine with ambient credentials and still hold a federated cloud grant,
+> and that combination is supported — they are not the same switch.
 >
 > If a cloud read fails with *"No AWS read credentials could be resolved"*, the message names **both**
 > ways to fix it: connect a cloud grant, **or** set the variables above. Which one you want depends
@@ -1036,32 +1031,21 @@ Expected output:
 All checked prerequisites are satisfied.
 ```
 
-### 3.4 Execute Local Onboard Command
-Copy the command from the repository's onboarding checklist in **Settings → Connected repos** — your
-org and connection are already filled in there — and run it from the root of your project:
+### 3.4 Building the local codebase map for the six skills
+
+The six-agent loop (Section 4) reads a `codebase-map.json` from your checkout. Build (or refresh)
+it from the root of your project:
 ```bash
-export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
-agent-cli onboard \
-  --repo-path . \
-  --org-id <filled-in> \
-  --connection-id <filled-in>
+agent-cli onboard-repo --repo-path .
 ```
 No copy of the repository on that machine (say, a CI job that hasn't checked it out)? Use
 `--repo-url <your repository's address>` in place of `--repo-path .`. That clones it first, using
 whatever git sign-in that machine already has, so a private repository fails unless that machine can
 already clone it.
 
-If `AGENT_PLATFORM_PAT` is not set, the command prints a `WARNING: AGENT_PLATFORM_PAT is not set`
-block and nothing reaches your dashboard — set the token and run it again.
-
-This command:
-* Reads your local codebase without pushing code anywhere.
-* Builds the dependency and symbol graph (`codebase-map.json`).
-* Posts the progress and completion status to your hosted dashboard over secure HTTPS.
-* Then, once the scan itself has finished, refreshes your **product's** architecture description —
-  drafted from every connected repository at once, not from this one. If nothing your product is
-  described from has changed, this step does nothing at all: no rewrite, and no new version for
-  anyone to re-sign.
+This is a plain local index build — it never touches the connection you made in Section 2, and it
+reports nothing to your dashboard; that connection's own read runs on our servers, on its own
+schedule.
 
 ---
 
@@ -1079,26 +1063,17 @@ claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
 claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
 ```
 
-This gives you seven skills — the same six-agent loop described in Section 1
+This gives you the six-agent loop described in Section 1
 (`/sdlc-agent-loop:product-understanding`, `incident-learning`, `change-impact`,
-`code-correction`, `feature-planning`, `feature-build`), plus a `local-onboard` setup skill. The
-plugin's own README, shown when you install it, carries the full prerequisites and the
-version-pinning rules.
+`code-correction`, `feature-planning`, `feature-build`). The plugin's own README, shown when you
+install it, carries the full prerequisites and the version-pinning rules.
 
-### 4.2 Finishing setup: `/sdlc-agent-loop:local-onboard`
-
-Once the plugin is installed, ask Claude Code to run the `local-onboard` skill and it chains
-the rest for you: it installs the `agent-platform` package at the matching version (Section 3.1),
-runs `agent-cli doctor`, and runs `agent-cli onboard-repo` — asking you for your token, organization
-id and connection id along the way rather than guessing them.
-
-### 4.3 What's still genuinely manual
+### 4.2 What's still genuinely manual
 
 - **`AGENT_PLATFORM_PAT`** — you have to mint this yourself, signed in, from
-  **Settings → API tokens** (or **Mint a token for this command** in the repository's onboarding
-  checklist). It's per-user, so nothing can do this step on your behalf.
+  **Settings → API tokens**. It's per-user, so nothing can do this step on your behalf.
 - **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
-  that gets you the plugin (and `local-onboard`) in the first place, so it can't chain itself.
+  that gets you the plugin in the first place.
 - **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to
   `https://app.vyomgrid.com`; only set it yourself if you're pointing at a self-hosted
   deployment.
@@ -1106,7 +1081,7 @@ id and connection id along the way rather than guessing them.
 `agent-cli doctor --repo-path .` always tells you exactly what, if anything, is still missing
 before you run a skill.
 
-### 4.4 During a live test: one log digest for the agent
+### 4.3 During a live test: one log digest for the agent
 
 When you are testing your app live and want the coding agent to look at what just happened, run
 this once (it reads, writes one file, and exits — it never keeps watching):
@@ -1176,8 +1151,10 @@ All logged operations match authorization action `Microsoft.Resources/subscripti
 ## 6. Frequently Asked Questions (FAQ)
 
 ### Does VyomGrid store copies of our private source code?
-* **In Local Mode:** **Never.** Source code never leaves your computer or CI runner. Only AST structural graphs and documentation metadata are shared.
-* **In Hosted Mode:** Code is cloned into an ephemeral, memory-limited sandbox solely during an active run and is discarded immediately after analysis.
+**Never.** Code is cloned into an ephemeral, memory-limited sandbox solely during an active run and
+is discarded immediately after analysis; only AST structural graphs and documentation metadata are
+shared with your dashboard. A developer's own machine still holds their own checkout to write code
+with Claude Code or another coding tool — that copy was always yours and is unaffected.
 
 ### What permissions does each Cloud Grant require?
 Cloud Grants are strictly **read-only**, and the action list is **closed** — it is derived from the

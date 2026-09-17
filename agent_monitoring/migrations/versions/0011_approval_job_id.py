@@ -2,8 +2,8 @@
 
 Additive nullable column recording the `jobs.job_id` an approval's post-approval action
 was submitted as, when that action goes through `agent_core.orchestrator.enqueue_job`
-(currently only `feature_spec_build` approvals — `code_correction_patch` still acts
-inline via `apply_and_propose_patch`, so its rows leave this column null). Follows
+(currently only `feature_spec_build` approvals — `code_correction_patch` never enqueues
+a job at all, R19, so its rows leave this column null). Follows
 0003_tenant_scoping_backfill's additive-column style; no backfill needed since no
 approval predates this column having a job to record.
 

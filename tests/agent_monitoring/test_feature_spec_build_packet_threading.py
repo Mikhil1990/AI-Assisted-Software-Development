@@ -1,7 +1,9 @@
 """The primary flow closes the boundary (unit D11, ADR 0101): `cmd_plan` creates a
-`draft` `feature_spec` packet, the PM's approval of the `feature_spec_build` gate signs
-it, and `--packet-id` is threaded into the enqueued build so the admission check `cmd_build`
-now runs can pass."""
+`draft` `feature_spec` packet, and the Tech Lead marking the `feature_spec_build` gate ready
+signs it. Since ADR 0152 §4 / ADR 0151 §1 (spec phase-d/30 `tasks/02`, VD7) marking it
+ready **queues nothing** and writes no task file — the build runs in the developer's own
+Claude Code, which admits the signed packet by id. (This test asserted the old enqueue of
+`build` with `--packet-id`; it now asserts the new decision.)"""
 
 from pathlib import Path
 
@@ -21,7 +23,7 @@ def conn(tmp_path, monkeypatch):
     c.close()
 
 
-def test_approve_signs_the_packet_and_threads_packet_id(conn, tmp_path, monkeypatch):
+def test_mark_ready_signs_the_packet_and_queues_nothing(conn, tmp_path, monkeypatch):
     db.record_run_start(
         conn,
         AgentRunRecord(
@@ -42,15 +44,16 @@ def test_approve_signs_the_packet_and_threads_packet_id(conn, tmp_path, monkeypa
     approval_id = db.create_feature_spec_build_approval(conn, "run-1", payload.model_dump_json())
     approval = db.get_approval(conn, "local", approval_id)
 
-    captured = {}
+    calls = []
     monkeypatch.setattr(
         "agent_core.orchestrator.enqueue_job",
-        lambda action, argv, org_id, **kw: captured.update(action=action, argv=argv) or "job-1",
+        lambda action, argv, org_id, **kw: calls.append(action) or "job-1",
     )
 
-    _helpers._approve_feature_spec_build_approval(conn, approval, "local", "pm@vyomgrid.com")
+    result = _helpers._approve_feature_spec_build_approval(conn, approval, "local", "tl@vyomgrid.com")
 
     assert db.get_packet(conn, "local", packet["id"])["status"] == "signed"
-    assert db.get_packet(conn, "local", packet["id"])["signed_by"] == "pm@vyomgrid.com"
-    assert "--packet-id" in captured["argv"]
-    assert captured["argv"][captured["argv"].index("--packet-id") + 1] == packet["id"]
+    assert db.get_packet(conn, "local", packet["id"])["signed_by"] == "tl@vyomgrid.com"
+    assert result["status"] == "approved"
+    assert calls == []
+    assert not (tmp_path / "feature-plans").exists()

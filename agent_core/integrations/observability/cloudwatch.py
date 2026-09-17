@@ -14,8 +14,8 @@ alert payload, not stored per-tenant (VD2, no new `TenantEnvironment` field).
 Credentials resolve **federated-first** (unit R12, ADR 0079). Where the org has an active,
 `observability_read`-scoped AWS cloud grant, `resolve_cloud_credential` hands back
 short-lived assumed-role credentials; otherwise it returns `None` and the existing
-`SecretResolver` path runs unchanged — the `execution_mode=local` and self-hosted
-case, a supported outcome rather than an error (spec phase-b/30 Review Note 4).
+`SecretResolver` path runs unchanged — the self-hosted case, a supported outcome rather
+than an error (spec phase-b/30 Review Note 4).
 """
 
 import logging

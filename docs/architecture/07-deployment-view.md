@@ -8,13 +8,30 @@ The **product** is the hosted web app ([ADR 0030](../decisions/0030-hosted-web-a
 agent execution was designed to be local under [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
 original posture — no hosted agent runs against a durable clone.
 
-> **Decided 2026-09-17, not built — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).** ADR 0015 is amended: our servers
-> do all repo reading and non-code agent work against a per-run clone (still never a durable copy),
-> and code is written only by a developer's Claude Code, which submits to the app. There is no
-> company-wide `deployment_model` and no per-repo `execution_mode`. **This is the one standing
-> statement of that posture** — other docs link here. The rest of this page describes the code as it
-> is today, until unit R19 ([unit-catalog](../roadmap/unit-catalog.md)) lands. How the target works
-> step by step: [06 Scenario H](06-runtime-view.md) (repos) and [Scenario B](06-runtime-view.md) (work). `agent-cli`
+> **[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), decided 2026-09-17.** ADR 0015 is amended: our servers
+> do all repo reading and non-code agent work, and code is written only by a developer's Claude
+> Code, which submits to the app. There is no company-wide `deployment_model` and no per-repo
+> `execution_mode` — **unit R19 session C (spec phase-d/30 `tasks/04`, 2026-09-17) dropped both
+> switches**, the `org_runtime_config.deployment_model` and `repo_connections.execution_mode`
+> columns, and the local-runtime onboarding path they gated (`report_over_http`,
+> `local_onboard_command`, `awaiting_runtime`). Onboarding a repository is hosted-only now: it
+> always runs as a job on our servers, with no local-command alternative and nothing to run
+> yourself. **Session D (`tasks/05`, 2026-09-17) built the shared clone helper**,
+> `agent_core/cli/_clone.py::per_run_checkout(org_id, repo_connection_id)` — a context manager
+> that clones into `tempfile.mkdtemp()` and `shutil.rmtree`s it on exit, including when the block
+> raises (ADR 0015's never-at-rest rule, the one part ADR 0149 does not amend). `level-2`, `plan`
+> (given `--repo-connection-id`) and `open-dossier` clone through it; a replay or recycle whose
+> stashed argv names only a local `--repo-path` (a pre-R19 native run) is refused with a reason
+> rather than run against `/app`; the ADO webhook resolves a repo connection before enqueuing and
+> returns `ignored` when the ticket's org has no single connected repo to clone. **Not yet
+> wired to the same helper:** `audit`, `sre-digest`, `infra-audit`, `pipeline-audit` still default
+> to `--repo-path "."` when given no path — no enqueue site in this codebase fires them that way
+> today, so nothing currently runs them against `/app`, but they don't yet share the helper
+> either. Sessions E–F of the same unit still owe the runtime-context read and plan submission —
+> see [unit-catalog](../roadmap/unit-catalog.md) for what's left. **This is the one standing
+> statement of that posture** — other docs link here. How
+> the target works step by step: [06 Scenario H](06-runtime-view.md) (repos) and
+> [Scenario B](06-runtime-view.md) (work). `agent-cli`
 (Python) plus the Claude Code plugin (`claude_plugin/`, six skills) run on a developer's machine or in
 customer CI. The `agent-cli` execution path (`impact` / `correct` / …) still works standalone — it
 writes run history through the direct-DB path, not `/api/*`. **The dashboard (`agent-cli serve`) no
@@ -62,27 +79,20 @@ fail-closed posture, scoped to the execution runtime only — the API's auth bou
 The spool is a plain JSONL file; deleting it discards unsent records, and the next successful
 `agent-cli report-run` drains it.
 
-**Repo onboarding is local-first by default (unit X3, [ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)).** *Today's code; [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removes the local-first default and `execution_mode` — unit R19.*
-`repo_connections.execution_mode` defaults to `'local'` (`'hosted'` is an explicit per-connection
-opt-in): `POST /api/orgs/{id}/repos/{repo_id}/onboard` enqueues **no hosted job** for a `local`
-connection — it returns the exact `export AGENT_PLATFORM_PAT=<…>` + `agent-cli onboard --repo-url … --org-id … --connection-id …`
-command (the export line since unit X1, phase-b/38 `tasks/04`) for the admin to run on their own machine or CI, where git already has whatever credentials
-it needs. That runtime has no DB access, so `agent-cli onboard`'s per-step `onboarding_state` reports
-over `POST .../onboarding-state` (same `AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_PAT` env vars and PAT
-auth as `report-run`, same fail-open discipline, sibling spool
-`~/.agent-platform/spool/onboarding-state.jsonl`) instead of a direct DB write. `--repo-path
-<checkout>` skips the clone step entirely against an existing local checkout and never deletes it.
-The **hosted** worker has DB access and no PAT by design, so the onboarding outputs (baseline
-sections, documentation mirror, interview answers) are stored **in-process** through the same
-`agent_monitoring/api/_helpers.py::ingest_*` functions the ingest routes call — never spooled inside
-the container, whose filesystem outside `/home` does not survive a restart
-([ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)).
-The **`hosted`** path — the hosted job worker clones and indexes — is the pre-X3 behaviour, still
-available as an opt-in, and is where a per-provider credential (`agent_core/git_credentials.py`
-frozen dispatch: GitHub App installation token, or a `SecretResolver` PAT for ADO/GitLab/Bitbucket) is
-resolved and injected via `GIT_ASKPASS` — never persisted, never in argv or `.git/config`. A push
-webhook against a `local` connection enqueues nothing either; it marks
-`onboarding_state.awaiting_runtime=true` so the checklist can say a re-index is due from the runtime.
+**Repo onboarding is hosted-only (unit R19, [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), spec phase-d/30 `tasks/04`, 2026-09-17).** `repo_connections.execution_mode` and
+`org_runtime_config.deployment_model` are dropped columns (migration `0057`): every connection is
+hosted, and `POST /api/orgs/{id}/repos/{repo_id}/onboard` always enqueues exactly one job. The
+local-runtime alternative unit X3 built (`report_over_http`, the `export AGENT_PLATFORM_PAT=<…>` +
+`agent-cli onboard --repo-path … --org-id … --connection-id …` command, its
+`~/.agent-platform/spool/onboarding-state.jsonl` spool, `awaiting_runtime`) is deleted outright, not
+folded into the hosted path under a new name. The hosted worker has DB access and no PAT by design,
+so the onboarding outputs (baseline sections, documentation mirror, interview answers) are stored
+**in-process** through the same `agent_monitoring/api/_helpers.py::ingest_*` functions the ingest
+routes call — never spooled inside the container, whose filesystem outside `/home` does not survive
+a restart ([ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)).
+A per-provider credential (`agent_core/git_credentials.py` frozen dispatch: GitHub App installation
+token, or a `SecretResolver` PAT for ADO/GitLab/Bitbucket) is resolved and injected via
+`GIT_ASKPASS` — never persisted, never in argv or `.git/config`.
 **The hosted clone/index/docs-bridge span is sandboxed** (`tasks/03` Step 8, built 2026-09-01):
 `RepoOnboarder.materialize()` (clone + map + docs-bridge) runs inside `agent_core/sandbox.py` as a
 subprocess — `_sandboxed_env()` (no `ANTHROPIC_*`, `GITHUB_APP_*`, `DATABASE_URL`), rlimits, a
@@ -228,7 +238,7 @@ multi-tenancy.
   | ~~Entra ID app — `VyomGrid Dashboard` (former OIDC login, pre-cutover)~~ | ~~appId `2c093197-5041-437e-9a06-444001c6749a`~~ | **Deleted 2026-08-29** after the Auth0 cutover was verified. Was the OIDC login provider from 2026-08-25 until phase-b/12 |
   | User-assigned managed identity — `id-vyomgrid-cloudgrant` (unit R12 Azure grant anchor, created 2026-09-03) | clientId `52e3bb4c-0d6d-493f-ac26-56bae14c36b6`; **Object (Principal) ID `431c0f7b-f9ed-49ff-9000-4cfd306c3c9b`** | App Service setting `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`; attached to `vyomgrid-dashboard` alongside its system-assigned identity (which still holds the Key Vault grant — the two coexist). The **principal id**, not the client id, is the `subject` of the app's federated credential ([ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) §2) |
   | Entra ID app — `vyomgrid-cloudgrant` (**multi-tenant**, unit R12, created 2026-09-03) | appId `fb568b68-7434-4f94-bf5a-dc85dd00b37b`; objectId `52e32fbe-10ce-4aa9-8d75-d2591166e44f`; `signInAudience = AzureADMultipleOrgs` | App Service setting `AGENT_AZURE_GRANT_APP_CLIENT_ID`; the application a customer's Global Admin consents to. One federated credential `vyomgrid-cloudgrant-uami` (id `bf15ea1d-70fe-4b4d-a4f0-7d7e271f5722`). A service principal exists in our own tenant (objectId `56dbd91c-08d3-4468-921e-879d835a7470`) so the same-tenant exchange can be exercised. **No client secret and no certificate** — deliberately (ADR 0080 §5) |
-  | GitHub App — `vyomgrid-sdlc` (unit X1, [ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md), registered 2026-09-14) | App id **`4939544`**; slug **`vyomgrid-sdlc`** (`https://github.com/apps/vyomgrid-sdlc`); owner account `Mikhil1990` (personal account — intended to be transferred to a VyomGrid-owned org once one exists; GitHub App transfer preserves app id and private key, so no customer reconnect is needed when that happens). Permissions **metadata: read + contents: read** only, no event subscriptions, webhook inactive, installable by **any account** (all confirmed via the App's settings page 2026-09-14). Setup URL set to `https://app.vyomgrid.com/auth/github/install/callback` with *Redirect on update* on and Callback URL empty (confirmed on the settings page). **Changed by [ADR 0128](../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md) (2026-09-14):** *Request user authorization (OAuth) during installation* must be on, the **Callback URL** — labelled **Redirect URI** in GitHub's settings page (under *Identifying and authorizing users*) — becomes `https://app.vyomgrid.com/auth/github/install/callback` (GitHub then ignores the Setup URL, which still shows the old value); *Allow wildcard matching* off; *Redirect on update* on (confirmed on the settings page 2026-09-14), and a client secret is stored as `github-app-client-secret`. OAuth client id **`Iv23liRsnSfCjGjhf3Ez`** (App Service setting `GITHUB_APP_CLIENT_ID`, not a secret); `GITHUB_APP_SLUG=vyomgrid-sdlc` builds the install link. **Supersedes the original App** (id `4932891`, slug `vyomgrid`, owner `mikhilvyom11`), which GitHub flagged before it could be installed anywhere and which was deleted 2026-09-14. | App Service setting `GITHUB_APP_ID` (Key Vault `github-app-id`). An id identifies the App; it does not authenticate as one — the key does. Not yet installed anywhere — the install callback (`tasks/03`) is built but not yet deployed |
+  | GitHub App — `vyomgrid-sdlc` (unit X1, [ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md), registered 2026-09-14) | App id **`4939544`**; slug **`vyomgrid-sdlc`** (`https://github.com/apps/vyomgrid-sdlc`); owner account `Mikhil1990` (personal account — intended to be transferred to a VyomGrid-owned org once one exists; GitHub App transfer preserves app id and private key, so no customer reconnect is needed when that happens). **Permissions: [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §1's four — metadata: read, contents: read, Pull requests: write, Actions: read (decided 2026-09-17; accepted on GitHub: no — installation `161611809` still holds the original metadata: read + contents: read only, confirmed on the App's settings page 2026-09-14; the owner has not yet widened and accepted the other two).** No event subscriptions, webhook inactive, installable by **any account**. Setup URL set to `https://app.vyomgrid.com/auth/github/install/callback` with *Redirect on update* on and Callback URL empty (confirmed on the settings page). **Changed by [ADR 0128](../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md) (2026-09-14):** *Request user authorization (OAuth) during installation* must be on, the **Callback URL** — labelled **Redirect URI** in GitHub's settings page (under *Identifying and authorizing users*) — becomes `https://app.vyomgrid.com/auth/github/install/callback` (GitHub then ignores the Setup URL, which still shows the old value); *Allow wildcard matching* off; *Redirect on update* on (confirmed on the settings page 2026-09-14), and a client secret is stored as `github-app-client-secret`. OAuth client id **`Iv23liRsnSfCjGjhf3Ez`** (App Service setting `GITHUB_APP_CLIENT_ID`, not a secret); `GITHUB_APP_SLUG=vyomgrid-sdlc` builds the install link. **Supersedes the original App** (id `4932891`, slug `vyomgrid`, owner `mikhilvyom11`), which GitHub flagged before it could be installed anywhere and which was deleted 2026-09-14. | App Service setting `GITHUB_APP_ID` (Key Vault `github-app-id`). An id identifies the App; it does not authenticate as one — the key does. Every token mint goes through `git_credentials.resolve_git_credential` (per-connection installation id, else the org's) — there is no other token source (unit R19, ADR 0153 §2) |
   | Entra ID app — `vyomgrid-dashboard-deploy` (CI/CD identity) | appId `792a5823-72b6-42e5-a88a-38cf9df556e2` | GitHub secret `AZURE_CLIENT_ID`; passwordless — trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main` via a federated credential, Contributor on `rg-vyomgrid-prod` only |
 
 ## First external-tester target — GCP + Supabase

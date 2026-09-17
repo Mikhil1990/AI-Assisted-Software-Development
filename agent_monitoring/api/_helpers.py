@@ -162,9 +162,6 @@ class RepoConnectionCreateRequest(BaseModel):
     default_branch: Optional[str] = None
     cache_mode: str = "customer_vpc"
     cache_config_ref: Optional[str] = None
-    # unit X3 / ADR 0070 §4 — `'local'` (default): the customer's own runtime clones and
-    # indexes and reports back; `'hosted'`: the hosted worker does it (explicit opt-in).
-    execution_mode: str = "local"
     # G6 Layer 2 — "where does your code live?", plain-language on the connect form
     # (ADR 0045). `None` keeps the column's `'src'` default; not validated here. Honest
     # per-connection metadata, carried through to the enqueued job argv and the local
@@ -183,8 +180,8 @@ class RepoScanRootUpdateRequest(BaseModel):
 
 class OnboardingStateIngestRequest(BaseModel):
     """`POST /api/orgs/{id}/repos/{repo_id}/onboarding-state` body — the whole
-    `onboarding_state` blob as the runtime has it (unit X3 / ADR 0070 §4). Same
-    `{"status", "steps": {...}}` shape `cli.py::persist` builds; passed through verbatim."""
+    `onboarding_state` blob, same `{"status", "steps": {...}}` shape `cli.py::persist`
+    builds; passed through verbatim."""
 
     onboarding_state: dict
 
@@ -376,6 +373,25 @@ class PacketUploadRequest(BaseModel):
     repo_connection_ids: Optional[List[str]] = None
 
 
+class PlanSubmissionRequest(BaseModel):
+    """POST /api/runtime/plan-submissions body (unit R19, ADR 0152 §3, VD13). Either
+    `feature_spec` (a plan) or `questions` (a clarification round) is given, never both —
+    a submission with `questions` opens `planning_question` gates and creates no packet.
+    `submission_key` is caller-chosen and makes a repeat submission idempotent within the
+    same org/subject. `supersedes_packet_id` resubmits a sent-back plan; the server
+    supersedes that packet and withdraws its still-pending approval."""
+
+    submission_key: Optional[str] = None
+    dossier_id: Optional[str] = None
+    handoff_packet_id: Optional[str] = None
+    repo_connection_id: Optional[str] = None
+    context_version: Optional[str] = None
+    supersedes_packet_id: Optional[str] = None
+    task_file: Optional[str] = None
+    feature_spec: Optional[dict] = None
+    questions: Optional[List[dict]] = None
+
+
 class SeamChangeRequest(BaseModel):
     """POST /api/seams/{seam_key}/changes body (unit D8, ADR 0094 §4 — the mid-flight
     callback). `breaks_existing_callers` is a **required human tick** — a request that
@@ -414,7 +430,6 @@ class RuntimeConfigUpdateRequest(BaseModel):
     is set and it must match `cloud_provider`. Artifact URIs are deliberately absent —
     a hosted org's artifacts come from the per-run cache (ADR 0015)."""
 
-    deployment_model: str = "B"
     cloud_provider: Optional[str] = None
     key_vault_uri: Optional[str] = None
     secrets_manager_arn: Optional[str] = None
@@ -764,12 +779,16 @@ def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]
 
 
 def _github_pr_write(
-    conn, org_id: str, pr_url: str, *, merge: bool = False, comment: Optional[str] = None
+    conn, org_id: str, pr_url: str, *, comment: Optional[str] = None
 ) -> Tuple[int, str, str]:
-    """Merge (`merge=True`) or comment on a PR through the org's GitHub App installation —
-    the hosted image has no `gh` CLI and no ambient GitHub auth. The token is minted by the
-    same `resolve_git_credential` path the hosted clone uses (the matching repo connection's
-    installation id, else the org's). Isolated so tests can monkeypatch it."""
+    """Comment on a PR through the org's GitHub App installation — the hosted image has
+    no `gh` CLI and no ambient GitHub auth. The token is minted by the same
+    `resolve_git_credential` path the hosted clone uses (the matching repo connection's
+    installation id, else the org's). Isolated so tests can monkeypatch it.
+
+    Never merges (ADR 0153 §4): our servers do not write to a customer's repository
+    beyond a comment, and a `403` here means the installation has not accepted
+    `Pull requests: write` yet — there is no fallback credential (ADR 0153 §3)."""
     import requests
 
     from agent_core import git_credentials
@@ -791,17 +810,19 @@ def _github_pr_write(
             return 1, "", f"no GitHub App installation is configured for {ref.full_name} in this org"
         headers = _api_headers(credential[1])
         repo_api = f"{GITHUB_API_BASE}/repos/{ref.full_name}"
-        if merge:
-            resp = requests.put(
-                f"{repo_api}/pulls/{ref.number}/merge", headers=headers, json={"merge_method": "merge"}, timeout=30
-            )
-        else:
-            resp = requests.post(
-                f"{repo_api}/issues/{ref.number}/comments", headers=headers, json={"body": comment}, timeout=30
+        resp = requests.post(
+            f"{repo_api}/issues/{ref.number}/comments", headers=headers, json={"body": comment}, timeout=30
+        )
+        if resp.status_code == 403:
+            raise RuntimeError(
+                "GitHub App installation has not granted 'Pull requests: write' — accept "
+                "the updated permissions in the installation's GitHub settings (ADR 0153 §3)"
             )
         if resp.status_code not in (200, 201):
             return 1, "", f"HTTP {resp.status_code}: {resp.text[:400]}"
         return 0, resp.text, ""
+    except RuntimeError:
+        raise
     except Exception as exc:
         return -1, "", str(exc)
 
@@ -865,46 +886,14 @@ def _agent_card(entry: dict, org_id: str, org_setting: Optional[dict]) -> dict:
 
 
 def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
-    """Resume the pre-apply gate: a human approved the patch, so now actually apply it
-    on a branch, run the sandbox test command, and open a PR if it passes. On success,
-    chains a new `code_correction_pr` approval for the usual merge-approval step; on
-    failure, resolves this approval as 'apply_failed' rather than 'approved' since the
-    human's approval didn't actually result in a PR to review."""
-    from agent_core.agents.code_correction import apply_and_propose_patch
-    from agent_monitoring.notifications import notify_approval_created
-
+    """Resume the pre-apply gate: a human approved the patch. ADR 0153 §4 — our servers
+    never apply a patch or run a repo's test command; that stays on the Tech Lead's own
+    Claude Code (ADR 0152 §5). Marks the patch `ready_for_developer` and resolves
+    `approved`; no branch, no subprocess, no chained `code_correction_pr` approval."""
     data = json.loads(approval["patch_data"] or "{}")
-    result = apply_and_propose_patch(
-        repo_root=Path(data["repo_root"]),
-        patch=data["patch"],
-        explanation=data["explanation"],
-        test_command=data["test_command"],
-        incident_titles=data["incident_titles"],
-        change_impact_report=data["change_impact_report"],
-        branch_prefix=data.get("branch_prefix", "code-correction"),
-    )
-
-    if result.status == "proposed" and result.pr_url:
-        db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
-        if approval["run_id"]:
-            new_approval_id = db.create_approval(
-                conn, approval["run_id"], "code_correction_pr", result.pr_url, persona="tech_lead"
-            )
-            db.record_run_complete(conn, approval["run_id"], status="succeeded")
-            notify_approval_created(
-                "code_correction_pr",
-                approval["run_id"],
-                pr_url=result.pr_url,
-                conn=conn,
-                org_id=org_id,
-                approval_id=new_approval_id,
-            )
-    else:
-        db.resolve_approval(
-            conn, approval["id"], status="apply_failed", reason=result.detail or result.status, resolved_by=resolved_by
-        )
-        if approval["run_id"]:
-            db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail or result.status)
+    data["ready_for_developer"] = True
+    db.update_approval_patch_data(conn, approval["id"], json.dumps(data))
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -988,7 +977,7 @@ def _write_guardrail_rule(conn, org_id: str, approval_id: str):
     never be reached with anything but a resolved-pending approval (spec's non-negotiable:
     enforced in code, not by trusting the caller). No `RepoLock` (unit D9, ADR 0097 §1) —
     nothing here touches a working tree, so there is nothing to serialize against a
-    concurrent CLI invocation the way `apply_and_propose_patch` needs to."""
+    concurrent CLI invocation the way an apply-and-test flow would need."""
     from agent_core.context.context_bus import GuardrailWriteResult, PolicyGuardrailCandidate
 
     approval = db.get_approval(conn, org_id, approval_id)
@@ -1036,47 +1025,22 @@ def _approve_guardrail_approval(conn, approval: dict, org_id: str, resolved_by: 
 
 
 def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
-    """Resume the spec-approval gate: a PM approved the generated spec, so submit
-    `agent-cli build` to the job queue rather than running it inline (Verified Decision 2,
-    ADR 0024's call shape). `task_file_content` is written fresh to a file scoped to this
-    approval — the original `task.md` on disk can't be trusted to still hold this exact
-    content by approval time (Task 02's Before-you-start note)."""
+    """The Tech Lead marks the plan ready to build (ADR 0152 §4, ADR 0151 §1). Approving
+    signs the `feature_spec` packet — the human signing act ADR 0101 admission needs,
+    mirroring `_approve_level_1_decision`'s `repo_handoff` — and resolves the gate. It
+    queues nothing and writes nothing to disk: the build runs in the developer's own
+    Claude Code (ADR 0149 §2)."""
     from agent_core.context.context_bus import FeatureSpecBuildApproval
-    from agent_core.orchestrator import enqueue_job
 
     data = FeatureSpecBuildApproval.model_validate_json(approval["patch_data"] or "{}")
-
-    approved_dir = Path(data.repo_root) / "feature-plans" / "approved"
-    approved_dir.mkdir(parents=True, exist_ok=True)
-    task_file_path = approved_dir / f"{approval['id']}.md"
-    task_file_path.write_text(data.task_file_content)
-
-    # Unit D11 (ADR 0101): the PM's approval of this gate is the human signing act for the
-    # `feature_spec` packet `cmd_plan` created — mirroring `_approve_level_1_decision`,
-    # which signs the `repo_handoff` on approval. The signed packet's id is then threaded
-    # into the build, which now fails closed without a valid one.
-    packet_argv: list = []
     if data.feature_spec_packet_id:
         packet = db.get_packet(conn, org_id, data.feature_spec_packet_id)
         if packet and packet["status"] != "signed":
             db.sign_packet(
                 conn, org_id, data.feature_spec_packet_id, signed_by=resolved_by
             )
-        packet_argv = ["--packet-id", data.feature_spec_packet_id]
 
-    build_argv = ["--task-file", str(task_file_path)] + packet_argv + data.build_argv_extra
-
-    try:
-        job_id = enqueue_job("build", build_argv, org_id)
-    except Exception as exc:
-        db.resolve_approval(
-            conn, approval["id"], status="enqueue_failed", reason=str(exc), resolved_by=resolved_by
-        )
-        if approval["run_id"]:
-            db.record_run_complete(conn, approval["run_id"], status="failed", error=str(exc))
-        return db.get_approval(conn, org_id, approval["id"])
-
-    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by, job_id=job_id)
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -1084,8 +1048,7 @@ def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> d
     """Resume the hosted Model B PR-review gate (unit R11, ADR 0064): a human approved
     the Change Impact assessment, so enqueue the `impact-pr-publish` worker job that
     posts the assessment as the sticky PR comment. The GitHub write happens in the
-    worker, never here (ADR 0059). Mirrors `_approve_feature_spec_build_approval`'s
-    resolve-then-enqueue shape and its `enqueue_failed` handling."""
+    worker, never here (ADR 0059). An enqueue failure resolves the gate `enqueue_failed`."""
     from agent_core.orchestrator import enqueue_job
 
     try:
@@ -1260,21 +1223,22 @@ DRIFT_CHECK_GATE = "drift_check"
 # gate's pending-check, and this fires conditionally on the agent asking, never at
 # level-1 (VD7, spec Review Note-scoped `_maybe_open_closing_gate` reads unaffected).
 PLANNING_QUESTION_GATE = "planning_question"
-# The persona the level-1 gate is assigned to (from `dossiers.claims_json`): `architect`
-# signs §05, and the dispatch is a §05-roster decision (ADR 0092 §5, the-product-brain.md
-# § Who signs — infra/data → Architect). Unassigned ⇒ an org admin resolves it as
-# substitute, exactly like every other dossier gate. Kept as the single label used to
-# open the gate (`api_open_level_1_decision`'s `persona=`/`assigned_to=`) and as the
-# closing feature_scope gate's fallback signer (`_maybe_open_closing_gate`) — **who may
-# resolve it** is `LEVEL_1_ELIGIBLE_PERSONAS` below, not this constant (unit D15).
-LEVEL_1_DECISION_PERSONA = "architect"
+# The persona the level-1 gate is assigned to (from `dossiers.claims_json`). Unassigned ⇒
+# an org admin resolves it as substitute, like every other dossier gate. Kept as the
+# single label used to open the gate (`api_open_level_1_decision`'s `persona=`/
+# `assigned_to=`) and as the closing feature_scope gate's fallback signer
+# (`_maybe_open_closing_gate`). ADR 0151 §1 (spec phase-d/30 VD6): the Product Manager
+# (was: architect).
+LEVEL_1_DECISION_PERSONA = "product_manager"
 # unit D15 (ADR 0104 §5, VD7, spec phase-d/23 `tasks/03`): level-1's eligible signer SET.
 # Any ONE of these resolves it — never all of them (VD8, not multi-signature) — plus the
 # org admin as the existing tier-1b substitute (ADR 0045 §5). Scoped to the
 # `level_1_decision` gate alone via `_require_level_1_eligible_or_substitute` below;
 # `_require_assigned_or_substitute` (the single-slot check every other dossier gate uses)
 # is untouched (Review Note 3).
-LEVEL_1_ELIGIBLE_PERSONAS = ("architect", "product_manager", "tech_lead")
+# ADR 0151 §1 (spec phase-d/30 VD6): level-1 is the Product Manager's alone. The name
+# stays so its callers need no rename.
+LEVEL_1_ELIGIBLE_PERSONAS = ("product_manager",)
 
 # unit D10 (ADR 0100 §1/§3): the UX Designer's sign-off gate. A persona gate with **no
 # arc42 section** — it ratifies the feature's UX intent, not a baseline section — opened
@@ -1313,7 +1277,8 @@ DOSSIER_GATE_TYPES = (
 # keyed here by persona. tech_lead / domain_expert (sections 11/12) ratify with no
 # approvals row — nowhere to hang the accountability payload — so auto for them is
 # deferred with a record and the enable route returns 422.
-COVERED_AUTO_PERSONAS = ("business_stakeholder", "product_manager", "qa_test_owner")
+# ADR 0151 §1 (spec phase-d/30 VD5): `product_manager` left with its `feature_spec` gate.
+COVERED_AUTO_PERSONAS = ("business_stakeholder", "qa_test_owner")
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
 DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
@@ -1343,9 +1308,12 @@ DOSSIER_META_CLAIMS_KEY = "__dossier_meta__"
 # section-less `security_review` gate (unit D17, ADR 0109 §1 — the first entry added to
 # this dict since D10, and it participates in `_maybe_open_closing_gate`'s pending check
 # for free, which is a behaviour change to a built close path).
+#
+# ADR 0151 §1 (spec phase-d/30 VD5): `product_manager`'s `feature_spec` gate is never opened
+# again — the PM's level-1 approval ratifies §03. `"feature_spec"` stays in
+# `DOSSIER_GATE_TYPES` so gates already pending on existing dossiers still resolve.
 RATIFIED_PERSONA_APPROVAL_GATE = {
     "business_stakeholder": "feature_scope",
-    "product_manager": "feature_spec",
     "qa_test_owner": "test_coverage",
     "ux_designer": UX_INTENT_GATE,
     "security_compliance": SECURITY_REVIEW_GATE,
@@ -1358,7 +1326,6 @@ RATIFIED_PERSONA_SECTION_FLIP = {"tech_lead": "11", "domain_expert": "12"}
 # reachable (ADR 0100 §3 — the dependency-bump path).
 CONDITIONAL_SECTION_PERSONA = {
     "01": "business_stakeholder",
-    "03": "product_manager",
     "10": "qa_test_owner",
     "11": "tech_lead",
     "12": "domain_expert",
@@ -1528,8 +1495,8 @@ def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity:
 
 def _require_level_1_eligible_or_substitute(conn, dossier: dict, identity: Identity) -> None:
     """unit D15 (ADR 0104 §5, VD7/VD8, spec phase-d/23 `tasks/03`): the level-1 gate is
-    resolvable by any ONE of `LEVEL_1_ELIGIBLE_PERSONAS` (`architect | product_manager |
-    tech_lead`), plus the org admin as substitute (ADR 0045 §5, tier 1b) — never all of
+    resolvable by any ONE of `LEVEL_1_ELIGIBLE_PERSONAS` (since ADR 0151 §1, the
+    `product_manager` alone), plus the org admin as substitute (ADR 0045 §5, tier 1b) — never all of
     them at once, which would be four mandatory stops wearing one name and would defeat
     VD5. **Deliberately scoped to `level_1_decision` alone**: `_require_assigned_or_substitute`
     above is the single-slot check `feature_scope`, `feature_spec`, `test_coverage` and
@@ -1568,17 +1535,126 @@ def _require_not_requester(dossier: dict, identity: Identity) -> None:
         )
 
 
-# unit R7 (ADR 0063): org-scoped persona slots. `sre_ops` is the only value in v1 — the
-# human approver on every Track C `cloud_change` proposal gate (R7/R8/R9). A later
-# "reliability lead" / "release manager" slot is a new value here, not a migration.
-# unit D15: derived from the one authored roster (VD2/VD12), same as `DOSSIER_PERSONAS`.
-ALLOWED_ORG_PERSONAS = tuple(
-    key for key, spec in personas.PERSONAS.items() if spec.scope == "org"
-)
+# unit R7 (ADR 0063): org-scoped persona slots, first `sre_ops` alone. ADR 0151 §2 (spec
+# phase-d/30 VD3): a gate with no dossier resolves its owner through this slot, so the
+# Tech Lead, PM and Architect get one too. An explicit tuple, not the roster's `scope`
+# field — those three stay dossier-scoped personas as well. No migration:
+# `org_personas.persona` is untyped `Text`.
+ALLOWED_ORG_PERSONAS = ("sre_ops", "tech_lead", "product_manager", "architect")
 CLOUD_CHANGE_GATE_TYPE = "cloud_change"
 
+# ADR 0151 §1 (spec phase-d/30 VD1): the fixed owner of each gate that had no persona
+# check. `planning_question` (its tagged persona) and `section_ratification` (the
+# section's accountable persona) are resolved per approval in `_gate_owner_persona`.
+GATE_OWNER_PERSONA = {
+    "feature_spec_build": "tech_lead",
+    "feature_build_pr": "tech_lead",
+    "code_correction_pr": "tech_lead",
+    "code_correction_patch": "tech_lead",
+    "policy_guardrail": "tech_lead",
+    "policy_guardrail_pr": "tech_lead",
+    "pr_review": "tech_lead",
+    PROFILE_RATIFICATION_GATE: "product_manager",
+}
+
+DECISION_TOKEN_REFUSED = "Decisions are made in the app, not with an API token (ADR 0151 §4)"
+
+
+def _gate_dossier(conn, approval: dict, org_id: str) -> Optional[dict]:
+    """The dossier a gate belongs to, or `None` (ADR 0151 §2). Tried in order: a
+    `dossier_id` on `patch_data` (`planning_question`, `ui_review`); the subject of the
+    `feature_spec` packet a `feature_spec_build` carries; the run's recorded
+    `runs.dossier_id` (a native run, ADR 0107); the dossier whose primary run it is."""
+    try:
+        data = json.loads(approval.get("patch_data") or "{}")
+    except (TypeError, ValueError):
+        data = {}
+    if isinstance(data, dict):
+        if data.get("dossier_id"):
+            return db.get_dossier(conn, org_id, data["dossier_id"])
+        if data.get("feature_spec_packet_id"):
+            packet = db.get_packet(conn, org_id, data["feature_spec_packet_id"])
+            if packet and packet.get("subject_type") == "dossier":
+                return db.get_dossier(conn, org_id, packet["subject_id"])
+    run_id = approval.get("run_id")
+    if not run_id:
+        return None
+    run = db.get_run(conn, org_id, run_id)
+    if run and run.get("dossier_id"):
+        return db.get_dossier(conn, org_id, run["dossier_id"])
+    return db.get_dossier_by_run_id(conn, org_id, run_id)
+
+
+def _require_persona_or_admin(
+    conn, org_id: str, persona: Optional[str], dossier: Optional[dict], identity: Identity,
+    *, assigned_to: Optional[str] = None,
+) -> None:
+    """ADR 0151 §2: the owning persona or the org admin. A dossier's own assignment wins
+    when a dossier exists (`_require_assigned_or_substitute`); otherwise the org-scoped
+    slot. `persona=None` (an untagged `planning_question`) falls back to whoever the gate
+    was routed to."""
+    if identity is None or not identity.user_id:
+        raise DossierGateForbidden("No acting identity for this gate")
+    if persona and dossier is not None:
+        _require_assigned_or_substitute(conn, dossier, persona, identity)
+        return
+    if persona:
+        slot = db.get_org_persona(conn, org_id, persona)
+        if slot and slot.get("user_id") == identity.user_id:
+            return
+    elif assigned_to and assigned_to == identity.user_id:
+        return
+    if db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        f"This step belongs to the '{persona}' slot, which is not assigned to you, "
+        f"and you are not an org admin (ADR 0151 §2)"
+    )
+
+
+def _gate_owner_persona(conn, approval: dict, org_id: str) -> Optional[str]:
+    if approval["type"] == PLANNING_QUESTION_GATE:
+        return approval.get("persona")
+    if approval["type"] == SECTION_RATIFICATION_GATE:
+        payload = json.loads(approval.get("patch_data") or "{}")
+        section = db.get_baseline_section_by_id(conn, org_id, payload.get("baseline_section_id"))
+        if section:
+            return SECTION_ACCOUNTABLE_PERSONA.get(section["arc42_section"])
+        return approval.get("persona")
+    return GATE_OWNER_PERSONA.get(approval["type"])
+
+
+def _gate_has_own_check(approval: dict) -> bool:
+    """Gates whose resolvers already check the approver (ADR 0151 Context) keep that
+    check; every other gate goes through `_require_gate_owner`."""
+    if approval.get("persona") == "sre_ops" and approval["type"] in ("pr_review", SECTION_RATIFICATION_GATE):
+        return True
+    return approval["type"] in (
+        *DOSSIER_GATE_TYPES, LEVEL_1_DECISION_GATE, UI_REVIEW_GATE, CLOUD_CHANGE_GATE_TYPE,
+        SEAM_CHANGE_GATE, DRIFT_CHECK_GATE,
+    )
+
+
+def _require_gate_owner(conn, approval: dict, org_id: str, identity: Identity) -> None:
+    """ADR 0151 §1/§2 for the gates that had no approver check. Called before any write."""
+    _require_persona_or_admin(
+        conn, org_id, _gate_owner_persona(conn, approval, org_id),
+        _gate_dossier(conn, approval, org_id), identity,
+        assigned_to=approval.get("assigned_to"),
+    )
+
+
+def _require_packet_owner(conn, org_id: str, packet_type: str, subject_type: str, subject_id: Optional[str], identity: Identity) -> None:
+    """ADR 0151 §1: signing or marking a packet absent is its producer persona's step;
+    an agent-produced type (`feature_spec`) belongs to the Tech Lead."""
+    from agent_monitoring import packet_types
+
+    producer = packet_types.get_packet_type_spec(packet_type).producer_persona_or_agent
+    persona = producer if producer in personas.PERSONAS else "tech_lead"
+    dossier = db.get_dossier(conn, org_id, subject_id) if subject_type == "dossier" and subject_id else None
+    _require_persona_or_admin(conn, org_id, persona, dossier, identity)
+
 # unit P7 (ADR 0065): per-org runtime routing config.
-ALLOWED_DEPLOYMENT_MODELS = ("A", "B", "A-prime")
 # cloud_provider -> the one secret-store binding field it may set (an ADR 0015 reference)
 CLOUD_BINDING_FIELD = {
     "azure": "key_vault_uri",
@@ -2582,7 +2658,6 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
     copy)."""
     existing = db.get_org_runtime_config(conn, org_id) or {}
     kwargs = {
-        "deployment_model": existing.get("deployment_model", "B"),
         "cloud_provider": existing.get("cloud_provider"),
         "key_vault_uri": existing.get("key_vault_uri"),
         "secrets_manager_arn": existing.get("secrets_manager_arn"),
@@ -2592,14 +2667,7 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
         "ado_project": existing.get("ado_project"),
         "updated_by": updated_by,
     }
-    if field_key == "deployment_model":
-        if value not in ALLOWED_DEPLOYMENT_MODELS:
-            raise HTTPException(
-                status_code=422,
-                detail=f"deployment_model must be one of {list(ALLOWED_DEPLOYMENT_MODELS)}",
-            )
-        kwargs["deployment_model"] = value
-    elif field_key == "cloud_provider":
+    if field_key == "cloud_provider":
         # ADR 0148: "other" is a stored answer, but no cloud connector exists for it — it
         # routes like "none" (no cloud reads) and the caller returns the connector warning.
         if value not in ("none", "other") and value not in CLOUD_BINDING_FIELD:
@@ -2623,23 +2691,6 @@ def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, 
     else:
         return
     db.upsert_org_runtime_config(conn, org_id, **kwargs)
-
-
-def _derive_deployment_model_from_connect(
-    conn, org_id: str, execution_mode: str, updated_by: Optional[str]
-) -> None:
-    """`deployment_model` is derived, never asked (ADR 0147): connecting a repository with
-    `execution_mode="local"` — agent-cli runs on the customer's own machine, ADR 0070's
-    local-first default — is evidence the org has our plugin. One-way and non-destructive:
-    it writes `"A"` only when the org's current `deployment_model` is unset or still the
-    default `"B"`, never downgrading an org already at `"A"` and never overriding an
-    explicit `"A-prime"` Settings override. A `hosted`-only org is left at the default."""
-    if execution_mode != "local":
-        return
-    existing = db.get_org_runtime_config(conn, org_id)
-    if existing is not None and existing.get("deployment_model") not in (None, "B"):
-        return
-    _write_through_org_runtime_config(conn, org_id, "deployment_model", "A", updated_by)
 
 
 class ProductQuestionResolved(RuntimeError):
@@ -2712,54 +2763,28 @@ def answer_product_question(
 
 _SCP_LIKE_RE = re.compile(r"^[^@\s]+@[^:\s/]+:[^\s]+$")
 
-EXECUTION_MODES = ("local", "hosted")
-
-
-def _validate_execution_mode(value: str) -> None:
-    if value not in EXECUTION_MODES:
-        raise HTTPException(
-            status_code=422,
-            detail=f"execution_mode must be one of {list(EXECUTION_MODES)} (ADR 0070 §4), not {value!r}",
-        )
-
-
-def _mark_reindex_awaited_from_runtime(conn, org_id: str, repo: dict) -> None:
-    """A `local` connection has no hosted worker to run the clone — record in
-    `onboarding_state` that an onboard/reindex is now due *from the customer's runtime*, so
-    the checklist can say so (`tasks/03` Before-you-start #3: surface it, do not silently
-    do nothing, do not invent a queue)."""
-    raw = repo.get("onboarding_state")
-    state = json.loads(raw) if raw else {"status": "not_started", "steps": {}}
-    state["awaiting_runtime"] = True
-    db.update_repo_connection_onboarding_state(conn, org_id, repo["id"], json.dumps(state))
-
 
 def _repo_has_prior_onboard_attempt(repo: dict) -> bool:
     """True once at least one onboard/reindex run has persisted `onboarding_state` for
-    this connection. The signal `enqueue_reindex_job` and `local_onboard_command` use to
-    decide whether a zero-file map should hard-fail (first-time) or warn (G6) — a
-    connection with no prior attempt gets the harder outcome."""
+    this connection. The signal `enqueue_reindex_job` uses to decide whether a zero-file
+    map should hard-fail (first-time) or warn (G6) — a connection with no prior attempt
+    gets the harder outcome."""
     return bool(repo.get("onboarding_state"))
 
 
 def enqueue_reindex_job(
     conn, org_id: str, repo: dict, initiated_by: str, trigger: Optional[str] = None
-) -> Optional[str]:
+) -> str:
     """The one onboard/reindex entry point — shared by the checklist onboard, the manual
-    `/reindex` action, and the push-webhook fan-out (`cli.cmd_reindex_push`). Returns the
-    queued job id for a `hosted` connection; for a `local` connection it enqueues **no**
-    job (there is no hosted worker to run it — ADR 0070 §4), marks the reindex as awaited
-    from the runtime, and returns `None`. Gating here rather than per-caller is
-    `tasks/03` Before-you-start #3.
+    `/reindex` action, and the push-webhook fan-out (`cli.cmd_reindex_push`). Every
+    connection is hosted (ADR 0149: the server always reads); this always returns a
+    queued job id.
 
     `trigger` (unit U3, ADR 0141 §3, VD12) is threaded straight onto the job's `--trigger`
     argv when given — the push fan-out passes `"webhook"`, Settings Re-read passes
     `"reread"`; the checklist onboard's first connect passes nothing, letting
     `cmd_onboard_repo` derive `first_read`/`new_repo` itself from this connection's and
     the product's own history."""
-    if (repo.get("execution_mode") or "local") == "local":
-        _mark_reindex_awaited_from_runtime(conn, org_id, repo)
-        return None
     # A run still waiting in the queue will clone the latest commit when it starts, so a
     # second push (or click) before then reuses it instead of queueing a duplicate run. A
     # `running` job is not reused: it may already have cloned an older commit.
@@ -2802,31 +2827,6 @@ def _mark_onboarding_queued(conn, org_id: str, repo: dict, job_id: str) -> None:
     state = json.loads(raw) if raw else {"steps": {}}
     state.update({"status": "queued", "job_id": job_id})
     db.update_repo_connection_onboarding_state(conn, org_id, repo["id"], json.dumps(state))
-
-
-def local_onboard_command(org_id: str, repo: dict) -> str:
-    """The exact command an admin runs on their own runtime to onboard a `local`
-    connection (`tasks/03` Step 4 — what `POST …/onboard` returns and the checklist
-    renders). The export line comes first (phase-b/38 `tasks/04`, VD6): without a PAT the
-    run reports to nothing. The `<…>` placeholder makes an unedited paste fail at the shell
-    rather than reach the API as a plausible token that 401s into the spool.
-
-    ADR 0133: `--repo-path .`, run from the repository root — the checkout the admin already
-    has. No clone, so no ambient git credential, and the map stays in the checkout where
-    `agent-cli doctor --repo-path .` looks for it.
-
-    `--scan-root` (G6) is always the stored value (default `"src"`), so the pasted command
-    matches whatever the connect form / checklist set — never the old hardcoded literal.
-    `--reindex` is added once a prior onboard attempt exists, matching
-    `enqueue_reindex_job`'s hosted-path rule for when an empty map warns instead of
-    hard-failing."""
-    scan_root = repo.get("scan_root") or "src"
-    reindex_flag = " --reindex" if _repo_has_prior_onboard_attempt(repo) else ""
-    return (
-        "export AGENT_PLATFORM_PAT=<paste-your-api-token-here>\n"
-        f"agent-cli onboard --repo-path . --org-id {org_id} --connection-id {repo['id']}"
-        f" --scan-root {scan_root}{reindex_flag}"
-    )
 
 
 def _validate_remote_url(url: str) -> None:
@@ -2895,7 +2895,7 @@ def _repo_full_name_from_remote_url(url: str) -> Optional[str]:
 
 def _build_tenant_config_dict(conn, org_id: str) -> dict:
     """A `TenantConfig`-shaped dict (unit P7, ADR 0065 §3) for one hosted org
-    (`org_id ≡ tenant_id`): `deployment_model` / installation id / ADO fields from the
+    (`org_id ≡ tenant_id`): installation id / ADO fields from the
     `org_runtime_config` store, `repos` from the org's `repo_connections`, `environment`
     carrying only the secret-store binding **reference** (ADR 0015 — never a resolved
     secret). Artifact URIs are absent by design: a hosted org's artifacts come from the
@@ -2904,10 +2904,12 @@ def _build_tenant_config_dict(conn, org_id: str) -> dict:
 
     row = db.get_org_runtime_config(conn, org_id) or {}
     repos = []
+    repo_connection_ids = []
     for rc in db.list_repo_connections(conn, org_id):
         full_name = _repo_full_name_from_remote_url(rc.get("remote_url") or "")
         if full_name:
             repos.append(full_name)
+            repo_connection_ids.append(rc["id"])
 
     provider = row.get("cloud_provider")
     environment = None
@@ -2919,9 +2921,9 @@ def _build_tenant_config_dict(conn, org_id: str) -> dict:
 
     config = TenantConfig(
         tenant_id=org_id,
-        deployment_model=row.get("deployment_model") or "B",
         github_installation_id=row.get("github_installation_id"),
         repos=repos,
+        repo_connection_ids=repo_connection_ids,
         environment=environment,
         ado_organization=row.get("ado_organization"),
         ado_project=row.get("ado_project"),
@@ -2977,8 +2979,8 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     — unit D10, ADR 0100 §3) and no persona gate is still pending.
 
     It is a second `feature_scope` approval, assigned to `business_stakeholder` when that
-    persona is in the ratified set, otherwise to the `architect` who signed level-1
-    (fallback signer, unit D10 — the close decision itself is never conditional even when
+    persona is in the ratified set, otherwise to the `product_manager` who owns level-1
+    (fallback signer, unit D10; ADR 0151 §1 — the close decision itself is never conditional even when
     every persona gate is). Unassigned ⇒ an org admin substitutes, like any dossier gate."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
@@ -2989,10 +2991,12 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         return
     run_approvals = [a for a in db.list_approvals(conn, org_id) if a["run_id"] == run_id]
     # every approvals-backed persona gate (incl. the opening feature_scope) must be
-    # resolved before the go/no-go can be the next thing to act on.
+    # resolved before the go/no-go can be the next thing to act on. `"feature_spec"` is
+    # listed explicitly: no longer opened (ADR 0151 §1), but a legacy pending one still
+    # holds the close until the PM resolves it (spec phase-d/30 VD5).
     if any(
         a["status"] == "pending"
-        and a["type"] in (*RATIFIED_PERSONA_APPROVAL_GATE.values(),)
+        and a["type"] in (*RATIFIED_PERSONA_APPROVAL_GATE.values(), "feature_spec")
         for a in run_approvals
     ):
         return
@@ -3009,8 +3013,8 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         persona=signer, assigned_to=persona_claims.get(signer),
     )
     # unit S6 trigger 2 (Review Note 12): if the closing signer is on auto, resolve it
-    # from a model recommendation like the opening one. `architect` is not a covered
-    # persona, so the fallback path is always human — this is a no-op then.
+    # from a model recommendation like the opening one. `product_manager` is not a covered
+    # persona (ADR 0151), so the fallback path is always human — this is a no-op then.
     _enqueue_auto_persona_decision(conn, org_id, dossier["id"], signer, closing_gate_id)
 
 
@@ -3561,12 +3565,13 @@ def _approve_level_1_decision(
         # Criteria — zero additional packets, zero additional jobs on a re-resolve).
         from agent_core.orchestrator import enqueue_job
 
+        # unit R19 tasks/05 (VD11): no `--repo-path` — `cmd_level_2` clones the
+        # connection's repo itself, through `per_run_checkout`, never `/app`.
         enqueue_job(
             "level-2",
             [
                 "--handoff-packet-id", handoff_packet["id"],
                 "--repo-connection-id", repo_connection_id,
-                "--repo-path", ".",
             ],
             org_id,
         )
@@ -3605,7 +3610,14 @@ def _approve_level_1_decision(
         "ratified_by": resolved_by,
         "history": history,
     }})
+    # ADR 0151 §1 (spec phase-d/30 VD5): the PM's level-1 approval is §03's ratification,
+    # whatever the ratified set — there is no separate `feature_spec` gate any more.
     dossier = db.get_dossier(conn, org_id, dossier["id"])  # re-read: sections/meta moved
+    sections = json.loads(dossier["sections_json"])
+    if sections.get("03") != "ratified":
+        sections["03"] = "ratified"
+        db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+        dossier = db.get_dossier(conn, org_id, dossier["id"])
     _open_ratified_persona_gates(conn, org_id, dossier, new_ratified)
     _maybe_open_closing_gate(conn, org_id, dossier["id"])
 
@@ -3826,7 +3838,7 @@ def _approve_planning_question(
     """Resolve a `planning_question` gate (unit D16, ADR 0108 §3). `approve` with no
     `answers` is a **422** — a `ValueError` here would be a 409 (`/approve`) or 400
     (`/decision`), neither of which is what VD5 asks for, so this raises `HTTPException`
-    directly, the same way `_validate_execution_mode` does (Review Note 4). The answers
+    directly (Review Note 4). The answers
     are recorded on `patch_data.answers`, next to the questions `tasks/01` wrote — who
     answered and when are `resolved_by`/`resolved_at`, already on the row."""
     if not answers:
@@ -3885,6 +3897,7 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     replay_action: Optional[str] = None
     replay_argv: Optional[List[str]] = None
     lines: List[str] = []
+    trigger_approval_id: Optional[str] = None
     for a in sorted(resolved, key=lambda r: r["created_at"]):
         payload = json.loads(a["patch_data"] or "{}")
         action = payload.get("planning_replay_action")
@@ -3897,6 +3910,7 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
             )
         replay_action = replay_action or action
         replay_argv = replay_argv or argv
+        trigger_approval_id = a["id"]
         persona_label = a.get("persona") or "unassigned"
         for i, q in enumerate(payload.get("questions") or []):
             answers = payload.get("answers") or []
@@ -3905,9 +3919,22 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
             lines.append(f"A: {answer}")
             lines.append("")
 
-    repo_root = _argv_value(replay_argv, "--repo-path") or "."
-    answers_dir = Path(repo_root) / "feature-plans" / "clarifying-answers"
-    answers_dir.mkdir(parents=True, exist_ok=True)
+    # unit R19 tasks/05 (VD11, Review Note 7): the stashed argv must name a repo
+    # connection for the replay job to clone through `per_run_checkout` — a stash with
+    # only a local `--repo-path` predates R19 and cannot be replayed on our servers
+    # (there is no such path here, and it must never run against `/app`, ADR 0015).
+    connection_id = _argv_value(replay_argv, "--repo-connection-id")
+    if not connection_id:
+        reason = (
+            "cannot resume planning on our servers: the stashed invocation only names "
+            "a local --repo-path, from a run that predates unit R19 (ADR 0149 §1) — "
+            "refusing rather than replaying it against our own image (ADR 0015)"
+        )
+        if trigger_approval_id:
+            db.set_approval_reason(conn, trigger_approval_id, reason)
+        return
+
+    answers_dir = Path(tempfile.mkdtemp(prefix="clarifying-answers-"))
     answers_path = answers_dir / f"{run_id}.md"
     answers_path.write_text("\n".join(lines), encoding="utf-8")
 
@@ -3926,6 +3953,9 @@ def approve_approval(
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+    # ADR 0151 §2 (spec phase-d/30 Review Note 2): the owner check runs before any write.
+    if not _gate_has_own_check(approval):
+        _require_gate_owner(conn, approval, org_id, identity)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
         return _approve_planning_question(conn, approval, org_id, resolved_by, answers)
@@ -3967,10 +3997,9 @@ def approve_approval(
     if approval["type"] == DRIFT_CHECK_GATE:
         return _resolve_drift_check(conn, approval, org_id, resolved_by, identity, classification="fine")
 
-    code, out, err = _github_pr_write(conn, org_id, approval["pr_url"], merge=True)
-    if code != 0:
-        raise RuntimeError(f"GitHub PR merge failed: {err or out}")
-
+    # `feature_build_pr` / `code_correction_pr` and any other bare-`pr_url` gate: ADR 0153
+    # §4 — our servers never merge. The decision is recorded; the merge happens in GitHub
+    # under the customer's own branch rules.
     db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
 
@@ -3993,6 +4022,9 @@ def reject_approval(
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+    # ADR 0151 §2: same owner check as `approve_approval`, before any write.
+    if not _gate_has_own_check(approval):
+        _require_gate_owner(conn, approval, org_id, identity)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
         return _reject_planning_question(conn, approval, org_id, reason, resolved_by, decision)
@@ -4187,7 +4219,9 @@ def _notify_packet_recycle(conn, org_id: str, packet: dict, reason: str, *, mode
     notify_approval_created("packet_recycle", run_id=None, detail=detail, conn=conn, org_id=org_id)
 
 
-def _regenerate_recycled_packet(conn, org_id: str, packet: dict, reason: str) -> None:
+def _regenerate_recycled_packet(
+    conn, org_id: str, packet: dict, reason: str, *, approval_id: Optional[str] = None,
+) -> None:
     """Unit D12 tasks/02 (ADR 0102 §2, VD3/VD4). Dispatches by the packet's *producer*
     (not only its type) — the same packet type can arrive from an agent, a customer
     upload, or a declared absence (unit D10), and each recycles differently:
@@ -4224,9 +4258,55 @@ def _regenerate_recycled_packet(conn, org_id: str, packet: dict, reason: str) ->
             f"packet {packet['id']!r} (type={packet['type']!r}) has no recorded "
             "regeneration input and cannot be recycled — it predates unit D12 tasks/02"
         )
+    # unit R19 tasks/05 (VD11, Review Note 7): same refusal as `_maybe_resume_planning`
+    # — a stashed argv naming only a local `--repo-path` predates R19 and is never
+    # replayed against `/app` (ADR 0015).
+    if _argv_value(recycle_argv, "--repo-path") and not _argv_value(recycle_argv, "--repo-connection-id"):
+        if approval_id:
+            db.set_approval_reason(
+                conn, approval_id,
+                "cannot recycle on our servers: the stashed invocation only names a "
+                "local --repo-path, from a run that predates unit R19 (ADR 0149 §1) — "
+                "refusing rather than replaying it against our own image (ADR 0015)",
+            )
+        return
     db.mark_packet_superseded(conn, org_id, packet["id"])
     argv = list(recycle_argv) + ["--recycle-of", packet["id"], "--recycle-reason", reason]
     enqueue_job(recycle_action, argv, org_id)
+
+
+def _require_gate_resolver(conn, approval: dict, org_id: str, identity: Optional["Identity"]) -> None:
+    """Whoever may approve or reject this gate — each gate's own existing check where it
+    has one, else `_require_gate_owner` (ADR 0151 §1's `hold` row)."""
+    t = approval["type"]
+    payload = json.loads(approval.get("patch_data") or "{}")
+    if not _gate_has_own_check(approval):
+        _require_gate_owner(conn, approval, org_id, identity)
+    elif t == LEVEL_1_DECISION_GATE:
+        dossier = _level_1_dossier(conn, approval, org_id)
+        _require_level_1_eligible_or_substitute(conn, dossier, identity)
+        _require_not_requester(dossier, identity)
+    elif t == UI_REVIEW_GATE:
+        _require_ui_review_approver(conn, approval, org_id, identity)
+    elif t == CLOUD_CHANGE_GATE_TYPE:
+        _require_cloud_change_approver(conn, approval, identity)
+    elif t == "pr_review":
+        _require_pr_review_escalation_approver(conn, approval, identity)
+    elif t == SECTION_RATIFICATION_GATE:
+        _require_section_ratification_approver(conn, approval, identity)
+    else:
+        if t in DOSSIER_GATE_TYPES:
+            dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
+            persona = approval["persona"]
+        else:  # seam_change, drift_check — the persona defaults their resolvers use
+            dossier = db.get_dossier(conn, org_id, payload.get("dossier_id"))
+            persona = approval.get("persona") or (
+                SECTION_ACCOUNTABLE_PERSONA.get(payload.get("arc42_section"), "architect")
+                if t == DRIFT_CHECK_GATE else "architect"
+            )
+        if not dossier:
+            raise LookupError(f"No dossier found for approval {approval['id']}")
+        _require_assigned_or_substitute(conn, dossier, persona, identity)
 
 
 def resolve_approval_decision(
@@ -4250,12 +4330,16 @@ def resolve_approval_decision(
     if decision in _REASON_REQUIRED_DECISIONS and not (reason and reason.strip()):
         raise ValueError(f"A reason is required for {decision!r}")
 
+    approval = db.get_approval(conn, org_id, approval_id)
+    if not approval:
+        raise LookupError(f"Approval {approval_id} not found")
+    if approval["status"] != "pending":
+        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+    # ADR 0151 §1/§2 (spec phase-d/30 Review Notes 1–2): all six verbs — `hold` included —
+    # belong to whoever may resolve the gate, checked before any other validation or write.
+    _require_gate_resolver(conn, approval, org_id, identity)
+
     if decision == "hold":
-        approval = db.get_approval(conn, org_id, approval_id)
-        if not approval:
-            raise LookupError(f"Approval {approval_id} not found")
-        if approval["status"] != "pending":
-            raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
         db.set_approval_decision(conn, approval_id, decision, reason=reason)
         return db.get_approval(conn, org_id, approval_id)
 
@@ -4284,9 +4368,6 @@ def resolve_approval_decision(
     # row changed, not partially resolve it first.
     target_packet = None
     if decision == "recycle":
-        approval = db.get_approval(conn, org_id, approval_id)
-        if not approval:
-            raise LookupError(f"Approval {approval_id} not found")
         if approval["type"] == PLANNING_QUESTION_GATE:
             # unit D16 (ADR 0108 §9, VD11): same precedent as `repo_handoff`/
             # `feature_intent` below, but keyed on the *approval* type — a question has no
@@ -4382,7 +4463,7 @@ def resolve_approval_decision(
                     ).hexdigest(),
                 }},
             )
-        _regenerate_recycled_packet(conn, org_id, target_packet, reason)
+        _regenerate_recycled_packet(conn, org_id, target_packet, reason, approval_id=approval_id)
     return db.get_approval(conn, org_id, approval_id)
 
 
@@ -4484,6 +4565,16 @@ def require_org_csrf_header(identity: Identity = Depends(require_csrf_header)) -
     same implicit-org-scope shape."""
     if identity.org_id is None:
         raise HTTPException(status_code=403, detail="No org membership yet")
+    return identity
+
+
+def require_cookie_decider(identity: Identity = Depends(require_org_identity)) -> Identity:
+    """ADR 0151 §4 (spec phase-d/30 VD4): a decision — approve, reject, a decision verb,
+    sign, mark absent, ratify — needs a signed-in browser session. A bearer (PAT) caller
+    is refused. Applied as a route dependency on decision routes only; reads keep
+    accepting a PAT (Review Note 3). CSRF stays with each route's own identity dependency."""
+    if identity.auth_source != "cookie":
+        raise HTTPException(status_code=403, detail=DECISION_TOKEN_REFUSED)
     return identity
 
 

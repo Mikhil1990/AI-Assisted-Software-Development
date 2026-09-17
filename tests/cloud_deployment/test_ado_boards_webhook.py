@@ -25,6 +25,9 @@ def _registry():
             tenant_id="tenant-demo",
             ado_organization="your-org",
             ado_project="eShop",
+            # unit R19 tasks/05 (VD11): `plan` now clones through a repo connection —
+            # exactly one connected repo lets the webhook resolve which one.
+            repo_connection_ids=["conn-demo"],
         )
     ]
     return registry

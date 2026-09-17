@@ -214,6 +214,13 @@ export interface OrgMember {
   role: "admin" | "member";
 }
 
+export interface OrgPersona {
+  persona: string;
+  user_id: string;
+  assigned_by: string | null;
+  assigned_at: string;
+}
+
 export interface RepoConnection {
   id: string;
   org_id: string;
@@ -225,15 +232,12 @@ export interface RepoConnection {
   // unit X1 (ADR 0127 §2): the connection's own GitHub App install; null = org-level fallback.
   // Read-only here — only the install callback writes it.
   github_installation_id: number | null;
-  // unit X3 / ADR 0070 §4: "local" (default) or "hosted" (explicit opt-in).
-  execution_mode: "local" | "hosted";
   created_at: string;
 }
 
 // unit P7 (ADR 0065) — the org's per-org runtime routing config. Every binding field is
 // an ADR 0015 secret-store *reference*, never a credential.
 export interface RuntimeConfig {
-  deployment_model: string;
   cloud_provider: string | null;
   key_vault_uri: string | null;
   secrets_manager_arn: string | null;
@@ -372,12 +376,8 @@ export interface OnboardingChecklist {
   last_push_seen_at: string | null;
   last_reindexed_at: string | null;
   stale: boolean;
-  // unit X3 / ADR 0070: a stored remote_url still carrying an embedded PAT, and where
-  // onboarding runs for this connection.
+  // unit X3 / ADR 0070 §5: a stored remote_url still carrying an embedded PAT.
   credential_in_url?: boolean;
-  execution_mode?: string;
-  awaiting_runtime?: boolean;
-  local_onboard_command?: string | null;
   // G6 Layer 2 — "where does your code live?", the connect form / checklist input's
   // current value.
   scan_root?: string;

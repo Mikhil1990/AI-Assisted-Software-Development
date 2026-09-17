@@ -11,6 +11,18 @@ GITHUB_API_BASE = "https://api.github.com"
 STICKY_COMMENT_HEADER = "change-impact"
 
 
+def _raise_for_missing_pr_permission(status_code: int) -> None:
+    """ADR 0153 §3, VD9: widening the App's permissions makes GitHub ask each
+    installation's owner to accept them; until they do, a comment attempt gets `403`.
+    There is no fallback credential — the caller records this on the run and the
+    approval rather than retrying with a different token."""
+    if status_code == 403:
+        raise RuntimeError(
+            "GitHub App installation has not granted 'Pull requests: write' — accept "
+            "the updated permissions in the installation's GitHub settings (ADR 0153 §3)"
+        )
+
+
 def _api_headers(token: str) -> Dict[str, str]:
     return {
         "Authorization": f"Bearer {token}",
@@ -91,6 +103,7 @@ def upsert_sticky_pr_comment(
         resp = requests.post(comments_url, headers=_api_headers(token), json={"body": full_body}, timeout=30)
         action = "created"
 
+    _raise_for_missing_pr_permission(resp.status_code)
     if resp.status_code not in (200, 201):
         raise RuntimeError(f"Failed to {action} PR comment (HTTP {resp.status_code}): {resp.text}")
 

@@ -11,9 +11,19 @@ import pytest
 
 from agent_core import enum_answer_match
 from agent_core.ontology import load_ontology
+from agent_core.ontology.loader import Field
 from agent_monitoring.api._helpers import _normalize_enum_free_text, ingest_profile_answer
 
 _V3 = load_ontology(version=3)
+
+# ADR 0149 (unit R19) deleted `deployment_model` — the one v3 field with no `"other"`
+# value (a connect-flow-written field, never asked — ADR 0148's exception). Every
+# remaining enum field in v3 now carries `"other"`, so the no-"other" shape this test
+# pins is built directly rather than read off the live ontology.
+_NO_OTHER_FIELD = Field(
+    key="no_other_test_field", label="Test", question="?", type="enum",
+    required=True, consumed_by="test", enum_values=["a", "b"], asked=False,
+)
 
 
 class _FakeClient:
@@ -64,7 +74,7 @@ def test_field_with_no_other_still_raises_the_friendly_valueerror(fake_model):
     enums, `asked: false`)."""
     fake_model('{"value": "other"}')
     with pytest.raises(ValueError, match="doesn't match one of the options"):
-        _normalize_enum_free_text(_V3.field("deployment_model"), "in our infrastructure which is gcp cloud")
+        _normalize_enum_free_text(_NO_OTHER_FIELD, "in our infrastructure which is gcp cloud")
 
 
 def test_exact_code_or_label_skips_the_model(fake_model):

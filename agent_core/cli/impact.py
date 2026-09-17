@@ -114,16 +114,19 @@ def cmd_impact_pr(args: argparse.Namespace) -> int:
         print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
         return 1
 
-    result = run_model_b_pr_pipeline(
-        tenant_config,
-        repo_full_name=args.repo_full_name,
-        pr_number=args.pr,
-        action=args.action,
-        fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
-        github_app_id=os.environ.get("GITHUB_APP_ID", ""),
-        github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
-        history_engine=AgentHistoryEngine(),
-    )
+    conn = monitoring_db.get_connection()
+    try:
+        result = run_model_b_pr_pipeline(
+            conn,
+            tenant_config,
+            repo_full_name=args.repo_full_name,
+            pr_number=args.pr,
+            action=args.action,
+            fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+            history_engine=AgentHistoryEngine(),
+        )
+    finally:
+        conn.close()
 
     # Unit R11 / ADR 0064: the pipeline stopped short of the PR — open the `pr_review`
     # gate here (cli.py already owns the monitoring-DB dependency for this flow).
@@ -164,48 +167,59 @@ def cmd_impact_pr_publish(args: argparse.Namespace) -> int:
     `pr_review` gate. Enqueued as the `impact-pr-publish` action by
     `agent_monitoring/api.py`'s approve/reject handlers — never an operator command. The
     GitHub App token exchange happens here, in the worker, not the API request path
-    (ADR 0059)."""
+    (ADR 0059). A `403` (ADR 0153 §3 — the installation hasn't accepted the updated
+    permissions; no fallback credential) is recorded on the run and the approval rather
+    than swallowed — VD9."""
     from agent_core.pipeline import run_model_b_pr_publish
     from agent_core.tenant_registry import TenantRegistry
 
     conn = monitoring_db.get_connection()
     try:
         approval = monitoring_db.get_approval(conn, args.tenant_id, args.approval_id)
+        if not approval:
+            print(
+                f"Error: no approval '{args.approval_id}' for tenant '{args.tenant_id}'",
+                file=sys.stderr,
+            )
+            return 1
+        if approval.get("type") != "pr_review":
+            print(
+                f"Error: approval '{args.approval_id}' is type '{approval.get('type')}', not pr_review",
+                file=sys.stderr,
+            )
+            return 1
+
+        try:
+            payload = json.loads(approval.get("patch_data") or "{}")
+        except json.JSONDecodeError as exc:
+            print(f"Error: pr_review payload is not valid JSON: {exc}", file=sys.stderr)
+            return 1
+
+        tenant_config = TenantRegistry().lookup_by_tenant_id(args.tenant_id)
+        if not tenant_config:
+            print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
+            return 1
+
+        try:
+            result = run_model_b_pr_publish(
+                conn,
+                tenant_config,
+                repo_full_name=payload["repo_full_name"],
+                pr_number=payload["pr_number"],
+                decision=args.decision,
+                report=payload.get("report", ""),
+                reason=approval.get("reason"),
+            )
+        except Exception as exc:
+            error = str(exc)
+            run_id = payload.get("run_id")
+            if run_id:
+                monitoring_db.record_run_complete(conn, run_id, status="failed", error=error)
+            monitoring_db.set_approval_reason(conn, args.approval_id, error)
+            print(f"Error: {error}", file=sys.stderr)
+            return 1
     finally:
         conn.close()
-    if not approval:
-        print(
-            f"Error: no approval '{args.approval_id}' for tenant '{args.tenant_id}'",
-            file=sys.stderr,
-        )
-        return 1
-    if approval.get("type") != "pr_review":
-        print(
-            f"Error: approval '{args.approval_id}' is type '{approval.get('type')}', not pr_review",
-            file=sys.stderr,
-        )
-        return 1
 
-    try:
-        payload = json.loads(approval.get("patch_data") or "{}")
-    except json.JSONDecodeError as exc:
-        print(f"Error: pr_review payload is not valid JSON: {exc}", file=sys.stderr)
-        return 1
-
-    tenant_config = TenantRegistry().lookup_by_tenant_id(args.tenant_id)
-    if not tenant_config:
-        print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
-        return 1
-
-    result = run_model_b_pr_publish(
-        tenant_config,
-        repo_full_name=payload["repo_full_name"],
-        pr_number=payload["pr_number"],
-        decision=args.decision,
-        report=payload.get("report", ""),
-        reason=approval.get("reason"),
-        github_app_id=os.environ.get("GITHUB_APP_ID", ""),
-        github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
-    )
     print(json.dumps(result))
     return 0

@@ -35,7 +35,11 @@ kept for the record, do not implement a screen from it.
 > the dossier flow and routes the same way. **Everywhere else persona routing is still a
 > documentation convention.**
 >
-> **The `level_1_decision` gate is resolvable by any ONE of `architect`, `product_manager`
+> **Superseded 2026-09-17 by [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §1 (built, spec phase-d/30 session A): the `level_1_decision` gate is the
+> Product Manager's alone** (plus the org-admin substitute, never the requester), and the PM's
+> `feature_spec` gate no longer opens. What follows is the unit D15 rule it replaced.
+>
+> **The `level_1_decision` gate was resolvable by any ONE of `architect`, `product_manager`
 > or `tech_lead`** (unit D15, [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5,
 > spec phase-d/23 `tasks/03`), plus the org admin as substitute — **not** a multi-signature
 > gate; whichever of them acts first resolves it, and `approvals.resolved_by` records who.

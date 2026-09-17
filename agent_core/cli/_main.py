@@ -12,7 +12,10 @@ from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_v
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.correct import cmd_correct
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
-from agent_core.cli.native import cmd_context, cmd_plan_context, cmd_apply_patch, cmd_admit_packet
+from agent_core.cli.native import (
+    cmd_context, cmd_plan_context, cmd_apply_patch, cmd_admit_packet,
+    cmd_submit_plan, cmd_ready_work,
+)
 from agent_core.cli.reporting import cmd_report_run, cmd_report_baseline, cmd_report_docs_mirror
 from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_index_docs, cmd_materialize_session_digests, cmd_write_session_digest
 from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_jobs, cmd_schedules, cmd_worker, cmd_serve, cmd_doctor
@@ -53,10 +56,6 @@ def main() -> int:
     onboard_repo_parser.add_argument("--repo-url", help="Repository URL, e.g. https://github.com/org/repo (one of --repo-url / --repo-path)")
     onboard_repo_parser.add_argument(
         "--repo-path", help="Path to an existing local checkout — skips the clone step entirely (unit X3 / ADR 0070 §4)"
-    )
-    onboard_repo_parser.add_argument(
-        "--flush-only", action="store_true",
-        help="Flush the ~/.agent-platform/spool/onboarding-state.jsonl spool and exit (needs AGENT_PLATFORM_API_URL + PAT)",
     )
     onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     onboard_repo_parser.add_argument(
@@ -496,7 +495,16 @@ def main() -> int:
     plan_parser.add_argument(
         "--clarifying-answers", help="Path to a text file with answers to previously asked clarifying questions"
     )
-    plan_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_parser.add_argument(
+        "--repo-path", help="Path to target repository (omit with --repo-connection-id — a job-queue invocation clones through the per-run helper, unit R19)"
+    )
+    plan_parser.add_argument(
+        "--repo-connection-id",
+        help="Unit R19 (VD11): hosted repo connection to clone through per_run_checkout when --repo-path is not given",
+    )
+    plan_parser.add_argument(
+        "--org-id", help="Org owning --repo-connection-id (required with it; also stamps the run's tenant_id)",
+    )
     plan_parser.add_argument(
         "--output-dir", default="feature-plans", help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)"
     )
@@ -526,6 +534,13 @@ def main() -> int:
         "--recycle-reason",
         help="The reviewer's reason for the recycle (unit D12 tasks/02) — folded into the request "
         "text Feature Planning actually sees, not just recorded.",
+    )
+    plan_parser.add_argument(
+        "--supersedes-packet-id",
+        help="Unit R19 tasks/07 (ADR 0152 §6, VD15): id of the 'feature_spec' packet this "
+        "submission supersedes — a developer manually resubmitting a plan the Tech Lead "
+        "sent back (see 'agent-cli ready-work' for the reason). The new packet supersedes "
+        "it and its still-pending 'feature_spec_build' approval is withdrawn.",
     )
     plan_parser.set_defaults(func=cmd_plan)
 
@@ -598,7 +613,9 @@ def main() -> int:
             "'wrong_addressee')."
         ),
     )
-    level_2_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    level_2_parser.add_argument(
+        "--repo-path", help="Path to target repository (omit for a job-queue invocation — clones through the per-run helper, unit R19)"
+    )
     level_2_parser.add_argument(
         "--output-dir", default="feature-plans",
         help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)",
@@ -629,6 +646,16 @@ def main() -> int:
     plan_context_parser.add_argument(
         "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
     )
+    plan_context_parser.add_argument(
+        "--repo-connection-id",
+        help="Read GET /api/runtime/context for this connection (unit R19, ADR 0152 §1) when "
+        "AGENT_PLATFORM_PAT is set — materializes the repo profile to .sdlc-agent/AGENTS.md "
+        "and folds product sections + blocks into the output. Omit, or omit the PAT, and this "
+        "behaves exactly as before.",
+    )
+    plan_context_parser.add_argument(
+        "--dossier-id", help="Also fold this dossier's sections/required-packets/hand-off into the runtime context read"
+    )
     plan_context_parser.set_defaults(func=cmd_plan_context)
 
     context_parser = subparsers.add_parser(
@@ -650,6 +677,16 @@ def main() -> int:
     context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     context_parser.add_argument(
         "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    context_parser.add_argument(
+        "--repo-connection-id",
+        help="Read GET /api/runtime/context for this connection (unit R19, ADR 0152 §1) when "
+        "AGENT_PLATFORM_PAT is set — materializes the repo profile to .sdlc-agent/AGENTS.md "
+        "and folds product sections + blocks into the output. Omit, or omit the PAT, and this "
+        "behaves exactly as before.",
+    )
+    context_parser.add_argument(
+        "--dossier-id", help="Also fold this dossier's sections/required-packets/hand-off into the runtime context read"
     )
     context_parser.set_defaults(func=cmd_context)
 
@@ -719,6 +756,39 @@ def main() -> int:
         help="This run's repo connection id — checked against the packet's repo_connection_ids when given",
     )
     admit_packet_parser.set_defaults(func=cmd_admit_packet)
+
+    submit_plan_parser = subparsers.add_parser(
+        "submit-plan",
+        help=(
+            "Submit a natively-drafted plan (feature-planning skill's Spec Plan/Task "
+            "File) to the hosted app (unit R19, ADR 0152 §3). Requires "
+            "AGENT_PLATFORM_PAT — there is no local-database fallback for this path."
+        ),
+    )
+    submit_plan_parser.add_argument("--spec-file", required=True, help="Path to the drafted spec.md")
+    submit_plan_parser.add_argument("--task-file", required=True, help="Path to the drafted task.md")
+    submit_plan_parser.add_argument("--summary", required=True, help="One-line summary of the feature")
+    submit_plan_parser.add_argument(
+        "--submission-key", required=True,
+        help="Caller-chosen idempotency key — a repeat with the same key returns the same ids",
+    )
+    submit_plan_parser.add_argument("--dossier-id", help="This plan's Feature Dossier, if any")
+    submit_plan_parser.add_argument("--repo-connection-id", help="This plan's hosted repo connection, if any")
+    submit_plan_parser.add_argument(
+        "--supersedes-packet-id",
+        help="Id of the 'feature_spec' packet this resubmission supersedes (a plan the Tech Lead sent back)",
+    )
+    submit_plan_parser.set_defaults(func=cmd_submit_plan)
+
+    ready_work_parser = subparsers.add_parser(
+        "ready-work",
+        help=(
+            "Print the work ready for the calling person — signed plans, sent-back "
+            "plans, approved fixes, and questions awaiting an answer (unit R19, "
+            "ADR 0152 §5). Requires AGENT_PLATFORM_PAT."
+        ),
+    )
+    ready_work_parser.set_defaults(func=cmd_ready_work)
 
     report_run_parser = subparsers.add_parser(
         "report-run",

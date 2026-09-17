@@ -11,7 +11,6 @@ from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.cli_config import load_config, truncate_diff
 from agent_core.context.context_bus import ContextBus
 from agent_core.integrations.github_api import fetch_pr_diff_via_api, upsert_sticky_pr_comment
-from agent_core.integrations.github_app import get_installation_token
 from agent_core.models.client import LLMClient, UnifiedLLMClient
 from agent_core.models.tenant import TenantConfig
 
@@ -95,37 +94,33 @@ def build_context_from_pr(
 
 
 def _model_b_installation_token(
+    conn,
     tenant_config: TenantConfig,
     repo_full_name: str,
-    github_app_id: str,
-    github_app_private_key: str,
 ) -> str:
-    """Exchange GitHub App credentials for a scoped installation token — falls back to
-    the tenant's configured secret store (Vault/AWS/GCP/Azure) when the
-    GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY env vars aren't set (see agent_core/secrets.py).
-    Shared by the `impact-pr` analysis job and the `impact-pr-publish` comment job."""
-    if not github_app_id or not github_app_private_key:
-        from agent_core.secrets import default_resolver
+    """One GitHub token path (ADR 0153 §2, VD9): resolve the repo connection for
+    `repo_full_name` in the tenant's org — the same match `_github_pr_write`
+    (`agent_monitoring/api/_helpers.py`) uses — and mint its installation token through
+    `git_credentials.resolve_git_credential`, the same path the hosted clone uses
+    (per-connection installation id first, org-level fallback). Shared by the
+    `impact-pr` analysis job and the `impact-pr-publish` comment job. There is no other
+    token source — no environment-variable installation id is read anywhere."""
+    from agent_core import git_credentials
+    from agent_monitoring import db as monitoring_db
 
-        resolver = default_resolver()
-        github_app_id = github_app_id or resolver.resolve(
-            "github-app-id", env_var="GITHUB_APP_ID", tenant_env=tenant_config.environment
-        )
-        github_app_private_key = github_app_private_key or resolver.resolve(
-            "github-app-private-key", env_var="GITHUB_APP_PRIVATE_KEY", tenant_env=tenant_config.environment
-        )
-    if not github_app_id or not github_app_private_key:
-        raise RuntimeError(
-            "GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B "
-            "(set as env vars, or configure a secret store on this tenant's "
-            "`environment` in the tenant registry)"
-        )
-    return get_installation_token(
-        github_app_id,
-        github_app_private_key,
-        tenant_config.github_installation_id,
-        repositories=[repo_full_name],
-    )
+    org_id = tenant_config.tenant_id
+    connection = next(
+        (
+            c for c in monitoring_db.list_repo_connections(conn, org_id)
+            if (git_credentials.repo_full_name_from_url(c.get("remote_url")) or "").lower()
+            == repo_full_name.lower()
+        ),
+        None,
+    ) or {"remote_url": f"https://github.com/{repo_full_name}"}
+    credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
+    if credential is None:
+        raise RuntimeError(f"no GitHub App installation is configured for {repo_full_name} in this org")
+    return credential[1]
 
 
 _PR_REVIEW_APPROVED_HEADER = "## ✅ Change Impact — reviewed and approved"
@@ -153,6 +148,7 @@ def _pr_review_comment_body(decision: str, report: str, reason: Optional[str]) -
 
 
 def run_model_b_pr_publish(
+    conn,
     tenant_config: TenantConfig,
     *,
     repo_full_name: str,
@@ -160,20 +156,18 @@ def run_model_b_pr_publish(
     decision: str,
     report: str,
     reason: Optional[str] = None,
-    github_app_id: str = "",
-    github_app_private_key: str = "",
 ) -> Dict[str, Any]:
     """Unit R11 / ADR 0064: post the single sticky PR comment once a human has resolved
     the `pr_review` gate. Enqueued as `agent-cli impact-pr-publish` by
     `agent_monitoring/api.py`'s approve/reject handlers — the GitHub App token exchange
     stays in the worker, never the API request path (ADR 0059). Raises on any GitHub
-    error so the job is recorded `failed` with captured stderr."""
+    error, including a `403` (ADR 0153 §3 — the installation has not accepted the
+    updated permissions; there is no fallback credential), so the job is recorded
+    `failed` with captured stderr."""
     if decision not in ("approve", "reject"):
         raise ValueError(f"decision must be 'approve' or 'reject', got {decision!r}")
     owner, repo_name = repo_full_name.split("/", 1)
-    token = _model_b_installation_token(
-        tenant_config, repo_full_name, github_app_id, github_app_private_key
-    )
+    token = _model_b_installation_token(conn, tenant_config, repo_full_name)
     body = _pr_review_comment_body(decision, report, reason)
     result = upsert_sticky_pr_comment(token, owner, repo_name, pr_number, body)
     return {
@@ -186,13 +180,12 @@ def run_model_b_pr_publish(
 
 
 def run_model_b_pr_pipeline(
+    conn,
     tenant_config: TenantConfig,
     repo_full_name: str,
     pr_number: int,
     action: str,
     fireworks_api_key: str,
-    github_app_id: str,
-    github_app_private_key: str,
     history_engine: Any,
 ) -> Dict[str, Any]:
     """Steps 4-7 of the Model B (hosted webhook) pipeline: exchange GitHub App
@@ -212,13 +205,10 @@ def run_model_b_pr_pipeline(
         repo=repo_full_name,
         pr_number=pr_number,
         action=action,
-        deployment_model=tenant_config.deployment_model,
     )
 
     try:
-        token = _model_b_installation_token(
-            tenant_config, repo_full_name, github_app_id, github_app_private_key
-        )
+        token = _model_b_installation_token(conn, tenant_config, repo_full_name)
 
         diff, modified_files, pr_metadata = fetch_pr_diff_via_api(token, owner, repo_name, pr_number)
         if not modified_files:

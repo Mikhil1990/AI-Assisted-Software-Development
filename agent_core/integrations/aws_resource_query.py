@@ -10,8 +10,7 @@ Credentials resolve **federated-first** (unit R12, [ADR 0079](../../docs/decisio
 `resolve_cloud_credential("aws", …)` returns a short-lived `AssumeRoleWithWebIdentity`
 credential when the org has an active AWS grant, and **`None`** when it has not — in which
 case the pre-existing `SecretResolver` path runs completely unchanged. That `None` is the
-`execution_mode=local` and self-hosted path and is a supported outcome, never an error
-(spec phase-b/30 Review Note 4).
+self-hosted path and is a supported outcome, never an error (spec phase-b/30 Review Note 4).
 
 On the `SecretResolver` path the customer's AWS credential must be pre-scoped to a
 read-only role — see `cloud_deployment/README.md`. This adapter never falls back to a

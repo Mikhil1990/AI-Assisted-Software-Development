@@ -85,7 +85,6 @@ NON_NATIVE_SKILLS = {
     "infrastructure",
     "devops",
     "sre",
-    "local-onboard",
 }
 
 MARKER_BEGIN = "<!-- BEGIN GENERATED: agent-rules {agent} -->"

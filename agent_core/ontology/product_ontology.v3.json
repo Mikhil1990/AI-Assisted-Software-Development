@@ -98,22 +98,6 @@
           "writes_through_to": "org_runtime_config"
         },
         {
-          "key": "deployment_model",
-          "label": "Deployment model",
-          "question": "Should agent runs execute in your own infrastructure, or in ours?",
-          "type": "enum",
-          "enum_values": ["A", "B", "A-prime"],
-          "option_labels": {
-            "A": "Your infrastructure",
-            "B": "VyomGrid-hosted",
-            "A-prime": "Hybrid"
-          },
-          "required": true,
-          "asked": false,
-          "consumed_by": "org_runtime_config",
-          "writes_through_to": "org_runtime_config"
-        },
-        {
           "key": "repo_access_model",
           "label": "Repository access model",
           "question": "How do we get access to your code — a public repo, a personal access token, a GitHub App install, or Azure DevOps?",

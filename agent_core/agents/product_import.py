@@ -246,7 +246,7 @@ def _find_or_create_repo_connection(conn, org_id: str, url: str) -> dict:
     monitoring_db.create_repo_connection(
         conn, connection_id, org_id,
         provider="generic", remote_url=url, default_branch=None,
-        cache_mode="customer_vpc", cache_config=None, execution_mode="local",
+        cache_mode="customer_vpc", cache_config=None,
     )
     return monitoring_db.get_repo_connection(conn, org_id, connection_id)
 

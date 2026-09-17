@@ -70,26 +70,19 @@ def cmd_reindex_push(args: argparse.Namespace) -> int:
     try:
         matches = monitoring_db.find_repo_connections_by_remote_url(conn, candidates)
         reindexed = []
-        awaited_local = []
         for connection in matches:
             org_id = connection["org_id"]
             connection_id = connection["id"]
             monitoring_db.record_repo_connection_push_seen(conn, org_id, connection_id)
-            # unit X3 / ADR 0070 §4: `enqueue_reindex_job` gates on `execution_mode` —
-            # a `local` connection has no hosted worker, so it records that a reindex is
-            # awaited from the runtime and returns None (tasks/03 Before-you-start #3).
             job_id = enqueue_reindex_job(conn, org_id, connection, "github-webhook", trigger="webhook")
-            if job_id is None:
-                awaited_local.append({"org_id": org_id, "repo_connection_id": connection_id})
-            else:
-                reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
+            reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
     finally:
         conn.close()
 
-    if not reindexed and not awaited_local:
+    if not reindexed:
         print(f"nothing to reindex: {repo_full_name} matches no repo_connections")
         return 0
-    print(json.dumps({"reindexed": reindexed, "awaiting_runtime": awaited_local}, indent=2))
+    print(json.dumps({"reindexed": reindexed}, indent=2))
     return 0
 
 

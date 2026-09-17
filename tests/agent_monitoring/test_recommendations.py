@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from agent_monitoring import api, auth, db
 from agent_monitoring.history import AgentRunRecord
+from tests.agent_monitoring.conftest import session_headers
 
 
 def _app(tmp_path: Path):
@@ -153,7 +154,9 @@ def test_cannot_recommend_on_a_resolved_decision(tmp_path):
     member = _mint_pat(db_path, "org-s4d", "member-u", role="member")
     _dossier_id, gate = _seed_dossier_with_scope_gate(db_path, "org-s4d")
 
-    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+    assert client.post(
+        f"/api/approvals/{gate}/approve", headers=session_headers("org-s4d", "admin-u")
+    ).status_code == 200  # a browser session — a decision refuses a PAT (ADR 0151 §4)
     r = client.post(
         f"/api/approvals/{gate}/recommendations", json={"body": "too late"}, headers=_h(member)
     )

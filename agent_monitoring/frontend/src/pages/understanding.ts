@@ -43,7 +43,6 @@ export interface Stage {
 export type ActionKind =
   | "finish_installing"
   | "set_up"
-  | "local_command"
   | "rescan"
   | "sign_profile"
   | "answer_questions"
@@ -326,10 +325,9 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
     }
     if (!scannedDone && neverRun.length > 0) {
       const repo = neverRun[0].repo;
-      const local = neverRun[0].checklist?.execution_mode === "local";
       return {
-        kind: local ? "local_command" : "set_up",
-        label: local ? "Set up from your own machine" : "Set up",
+        kind: "set_up",
+        label: "Set up",
         repoId: repo.id,
         adminOnly: true,
         memberHint: "An admin needs to set this up",

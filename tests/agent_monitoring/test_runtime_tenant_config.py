@@ -54,7 +54,7 @@ def test_returns_tenant_config_shape_with_binding_reference(tmp_path):
     pat = _mint_pat(db_path, "org-a", "u")
     _seed_config(
         db_path, "org-a",
-        deployment_model="B", cloud_provider="azure",
+        cloud_provider="azure",
         key_vault_uri="https://acme.vault.azure.net/", github_installation_id=4242,
     )
     conn = db.get_connection(db_path)
@@ -69,7 +69,7 @@ def test_returns_tenant_config_shape_with_binding_reference(tmp_path):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["tenant_id"] == "org-a"
-    assert body["deployment_model"] == "B"
+    assert "deployment_model" not in body
     assert body["github_installation_id"] == 4242
     assert body["repos"] == ["acme/widgets"]
     assert body["environment"]["cloud_provider"] == "azure"
@@ -100,7 +100,7 @@ def test_unconfigured_org_gets_defaults(tmp_path):
     pat = _mint_pat(db_path, "org-c", "u")
     body = client.get("/api/runtime/tenant-config", headers=_h(pat)).json()
     assert body["tenant_id"] == "org-c"
-    assert body["deployment_model"] == "B"
+    assert "deployment_model" not in body
     assert body["environment"] is None
     assert body["repos"] == []
 

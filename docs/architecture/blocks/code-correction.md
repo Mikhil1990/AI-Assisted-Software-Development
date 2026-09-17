@@ -54,11 +54,11 @@ should copy:
 
 | Gate | Type | Persona | Effect of approving |
 |---|---|---|---|
-| Pre-apply | `code_correction_patch` | Developer | **Resumes execution** — the API handler calls `apply_and_propose_patch()` |
-| Pre-merge | `code_correction_pr` | Developer, or Tech Lead if escalated | merge via GitHub API (`_github_pr_write`) |
+| Pre-apply | `code_correction_patch` | Tech Lead (ADR 0151 §1) | **No longer resumes execution server-side** (unit R19, ADR 0153 §4) — marks `patch_data.ready_for_developer = true` and resolves; the Tech Lead's own Claude Code applies the patch and runs the test command (ADR 0152 §5) |
+| Pre-merge | `code_correction_pr` | Tech Lead | Records the decision only — **no merge call** (ADR 0153 §4); the merge happens in GitHub under the customer's own branch rules |
 
-`apply_and_propose_patch()` is shared: Code Correction, Feature Build, and the approval-resume path
-all enter through it, which is why the lock is on the function and not on any one caller.
+`apply_and_propose_patch()` is still the one function Code Correction and Feature Build call, on a
+developer's own machine — the approval-resume path into it from the hosted API is gone (R19).
 
 ## Known gaps
 

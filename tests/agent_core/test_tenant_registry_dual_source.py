@@ -21,7 +21,7 @@ from agent_monitoring import api, auth, db
 def _write_registry(tmp_path: Path) -> Path:
     p = tmp_path / "tenants.json"
     p.write_text(json.dumps([
-        {"tenant_id": "file-org", "deployment_model": "B", "github_installation_id": 11,
+        {"tenant_id": "file-org", "github_installation_id": 11,
          "repos": ["acme/from-file"], "ado_project": "FileProj"}
     ]))
     return p
@@ -45,7 +45,7 @@ def _mint_pat(db_path: Path, org_id: str, user_id: str) -> str:
         db.create_user(conn, user_id, email=f"{user_id}@e.test", oidc_subject=None, display_name=user_id)
         db.add_org_member(conn, org_id, user_id, role="member")
         db.upsert_org_runtime_config(
-            conn, org_id, deployment_model="B", cloud_provider="gcp",
+            conn, org_id, cloud_provider="gcp",
             secret_manager_project="acme-prod-01", github_installation_id=77,
         )
         db.create_repo_connection(

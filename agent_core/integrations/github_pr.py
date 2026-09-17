@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import subprocess
 import time
@@ -138,7 +139,17 @@ def open_draft_pr(
 
     `runner(argv, cwd) -> (code, stdout, stderr)` is injectable for tests. Returns
     `{branch, pr_url, draft: True}`; raises `RuntimeError` on any git/gh failure.
+
+    Refused on our servers (ADR 0153 §4): `JobWorkerPool._run_job` sets
+    `AGENT_PLATFORM_HOSTED_WORKER=1` on every job it launches, the only place that
+    variable is set. Still callable from a developer's own machine — `--open-pr` stays a
+    Track C write path there, with their own git credentials.
     """
+    if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+        raise RuntimeError(
+            "Our servers never open pull requests (ADR 0153 §4) — run this from your own "
+            "Claude Code session"
+        )
     run = runner or _default_runner
     branch = f"{branch_prefix}/{int(time.time())}"
 

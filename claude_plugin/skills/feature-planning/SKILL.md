@@ -185,11 +185,27 @@ Then tell the user which happened:
 
 ## Output
 
-Show the user both documents and ask them to confirm/edit before treating the task file
-as "approved" — this confirmation *is* the human approval gate before `feature-build`
-acts on it, the same role conversational confirmation plays in the `code-correction`
-skill's Step 4. Mention the file paths so they can edit `task.md` directly if they want
-changes. Offer the `feature-build` skill as the natural next step once they approve.
+Show the user both documents and ask them to confirm/edit the draft. **This confirmation
+is no longer the approval** (unit R19, ADR 0152 §3/§4, ADR 0107 §3 — an in-chat
+confirmation was never recorded anywhere the app could see it). Once the user confirms,
+submit the draft:
+
+```bash
+uv run agent-cli submit-plan \
+  --spec-file feature-plans/<slug>/spec.md --task-file feature-plans/<slug>/task.md \
+  --summary "<one-line summary of the feature>" \
+  --submission-key "<a key you won't reuse for a different draft>" \
+  [--dossier-id <the dossier id you admitted at Step 0>] \
+  [--supersedes-packet-id <packet id, when revising a plan the Tech Lead sent back>]
+```
+
+Requires `AGENT_PLATFORM_PAT` — there is no offline fallback for this call; the result has
+to reach the app (ADR 0152 consequences). Exit `0` prints `{"packet_id", "approval_id",
+...}`: tell the user the plan is submitted and the Tech Lead marks it ready to build in
+the app (linking the approval if the SPA URL is known). Exit non-zero: relay the error
+verbatim — the drafted files are kept on disk (never spooled, Review Note 8), so the user
+can ask you to retry the submit once whatever blocked it is fixed. Offer the
+`feature-build` skill as the natural next step once the Tech Lead approves.
 
 ## Multi-repo features — the level-2 session (unit D13, ADR 0103 §5)
 

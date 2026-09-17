@@ -55,7 +55,7 @@ def resolve_cloud_credential(
     when the org has no grant for this cloud, when the grant is not `active`, when the
     grant does not carry the requested `feature` scope, or when the cloud has no adapter
     yet. Every caller falls back to its existing `SecretResolver` path on `None`, which is
-    how `execution_mode=local` and every self-hosted deployment keep working unchanged.
+    how a self-hosted deployment keeps working unchanged.
 
     `conn` is the monitoring-DB connection used to read the grant record. `None` opens one
     on the default path and closes it — the same lazy `agent_monitoring.db` import

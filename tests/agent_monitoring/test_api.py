@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from agent_monitoring import api, db
 from agent_monitoring.history import AgentRunRecord
 
-from .conftest import SEED_CSRF, override_identity, seed_identity_member
+from .conftest import SEED_CSRF, SEED_USER_ID, override_identity, seed_identity_member
 
 # `client` is defined in conftest.py — it seeds a member identity and overrides the
 # auth dependencies (phase-b/12: there is no unauthenticated path any more).
@@ -33,6 +33,16 @@ def _seed_run(db_path: Path, run_id="run-1", action="correct", status="succeeded
             run_id,
             '{"change_impact_report": "Looks risky.", "code_correction": {"status": "proposed", "pr_url": "https://example.com/pr/1"}}',
         )
+    finally:
+        conn.close()
+
+
+def _seed_tech_lead_slot(db_path: Path) -> None:
+    """ADR 0151 §1/§2: `code_correction_pr` and `code_correction_patch` belong to the Tech
+    Lead; with no dossier, the org `tech_lead` slot holder resolves them."""
+    conn = db.get_connection(db_path)
+    try:
+        db.set_org_persona(conn, "local", "tech_lead", SEED_USER_ID, assigned_by="admin")
     finally:
         conn.close()
 
@@ -79,6 +89,7 @@ def test_api_get_run_context_includes_pipeline_stages(client):
 def test_api_approve_merges_and_updates_status(client):
     test_client, db_path = client
     _seed_run(db_path)
+    _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
         approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
@@ -108,6 +119,7 @@ def test_api_reject_requires_reason(client):
 def test_api_reject_with_reason_updates_status(client):
     test_client, db_path = client
     _seed_run(db_path)
+    _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
         approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
@@ -144,14 +156,19 @@ def test_api_approve_already_resolved_409(client):
     assert resp.status_code == 409
 
 
-def test_api_approve_gh_failure_502(tmp_path, monkeypatch):
+def test_api_approve_code_correction_pr_resolves_with_no_gh_call(tmp_path, monkeypatch):
+    """ADR 0153 §3 (unit R19, session B): the bottom fallthrough for a bare-`pr_url` gate
+    (`code_correction_pr` among them) no longer calls `_github_pr_write` at all — it
+    resolves `approved` directly. No GitHub call, no merge."""
     db_path = tmp_path / "monitoring.db"
-    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: (1, "", "merge conflict"))
+    calls = []
+    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: calls.append((a, k)))
     app = api.create_app(db_path=db_path)
     seed_identity_member(db_path)
     override_identity(app)
     test_client = TestClient(app)
     _seed_run(db_path)
+    _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
         approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
@@ -159,7 +176,9 @@ def test_api_approve_gh_failure_502(tmp_path, monkeypatch):
         conn.close()
 
     resp = test_client.post(f"/api/approvals/{approval_id}/approve")
-    assert resp.status_code == 502
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status"] == "approved"
+    assert calls == []
 
 
 # --- Pre-apply patch approval (code_correction_patch) -----------------
@@ -190,57 +209,39 @@ def _seed_patch_approval(db_path: Path, run_id="run-1") -> str:
     return approval_id
 
 
-def test_api_approve_patch_success_chains_pr_approval(client, monkeypatch):
+def test_api_approve_patch_marks_ready_for_developer_no_apply(client, monkeypatch):
+    """ADR 0153 §4 (unit R19, session B): our servers never apply a patch or run a repo's
+    test command any more — approving just marks the patch `ready_for_developer` and
+    resolves `approved`, with no subprocess and no chained `code_correction_pr` approval."""
     test_client, db_path = client
     approval_id = _seed_patch_approval(db_path)
+    _seed_tech_lead_slot(db_path)
 
-    from agent_core.context.context_bus import CodeCorrectionResult
+    calls = []
+    import agent_core.agents.code_correction as code_correction
 
     monkeypatch.setattr(
-        "agent_core.agents.code_correction.apply_and_propose_patch",
-        lambda **kwargs: CodeCorrectionResult(status="proposed", pr_url="https://example.com/pr/9", tests_passed=True),
+        code_correction, "apply_and_propose_patch", lambda **kwargs: calls.append(kwargs)
     )
 
     resp = test_client.post(f"/api/approvals/{approval_id}/approve")
 
     assert resp.status_code == 200
     assert resp.json()["status"] == "approved"
-
-    approvals = test_client.get("/api/approvals").json()
-    pr_approvals = [a for a in approvals if a["type"] == "code_correction_pr"]
-    assert len(pr_approvals) == 1
-    assert pr_approvals[0]["pr_url"] == "https://example.com/pr/9"
-
-    run = test_client.get("/api/runs/run-1").json()
-    assert run["status"] == "succeeded"
-
-
-def test_api_approve_patch_test_failure_marks_apply_failed(client, monkeypatch):
-    test_client, db_path = client
-    approval_id = _seed_patch_approval(db_path)
-
-    from agent_core.context.context_bus import CodeCorrectionResult
-
-    monkeypatch.setattr(
-        "agent_core.agents.code_correction.apply_and_propose_patch",
-        lambda **kwargs: CodeCorrectionResult(status="tests_failed", tests_passed=False, detail="tests failed"),
-    )
-
-    resp = test_client.post(f"/api/approvals/{approval_id}/approve")
-
-    assert resp.status_code == 200
-    assert resp.json()["status"] == "apply_failed"
+    assert calls == []
 
     approvals = test_client.get("/api/approvals").json()
     assert not [a for a in approvals if a["type"] == "code_correction_pr"]
+    import json
 
-    run = test_client.get("/api/runs/run-1").json()
-    assert run["status"] == "failed"
+    this = [a for a in approvals if a["id"] == approval_id][0]
+    assert json.loads(this["patch_data"])["ready_for_developer"] is True
 
 
 def test_api_reject_patch_approval_does_not_call_gh(client, monkeypatch):
     test_client, db_path = client
     approval_id = _seed_patch_approval(db_path)
+    _seed_tech_lead_slot(db_path)
 
     calls = []
     monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: calls.append(a) or (0, "", ""))

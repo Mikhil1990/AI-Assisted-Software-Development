@@ -6,7 +6,6 @@ import {
   fetchRuntimeConfig,
   updateRuntimeConfig,
 } from "../../api";
-import { optionLabel } from "../../copy";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import { useIdentity } from "../../identity";
@@ -40,7 +39,6 @@ export function RuntimeConfigSection() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  const [deploymentModel, setDeploymentModel] = useState("B");
   const [cloudProvider, setCloudProvider] = useState("");
   const [binding, setBinding] = useState("");
   const [adoOrg, setAdoOrg] = useState("");
@@ -48,7 +46,6 @@ export function RuntimeConfigSection() {
 
   function hydrate(c: RuntimeConfig) {
     setConfig(c);
-    setDeploymentModel(c.deployment_model);
     setCloudProvider(c.cloud_provider ?? "");
     setBinding(
       (c.cloud_provider && (c[CLOUD_BINDING_FIELD[c.cloud_provider]] as string | null)) ?? ""
@@ -71,7 +68,6 @@ export function RuntimeConfigSection() {
     setSaveError(null);
     setSaved(false);
     const body: Record<string, string | number | null> = {
-      deployment_model: deploymentModel,
       cloud_provider: cloudProvider || null,
       key_vault_uri: null,
       secrets_manager_arn: null,
@@ -97,8 +93,8 @@ export function RuntimeConfigSection() {
     <section className="card settings-section">
       <h2>Runtime routing config</h2>
       <p className="hint">
-        How the execution runtime routes a job for this org: deployment model, cloud target,
-        and the secret-store <em>reference</em> it resolves credentials through. This is not a
+        How the execution runtime routes a job for this org: cloud target and the
+        secret-store <em>reference</em> it resolves credentials through. This is not a
         place for a credential — enter a Key Vault URI, a Secrets Manager ARN, or a GCP project id.
       </p>
       {error ? <ErrorState error={error} /> : null}
@@ -107,7 +103,6 @@ export function RuntimeConfigSection() {
       ) : !isAdmin ? (
         <table>
           <tbody>
-            <tr><td>Deployment model</td><td className="cell-muted">{config?.deployment_model ? optionLabel(config.deployment_model, undefined, "deployment_model") : undefined}</td></tr>
             <tr><td>Cloud provider</td><td className="cell-muted">{config?.cloud_provider ?? "—"}</td></tr>
             <tr>
               <td>Secret-store binding</td>
@@ -124,14 +119,6 @@ export function RuntimeConfigSection() {
       ) : (
         <>
           {saveError ? <ErrorState error={saveError} /> : null}
-          <div className="settings-row">
-            <label>Deployment model</label>
-            <select className="select" value={deploymentModel} onChange={(e) => { setDeploymentModel(e.target.value); setSaved(false); }}>
-              {["A", "B", "A-prime"].map((v) => (
-                <option key={v} value={v}>{optionLabel(v, undefined, "deployment_model")}</option>
-              ))}
-            </select>
-          </div>
           <div className="settings-row">
             <label>Cloud provider</label>
             <select

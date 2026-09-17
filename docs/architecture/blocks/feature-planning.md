@@ -81,16 +81,30 @@ This block produces exactly the artifacts three persona gates need:
 |---|---|---|---|
 | `questions` about product intent | Product Manager | [2](../../product/hitl-decision-model.md) | ✅ built — `planning_question` gate (unit D16, [ADR 0108](../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md), 2026-09-08) |
 | `questions` about a business rule | Domain Expert | [3](../../product/hitl-decision-model.md) | ✅ built — same gate, one row per target persona |
-| `spec_plan` + `task_file` | Product Manager | [4](../../product/hitl-decision-model.md) | ✅ built — `feature_spec_build` gate |
+| `spec_plan` + `task_file` | Tech Lead ([ADR 0151](../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §1; was Product Manager) | [4](../../product/hitl-decision-model.md) | ✅ built — `feature_spec_build` gate; "mark ready to build" signs the plan and queues no build (ADR 0152 §4, 2026-09-17) |
 
 On a **dossier-bound** run, `status == "needs_clarification"` no longer dead-ends: `FeaturePlanningAgent`
-tags each question with its target persona, and `cmd_plan` opens one `planning_question` approval per
-persona (routed through `dossiers.claims_json`, then a level-1 signer, then an org-admin substitute).
+tags each question with its target persona, and the questions submit through
+`agent_monitoring.plan_submissions.submit_plan` (unit R19, ADR 0152 §3, spec phase-d/30 `tasks/07` —
+moved from `plan_build.py`, not copied) to open one `planning_question` approval per persona (routed
+through `dossiers.claims_json`, then the level-1 signer — the Product Manager since ADR 0151 — then an
+org-admin substitute; only the tagged persona or an admin may answer).
 The reviewer answers in the Inbox; when the run's last `planning_question` resolves, planning is
 **re-enqueued as a new job** with `--clarifying-answers` — the orchestrator never suspends a live
 process ([ADR 0108](../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §5).
 A headless / CI `agent-cli plan` with no `--dossier-id` is unchanged: questions to stdout, run ends
 `pending_clarification`, exit 0.
+
+**Submitting the plan (unit R19, ADR 0152 §3/§6, spec phase-d/30 `tasks/07`):** `_run_feature_planning`
+(the `cmd_plan`/`cmd_level_2` shared helper) submits the drafted spec through `submit_plan` — DB-direct
+with `identity=None` on a hosted worker or a bare local/CI run (no persona check, an automatic
+trigger), or over HTTP (`POST /api/runtime/plan-submissions`, drafting-persona checked, pre-flighted
+via `?check_only=true` **before the LLM client is constructed**) when `AGENT_PLATFORM_PAT` is set on a
+developer's machine. The `feature-planning` **skill**'s natively-drafted plan (no `agent-cli plan`
+subprocess) submits the same way through `agent-cli submit-plan` — the in-chat confirmation of the
+draft is no longer the approval (ADR 0107 §3); the Tech Lead marks it ready in the app. A resubmission
+carrying `supersedes_packet_id` (`--supersedes-packet-id` on `agent-cli plan`/`submit-plan`) supersedes
+the named packet and withdraws its still-open approval (`pending` or `rejected`).
 
 ## Known gaps
 

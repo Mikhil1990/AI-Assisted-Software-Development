@@ -19,7 +19,9 @@ class AgentRunRecord(BaseModel):
     repo: str
     pr_number: int
     action: str
-    deployment_model: str = "B"  # "A" | "B" | "native" (phase-b/13 — reported native-skill runs)
+    # ADR 0149 (unit R19): there is no more per-org deployment-mode switch. `"native"` is
+    # the only value ever written now (ADR 0107 §1/§2); the column stays for history.
+    deployment_model: str = "native"
     status: str
     started_at: str
     completed_at: Optional[str] = None
@@ -62,7 +64,6 @@ class AgentHistoryEngine:
         repo: str,
         pr_number: int,
         action: str,
-        deployment_model: str = "B",
         initiated_by: Optional[str] = None,
     ) -> AgentRunRecord:
         record = AgentRunRecord(
@@ -71,7 +72,6 @@ class AgentHistoryEngine:
             repo=repo,
             pr_number=pr_number,
             action=action,
-            deployment_model=deployment_model,
             status="running",
             started_at=datetime.now(timezone.utc).isoformat(),
             initiated_by=initiated_by,

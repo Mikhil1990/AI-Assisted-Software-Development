@@ -46,7 +46,6 @@ def _h(pat: str) -> dict:
 _REGISTRY = [
     {
         "tenant_id": "acme",
-        "deployment_model": "B",
         "github_installation_id": 4242,
         "repos": ["acme/api", "acme/web"],
         "environment": {
@@ -57,7 +56,6 @@ _REGISTRY = [
     },
     {
         "tenant_id": "globex",
-        "deployment_model": "A",
         "repos": ["globex/monolith"],
         "environment": {
             "tenant_id": "globex",
@@ -85,7 +83,6 @@ def test_lists_tenants_without_any_secret_binding(tmp_path, monkeypatch):
     assert [t["tenant_id"] for t in body] == ["acme", "globex"]
     assert body[0] == {
         "tenant_id": "acme",
-        "deployment_model": "B",
         "repos": ["acme/api", "acme/web"],
         "cloud_provider": "azure",
     }

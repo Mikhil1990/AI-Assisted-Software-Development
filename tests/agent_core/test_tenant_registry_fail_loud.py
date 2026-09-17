@@ -49,7 +49,7 @@ def test_malformed_entry_raises_at_construction_not_at_lookup(tmp_path, monkeypa
     monkeypatch.delenv("AGENT_PLATFORM_API_URL", raising=False)
     path = _write(tmp_path, [
         {"tenant_id": "org-a", "repos": ["acme/one"]},
-        {"tenant_id": "org-b", "deployment_model": "not-a-model"},
+        {"tenant_id": "org-b", "github_installation_id": "not-an-int"},
     ])
     with pytest.raises(TenantRegistryError) as exc:
         TenantRegistry(registry_path=path)
@@ -87,7 +87,7 @@ def _mint_pat(db_path: Path, org_id: str, user_id: str) -> str:
         db.create_org(conn, org_id, name=org_id)
         db.create_user(conn, user_id, email=f"{user_id}@e.test", oidc_subject=None, display_name=user_id)
         db.add_org_member(conn, org_id, user_id, role="member")
-        db.upsert_org_runtime_config(conn, org_id, deployment_model="B", cloud_provider="gcp",
+        db.upsert_org_runtime_config(conn, org_id, cloud_provider="gcp",
                                      secret_manager_project="p-01", github_installation_id=5)
         plaintext, prefix, token_hash = auth.generate_api_token()
         db.create_api_token(conn, "t", user_id, org_id, "test", token_hash, prefix, None)

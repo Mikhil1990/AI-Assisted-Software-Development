@@ -13,7 +13,7 @@ import pytest
 from agent_monitoring import api, db
 from agent_monitoring.history import AgentRunRecord
 
-from .conftest import SEED_CSRF, SEED_ORG_ID
+from .conftest import SEED_CSRF, SEED_ORG_ID, SEED_USER_ID
 
 
 def _migrated_db(tmp_path: Path) -> Path:
@@ -25,7 +25,7 @@ def _migrated_db(tmp_path: Path) -> Path:
 def _tenant_config():
     from agent_core.models.tenant import TenantConfig
 
-    return TenantConfig(tenant_id=SEED_ORG_ID, deployment_model="B", github_installation_id=42)
+    return TenantConfig(tenant_id=SEED_ORG_ID, github_installation_id=42)
 
 
 def _seed_pr_review_approval(db_path: Path, run_id="pr-run-1") -> str:
@@ -55,6 +55,9 @@ def _seed_pr_review_approval(db_path: Path, run_id="pr-run-1") -> str:
                 "report": "## Change Impact\n\nBlast radius: 3 files. Looks moderate.",
             }
         )
+        # ADR 0151 §1/§2: a plain `pr_review` is the Tech Lead's; with no dossier the org
+        # `tech_lead` slot holder resolves it (was: open to any org member, ADR 0064 §4).
+        db.set_org_persona(conn, SEED_ORG_ID, "tech_lead", SEED_USER_ID, assigned_by="admin")
         return db.create_pr_review_approval(
             conn, run_id, "https://github.com/octo/demo/pull/7", payload
         )
@@ -232,13 +235,12 @@ def test_run_model_b_pr_publish_approve_posts_assessment(tmp_path, monkeypatch):
     rec = _no_call_mock(monkeypatch, pipeline, "upsert_sticky_pr_comment")
 
     out = pipeline.run_model_b_pr_publish(
+        None,
         _tenant_config(),
         repo_full_name="octo/demo",
         pr_number=7,
         decision="approve",
         report="THE ASSESSMENT",
-        github_app_id="1",
-        github_app_private_key="k",
     )
     assert out["status"] == "success"
     assert len(rec.calls) == 1
@@ -254,14 +256,13 @@ def test_run_model_b_pr_publish_reject_posts_blocking_comment(tmp_path, monkeypa
     rec = _no_call_mock(monkeypatch, pipeline, "upsert_sticky_pr_comment")
 
     pipeline.run_model_b_pr_publish(
+        None,
         _tenant_config(),
         repo_full_name="octo/demo",
         pr_number=7,
         decision="reject",
         report="THE ASSESSMENT",
         reason="regression risk",
-        github_app_id="1",
-        github_app_private_key="k",
     )
     body = rec.calls[0][0][4]
     assert "Rejected — blocking" in body
@@ -274,6 +275,7 @@ def test_run_model_b_pr_publish_rejects_bad_decision():
 
     with pytest.raises(ValueError):
         pipeline.run_model_b_pr_publish(
+            None,
             _tenant_config(),
             repo_full_name="octo/demo",
             pr_number=7,

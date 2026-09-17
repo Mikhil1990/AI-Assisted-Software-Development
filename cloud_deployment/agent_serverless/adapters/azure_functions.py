@@ -89,10 +89,6 @@ class GitHubWebhookHandler:
             logger.warning("No tenant configuration found for repository: %s", repo_full_name)
             return {"status": "error", "message": "Tenant not configured"}
 
-        if tenant_config.deployment_model == "A":
-            logger.info("Repo %s uses Model A — skipping vendor-hosted webhook", repo_full_name)
-            return {"status": "ignored", "message": "Repository configured for Model A (customer-hosted)"}
-
         if not tenant_config.codebase_map_uri or not tenant_config.constitution_uri:
             return {"status": "error", "message": "Tenant missing codebase_map_uri or constitution_uri"}
 

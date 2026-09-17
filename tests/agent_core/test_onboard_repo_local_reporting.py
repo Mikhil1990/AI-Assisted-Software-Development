@@ -1,6 +1,8 @@
-"""Unit X3 / ADR 0070 §4, `tasks/03` Step 5 — a local runtime (AGENT_PLATFORM_API_URL +
-AGENT_PLATFORM_PAT set, no DB access) reports onboarding progress over HTTP, fail-open to
-a spool when the hosted API is unreachable; `--flush-only` delivers the spool later."""
+"""Unit R19 (ADR 0149, spec phase-d/30 `tasks/04`) — there is no more local runtime: the
+`AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_PAT`-gated HTTP-report/spool path this suite used
+to exercise (unit X3 / ADR 0070 §4) is deleted outright, not folded into the DB-direct
+path under a new name (Review Note 6). Onboarding always persists directly to the hosted
+DB now, whether or not those env vars are set."""
 
 import argparse
 import json
@@ -10,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from agent_core import cli
-from agent_core.hosted_client import HostedClientError
 
 
 def _init_source_repo(repo_root: Path) -> None:
@@ -31,15 +32,13 @@ def _onboard_args(checkout: Path, **overrides):
         org_id="org-x",
         connection_id="conn-1",
         initiated_by=None,
-        flush_only=False,
     )
     defaults.update(overrides)
     return argparse.Namespace(**defaults)
 
 
 @pytest.fixture(autouse=True)
-def _isolated_spool(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli.onboard, "ONBOARDING_STATE_SPOOL_PATH", tmp_path / "onboarding-state.jsonl")
+def _stub_understanding(monkeypatch):
     # Gap G4 (ADR 0135 §2) deleted `_derive_onboarding_baseline_sections`; the product
     # sections are derived DB-direct at the end of `cmd_onboard_repo` instead, and that is
     # what this suite stubs out. Imported lazily inside the command, so patching the
@@ -53,12 +52,12 @@ def _isolated_spool(tmp_path, monkeypatch):
     )
     # Unit U3 tasks/04 (ADR 0141 §3, VD12): the DB-direct post-persist branch now also
     # asks `repos_readiness` whether this `first_read` completed VD2's `all_read` before
-    # deciding to run the cross-repo pass. `test_hosted_worker_no_pat_env_persists_
-    # directly_to_db`'s `_FakeConn` supports only the calls this suite already stubbed;
-    # stubbing this too keeps that test's own point (the `report_over_http` gate, not
-    # the understanding trigger) unchanged rather than growing `_FakeConn` a real
-    # `execute()`. `all_read: False` means no pass runs, matching this suite's existing
-    # `derive_product_sections_from_inputs` stub never being asked to do anything either.
+    # deciding to run the cross-repo pass. `test_onboard_persists_directly_to_db_
+    # regardless_of_env_vars`'s `_FakeConn` supports only the calls this suite already
+    # stubbed; stubbing this too keeps that test's own point unchanged rather than
+    # growing `_FakeConn` a real `execute()`. `all_read: False` means no pass runs,
+    # matching this suite's existing `derive_product_sections_from_inputs` stub never
+    # being asked to do anything either.
     monkeypatch.setattr(
         _helpers, "repos_readiness",
         lambda conn, org_id: {"declared": None, "connected": 0, "read": 0, "all_read": False},
@@ -77,66 +76,51 @@ def _isolated_spool(tmp_path, monkeypatch):
     monkeypatch.setattr(RepoOnboarder, "_generate_map", fake_generate_map)
 
 
-def test_hosted_api_unreachable_spools_and_exits_zero_then_flush_only_delivers(tmp_path, monkeypatch, capsys):
+def test_onboard_repo_has_no_flush_only_flag(monkeypatch, capsys):
+    """`onboard-repo --flush-only` used to flush the (now-deleted) onboarding-state
+    spool; the flag itself is removed rather than left as a no-op (Review Note 6)."""
+    monkeypatch.setattr("sys.argv", ["agent-cli", "onboard-repo", "--repo-path", ".", "--flush-only"])
+    with pytest.raises(SystemExit):
+        cli.main()
+    assert "unrecognized arguments" in capsys.readouterr().err
+
+
+def test_onboard_persists_directly_to_db_regardless_of_env_vars(tmp_path, monkeypatch):
+    """Unit R19 (ADR 0149, Review Note 6): `AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_PAT`
+    no longer select a reporting path — there is only the hosted-worker DB-direct sink,
+    whether or not those env vars happen to be set."""
     checkout = tmp_path / "checkout"
     _init_source_repo(checkout)
 
     monkeypatch.setenv("AGENT_PLATFORM_API_URL", "https://hosted.example.test")
     monkeypatch.setenv("AGENT_PLATFORM_PAT", "pat-123")
 
-    posted = []
+    calls = []
 
-    def failing_post(org_id, repo_id, state, *, api_url, pat, timeout=10.0):
-        raise HostedClientError("could not reach hosted.example.test")
+    class _FakeConn:
+        def close(self):
+            pass
 
-    monkeypatch.setattr("agent_core.hosted_client.post_onboarding_state", failing_post)
-
-    rc = cli.cmd_onboard_repo(_onboard_args(checkout))
-    assert rc == 0
-
-    lines = cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH)
-    assert len(lines) >= 1
-    last = json.loads(lines[-1])
-    assert last["org_id"] == "org-x"
-    assert last["repo_id"] == "conn-1"
-    assert last["onboarding_state"]["status"] == "succeeded"
-
-    def succeeding_post(org_id, repo_id, state, *, api_url, pat, timeout=10.0):
-        posted.append((org_id, repo_id, state))
-
-    monkeypatch.setattr("agent_core.hosted_client.post_onboarding_state", succeeding_post)
-
-    rc = cli.cmd_onboard_repo(_onboard_args(checkout, flush_only=True))
-    assert rc == 0
-    assert len(posted) >= 1
-    assert cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH) == []
-
-
-def test_reachable_hosted_api_reports_directly_no_spool(tmp_path, monkeypatch):
-    checkout = tmp_path / "checkout"
-    _init_source_repo(checkout)
-
-    monkeypatch.setenv("AGENT_PLATFORM_API_URL", "https://hosted.example.test")
-    monkeypatch.setenv("AGENT_PLATFORM_PAT", "pat-123")
-
-    posted = []
-
-    def succeeding_post(org_id, repo_id, state, *, api_url, pat, timeout=10.0):
-        posted.append((org_id, repo_id, dict(state)))
-
-    monkeypatch.setattr("agent_core.hosted_client.post_onboarding_state", succeeding_post)
+    monkeypatch.setattr(cli.monitoring_db, "get_connection", lambda: _FakeConn())
+    monkeypatch.setattr(cli.monitoring_db, "get_repo_connection", lambda conn, org, cid: None)
+    monkeypatch.setattr(
+        cli.monitoring_db,
+        "update_repo_connection_onboarding_state",
+        lambda conn, org, cid, state: calls.append((org, cid, json.loads(state))),
+    )
+    monkeypatch.setattr(cli.monitoring_db, "record_repo_connection_reindexed", lambda conn, org, cid: None)
+    monkeypatch.setattr(cli.monitoring_db, "set_repo_connection_default_branch_if_empty", lambda conn, org, cid, branch: True)
 
     rc = cli.cmd_onboard_repo(_onboard_args(checkout))
 
     assert rc == 0
-    assert cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH) == []
-    assert posted, "expected at least one direct HTTP report"
-    assert posted[-1][2]["status"] == "succeeded"
+    assert calls, "expected direct DB persistence"
+    assert calls[-1][2]["status"] == "succeeded"
 
 
-def test_hosted_worker_no_pat_env_persists_directly_to_db(tmp_path, monkeypatch):
-    """No AGENT_PLATFORM_API_URL/PAT ⇒ the hosted-worker sink (direct DB write) is used,
-    unchanged from before this task — regression guard for report_over_http gating."""
+def test_hosted_worker_no_env_vars_persists_directly_to_db(tmp_path, monkeypatch):
+    """The env vars absent entirely ⇒ the same DB-direct sink — unchanged from before
+    this task."""
     checkout = tmp_path / "checkout"
     _init_source_repo(checkout)
     monkeypatch.delenv("AGENT_PLATFORM_API_URL", raising=False)

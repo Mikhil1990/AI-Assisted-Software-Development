@@ -218,8 +218,8 @@ raises a named error rather than falling back to a broader credential (spec phas
 **Prefer a federated cloud grant to anything in this table** (unit R12,
 [ADR 0078](../docs/decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)).
 `resolve_cloud_credential` is tried first by every adapter here; the paste-a-key path below runs
-only when the org holds no grant for that cloud and scope, which is the `execution_mode=local` and
-self-hosted case (ADR 0078 §6 keeps it deliberately).
+only when the org holds no grant for that cloud and scope — the self-hosted case (ADR 0078 §6
+keeps it deliberately).
 
 The role column is the **closed least-privilege list**, not a convenience.
 `ReadOnlyAccess`, `ViewOnlyAccess` and `roles/viewer` are **rejected** (ADR 0078 §5): they grant

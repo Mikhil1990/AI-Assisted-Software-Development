@@ -149,7 +149,7 @@ _TOPIC_FACT_KEYS: dict[str, tuple[str, ...]] = {
     "repos-and-parts": ("parts",),
     "how-repos-connect": (),
     "delivery": (),
-    "cloud": ("cloud_provider", "deployment_model"),
+    "cloud": ("cloud_provider",),
     "observability": ("observability_provider", "alerting_channel"),
     "ticketing": ("ticketing_system",),
     "product-context": ("product_name", "product_description"),

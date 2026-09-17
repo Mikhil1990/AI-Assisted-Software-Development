@@ -10,7 +10,7 @@ import json
 import pytest
 
 from agent_monitoring import db
-from tests.agent_monitoring.conftest import override_identity_bearer
+from tests.agent_monitoring.conftest import SEED_USER_ID, override_identity, override_identity_bearer
 
 _RC = "rc-stale"
 
@@ -21,8 +21,25 @@ def _bearer_identity(client):
     # cookie-authenticated call (unit D5, ADR 0076 §1) now ignores `input_digest`
     # entirely, so these tests must run as the PAT/bearer identity a real
     # `report-baseline` call would use.
-    tc, _ = client
+    tc, db_path = client
     override_identity_bearer(tc.app)
+    # ADR 0151 §1/§2: a product-scoped §11 ratification is the Tech Lead's — the org
+    # `tech_lead` slot holder resolves it (was: any org member).
+    conn = db.get_connection(db_path)
+    try:
+        db.set_org_persona(conn, "local", "tech_lead", SEED_USER_ID, assigned_by="admin")
+    finally:
+        conn.close()
+
+
+def _approve_in_app(tc, approval_id):
+    """ADR 0151 §4: a decision needs a browser session — a PAT is refused — so the
+    approve runs as the cookie identity, then the suite goes back to ingesting as bearer."""
+    override_identity(tc.app)
+    try:
+        return tc.post(f"/api/approvals/{approval_id}/approve")
+    finally:
+        override_identity_bearer(tc.app)
 
 
 def _seed_connection(db_path):
@@ -62,7 +79,7 @@ def _open_and_approve(tc, db_path, *, persona, assigned_to, target_version):
         )
     finally:
         conn.close()
-    r = tc.post(f"/api/approvals/{appr_id}/approve")
+    r = _approve_in_app(tc, appr_id)
     assert r.status_code == 200, r.text
     return appr_id
 
@@ -165,7 +182,7 @@ def test_delta_and_stale_filter_and_no_autoclear(client):
     assert orig not in {a["id"] for a in not_stale}
 
     # re-ratify the fresh gate at v2 → new snapshot; the old stale row is untouched
-    assert tc.post(f"/api/approvals/{fresh['id']}/approve").status_code == 200
+    assert _approve_in_app(tc, fresh["id"]).status_code == 200
     conn = db.get_connection(db_path)
     try:
         old = db.get_approval(conn, "local", orig)

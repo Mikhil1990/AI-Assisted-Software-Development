@@ -34,7 +34,7 @@ def test_create_packet_unregistered_type_is_400_naming_legal_values(client):
 
 
 def test_create_and_sign_packet_round_trip(client):
-    api_client, _ = client
+    api_client, db_path = client
     resp = api_client.post(
         "/api/packets",
         json={
@@ -47,6 +47,13 @@ def test_create_and_sign_packet_round_trip(client):
     assert packet["status"] == "draft"
     assert packet["signed_by"] is None
 
+    # ADR 0151 §1: `feature_spec` is agent-produced, so signing it is the Tech Lead's; with
+    # no dossier behind `dos-1`, the org `tech_lead` slot holder signs.
+    conn = db.get_connection(db_path)
+    try:
+        db.set_org_persona(conn, "local", "tech_lead", "test-user", assigned_by="admin")
+    finally:
+        conn.close()
     resp = api_client.post(f"/api/packets/{packet['id']}/sign", json={})
     assert resp.status_code == 200, resp.text
     signed = resp.json()

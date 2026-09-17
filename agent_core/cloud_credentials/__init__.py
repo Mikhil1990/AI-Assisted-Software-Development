@@ -14,17 +14,17 @@ branching anywhere else. Adding a cloud is one dict entry plus one function.
 Three properties this module exists to protect:
 
 - **`None` is a supported outcome, never an error** (spec Review Note 4). It means "no
-  federated grant covers this org, cloud and feature — use the existing path", which is the
-  `execution_mode=local` and self-hosted case and every deployment that exists today. An
-  adapter that raised here would silently break every current user.
+  federated grant covers this org, cloud and feature — use the existing path", which is a
+  self-hosted deployment running a Track C command from a developer's own machine with
+  ambient credentials. An adapter that raised here would silently break every current user.
 - **`SecretResolver` is untouched** (VD3). It stays the path for everything outside customer
   cloud IAM, and it is what resolves *our own* issuer signing key underneath this module.
 - **Importing this module pulls in no cloud SDK.** Every SDK import is lazy, inside an
   adapter function, exactly as the A6 observability adapters do.
 
-The grant is a **per-org axis independent of `repo_connections.execution_mode`**
-(ADR 0078 §7, Review Note 10). An org may run its code locally and still hold a hosted
-cloud grant; nothing here reads `execution_mode`.
+The grant is a **per-org axis independent of where a repository is read from**
+(ADR 0078 §7, Review Note 10). An org may run Track C commands from its own machine and
+still hold a hosted cloud grant.
 
 Read-only by construction: the only mutation-shaped APIs named anywhere in this package are
 `AssumeRoleWithWebIdentity` and GCP's `generateAccessToken`, both of which mint a token and

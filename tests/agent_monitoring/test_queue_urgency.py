@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from agent_monitoring import api, auth, db
 from agent_monitoring.history import AgentRunRecord
+from tests.agent_monitoring.conftest import session_headers
 
 
 def _app(tmp_path: Path):
@@ -134,7 +135,9 @@ def test_urgency_404_and_409(tmp_path):
         f"/api/approvals/{gate}/urgency", json={"reason": "x"}, headers=_h(outsider)
     ).status_code == 404
 
-    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+    assert client.post(
+        f"/api/approvals/{gate}/approve", headers=session_headers("org-s5d", "admin-u")
+    ).status_code == 200  # a browser session — a decision refuses a PAT (ADR 0151 §4)
     assert client.post(
         f"/api/approvals/{gate}/urgency", json={"reason": "too late"}, headers=_h(member)
     ).status_code == 409

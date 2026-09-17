@@ -129,48 +129,6 @@ def post_job(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> st
     return str(job_id)
 
 
-def post_onboarding_state(
-    org_id: str,
-    repo_id: str,
-    onboarding_state: dict,
-    *,
-    api_url: str,
-    pat: str,
-    timeout: float = 10.0,
-) -> None:
-    """POST the whole `onboarding_state` blob to
-    `{api_url}/api/orgs/{org_id}/repos/{repo_id}/onboarding-state` with a bearer PAT
-    (unit X3 / ADR 0070 §4). This is how a `local` onboard running on the customer's own
-    runtime (no DB access) reports per-step progress to the hosted checklist.
-
-    Raises `HostedClientError` on any non-2xx. The caller (`agent-cli onboard`) spools to
-    `~/.agent-platform/spool/onboarding-state.jsonl` and exits 0 — same fail-open
-    discipline as `report-run`; the endpoint is idempotent so a replay is safe.
-    """
-    url = (
-        api_url.rstrip("/")
-        + f"/api/orgs/{urllib.parse.quote(org_id)}/repos/{urllib.parse.quote(repo_id)}/onboarding-state"
-    )
-    data = json.dumps({"onboarding_state": onboarding_state}).encode("utf-8")
-    request = urllib.request.Request(
-        url,
-        data=data,
-        method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            if response.getcode() not in (200, 201):
-                raise HostedClientError(f"unexpected status {response.getcode()}")
-    except urllib.error.HTTPError as exc:
-        detail = _detail_from(exc.read())
-        raise HostedClientError(
-            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
-        ) from exc
-    except urllib.error.URLError as exc:
-        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
-    except TimeoutError as exc:
-        raise HostedClientError(f"timed out posting to {url}") from exc
 
 
 def post_cloud_proposal(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> str:
@@ -369,42 +327,6 @@ def post_profile_answer(body: dict, *, api_url: str, pat: str, timeout: float = 
         raise HostedClientError(f"201 response was not JSON: {payload[:200]!r}") from exc
     if not isinstance(parsed, dict) or "version" not in parsed:
         raise HostedClientError(f"201 response missing 'version': {payload[:200]!r}")
-    return parsed
-
-
-def ensure_org_product_profile(
-    *, api_url: str, pat: str, org_id: str, timeout: float = 10.0
-) -> dict:
-    """POST `{api_url}/api/orgs/{org_id}/product-profile` with a bearer PAT (unit D6,
-    ADR 0077) — get-or-create the org's single product profile and return its row.
-    A live `cmd_onboard_repo` run on the customer's own runtime resolves the
-    `product_profile_id` for the interview through this. Raises `HostedClientError` on
-    any failure; the caller treats that as "skip the interview this run"."""
-    url = api_url.rstrip("/") + f"/api/orgs/{urllib.parse.quote(org_id)}/product-profile"
-    request = urllib.request.Request(
-        url,
-        data=b"",
-        method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            payload = response.read().decode("utf-8")
-    except urllib.error.HTTPError as exc:
-        detail = _detail_from(exc.read())
-        raise HostedClientError(
-            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
-        ) from exc
-    except urllib.error.URLError as exc:
-        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
-    except TimeoutError as exc:
-        raise HostedClientError(f"timed out posting to {url}") from exc
-    try:
-        parsed = json.loads(payload)
-    except ValueError as exc:
-        raise HostedClientError(f"response was not JSON: {payload[:200]!r}") from exc
-    if not isinstance(parsed, dict) or "id" not in parsed:
-        raise HostedClientError(f"response missing 'id': {payload[:200]!r}")
     return parsed
 
 
@@ -725,6 +647,59 @@ def get_runtime_tenant_config(
     return parsed
 
 
+def get_runtime_context(
+    repo_connection_id: str,
+    dossier_id: Optional[str] = None,
+    *,
+    api_url: str,
+    pat: str,
+    timeout: float = 10.0,
+) -> dict:
+    """GET `{api_url}/api/runtime/context` — the one mid-task context read (unit R19,
+    ADR 0152 §1, spec phase-d/30 `tasks/06`, VD12). Returns `repo`, `product` (with
+    `absent`), `blocks`, an optional `dossier`, and `context_version`.
+
+    Raises `HostedClientError` on anything else, with the server's `detail` when
+    present — a `404` (an unknown or other-org connection/dossier) included. No retry
+    here, same reasoning as every other read in this module.
+    """
+    params = {"repo_connection_id": repo_connection_id}
+    if dossier_id is not None:
+        params["dossier_id"] = dossier_id
+    url = api_url.rstrip("/") + "/api/runtime/context?" + urllib.parse.urlencode(params)
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    if status != 200:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"200 response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "context_version" not in parsed:
+        raise HostedClientError(f"200 response missing 'context_version': {payload[:200]!r}")
+    return parsed
+
+
 def post_docs_mirror_files(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
     """POST `body` as JSON to `{api_url}/api/docs-mirror/files` with a bearer PAT
     (unit D7, ADR 0075 — sibling of `post_baseline_section`). `body` is
@@ -773,6 +748,139 @@ def post_docs_mirror_files(body: dict, *, api_url: str, pat: str, timeout: float
         raise HostedClientError(f"201 response was not JSON: {payload[:200]!r}") from exc
     if not isinstance(parsed, dict) or "files" not in parsed:
         raise HostedClientError(f"201 response missing 'files': {payload[:200]!r}")
+    return parsed
+
+
+def check_plan_submission(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> None:
+    """POST `body` to `{api_url}/api/runtime/plan-submissions?check_only=true` (unit
+    R19, ADR 0152 §3, VD15) — the drafting-persona pre-flight `agent-cli plan`/`level-2`
+    run **before constructing an LLM client**. Writes nothing server-side.
+
+    Returns `None` on `204`. Raises `HostedClientError` on anything else — a `403`
+    (not the drafting owner) included, with the server's `detail`.
+    """
+    url = api_url.rstrip("/") + "/api/runtime/plan-submissions?check_only=true"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {pat}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status != 204:
+        raise HostedClientError(f"unexpected status {status}")
+
+
+def post_plan_submission(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """POST `body` as JSON to `{api_url}/api/runtime/plan-submissions` with a bearer PAT
+    (unit R19, ADR 0152 §3, VD13) — the one submit route a plan drafted anywhere lands
+    through. `body` carries the task-file content, the `feature_spec` payload (or
+    `questions`), `context_version`, an optional `supersedes_packet_id`, and a
+    caller-chosen `submission_key` (idempotency).
+
+    Returns the server's `{packet_id, approval_id, idempotent, questions}` dict on `201`
+    or `200` (an idempotent repeat). Raises `HostedClientError` on anything else — a
+    `403` (not the drafting owner) or `404` (an unknown dossier) included, with the
+    server's `detail`. No retry here: a failed submit is an error, never spooled
+    (ADR 0152 §3 — the caller keeps the drafted `task.md` on disk and exits non-zero).
+    """
+    url = api_url.rstrip("/") + "/api/runtime/plan-submissions"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {pat}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status not in (200, 201):
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"{status} response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict):
+        raise HostedClientError(f"{status} response was not a JSON object: {payload[:200]!r}")
+    return parsed
+
+
+def get_ready_work(*, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """GET `{api_url}/api/runtime/ready-work` with a bearer PAT (unit R19, ADR 0152 §5,
+    VD14) — the work ready for the calling person to act on, scoped to the dossier
+    assignments or org-scoped slots they hold.
+
+    Returns the server's `{ready, sent_back, fix_ready, waiting_on_questions}` dict on
+    `200`. Raises `HostedClientError` on anything else, with the server's `detail`.
+    """
+    url = api_url.rstrip("/") + "/api/runtime/ready-work"
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    if status != 200:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"200 response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "ready" not in parsed:
+        raise HostedClientError(f"200 response missing 'ready': {payload[:200]!r}")
     return parsed
 
 

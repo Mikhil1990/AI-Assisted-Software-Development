@@ -1,0 +1,219 @@
+"""`GET /api/runtime/context`'s server-side compose (unit R19, ADR 0152 §1, spec
+phase-d/30 `tasks/06`) — one read joining reads that already exist, so a developer
+does not stitch together nine round trips. Composes existing `db.`/`_helpers.`
+functions; the one join with no `db.` function of its own is called out below.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Optional
+
+from agent_monitoring import db, packet_types
+from agent_monitoring.api._helpers import (
+    SECTION_ACCOUNTABLE_PERSONA,
+    _handoff_view,
+    dossier_required_personas,
+    required_packet_types_for_personas,
+)
+
+# The full arc42 section roster (`_helpers.SECTION_ACCOUNTABLE_PERSONA`'s keys) — reused
+# rather than re-listed, so `absent` never drifts from the one place that already
+# enumerates every section number.
+ARC42_SECTION_NUMBERS = tuple(sorted(SECTION_ACCOUNTABLE_PERSONA.keys()))
+
+
+class RuntimeContextNotFound(Exception):
+    """An unknown or other-org repo connection or dossier (ADR 0152 §1). The route
+    turns this into a bare `404` — never a `403` that would tell an other-org caller
+    the id exists at all."""
+
+
+def _context_version(items: list) -> str:
+    """VD12: `"sha256:" + sha256(json.dumps(sorted(items), separators=(",", ":")))`,
+    each item `[kind, key, version_or_hash]`. Sorting here (not just in the response
+    lists) is what makes two calls over an unchanged bundle hash identically
+    regardless of dict/db iteration order."""
+    canonical = json.dumps(sorted(items), separators=(",", ":"))
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def build_runtime_context(
+    conn, org_id: str, repo_connection_id: str, dossier_id: Optional[str] = None
+) -> dict:
+    """ADR 0152 §1's bundle: `repo`, `product` (with `absent`), `blocks`, optional
+    `dossier`, and `context_version`. Raises `RuntimeContextNotFound` for an unknown or
+    other-org `repo_connection_id` / `dossier_id`.
+
+    Never includes `work_kind` (ADR 0107 §4), the docs mirror, compiled skills, or the
+    digest (ADR 0152 §1) — the dossier row's `work_kind` column is never read into any
+    value placed in the response.
+    """
+    repo_row = db.get_repo_connection(conn, org_id, repo_connection_id)
+    if repo_row is None:
+        raise RuntimeContextNotFound(f"repo connection {repo_connection_id!r} not found")
+
+    repo_profile = db.get_repo_connection_repo_profile(conn, org_id, repo_connection_id) or {}
+    repo = {
+        "id": repo_connection_id,
+        "remote_url": repo_row.get("remote_url"),
+        "repo_profile": repo_profile.get("repo_profile") or "",
+        "repo_profile_version": repo_profile.get("repo_profile_version"),
+    }
+
+    # One product profile per org (ADR 0077, org ≡ tenant ADR 0067) — the same
+    # get-or-create the existing `POST /api/orgs/{id}/product-profile` route uses, so a
+    # repo connection onboarded before the product profile was touched still resolves.
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+
+    org_row = db.get_org(conn, org_id)
+    product_row = db.get_or_create_org_product_profile(
+        conn, org_id,
+        name=(org_row or {}).get("name") or "Product",
+        ontology_version=CURRENT_ONTOLOGY_VERSION,
+    )
+    product_id = product_row["id"]
+
+    baseline_rows = db.get_baseline_sections(conn, org_id, product_id)
+    present_sections = {r["arc42_section"]: r for r in baseline_rows}
+    sections = sorted(
+        (
+            {
+                "arc42_section": num,
+                "text": row["text"],
+                "status": row["status"],
+                "version": row["version"],
+            }
+            for num, row in present_sections.items()
+        ),
+        key=lambda s: s["arc42_section"],
+    )
+    absent = sorted(n for n in ARC42_SECTION_NUMBERS if n not in present_sections)
+    product = {"id": product_id, "sections": sections, "absent": absent}
+
+    blocks_rows = db.list_product_blocks(conn, org_id, product_id)
+    block_updated_at = {b["block_key"]: b.get("updated_at") for b in blocks_rows}
+    seams_rows = db.list_seams_with_consumers(conn, org_id, product_id)
+
+    # No `db.` function filters `block_realizations` by `repo_connection_id` (the
+    # existing `/api/products/{id}/realizations` route reads the whole product-scoped
+    # list and lets the SPA group it) — filtered here in Python over
+    # `db.list_block_realizations`'s full result rather than a new query.
+    all_realizations = db.list_block_realizations(conn, org_id, product_id)
+    this_repo_realizations = [
+        r for r in all_realizations if r["repo_connection_id"] == repo_connection_id
+    ]
+    realized_keys = sorted({r["block_key"] for r in this_repo_realizations})
+
+    blocks = []
+    for block in blocks_rows:
+        if block["block_key"] not in realized_keys:
+            continue
+        provides = sorted(
+            (s for s in seams_rows if s.get("provider_block_key") == block["block_key"]),
+            key=lambda s: s["seam_key"],
+        )
+        consumes = sorted(
+            (
+                s for s in seams_rows
+                if any(c["consumer_block_key"] == block["block_key"] for c in s.get("consumers", []))
+            ),
+            key=lambda s: s["seam_key"],
+        )
+        realizations = sorted(
+            (r for r in this_repo_realizations if r["block_key"] == block["block_key"]),
+            key=lambda r: r["path"],
+        )
+        blocks.append({
+            "block_key": block["block_key"],
+            "name": block["name"],
+            "purpose": block["purpose"],
+            "kind": block["kind"],
+            "owner_persona": block.get("owner_persona"),
+            "realizations": [{"path": r["path"], "source": r["source"]} for r in realizations],
+            "provides": provides,
+            "consumes": consumes,
+        })
+    blocks.sort(key=lambda b: b["block_key"])
+
+    result: dict = {"repo": repo, "product": product, "blocks": blocks}
+
+    version_items: list = [["repo_profile", repo_connection_id, repo["repo_profile_version"]]]
+    for s in sections:
+        version_items.append(["baseline_section", s["arc42_section"], s["version"]])
+    for b in blocks:
+        version_items.append(["block", b["block_key"], block_updated_at.get(b["block_key"])])
+    for r in this_repo_realizations:
+        version_items.append(
+            ["realization", f"{r['block_key']}:{r['path']}", r.get("updated_at")]
+        )
+    included_seam_keys = sorted({
+        s["seam_key"] for b in blocks for s in (b["provides"] + b["consumes"])
+    })
+    seams_by_key = {s["seam_key"]: s for s in seams_rows}
+    for seam_key in included_seam_keys:
+        version_items.append(["seam", seam_key, seams_by_key[seam_key].get("updated_at")])
+
+    if dossier_id is not None:
+        dossier_row = db.get_dossier(conn, org_id, dossier_id)
+        if dossier_row is None:
+            raise RuntimeContextNotFound(f"dossier {dossier_id!r} not found")
+
+        dossier_status = json.loads(dossier_row["sections_json"] or "{}")
+        dossier_sections = [
+            {
+                "arc42_section": num,
+                "status": status,
+                "text": present_sections[num]["text"] if num in present_sections else None,
+            }
+            for num, status in sorted(dossier_status.items())
+        ]
+
+        ratified = dossier_required_personas(dossier_row)["ratified"]
+        if ratified is None:
+            required_state = "no_ratified_set"
+            required_entries: list = []
+        elif not ratified:
+            required_state = "empty_ratified_set"
+            required_entries = []
+        else:
+            required_state = "ratified"
+            claims = json.loads(dossier_row["claims_json"] or "{}")
+            required_entries = []
+            for ptype in required_packet_types_for_personas(ratified):
+                spec = packet_types.PACKET_TYPES[ptype]
+                rows = db.list_packets(
+                    conn, org_id, subject_type=spec.subject_type, subject_id=dossier_id, type=ptype,
+                )
+                persona = spec.producer_persona_or_agent
+                required_entries.append({
+                    "type": ptype,
+                    "owing_persona": persona,
+                    "assignee": claims.get(persona),
+                    "packet": rows[-1] if rows else None,
+                })
+
+        handoff_packets = db.list_packets(
+            conn, org_id, subject_type="dossier", subject_id=dossier_id,
+            type="repo_handoff", repo_connection_id=repo_connection_id,
+        )
+        handoff = _handoff_view(handoff_packets[0]) if handoff_packets else None
+
+        result["dossier"] = {
+            "id": dossier_id,
+            "sections": dossier_sections,
+            "required_packets": {"state": required_state, "entries": required_entries},
+            "handoff": handoff,
+        }
+
+        for s in dossier_sections:
+            version_items.append(
+                ["dossier_section", f"{dossier_id}:{s['arc42_section']}", s["status"]]
+            )
+        if handoff is not None:
+            version_items.append(
+                ["handoff", repo_connection_id, handoff["section_05_version"]]
+            )
+
+    result["context_version"] = _context_version(version_items)
+    return result

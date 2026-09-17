@@ -2,6 +2,7 @@ import ConnectCloudSection from "../../components/ConnectCloud";
 import { PageHeader } from "../../components/ui";
 import { MembersSection } from "./MembersSection";
 import { NotificationPreferencesSection } from "./NotificationPreferencesSection";
+import { OrgRolesSection } from "./OrgRolesSection";
 import { OrgSection } from "./OrgSection";
 import { ReposSection } from "./ReposSection";
 import { RuntimeConfigSection } from "./RuntimeConfigSection";
@@ -27,6 +28,7 @@ export default function Settings() {
       <h2 className="settings-group">Your team</h2>
       <OrgSection />
       <MembersSection />
+      <OrgRolesSection />
 
       <h2 className="settings-group">Connected work</h2>
       <ReposSection />

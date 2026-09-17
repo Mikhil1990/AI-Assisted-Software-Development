@@ -1566,15 +1566,6 @@ function StepAction({
   if (action.adminOnly && !isAdmin) {
     return <p className="hint" style={{ margin: "8px 0 0" }}>{action.memberHint}</p>;
   }
-  if (action.kind === "local_command") {
-    // phase-b/38's command and its token mint live on the connection in Settings —
-    // reused, never re-implemented here (Review Note 3).
-    return (
-      <Link className="btn btn-sm btn-primary" style={{ marginTop: 8 }} to={`/orgs/${orgId}/settings`}>
-        Set up from your own machine
-      </Link>
-    );
-  }
   if (action.kind === "connect_repo") {
     return (
       <Link className="btn btn-sm btn-primary" style={{ marginTop: 8 }} to={`/orgs/${orgId}/settings`}>

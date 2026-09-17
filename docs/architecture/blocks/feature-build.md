@@ -11,6 +11,14 @@ Implement an approved Task File — code **and tests together** — self-check t
 ## Trigger
 
 `agent-cli build` (headless/CI) or the `feature-build` skill, which reuses `agent-cli apply-patch`.
+The skill's Step 0 starts with `agent-cli ready-work` (unit R19, [ADR 0152](../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §5, spec phase-d/30 `tasks/07`) —
+`GET /api/runtime/ready-work` scoped to the personas/dossiers the caller holds — rather than the
+user naming a packet id by hand: `ready` (a signed plan with no successful build against it yet,
+computed from a `runs` row with `action='feature-build' status='succeeded'` carrying the packet id,
+never from approval status alone), `sent_back` (rejected, with the Tech Lead's reason — revise via
+`feature-planning --supersedes-packet-id` instead of building it), `fix_ready`,
+`waiting_on_questions`. The skill reads or branches on none of this to change *what* it builds by
+work kind (ADR 0107 §4) — it only picks which admitted packet to build.
 
 ## Inputs
 

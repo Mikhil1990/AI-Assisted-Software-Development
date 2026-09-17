@@ -80,8 +80,10 @@ uv run agent-cli pipeline-author --system github --packet-id <id> --repo-path /p
 
 Inspects the repo's real build (its test command, language, Dockerfile) and drafts a
 pipeline file grounded in it — never a template. `--open-pr` opens a **draft** PR of the
-file; a human reviews and a human deploys. No `--deploy` flag exists. Same `--packet-id`
-requirement and inline admission as Step 2.
+file using *your own* git credentials from this session; a human reviews and a human
+deploys. No `--deploy` flag exists. Same `--packet-id` requirement and inline admission
+as Step 2. `--open-pr` only works from a developer's own Claude Code — our servers refuse
+it (ADR 0153 §4).
 
 ## Step 4 — report the run
 

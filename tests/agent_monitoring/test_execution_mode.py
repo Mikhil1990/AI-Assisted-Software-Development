@@ -1,9 +1,8 @@
-"""Unit X3 / ADR 0070 §4 — local-first execution (spec phase-b/29 `tasks/03`, Steps 1-5).
-
-A new connection defaults to `execution_mode='local'`; `POST .../onboard` on a `local`
-connection enqueues no job and returns the runtime command instead; a `hosted` connection
-still enqueues exactly one job, as before. The onboarding-state ingest endpoint is how a
-local runtime (no DB access) reports per-step progress back to the hosted checklist.
+"""Unit R19 (ADR 0149, spec phase-d/30 `tasks/04`) — there is no more per-repo execution
+switch: `repo_connections.execution_mode` and its `local`/`hosted` choice are deleted
+outright (Review Note 6), not folded into the hosted path under a new name. Every
+connection is hosted now; `POST .../onboard` always enqueues exactly one job. The
+onboarding-state ingest endpoint survives as a plain progress-report route.
 """
 
 from pathlib import Path
@@ -37,7 +36,7 @@ def _h(pat: str) -> dict:
     return {"Authorization": f"Bearer {pat}"}
 
 
-def test_new_connection_defaults_to_local(tmp_path):
+def test_new_connection_has_no_execution_mode_field(tmp_path):
     app, db_path = _app(tmp_path)
     client = TestClient(app)
     admin = _mint(db_path, "org-x", "admin-u")
@@ -48,13 +47,30 @@ def test_new_connection_defaults_to_local(tmp_path):
         headers=_h(admin),
     )
     assert resp.status_code in (200, 201), resp.text
-    assert resp.json()["execution_mode"] == "local"
+    assert "execution_mode" not in resp.json()
 
     listed = client.get("/api/orgs/org-x/repos", headers=_h(admin)).json()
-    assert listed[0]["execution_mode"] == "local"
+    assert "execution_mode" not in listed[0]
 
 
-def test_onboard_on_local_connection_enqueues_no_job(tmp_path):
+def test_a_stale_client_sending_execution_mode_is_ignored_not_rejected(tmp_path):
+    """pydantic ignores the extra field (`RepoConnectionCreateRequest` has no
+    `model_config`) — an old SPA tab that still sends it keeps working, per this task's
+    Evaluation Criterion 5."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint(db_path, "org-x", "admin-u")
+
+    resp = client.post(
+        "/api/orgs/org-x/repos",
+        json={"provider": "github", "remote_url": "https://github.com/o/r.git", "execution_mode": "hosted"},
+        headers=_h(admin),
+    )
+    assert resp.status_code in (200, 201), resp.text
+    assert "execution_mode" not in resp.json()
+
+
+def test_onboard_always_enqueues_exactly_one_job(tmp_path):
     app, db_path = _app(tmp_path)
     client = TestClient(app)
     admin = _mint(db_path, "org-x", "admin-u")
@@ -64,44 +80,6 @@ def test_onboard_on_local_connection_enqueues_no_job(tmp_path):
         json={"provider": "github", "remote_url": "https://github.com/o/r.git"},
         headers=_h(admin),
     ).json()
-
-    conn = db.get_connection(db_path)
-    try:
-        before = len(db.list_jobs(conn, "org-x"))
-    finally:
-        conn.close()
-
-    resp = client.post(f"/api/orgs/org-x/repos/{repo['id']}/onboard", headers=_h(admin))
-    assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["execution_mode"] == "local"
-    assert "--org-id" in body["command"]
-    assert "--connection-id" in body["command"]
-
-    conn = db.get_connection(db_path)
-    try:
-        after = len(db.list_jobs(conn, "org-x"))
-    finally:
-        conn.close()
-    assert after == before
-
-    onboarding = client.get(f"/api/orgs/org-x/repos/{repo['id']}/onboarding", headers=_h(admin)).json()
-    assert onboarding["awaiting_runtime"] is True
-    assert onboarding["execution_mode"] == "local"
-    assert onboarding["local_onboard_command"] is not None
-
-
-def test_onboard_on_hosted_connection_enqueues_one_job(tmp_path):
-    app, db_path = _app(tmp_path)
-    client = TestClient(app)
-    admin = _mint(db_path, "org-x", "admin-u")
-
-    repo = client.post(
-        "/api/orgs/org-x/repos",
-        json={"provider": "github", "remote_url": "https://github.com/o/r.git", "execution_mode": "hosted"},
-        headers=_h(admin),
-    ).json()
-    assert repo["execution_mode"] == "hosted"
 
     resp = client.post(f"/api/orgs/org-x/repos/{repo['id']}/onboard", headers=_h(admin))
     assert resp.status_code == 200, resp.text
@@ -117,19 +95,6 @@ def test_onboard_on_hosted_connection_enqueues_one_job(tmp_path):
     assert jobs[0]["action"] == "onboard-repo"
 
 
-def test_invalid_execution_mode_rejected(tmp_path):
-    app, db_path = _app(tmp_path)
-    client = TestClient(app)
-    admin = _mint(db_path, "org-x", "admin-u")
-
-    resp = client.post(
-        "/api/orgs/org-x/repos",
-        json={"provider": "github", "remote_url": "https://github.com/o/r.git", "execution_mode": "bogus"},
-        headers=_h(admin),
-    )
-    assert resp.status_code == 422
-
-
 def test_onboarding_state_ingest_updates_state_and_stamps_reindexed(tmp_path):
     app, db_path = _app(tmp_path)
     client = TestClient(app)
@@ -141,7 +106,7 @@ def test_onboarding_state_ingest_updates_state_and_stamps_reindexed(tmp_path):
         headers=_h(admin),
     ).json()
 
-    state = {"status": "succeeded", "steps": {"repo_reachable": {"status": "done", "local_checkout": True}}}
+    state = {"status": "succeeded", "steps": {"repo_reachable": {"status": "done"}}}
     resp = client.post(
         f"/api/orgs/org-x/repos/{repo['id']}/onboarding-state",
         json={"onboarding_state": state},
@@ -152,7 +117,9 @@ def test_onboarding_state_ingest_updates_state_and_stamps_reindexed(tmp_path):
     onboarding = client.get(f"/api/orgs/org-x/repos/{repo['id']}/onboarding", headers=_h(admin)).json()
     assert onboarding["status"] == "succeeded"
     assert onboarding["last_reindexed_at"] is not None
-    assert onboarding["awaiting_runtime"] is False
+    assert "execution_mode" not in onboarding
+    assert "awaiting_runtime" not in onboarding
+    assert "local_onboard_command" not in onboarding
 
 
 def test_onboarding_state_ingest_rejects_another_orgs_pat(tmp_path):

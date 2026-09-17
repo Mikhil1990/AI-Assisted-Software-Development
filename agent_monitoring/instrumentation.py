@@ -21,19 +21,20 @@ def start_run_record(
     repo: str,
     pr_number: int,
     action: str,
-    deployment_model: str = "A",
     storage_path: Optional[Path] = None,
     sqlite_path: Optional[Path] = None,
     initiated_by: Optional[str] = None,
 ) -> AgentRunRecord:
-    """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine)."""
+    """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine). ADR 0149
+    (unit R19): there is no more deployment-mode switch to stamp — every caller here is
+    an `agent-cli`-driven run, and `AgentRunRecord.deployment_model` defaults to
+    `"native"` (ADR 0107 §1/§2)."""
     engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
     record = engine.start_run(
         tenant_id=tenant_id,
         repo=repo,
         pr_number=pr_number,
         action=action,
-        deployment_model=deployment_model,
         initiated_by=initiated_by,
     )
     print(f"{RUN_ID_MARKER_PREFIX}{record.run_id}", file=sys.stderr, flush=True)

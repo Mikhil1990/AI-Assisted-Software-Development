@@ -6,12 +6,6 @@
 One must-know fact: `cloud_provider` — which of `azure`, `aws`, `gcp`, `other`, or `none`
 hosts this product. It writes straight through to this org's runtime routing config.
 
-`deployment_model` (where *our* agents execute — the customer's infrastructure or ours) is
-**not askable** any more (ADR 0147): it is derived from how the org connected its repository,
-not from anything in the codebase or a question to a person. Never propose or ask about it, even
-if you find infrastructure evidence that looks related — it answers a different question than
-`cloud_provider` does.
-
 ## Where evidence usually is
 
 - Infra-as-code: `*.bicep`, `terraform/*.tf`, `cloudformation/*.yaml`,

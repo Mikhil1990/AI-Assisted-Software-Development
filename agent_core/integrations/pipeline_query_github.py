@@ -2,8 +2,10 @@
 
 Workflows via `GET /repos/{owner}/{repo}/actions/workflows`, runs via
 `GET /repos/{owner}/{repo}/actions/workflows/{id}/runs`. Rides the same GitHub App
-installation token already used for PR comments (`github_app.get_installation_token`) — no
-new credential, no broader scope than `actions:read` (spec Review Notes).
+installation the PR-comment path uses (ADR 0153 §2, VD9 — one token path, resolved
+through `git_credentials.resolve_git_credential`; the old fixed-installation
+environment-variable fallback is gone) — no new credential, no broader scope than
+`actions:read` (spec Review Notes; ADR 0153 §1's `Actions: read` permission).
 
 Read-only by construction: this module issues only `GET`. The re-run of a workflow is never
 called here — it is text in a `ChangeProposal.commands[]` for a human
@@ -13,7 +15,6 @@ file for a trigger verb.
 
 from __future__ import annotations
 
-import os
 from typing import List
 
 from agent_core.integrations.pipeline_query import Pipeline, PipelineQueryContext, PipelineRun
@@ -22,23 +23,39 @@ _API = "https://api.github.com"
 
 
 def _resolve_token(ctx: PipelineQueryContext) -> str:
-    """A token with `actions:read`. Prefer an explicit `ctx.github_token`; else mint an
-    installation token from the App credentials the PR path already uses; else raise a
-    named error (never fall back to a broader credential)."""
+    """A token with `actions:read`. Prefer an explicit `ctx.github_token`; else, when the
+    caller supplied `ctx.org_id` and `ctx.repo_slug`, mint one the same way
+    `_model_b_installation_token` does — the repo connection matching `repo_slug` in that
+    org, through `resolve_git_credential("github", ...)`; else raise a named error (never
+    fall back to a broader credential). None of today's `pipeline-audit` /
+    `pipeline-rerun-proposal` / `pipeline-author` / `sre-digest` CLI callers pass `org_id`
+    yet — they run against a developer's own `ctx.github_token` (`GITHUB_TOKEN`/`GH_TOKEN`)
+    until VD11 wires Track C's hosted jobs to a repo connection."""
     if ctx.github_token:
         return ctx.github_token
-    app_id = os.environ.get("GITHUB_APP_ID")
-    private_key = os.environ.get("GITHUB_APP_PRIVATE_KEY")
-    installation_id = os.environ.get("GITHUB_APP_INSTALLATION_ID")
-    if app_id and private_key and installation_id:
-        from agent_core.integrations.github_app import get_installation_token
+    if ctx.org_id and ctx.repo_slug:
+        from agent_core import git_credentials
+        from agent_monitoring import db as monitoring_db
 
-        repos = [ctx.repo_slug.split("/")[-1]] if ctx.repo_slug else None
-        return get_installation_token(app_id, private_key, int(installation_id), repos)
+        conn = monitoring_db.get_connection()
+        try:
+            connection = next(
+                (
+                    c for c in monitoring_db.list_repo_connections(conn, ctx.org_id)
+                    if (git_credentials.repo_full_name_from_url(c.get("remote_url")) or "").lower()
+                    == ctx.repo_slug.lower()
+                ),
+                None,
+            ) or {"remote_url": f"https://github.com/{ctx.repo_slug}"}
+            credential = git_credentials.resolve_git_credential("github", ctx.org_id, connection, conn)
+        finally:
+            conn.close()
+        if credential is not None:
+            return credential[1]
     raise ValueError(
-        "GitHub Actions read needs a token: set ctx.github_token, or "
-        "GITHUB_APP_ID / GITHUB_APP_PRIVATE_KEY / GITHUB_APP_INSTALLATION_ID for the "
-        "installation the PR path already uses (scope: actions:read)."
+        "GitHub Actions read needs a token: set ctx.github_token (GITHUB_TOKEN/GH_TOKEN), "
+        "or ctx.org_id + ctx.repo_slug for the org's GitHub App installation "
+        "(scope: actions:read, ADR 0153 §1)."
     )
 
 

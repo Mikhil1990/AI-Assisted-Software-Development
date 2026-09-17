@@ -361,10 +361,10 @@ def create_approval(
 
 def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json: str) -> str:
     """Create a pre-apply approval item (type='code_correction_patch') gating a proposed
-    patch before it's applied to a branch and tested — earlier than the code_correction_pr
+    patch before a human clears it to be applied — earlier than the code_correction_pr
     approval, which only gates the final PR merge. `patch_data_json` carries everything
-    needed to resume the apply/test/push/PR flow once approved (see
-    agent_core.agents.code_correction.apply_and_propose_patch)."""
+    the Tech Lead's own Claude Code needs to apply, test and push the patch once approved
+    (unit R19, ADR 0153 §4 — our servers no longer resume this flow themselves)."""
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
@@ -413,24 +413,30 @@ def create_pr_review_approval(
 
 def create_planning_question_approval(
     conn: sqlite3.Connection,
-    run_id: str,
+    run_id: Optional[str],
     patch_data_json: str,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    tenant_id: Optional[str] = None,
 ) -> str:
     """Create a `type='planning_question'` gate (unit D16, ADR 0108 §1). Same shape as
     `create_pr_review_approval`: `run_id` is the dossier-bound planning run that asked,
     `patch_data_json` carries the questions/round/replay argv `tasks/01` writes, and
     `persona`/`assigned_to` route it down VD4's fallback chain — `persona` always names
     the *question's* target persona (may be NULL for an untagged/out-of-vocabulary
-    question), never the fallback signer who ends up `assigned_to`."""
+    question), never the fallback signer who ends up `assigned_to`.
+
+    `tenant_id`, given explicitly (unit R19 tasks/07, `plan_submissions.py`), is used
+    as-is instead of derived from `run_id` — a plan submitted over HTTP has no local
+    `runs` row to derive it from. `run_id` itself may be `None` for that same reason
+    (the FK is nullable)."""
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
         INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
         VALUES (?, ?, 'planning_question', 'pending', NULL, NULL, ?, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, run_id, patch_data_json, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
+        (approval_id, run_id, patch_data_json, _now(), tenant_id or _run_tenant_id(conn, run_id), persona, assigned_to),
     )
     conn.commit()
     return approval_id
@@ -775,21 +781,33 @@ def find_open_section_ratification(
     return None
 
 
-def create_feature_spec_build_approval(conn: sqlite3.Connection, run_id: str, spec_json: str) -> str:
+def create_feature_spec_build_approval(
+    conn: sqlite3.Connection,
+    run_id: Optional[str],
+    spec_json: str,
+    persona: str = "tech_lead",
+    assigned_to: Optional[str] = None,
+    tenant_id: Optional[str] = None,
+) -> str:
     """Create a `type='feature_spec_build'` approval gating an approve-triggers-build step: a
-    PM reviews the generated spec + task file and approves before Feature Build ever runs.
+    Tech Lead marks the generated plan ready to build (ADR 0151 §1, ADR 0152 §4; was: the PM).
     Named `feature_spec_build`, not `feature_spec` — that string is already
     `DOSSIER_GATE_TYPES`' PM ratification gate on dossier section 03 (ADR 0022); reusing it
     would collide. `spec_json` is a `FeatureSpecBuildApproval.model_dump_json()` blob —
     everything Task 02's approve handler needs to resume without a live ContextBus (see
-    agent_core.context.context_bus.FeatureSpecBuildApproval)."""
+    agent_core.context.context_bus.FeatureSpecBuildApproval).
+
+    `tenant_id`, given explicitly (unit R19 tasks/07, `plan_submissions.py`), is used
+    as-is instead of derived from `run_id` — a plan submitted over HTTP has no local
+    `runs` row to derive it from. `run_id` itself may be `None` for that same reason
+    (the FK is nullable)."""
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-        VALUES (?, ?, 'feature_spec_build', 'pending', NULL, NULL, ?, ?, NULL, ?, 'product_manager')
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, ?, 'feature_spec_build', 'pending', NULL, NULL, ?, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, run_id, spec_json, _now(), _run_tenant_id(conn, run_id)),
+        (approval_id, run_id, spec_json, _now(), tenant_id or _run_tenant_id(conn, run_id), persona, assigned_to),
     )
     conn.commit()
     return approval_id
@@ -898,6 +916,18 @@ def update_approval_patch_data(conn: sqlite3.Connection, approval_id: str, patch
     conn.execute(
         "UPDATE approvals SET patch_data = ? WHERE id = ?",
         (patch_data_json, approval_id),
+    )
+    conn.commit()
+
+
+def set_approval_reason(conn: sqlite3.Connection, approval_id: str, reason: str) -> None:
+    """Overwrite just `approvals.reason` (unit R19, ADR 0153 §3, VD9) — a column-only
+    write, unlike `resolve_approval`, for an approval that already resolved before the
+    follow-on `impact-pr-publish` job discovered the GitHub App hasn't accepted its
+    widened permissions yet."""
+    conn.execute(
+        "UPDATE approvals SET reason = ? WHERE id = ?",
+        (reason, approval_id),
     )
     conn.commit()
 
@@ -1511,17 +1541,16 @@ def create_repo_connection(
     default_branch: Optional[str],
     cache_mode: str,
     cache_config: Optional[str],
-    execution_mode: str = "local",
     github_installation_id: Optional[int] = None,
     scan_root: str = "src",
 ) -> None:
     conn.execute(
         """
         INSERT INTO repo_connections
-            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, created_at, last_verified_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, github_installation_id, scan_root, created_at, last_verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         """,
-        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, scan_root, _now()),
+        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, github_installation_id, scan_root, _now()),
     )
     conn.commit()
 
@@ -1923,7 +1952,7 @@ def get_org_runtime_config(conn: sqlite3.Connection, org_id: str) -> Optional[di
     or `None` if an admin has not filled it in yet. Every binding field is an ADR 0015
     *reference*, never a resolved secret."""
     row = conn.execute(
-        "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
+        "SELECT org_id, cloud_provider, key_vault_uri, "
         "secrets_manager_arn, secret_manager_project, github_installation_id, "
         "ado_organization, ado_project, updated_at, updated_by, expected_repo_count "
         "FROM org_runtime_config WHERE org_id = ?",
@@ -1959,7 +1988,6 @@ def upsert_org_runtime_config(
     conn: sqlite3.Connection,
     org_id: str,
     *,
-    deployment_model: str = "B",
     cloud_provider: Optional[str] = None,
     key_vault_uri: Optional[str] = None,
     secrets_manager_arn: Optional[str] = None,
@@ -1976,12 +2004,11 @@ def upsert_org_runtime_config(
     conn.execute(
         """
         INSERT INTO org_runtime_config
-            (org_id, deployment_model, cloud_provider, key_vault_uri,
+            (org_id, cloud_provider, key_vault_uri,
              secrets_manager_arn, secret_manager_project, github_installation_id,
              ado_organization, ado_project, updated_at, updated_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(org_id) DO UPDATE SET
-            deployment_model = excluded.deployment_model,
             cloud_provider = excluded.cloud_provider,
             key_vault_uri = excluded.key_vault_uri,
             secrets_manager_arn = excluded.secrets_manager_arn,
@@ -1994,7 +2021,6 @@ def upsert_org_runtime_config(
         """,
         (
             org_id,
-            deployment_model,
             cloud_provider,
             key_vault_uri,
             secrets_manager_arn,

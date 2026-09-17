@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from agent_monitoring import api, auth, db
 from agent_monitoring.history import AgentRunRecord
+from tests.agent_monitoring.conftest import session_headers
 
 
 def _app(tmp_path: Path):
@@ -73,8 +74,11 @@ def test_reads_and_approvals_not_admin_gated(tmp_path):
     member = _mint_pat(db_path, "org-r", "member-u", role="member")
 
     assert client.get("/api/orgs/org-r/members", headers=_h(member)).status_code == 200
-    # passes the auth/role layer, fails only on lookup — not a 403
-    assert client.post("/api/approvals/nonexistent/approve", headers=_h(member)).status_code == 404
+    # passes the auth/role layer, fails only on lookup — not a 403. A decision is made
+    # from a browser session, never a PAT (ADR 0151 §4).
+    assert client.post(
+        "/api/approvals/nonexistent/approve", headers=session_headers("org-r", "member-u")
+    ).status_code == 404
 
 
 def test_create_org_route_is_retired_for_admin_and_member(tmp_path):
@@ -290,10 +294,15 @@ def test_org_admin_may_substitute_on_an_unassigned_dossier_gate(tmp_path):
     _dossier_id, gate = _seed_dossier_with_scope_gate(db_path, "org-t")
 
     # a non-admin who does not hold the slot is refused
-    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(member)).status_code == 403
+    # (both from a browser session — a decision refuses a PAT, ADR 0151 §4)
+    assert client.post(
+        f"/api/approvals/{gate}/approve", headers=session_headers("org-t", "member-u")
+    ).status_code == 403
 
     # an org admin who does not hold the slot may act as substitute decider
-    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+    assert client.post(
+        f"/api/approvals/{gate}/approve", headers=session_headers("org-t", "admin-u")
+    ).status_code == 200
 
 
 # --- phase-b/17 (unit S6) — admin-enabled auto coverage delegation (task 01) ---
@@ -315,19 +324,25 @@ def test_auto_delegation_enable_disable_and_matrix(tmp_path):
     # non-admin member -> 403
     assert client.post(
         f"/api/dossiers/{dossier_id}/auto-delegations",
-        json={"persona": "product_manager"}, headers=_h(member),
+        json={"persona": "qa_test_owner"}, headers=_h(member),
     ).status_code == 403
 
     # admin of another org (dossier not theirs) -> 404
     assert client.post(
         f"/api/dossiers/{dossier_id}/auto-delegations",
-        json={"persona": "product_manager"}, headers=_h(other),
+        json={"persona": "qa_test_owner"}, headers=_h(other),
     ).status_code == 404
 
-    # out-of-scope / unknown persona -> 422
+    # out-of-scope / unknown persona -> 422. `product_manager` is out of scope since
+    # ADR 0151 §1 removed its `feature_spec` gate (spec phase-d/30 VD5); this test used it
+    # as the covered persona and now uses `qa_test_owner`.
     assert client.post(
         f"/api/dossiers/{dossier_id}/auto-delegations",
         json={"persona": "tech_lead"}, headers=_h(admin),
+    ).status_code == 422
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "product_manager"}, headers=_h(admin),
     ).status_code == 422
     assert client.post(
         f"/api/dossiers/{dossier_id}/auto-delegations",
@@ -337,7 +352,7 @@ def test_auto_delegation_enable_disable_and_matrix(tmp_path):
     # admin enables -> 200, enabled_by == caller, enabled_at set
     r = client.post(
         f"/api/dossiers/{dossier_id}/auto-delegations",
-        json={"persona": "product_manager"}, headers=_h(admin),
+        json={"persona": "qa_test_owner"}, headers=_h(admin),
     )
     assert r.status_code == 200
     assert r.json()["enabled_by"] == "admin-u"
@@ -346,18 +361,20 @@ def test_auto_delegation_enable_disable_and_matrix(tmp_path):
     conn = db.get_connection(db_path)
     try:
         rows = db.list_persona_delegations(conn, dossier_id)
-        assert [x["persona"] for x in rows] == ["product_manager"]
+        assert [x["persona"] for x in rows] == ["qa_test_owner"]
         assert rows[0]["enabled_by"] == "admin-u"
     finally:
         conn.close()
 
     # GET reflects it (member-open)
     got = client.get(f"/api/dossiers/{dossier_id}", headers=_h(member)).json()
-    assert "product_manager" in got["auto_delegations"]
-    assert got["auto_delegations"]["product_manager"]["enabled_by"] == "admin-u"
+    assert "qa_test_owner" in got["auto_delegations"]
+    assert got["auto_delegations"]["qa_test_owner"]["enabled_by"] == "admin-u"
 
     # resolve the seeded feature_scope gate, then confirm DELETE does not touch it
-    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+    assert client.post(
+        f"/api/approvals/{gate}/approve", headers=session_headers("org-a6", "admin-u")
+    ).status_code == 200  # a browser session — a decision refuses a PAT (ADR 0151 §4)
     conn = db.get_connection(db_path)
     try:
         before = db.get_approval(conn, "org-a6", gate)
@@ -366,10 +383,10 @@ def test_auto_delegation_enable_disable_and_matrix(tmp_path):
 
     # DELETE -> 200; second DELETE -> 404; GET no longer lists it
     assert client.delete(
-        f"/api/dossiers/{dossier_id}/auto-delegations/product_manager", headers=_h(admin)
+        f"/api/dossiers/{dossier_id}/auto-delegations/qa_test_owner", headers=_h(admin)
     ).status_code == 200
     assert client.delete(
-        f"/api/dossiers/{dossier_id}/auto-delegations/product_manager", headers=_h(admin)
+        f"/api/dossiers/{dossier_id}/auto-delegations/qa_test_owner", headers=_h(admin)
     ).status_code == 404
     got2 = client.get(f"/api/dossiers/{dossier_id}", headers=_h(member)).json()
     assert got2["auto_delegations"] == {}

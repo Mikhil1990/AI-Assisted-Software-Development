@@ -1,12 +1,13 @@
 """agent-cli plan / build — Feature Planning and Feature Build."""
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval
+from agent_core.context.context_bus import ContextBus
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.feature_planning import FeaturePlanningAgent
@@ -122,8 +123,23 @@ def spec_approval_summary(feature_request: str) -> str:
 
 def cmd_plan(args: argparse.Namespace) -> int:
     """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
-    File, or a short list of clarifying questions if the request is underspecified."""
-    repo_root = Path(args.repo_path).resolve()
+    File, or a short list of clarifying questions if the request is underspecified.
+
+    Unit R19 tasks/05 (VD11): given `--repo-connection-id` and no explicit
+    `--repo-path`, this runs against the connection's own per-run clone — never `/app`
+    — through the one shared `per_run_checkout` helper (ADR 0149 §1, ADR 0015 never
+    at-rest). A bare `--repo-path` invocation (local/CI use) is unchanged."""
+    connection_id = getattr(args, "repo_connection_id", None)
+    if connection_id and not args.repo_path:
+        from agent_core.cli._clone import per_run_checkout
+
+        with per_run_checkout(args.org_id, connection_id) as clone_dir:
+            return _cmd_plan_against(args, clone_dir)
+    return _cmd_plan_against(args, Path(args.repo_path or ".").resolve())
+
+
+def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
+    repo_root = repo_root.resolve()
     from_ticket = getattr(args, "from_ticket", False)
     packet_id = getattr(args, "packet_id", None)
     dossier_id = getattr(args, "dossier_id", None)
@@ -178,7 +194,18 @@ def cmd_plan(args: argparse.Namespace) -> int:
     recycle_of = getattr(args, "recycle_of", None)
     recycle_reason = getattr(args, "recycle_reason", None)
     base_feature_request = feature_request
-    plan_recycle_argv = ["--repo-path", str(repo_root), "--request", base_feature_request, "--output-dir", str(args.output_dir)]
+    # unit R19 tasks/05 (VD11): a job-queue invocation stashes the repo *connection*,
+    # not a path into the ephemeral clone that per_run_checkout is about to delete — a
+    # replay/recycle reads this argv later and must clone fresh, never reuse a dead
+    # temp dir or a path that only ever existed on a developer's machine.
+    connection_id = getattr(args, "repo_connection_id", None)
+    if connection_id:
+        plan_recycle_argv = [
+            "--repo-connection-id", connection_id, "--org-id", args.org_id,
+            "--request", base_feature_request, "--output-dir", str(args.output_dir),
+        ]
+    else:
+        plan_recycle_argv = ["--repo-path", str(repo_root), "--request", base_feature_request, "--output-dir", str(args.output_dir)]
     if packet_id:
         plan_recycle_argv += ["--packet-id", packet_id]
     if dossier_id:
@@ -260,7 +287,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     logger.info("Running Feature Planning Agent...")
     run_record = start_run_record(
-        tenant_id="local",
+        tenant_id=getattr(args, "org_id", None) or "local",
         repo=repo_root.name,
         pr_number=0,
         action="plan",
@@ -300,6 +327,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         args, context, run_record, repo_root, feature_request,
         subject_type=subject_type, subject_id=subject_id,
         recycle_of=recycle_of, recycle_producer_action="plan", recycle_producer_argv=plan_recycle_argv,
+        supersedes_packet_id=getattr(args, "supersedes_packet_id", None),
     )
 
 
@@ -316,12 +344,15 @@ def _run_feature_planning(
     recycle_of: Optional[str] = None,
     recycle_producer_action: Optional[str] = None,
     recycle_producer_argv: Optional[List[str]] = None,
+    supersedes_packet_id: Optional[str] = None,
 ) -> int:
     """Run Feature Planning against an already-built `ContextBus` and an open run record,
-    write `spec.md` / `task.md`, mint the `draft` `feature_spec` packet and open the
-    `feature_spec_build` gate. Shared by `cmd_plan` (the human / ticket path) and
-    `cmd_level_2` (per-repo planning against a `repo_handoff`) so there is one planning
-    flow, not two (spec phase-d/22 `tasks/04` step 2 — no new agent, no new LLM path).
+    write `spec.md` / `task.md`, and submit the drafted plan through the one shared
+    `plan_submissions.submit_plan` helper (unit R19 tasks/07, VD13), which mints the
+    `draft` `feature_spec` packet and opens the `feature_spec_build` gate. Shared by
+    `cmd_plan` (the human / ticket path) and `cmd_level_2` (per-repo planning against a
+    `repo_handoff`) so there is one planning flow, not two (spec phase-d/22 `tasks/04`
+    step 2 — no new agent, no new LLM path).
 
     `repo_connection_ids`, when given, is stamped on the `feature_spec` packet so the
     per-repo build admits it through `tasks/03`'s unchanged path (`tasks/04` step 3).
@@ -330,12 +361,58 @@ def _run_feature_planning(
     always stashed onto the packet this call produces — the exact `agent-cli <action>
     <argv>` that would re-invoke this same planning, so a *later* recycle of the packet
     this call is about to write can replay it. `recycle_of`, given only when this call
-    *is itself* a recycle re-run, points at the packet being regenerated: the new packet
-    supersedes it (`db.supersede_packet`) instead of being created fresh."""
+    *is itself* a machine-triggered recycle re-run, and `supersedes_packet_id`, given only
+    when a developer is manually resubmitting a plan sent back by the Tech Lead (unit R19
+    tasks/07, ADR 0152 §6, `--supersedes-packet-id`), both name the packet being
+    regenerated — the new packet supersedes it instead of being created fresh. The two
+    never arrive together; either becomes `submit_plan`'s single `supersedes_packet_id`."""
     ticket_key = getattr(args, "ticket_key", None)
     ticket_url = getattr(args, "ticket_url", None)
     ticket_provider = getattr(args, "ticket_provider", None)
     ticket_thin = getattr(args, "ticket_thin", False)
+
+    # Unit R19 tasks/07 (ADR 0152 §3/§4, VD15): a developer's machine (AGENT_PLATFORM_PAT
+    # set, and this process is not itself the hosted worker, ADR 0153 §4's marker) submits
+    # the drafted plan to the app over HTTP instead of writing the local database — the
+    # drafting-persona check runs here, before any LLM client is constructed, so a
+    # non-owner never spends a model call. A hosted worker or a bare local/CI invocation
+    # (no PAT — nothing to submit to) still writes `monitoring_db` directly, through the
+    # same `submit_plan` helper (identity=None, an automatic trigger, ADR 0151 §3) so
+    # there is exactly one place either shape writes (Review Note — no second copy).
+    pat = None if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1" else os.environ.get("AGENT_PLATFORM_PAT")
+    dossier_id_for_check = subject_id if subject_type == "dossier" else None
+    if pat:
+        from agent_core import hosted_client
+
+        try:
+            hosted_client.check_plan_submission(
+                {"dossier_id": dossier_id_for_check} if dossier_id_for_check else {},
+                api_url=hosted_client.resolve_api_url(), pat=pat,
+            )
+        except hosted_client.HostedClientError as exc:
+            finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+            print(f"Error: cannot draft this plan — {exc}", file=sys.stderr)
+            return 1
+
+    def _submit(submission_body: dict) -> Optional[dict]:
+        """The one place either shape writes (unit R19 tasks/07, VD13) — over HTTP for a
+        developer's machine, DB-direct (system identity) for a hosted/local run."""
+        if pat:
+            from agent_core import hosted_client
+
+            return hosted_client.post_plan_submission(
+                submission_body, api_url=hosted_client.resolve_api_url(), pat=pat,
+            )
+        from agent_monitoring.plan_submissions import submit_plan
+
+        conn = monitoring_db.get_connection()
+        try:
+            return submit_plan(
+                conn, run_record.tenant_id, None, submission_body, run_id=run_record.run_id,
+            )
+        finally:
+            conn.close()
+
     try:
         planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
         planning_agent.execute(context)
@@ -356,10 +433,17 @@ def _run_feature_planning(
             # CI `plan` (no --dossier-id, subject_type == "run") keeps this branch exactly
             # as it was, byte-for-byte (Review Note 2).
             if subject_type == "dossier" and recycle_producer_action and recycle_producer_argv:
-                _open_planning_question_gates(
-                    run_record, subject_id, result.questions,
-                    replay_action=recycle_producer_action, replay_argv=recycle_producer_argv,
-                )
+                try:
+                    _submit({
+                        "dossier_id": subject_id,
+                        "questions": result.questions,
+                        "replay_action": recycle_producer_action,
+                        "replay_argv": recycle_producer_argv,
+                    })
+                except Exception as exc:  # noqa: BLE001 - hosted_client.HostedClientError, or a submit_plan error
+                    finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+                    print(f"Error: could not submit the clarifying questions — {exc}", file=sys.stderr)
+                    return 1
             finish_run_record(run_record.run_id, status="pending_clarification", context=context)
             return 0
 
@@ -409,167 +493,52 @@ def _run_feature_planning(
             else:
                 logger.warning("No write-back client for ticket provider '%s'; skipping.", ticket_provider)
 
-        # phase-2/04: a PM approves the generated spec before Feature Build ever runs.
-        # `feature_spec_build` approval created unconditionally on a successful plan,
-        # mirroring cmd_build's unconditional `feature_build_pr` creation below. Named
-        # `feature_spec_build`, not `feature_spec` — that string is already
-        # _open_dossier_scope_and_spec_gates' PM ratification gate on dossier section 03
-        # (ADR 0022); same persona, different mechanism, would silently misroute if reused.
-        # build_argv_extra excludes --task-file deliberately — task.md on disk can't be
-        # trusted to still hold this exact content by approval time; the approve handler
-        # (Task 02) writes task_file_text fresh instead.
-        from agent_monitoring.notifications import notify_approval_created
+        # phase-2/04, amended by ADR 0151 §1 / ADR 0152 §3/§4: submitted through the one
+        # shared helper (`_submit`, unit R19 tasks/07, VD13) — a plan drafted here and one
+        # submitted from the app create the exact same `feature_spec` packet /
+        # `feature_spec_build` approval shape, never two copies (ADR 0149 §3). Marking it
+        # ready in the app queues nothing and writes no task file — the build runs in the
+        # developer's own Claude Code (`_approve_feature_spec_build_approval`).
+        feature_spec_payload = {
+            "summary": spec_approval_summary(feature_request),
+            "acceptance_criteria": [],
+            "spec_markdown": result.spec_plan,
+        }
+        # unit A7 (ADR 0114 §1/§2, VD4, VD7): optional payload keys, omitted (never
+        # ""/[]) when the agent produced nothing.
+        if result.plain_summary:
+            feature_spec_payload["plain_summary"] = result.plain_summary
+        if result.alternatives:
+            feature_spec_payload["alternatives_considered"] = result.alternatives
 
-        conn = monitoring_db.get_connection()
+        submission_body: Dict = {"feature_spec": feature_spec_payload, "task_file": task_file_text}
+        if subject_type == "dossier":
+            submission_body["dossier_id"] = subject_id
+        if repo_connection_ids:
+            submission_body["repo_connection_id"] = repo_connection_ids[0]
+        if recycle_producer_action and recycle_producer_argv:
+            # Unit D12 tasks/02: stashed on every feature_spec packet, recycle or not, so
+            # a *future* recycle of this one has something to replay.
+            submission_body["replay_action"] = recycle_producer_action
+            submission_body["replay_argv"] = recycle_producer_argv
+        if recycle_of or supersedes_packet_id:
+            submission_body["supersedes_packet_id"] = recycle_of or supersedes_packet_id
+
         try:
-            # Unit D11 (ADR 0101): the typed `feature_spec` packet that will admit the
-            # build. Created `draft` here; the PM's approval of the gate below is the
-            # human signing act (`_approve_feature_spec_build_approval` calls
-            # `sign_packet` and threads `--packet-id` into the enqueued build).
-            # Unit D13 (ADR 0103 §2/VD4): `--dossier-id` ⇒ the packet is dossier-subjected
-            # so yellow and the Required Inputs panel see it; absent ⇒ run-subjected,
-            # exactly as D11 shipped.
-            feature_spec_payload = {
-                "summary": spec_approval_summary(feature_request),
-                "acceptance_criteria": [],
-                "spec_markdown": result.spec_plan,
-            }
-            # unit A7 (ADR 0114 §1/§2, VD4, VD7): optional payload keys, omitted (never
-            # ""/[]) when the agent produced nothing — task 04 renders an absent key as
-            # "none given". `summary` above is untouched (Review Note 3).
-            if result.plain_summary:
-                feature_spec_payload["plain_summary"] = result.plain_summary
-            if result.alternatives:
-                feature_spec_payload["alternatives_considered"] = result.alternatives
-            if recycle_producer_action and recycle_producer_argv:
-                # Unit D12 tasks/02: stashed on every feature_spec packet, recycle or
-                # not, so a *future* recycle of this one has something to replay.
-                feature_spec_payload["_recycle_action"] = recycle_producer_action
-                feature_spec_payload["_recycle_argv"] = recycle_producer_argv
-            if recycle_of:
-                feature_spec_packet = monitoring_db.supersede_packet(
-                    conn, run_record.tenant_id, recycle_of,
-                    payload_json=feature_spec_payload, producer="agent", produced_by="feature_planning",
-                )
-            else:
-                feature_spec_packet = monitoring_db.create_packet(
-                    conn,
-                    run_record.tenant_id,
-                    type="feature_spec",
-                    producer="agent",
-                    produced_by="feature_planning",
-                    subject_type=subject_type,
-                    subject_id=subject_id,
-                    payload_json=feature_spec_payload,
-                    repo_connection_ids=repo_connection_ids,
-                    status="draft",
-                )
-            spec_approval = FeatureSpecBuildApproval(
-                spec_markdown=result.spec_plan,
-                task_file_content=task_file_text,
-                repo_root=str(repo_root),
-                request_summary=spec_approval_summary(feature_request),
-                build_argv_extra=["--repo-path", str(repo_root)],
-                feature_spec_packet_id=feature_spec_packet["id"],
-            )
-            # unit A7 (VD4, VD7): same omit-when-empty convention as the packet payload
-            # above — set only when the agent produced something, so `model_dump_json`'s
-            # `exclude_none=True` below drops the key entirely rather than writing null.
-            if result.plain_summary:
-                spec_approval.plain_summary = result.plain_summary
-            if result.alternatives:
-                spec_approval.alternatives_considered = result.alternatives
-            approval_id = monitoring_db.create_feature_spec_build_approval(
-                conn, run_record.run_id, spec_approval.model_dump_json(exclude_none=True)
-            )
-            notify_approval_created(
-                "feature_spec_build",
-                run_record.run_id,
-                conn=conn,
-                org_id=run_record.tenant_id,
-                approval_id=approval_id,
-            )
-        finally:
-            conn.close()
+            _submit(submission_body)
+        except Exception as exc:  # noqa: BLE001 - hosted_client.HostedClientError, or a submit_plan error
+            finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+            print(f"Error: could not submit the plan: {exc}", file=sys.stderr)
+            if pat:
+                # ADR 0152 §3: a failed submit is an error, never spooled — the drafted
+                # task file stays on disk for the developer to retry the submit from.
+                print(f"The drafted task file is kept at {task_path}", file=sys.stderr)
+            return 1
     except Exception as exc:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
     finish_run_record(run_record.run_id, status="succeeded", context=context)
     return 0
-
-
-def _open_planning_question_gates(
-    run_record,
-    dossier_id: str,
-    questions: List[dict],
-    *,
-    replay_action: str,
-    replay_argv: List[str],
-) -> None:
-    """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9). One `planning_question` approval per
-    **distinct persona present** among `questions` — never one for all of them, never one
-    per question (VD2). Assignment follows the same fallback `_maybe_open_closing_gate`
-    already runs (VD4): the ratified persona's own claim; else an eligible
-    `level_1_decision` signer's claim (`LEVEL_1_ELIGIBLE_PERSONAS`); else unassigned, for
-    an org admin to resolve as tier-1b substitute. `approvals.persona` always records the
-    *question's* target persona (which may be unset — Review Note 6), never the fallback
-    signer. `replay_action`/`replay_argv` are stashed on `patch_data` verbatim (VD1/VD6) —
-    `tasks/02` raises rather than reconstruct them if they go missing."""
-    from agent_monitoring.api._helpers import (
-        LEVEL_1_ELIGIBLE_PERSONAS,
-        dossier_persona_claims,
-        dossier_required_personas,
-    )
-    from agent_monitoring.notifications import notify_approval_created
-
-    conn = monitoring_db.get_connection()
-    try:
-        dossier = monitoring_db.get_dossier(conn, run_record.tenant_id, dossier_id)
-        persona_claims = dossier_persona_claims(dossier)
-        ratified = set(dossier_required_personas(dossier)["ratified"] or [])
-
-        # VD8: the round is surfaced, never capped — one more than the highest round
-        # already opened for this dossier (across every earlier run of this same gate).
-        existing = monitoring_db.find_planning_question_approvals(
-            conn, run_record.tenant_id, dossier_id=dossier_id
-        )
-        round_number = 1
-        for approval in existing:
-            prior_round = (json.loads(approval["patch_data"] or "{}") or {}).get("round") or 0
-            round_number = max(round_number, prior_round + 1)
-
-        groups: Dict[Optional[str], List[dict]] = {}
-        for q in questions:
-            groups.setdefault(q.get("persona"), []).append(q)
-
-        for persona, persona_questions in groups.items():
-            assigned_to = None
-            if persona and persona in ratified and persona_claims.get(persona):
-                assigned_to = persona_claims[persona]
-            else:
-                for candidate in LEVEL_1_ELIGIBLE_PERSONAS:
-                    if persona_claims.get(candidate):
-                        assigned_to = persona_claims[candidate]
-                        break
-            payload = {
-                "dossier_id": dossier_id,
-                "round": round_number,
-                "questions": persona_questions,
-                # namespaced distinct from D12's `_recycle_action`/`_recycle_argv` and
-                # S6's `auto` payload key (Review Note 8).
-                "planning_replay_action": replay_action,
-                "planning_replay_argv": list(replay_argv),
-            }
-            approval_id = monitoring_db.create_planning_question_approval(
-                conn, run_record.run_id, json.dumps(payload),
-                persona=persona, assigned_to=assigned_to,
-            )
-            notify_approval_created(
-                "planning_question", run_record.run_id,
-                conn=conn, org_id=run_record.tenant_id, approval_id=approval_id,
-            )
-    finally:
-        conn.close()
 
 
 def _handoff_scope_text(packet: dict) -> str:
@@ -614,9 +583,11 @@ def cmd_level_2(args: argparse.Namespace) -> int:
     `repo_connection_id`** — a multi-repo feature refuses another repo's packet — then
     plans against that hand-off's slice and produces **that repo's own `feature_spec`**,
     so the per-repo build is admitted by `tasks/03`'s unchanged path. Not an overload of
-    `agent-cli plan`, not a skill-only path (VD10)."""
-    repo_root = Path(args.repo_path).resolve()
+    `agent-cli plan`, not a skill-only path (VD10).
 
+    Unit R19 tasks/05 (VD11): with no `--repo-path`, this clones the hand-off's own
+    repo connection through `per_run_checkout` — never `/app` — using the admitted
+    packet's own `tenant_id` as the org (a job-queue invocation carries no `--org-id`)."""
     from agent_core.packet_admission import (
         PacketAdmissionError,
         format_refusal,
@@ -633,6 +604,16 @@ def cmd_level_2(args: argparse.Namespace) -> int:
         print(format_refusal(err), file=sys.stderr)
         return 1
 
+    if not args.repo_path:
+        from agent_core.cli._clone import per_run_checkout
+
+        with per_run_checkout(admitted.packet.get("tenant_id"), args.repo_connection_id) as clone_dir:
+            return _cmd_level_2_against(args, admitted, clone_dir)
+    return _cmd_level_2_against(args, admitted, Path(args.repo_path).resolve())
+
+
+def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) -> int:
+    repo_root = repo_root.resolve()
     packet = admitted.packet
     dossier_id = packet.get("subject_id")
     feature_request = _handoff_scope_text(packet)
@@ -643,10 +624,15 @@ def cmd_level_2(args: argparse.Namespace) -> int:
     recycle_of = getattr(args, "recycle_of", None)
     recycle_reason = getattr(args, "recycle_reason", None)
     level2_recycle_argv = [
-        "--repo-path", str(repo_root),
         "--handoff-packet-id", args.handoff_packet_id,
         "--repo-connection-id", args.repo_connection_id,
     ]
+    if args.repo_path:
+        # A bare local invocation stashes its own path (unchanged, pre-R19 shape);
+        # a job-queue invocation stashes only the connection id, so a later replay
+        # clones fresh through `per_run_checkout` rather than reusing a path that no
+        # longer exists once this run's own ephemeral clone is deleted.
+        level2_recycle_argv += ["--repo-path", str(repo_root)]
     if recycle_reason:
         feature_request = (
             "[Recycled — Feature Planning is regenerating this per-repo spec from a "

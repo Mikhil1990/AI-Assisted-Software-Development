@@ -18,8 +18,9 @@ since unit D15 ([ADR 0104](../../decisions/0104-work-is-a-human-written-request-
 prompt never a rule: it is told what a kind *is*, never what each kind *implies*, so there is no
 kind→persona lookup table anywhere in the module), never a diff or the codebase map. It is
 over-inclusive by construction and it **applies nothing**: the set is returned for the level-1
-dispatch payload, where an eligible signer ratifies it — unit D15 widened this from the architect
-alone to any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute
+dispatch payload, where the level-1 signer ratifies it — the Product Manager alone since
+[ADR 0151](../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §1 (unit D15 had widened it from the architect to any ONE of
+`architect｜product_manager｜tech_lead`), plus the org-admin substitute
 ([`tasks/06`](../../constitution/specs/phase-d/19-typed-handoff-packets/tasks/06-level-1-ratification-and-conditional-persona-gates.md),
 [`tasks/03`](../../constitution/specs/phase-d/23-the-work-request-and-its-kind/tasks/03-the-kind-seeds-the-computation-and-level-1-widens.md)).
 The deterministic substrate below is untouched.

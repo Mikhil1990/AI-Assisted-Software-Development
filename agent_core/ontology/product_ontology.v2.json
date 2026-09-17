@@ -208,16 +208,6 @@
           "writes_through_to": "org_runtime_config"
         },
         {
-          "key": "deployment_model",
-          "label": "Deployment model",
-          "question": "Should agent runs execute in your own infrastructure, or in ours?",
-          "type": "enum",
-          "enum_values": ["A", "B"],
-          "required": true,
-          "consumed_by": "org_runtime_config",
-          "writes_through_to": "org_runtime_config"
-        },
-        {
           "key": "cloud_secret_binding",
           "label": "Secret-store reference",
           "question": "What is the reference to your secret store (a Key Vault URI, a Secrets Manager ARN, or a GCP project id) — never a credential itself?",

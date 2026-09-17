@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 _LABELS = {
     "code_correction_pr": "Code Correction PR ready for review",
     "code_correction_patch": "Code Correction patch awaiting pre-apply approval",
-    "feature_spec_build": "Feature spec awaiting PM approval before build",
+    "feature_spec_build": "A plan is waiting for the Tech Lead to mark it ready to build",
     "policy_guardrail": "Constitution guardrail proposed from an incident, awaiting approval",
     "policy_guardrail_pr": "Constitution guardrail PR ready for review",
     "pr_review": "Change Impact review ready — approve to post it to the PR, or reject with a reason",

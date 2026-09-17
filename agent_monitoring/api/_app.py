@@ -7,6 +7,7 @@ still imported as `agent_monitoring.api.create_app`.
 # (including the underscore-prefixed helpers, which `import *` would skip).
 from agent_monitoring.api import _helpers as _helpers
 globals().update({_k: _v for _k, _v in vars(_helpers).items() if not _k.startswith("__")})
+from fastapi import Response  # noqa: E402 - after the _helpers namespace pull above
 def create_app(
     db_path: Optional[Path] = None,
     enable_worker_pool: bool = True,
@@ -475,7 +476,10 @@ def create_app(
             db.set_org_persona(
                 conn, org_id, body.persona, body.user_id, assigned_by=identity.user_id
             )
-            db.reassign_pending_cloud_change_approvals(conn, org_id, body.user_id)
+            if body.persona == "sre_ops":
+                # `cloud_change` gates are SRE/Ops's; the slots ADR 0151 §2 added
+                # (tech_lead / product_manager / architect) re-point nothing.
+                db.reassign_pending_cloud_change_approvals(conn, org_id, body.user_id)
             return db.get_org_persona(conn, org_id, body.persona)
         finally:
             conn.close()
@@ -611,7 +615,6 @@ def create_app(
             for r in db.list_repo_connections(conn, org_id)
         )
         return {
-            "deployment_model": row.get("deployment_model", "B"),
             "cloud_provider": row.get("cloud_provider"),
             "key_vault_uri": row.get("key_vault_uri"),
             "secrets_manager_arn": row.get("secrets_manager_arn"),
@@ -670,17 +673,12 @@ def create_app(
         identity: Identity = Depends(require_csrf_header),
     ):
         """Set the org's runtime routing config — admin-only (ADR 0045, config mutation).
-        Validates: `deployment_model` in the literal set; `cloud_provider` (if set) names
-        exactly the one binding field that is populated; each binding value is a
-        secret-store *reference*, never a credential (ADR 0015 / ADR 0065 §4)."""
+        Validates: `cloud_provider` (if set) names exactly the one binding field that is
+        populated; each binding value is a secret-store *reference*, never a credential
+        (ADR 0015 / ADR 0065 §4)."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
-            if body.deployment_model not in ALLOWED_DEPLOYMENT_MODELS:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"deployment_model must be one of {list(ALLOWED_DEPLOYMENT_MODELS)}",
-                )
             set_bindings = {
                 f: getattr(body, f) for f in _RUNTIME_CONFIG_BINDING_FIELDS if getattr(body, f)
             }
@@ -709,7 +707,6 @@ def create_app(
             db.upsert_org_runtime_config(
                 conn,
                 org_id,
-                deployment_model=body.deployment_model,
                 cloud_provider=body.cloud_provider,
                 key_vault_uri=body.key_vault_uri or None,
                 secrets_manager_arn=body.secrets_manager_arn or None,
@@ -1712,6 +1709,79 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/runtime/context")
+    def api_get_runtime_context(
+        repo_connection_id: str,
+        dossier_id: Optional[str] = None,
+        identity: Identity = Depends(require_org_identity),
+    ):
+        """The mid-task context bundle (unit R19, ADR 0152 §1, spec phase-d/30
+        `tasks/06`) — `repo`, `product` (with `absent`), `blocks`, an optional
+        `dossier`, and a stable `context_version` (VD12). One read so `agent-cli
+        context`/`plan-context` and Claude Code don't stitch together nine round trips.
+        PAT or cookie; `404` for a `repo_connection_id` or `dossier_id` in another org —
+        never the docs mirror, compiled skills, the digest, or `work_kind` (ADR 0107
+        §4). Composed entirely from `agent_monitoring.runtime_context.build_runtime_context`."""
+        from agent_monitoring.runtime_context import RuntimeContextNotFound, build_runtime_context
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            try:
+                return build_runtime_context(
+                    conn, identity.org_id, repo_connection_id, dossier_id=dossier_id
+                )
+            except RuntimeContextNotFound as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+        finally:
+            conn.close()
+
+    @app.post("/api/runtime/plan-submissions")
+    def api_submit_plan(
+        body: PlanSubmissionRequest,
+        check_only: bool = False,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """The one submit route a plan drafted anywhere lands through (unit R19,
+        ADR 0152 §3, VD13). PAT or cookie — drafting is checked by persona (ADR 0151 §3),
+        not by auth source; a decision (marking it ready) is the cookie-only step, not
+        this one. `?check_only=true` runs only the drafting-persona check and writes
+        nothing (VD15) — `204` or `403`. Otherwise `201` for a new submission, `200` for
+        an idempotent repeat (same `submission_key`), `403` for a non-owner, `404` for a
+        `dossier_id` in another org."""
+        from agent_monitoring.plan_submissions import submit_plan
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if body.dossier_id and db.get_dossier(conn, identity.org_id, body.dossier_id) is None:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                result = submit_plan(
+                    conn, identity.org_id, identity, body.model_dump(exclude_none=True),
+                    check_only=check_only,
+                )
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            if check_only:
+                return Response(status_code=204)
+            status_code = 200 if result["idempotent"] else 201
+            return JSONResponse(result, status_code=status_code)
+        finally:
+            conn.close()
+
+    @app.get("/api/runtime/ready-work")
+    def api_ready_work(identity: Identity = Depends(require_org_identity)):
+        """The work that is ready for the calling person to act on (unit R19, ADR 0152
+        §5, VD14) — `ready` / `sent_back` / `fix_ready` / `waiting_on_questions`, scoped
+        to the dossier assignments or org-scoped slots the caller holds (an admin sees
+        the whole org). PAT or cookie — a read, not a decision."""
+        from agent_monitoring.plan_submissions import ready_work
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return ready_work(conn, identity.org_id, identity)
+        finally:
+            conn.close()
+
     @app.get("/api/tenants")
     def api_list_tenants(identity: Identity = Depends(get_identity)):
         """Credential-free tenant list — spec phase-1/08 § API Contract (unit P7).
@@ -1731,7 +1801,6 @@ def create_app(
         return [
             {
                 "tenant_id": t.tenant_id,
-                "deployment_model": t.deployment_model,
                 "repos": list(t.repos),
                 "cloud_provider": t.environment.cloud_provider if t.environment else None,
             }
@@ -1753,7 +1822,6 @@ def create_app(
         try:
             _require_org_admin(conn, identity, org_id)
             _validate_remote_url(body.remote_url)
-            _validate_execution_mode(body.execution_mode)
             connection_id = str(uuid.uuid4())
             db.create_repo_connection(
                 conn,
@@ -1764,10 +1832,8 @@ def create_app(
                 default_branch=body.default_branch,
                 cache_mode=body.cache_mode,
                 cache_config=body.cache_config_ref,
-                execution_mode=body.execution_mode,
                 scan_root=body.scan_root or "src",
             )
-            _derive_deployment_model_from_connect(conn, org_id, body.execution_mode, identity.user_id)
             return db.get_repo_connection(conn, org_id, connection_id)
         finally:
             conn.close()
@@ -1802,11 +1868,6 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             if (repo.get("provider") or "").lower() != "github":
                 raise HTTPException(status_code=422, detail="The GitHub App install is for GitHub connections only (ADR 0127 §5)")
-            if (repo.get("execution_mode") or "local") != "hosted":
-                raise HTTPException(
-                    status_code=409,
-                    detail="This connection runs onboarding locally — the GitHub App is only used by hosted mode",
-                )
         finally:
             conn.close()
         slug = os.environ.get("GITHUB_APP_SLUG", "").strip()
@@ -1913,12 +1974,11 @@ def create_app(
         body: Optional[RepoScanRootUpdateRequest] = None,
         identity: Identity = Depends(require_csrf_header),
     ):
-        """For a `hosted` connection, enqueues `agent-cli onboard-repo` as a job
-        (Orchestrator v1) — indexing a real repo exceeds any sane HTTP timeout. For a
-        `local` connection (the default — ADR 0070 §4) it enqueues nothing and returns the
-        command the admin runs on their own runtime. An optional `scan_root` in the body
-        (G6 Layer 2) is persisted before the job is enqueued/the command is built, so a
-        correction from the checklist sticks for next time too."""
+        """Enqueues `agent-cli onboard-repo` as a job (Orchestrator v1) — indexing a real
+        repo exceeds any sane HTTP timeout. Every connection is hosted (ADR 0149): our
+        servers always do the reading. An optional `scan_root` in the body (G6 Layer 2)
+        is persisted before the job is enqueued, so a correction from the checklist
+        sticks for next time too."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
@@ -1929,11 +1989,6 @@ def create_app(
                 db.update_repo_connection_scan_root(conn, org_id, repo_id, body.scan_root)
                 repo = db.get_repo_connection(conn, org_id, repo_id)
             job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
-            if job_id is None:
-                return {
-                    "execution_mode": "local",
-                    "command": local_onboard_command(org_id, repo),
-                }
             return db.get_job(conn, org_id, job_id)
         finally:
             conn.close()
@@ -1962,13 +2017,11 @@ def create_app(
             # re-runs the interview or the product derivation, only `onboard`'s bare
             # `--trigger` (omitted) is left to derive first_read/reread/new_repo itself.
             job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown", trigger="reread")
-            if job_id is None:
-                return {"execution_mode": "local", "command": local_onboard_command(org_id, repo)}
             return db.get_job(conn, org_id, job_id)
         finally:
             conn.close()
 
-    def _onboarding_prerequisites(conn, org_id: str, repo: dict, steps: dict, execution_mode: str) -> list:
+    def _onboarding_prerequisites(conn, org_id: str, repo: dict, steps: dict) -> list:
         """The hard prerequisites for an onboard + interview to succeed, each with a live
         state (unit D6, phase-d/13 tasks/03 Step 3). Plain language — a non-technical
         admin (ADR 0045) must be able to act on every `action` string without knowing a
@@ -1993,7 +2046,7 @@ def create_app(
         if not rc:
             out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "warn",
                         "detail": "not configured — the runtime will use default settings, no cloud connected",
-                        "action": "An admin can set the deployment model and cloud provider under Runtime configuration."})
+                        "action": "An admin can set the cloud provider under Runtime configuration."})
         else:
             out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "ok",
                         "detail": "custom settings"
@@ -2026,13 +2079,6 @@ def create_app(
                         "detail": "verified on the runtime, not from here — run `agent-cli doctor` on the machine that runs onboarding",
                         "action": None})
 
-        if execution_mode == "local":
-            out.append({"key": "execution_location", "label": "Where onboarding runs", "status": "ok",
-                        "detail": "this connection runs onboarding on your own runtime (local-first, ADR 0070)",
-                        "action": "Run the command shown below on that machine."})
-        else:
-            out.append({"key": "execution_location", "label": "Where onboarding runs", "status": "ok",
-                        "detail": "hosted — a worker runs onboarding for you; nothing to run yourself", "action": None})
         return out
 
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/onboarding")
@@ -2055,8 +2101,7 @@ def create_app(
                 not last_reindexed_at or last_push_seen_at > last_reindexed_at
             )
             steps = state.get("steps", {})
-            execution_mode = repo.get("execution_mode") or "local"
-            prerequisites = _onboarding_prerequisites(conn, org_id, repo, steps, execution_mode)
+            prerequisites = _onboarding_prerequisites(conn, org_id, repo, steps)
             return {
                 "repo_id": repo_id,
                 "status": state.get("status", "not_started"),
@@ -2070,19 +2115,9 @@ def create_app(
                 # still carry an embedded PAT. Surface it as an admin action (rotate the
                 # token, re-enter the URL) — the stored value is never rewritten here.
                 "credential_in_url": git_redaction.url_has_embedded_credentials(repo.get("remote_url")),
-                # unit X3 / ADR 0070 §4: `local` connections onboard from the customer's
-                # own runtime; `awaiting_runtime` is set when an onboard/reindex is due but
-                # there is no hosted worker to run it (the checklist renders the command).
-                "execution_mode": repo.get("execution_mode") or "local",
-                "awaiting_runtime": bool(state.get("awaiting_runtime")),
                 # G6 Layer 2 — "where does your code live?"; the connect form / checklist
                 # input's current value.
                 "scan_root": repo.get("scan_root") or "src",
-                "local_onboard_command": (
-                    local_onboard_command(org_id, repo)
-                    if execution_mode == "local"
-                    else None
-                ),
                 # unit D6 (phase-d/13 tasks/03 Step 3): the hard prerequisites for a
                 # successful onboard + interview and their live state, so the admin
                 # learns what is missing here rather than from a git error.
@@ -2098,12 +2133,9 @@ def create_app(
         body: OnboardingStateIngestRequest,
         identity: Identity = Depends(get_identity),
     ):
-        """The customer runtime reports onboarding progress here (unit X3 / ADR 0070 §4,
-        `tasks/03` Step 5) — PAT-authenticated, same `get_identity` dependency as
-        `POST /api/runs`. The runtime holds no DB access; this is how a `local` onboard's
-        per-step `onboarding_state` reaches the hosted checklist. The org is the PAT's own
-        org; `org_id` in the path must match it. Clears `awaiting_runtime` on the first
-        report."""
+        """Reports onboarding progress for a connection, PAT-authenticated, same
+        `get_identity` dependency as `POST /api/runs`. The org is the PAT's own org;
+        `org_id` in the path must match it."""
         if identity.org_id != org_id:
             raise HTTPException(status_code=404, detail="Repo connection not found")
         conn = db.get_connection(app.state.db_path)
@@ -2112,7 +2144,6 @@ def create_app(
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             state = dict(body.onboarding_state)
-            state.pop("awaiting_runtime", None)  # a report means the runtime picked it up
             db.update_repo_connection_onboarding_state(conn, org_id, repo_id, json.dumps(state))
             branch = ((state.get("steps") or {}).get("repo_reachable") or {}).get("default_branch")
             if isinstance(branch, str) and branch:  # phase-b/40 VD3
@@ -2532,7 +2563,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="baseline section not derived yet")
         return {"input_digest": row["input_digest"], "version": row["version"]}
 
-    @app.post("/api/baseline/sections/{section_id}/ratification", status_code=201)
+    @app.post("/api/baseline/sections/{section_id}/ratification", status_code=201, dependencies=[Depends(require_cookie_decider)])
     def api_open_section_ratification(
         section_id: str,
         body: SectionRatificationOpenRequest,
@@ -3490,6 +3521,20 @@ def create_app(
             setting = db.get_org_agent_setting(conn, identity.org_id, job.action)
             if setting and not setting["enabled"]:
                 raise HTTPException(status_code=403, detail=f"Agent '{job.action}' is disabled for this org")
+            if job.action == "plan":
+                # ADR 0151 §3 (spec phase-d/30 tasks/07): drafting via a queued job is
+                # checked the same way a plan-submission or a CLI pre-flight is — before
+                # the job is even created, not just before its output lands.
+                from agent_monitoring.plan_submissions import submit_plan
+
+                try:
+                    submit_plan(
+                        conn, identity.org_id, identity,
+                        {"dossier_id": _argv_value(job.argv, "--dossier-id")},
+                        check_only=True,
+                    )
+                except DossierGateForbidden as exc:
+                    raise HTTPException(status_code=403, detail=str(exc))
             job_id = db.create_job(
                 conn,
                 identity.org_id,
@@ -3846,7 +3891,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/approvals/{approval_id}/approve")
+    @app.post("/api/approvals/{approval_id}/approve", dependencies=[Depends(require_cookie_decider)])
     def api_approve(
         approval_id: str,
         body: Optional[ApproveRequest] = None,
@@ -3884,7 +3929,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/approvals/{approval_id}/reject")
+    @app.post("/api/approvals/{approval_id}/reject", dependencies=[Depends(require_cookie_decider)])
     def api_reject(
         approval_id: str,
         reason: str = Form(...),
@@ -3914,7 +3959,7 @@ def create_app(
     # `/approve` and `/reject` above are untouched — this is the one route that knows
     # about the new `decision` column; nothing here changes their dispatch.
 
-    @app.post("/api/approvals/{approval_id}/decision")
+    @app.post("/api/approvals/{approval_id}/decision", dependencies=[Depends(require_cookie_decider)])
     def api_resolve_decision(
         approval_id: str,
         body: DecisionRequest,
@@ -4261,7 +4306,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/dossiers/{dossier_id}/level-1", status_code=201)
+    @app.post("/api/dossiers/{dossier_id}/level-1", status_code=201, dependencies=[Depends(require_cookie_decider)])
     def api_open_level_1_decision(
         dossier_id: str,
         body: Level1DecisionRequest,
@@ -4411,7 +4456,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/packets/{packet_id}/sign")
+    @app.post("/api/packets/{packet_id}/sign", dependencies=[Depends(require_cookie_decider)])
     def api_sign_packet(
         packet_id: str, body: PacketSignRequest, identity: Identity = Depends(require_org_csrf_header)
     ):
@@ -4423,6 +4468,14 @@ def create_app(
             packet = db.get_packet(conn, identity.org_id, packet_id)
             if not packet:
                 raise HTTPException(status_code=404, detail="Packet not found")
+            # ADR 0151 §1: the packet type's producer persona or the org admin signs.
+            try:
+                _require_packet_owner(
+                    conn, identity.org_id, packet["type"], packet["subject_type"],
+                    packet["subject_id"], identity,
+                )
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
             return db.sign_packet(
                 conn, identity.org_id, packet_id,
                 signed_by=identity.email or identity.user_id,
@@ -4431,7 +4484,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/packets/absent", status_code=201)
+    @app.post("/api/packets/absent", status_code=201, dependencies=[Depends(require_cookie_decider)])
     def api_declare_packet_absent(
         body: PacketAbsentRequest, identity: Identity = Depends(require_org_csrf_header)
     ):
@@ -4456,6 +4509,10 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(e))
         conn = db.get_connection(app.state.db_path)
         try:
+            # ADR 0151 §1: marking a packet absent is its producer persona's step too.
+            _require_packet_owner(
+                conn, identity.org_id, body.type, spec.subject_type, body.subject_id, identity
+            )
             return db.create_packet(
                 conn, identity.org_id,
                 type=body.type,
@@ -4468,6 +4525,8 @@ def create_app(
                 status="signed",
                 signed_by=identity.email or identity.user_id,
             )
+        except DossierGateForbidden as e:
+            raise HTTPException(status_code=403, detail=str(e))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         finally:
@@ -4718,7 +4777,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/dossiers/{dossier_id}/sections/{section}/ratify")
+    @app.post("/api/dossiers/{dossier_id}/sections/{section}/ratify", dependencies=[Depends(require_cookie_decider)])
     def api_ratify_dossier_section(dossier_id: str, section: str, identity: Identity = Depends(require_org_csrf_header)):
         """Sections 11 (Tech Lead) and 12 (Domain Expert) are ratified as a plain status
         flip, not a blocking `approvals` row (D5's ratification-without-a-gate for

@@ -38,6 +38,16 @@ def dossier(client):
     return "dos-1"
 
 
+def _claim(db_path, dossier_id, persona):
+    """ADR 0151 §1: signing a packet is its producer persona's step — the dossier's own
+    assignment decides who that is (§2)."""
+    conn = db.get_connection(db_path)
+    try:
+        db.update_dossier_claims(conn, "local", dossier_id, {persona: "test-user"})
+    finally:
+        conn.close()
+
+
 def _use_client(monkeypatch, **kw):
     monkeypatch.setattr(sr, "_resolve_client", lambda: _FakeClient(**kw))
 
@@ -80,6 +90,7 @@ def test_a_usable_upload_never_reaches_signed_without_a_sign_call(client, dossie
         conn.close()
 
     # Only the human route signs it.
+    _claim(db_path, dossier, "business_stakeholder")
     signed = api_client.post(f"/api/packets/{packet['id']}/sign", json={})
     assert signed.status_code == 200
     assert signed.json()["status"] == "signed"
@@ -156,6 +167,7 @@ def test_thin_verdict_is_yellow_then_usable_reupload_and_signature_clears_it(cli
             "document": {"summary": "a proper summary", "acceptance_criteria": "AC1; AC2; AC3"},
         },
     ).json()
+    _claim(db_path, dossier, "tech_lead")
     api_client.post(f"/api/packets/{good['id']}/sign", json={})
 
     conn = db.get_connection(db_path)

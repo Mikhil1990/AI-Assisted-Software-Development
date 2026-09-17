@@ -91,8 +91,9 @@ def _all_approvals_for_dossier(db_path, dossier_id="dos-1"):
 
 def test_ratified_pair_opens_exactly_two_persona_gates_only_after_level_1(client):
     """Criterion 1+2: before level-1 resolves, the only approval is the level_1_decision;
-    after approving with `{business_stakeholder, product_manager}` the dossier has exactly
-    the two persona gates (`feature_scope`, `feature_spec`) and no others."""
+    after approving with `{business_stakeholder, qa_test_owner}` the dossier has exactly
+    the two persona gates (`feature_scope`, `test_coverage`) and no others. (Was the PM's
+    `feature_spec` pair; ADR 0151 §1 / spec phase-d/30 VD5 stopped opening that gate.)"""
     api_client, db_path = client
     _seed(db_path)
 
@@ -102,11 +103,11 @@ def test_ratified_pair_opens_exactly_two_persona_gates_only_after_level_1(client
     assert run_a == []
     assert len(lvl1) == 1 and lvl1[0]["type"] == "level_1_decision"
 
-    _approve(api_client, approval_id, ratified=["business_stakeholder", "product_manager"])
+    _approve(api_client, approval_id, ratified=["business_stakeholder", "qa_test_owner"])
 
     run_a, _ = _all_approvals_for_dossier(db_path)
-    assert sorted(a["type"] for a in run_a) == ["feature_scope", "feature_spec"]
-    assert {a["persona"] for a in run_a} == {"business_stakeholder", "product_manager"}
+    assert sorted(a["type"] for a in run_a) == ["feature_scope", "test_coverage"]
+    assert {a["persona"] for a in run_a} == {"business_stakeholder", "qa_test_owner"}
     assert all(a["status"] == "pending" for a in run_a)
 
 
@@ -145,10 +146,11 @@ def test_empty_ratified_set_opens_zero_gates_and_reaches_close(client):
     run_a, _ = _all_approvals_for_dossier(db_path)
     persona_gate_types = set(_helpers.RATIFIED_PERSONA_APPROVAL_GATE.values())
     # exactly one approval opened on the run: the closing go/no-go, assigned to the
-    # architect fallback signer (business_stakeholder is not in the ratified set).
+    # product_manager fallback signer (business_stakeholder is not in the ratified set;
+    # ADR 0151 §1 / spec phase-d/30 VD6 — was: architect).
     assert len(run_a) == 1
     closing = run_a[0]
-    assert closing["type"] == "feature_scope" and closing["persona"] == "architect"
+    assert closing["type"] == "feature_scope" and closing["persona"] == "product_manager"
     assert closing["status"] == "pending"
 
     _approve(api_client, closing["id"])
@@ -198,12 +200,13 @@ def test_gate_opener_is_reached_only_from_approve_level_1_decision():
 
 def test_ux_designer_is_dossier_vocabulary_only():
     """Criterion 6 (spec Review Note 11): `ux_designer` is in `DOSSIER_PERSONAS` and not
-    in `ALLOWED_ORG_PERSONAS`; the org-persona tuple is byte-identical to before."""
+    in `ALLOWED_ORG_PERSONAS`. ADR 0151 §2 (spec phase-d/30 VD3) widened the org-persona
+    tuple to the four slots a dossier-less gate resolves through; `ux_designer` is not one."""
     assert "ux_designer" in _helpers.DOSSIER_PERSONAS
     assert "ux_designer" not in _helpers.ALLOWED_ORG_PERSONAS
-    assert _helpers.ALLOWED_ORG_PERSONAS == ("sre_ops",)
-    # `architect` is the exact precedent — same shape.
-    assert "architect" in _helpers.DOSSIER_PERSONAS and "architect" not in _helpers.ALLOWED_ORG_PERSONAS
+    assert _helpers.ALLOWED_ORG_PERSONAS == ("sre_ops", "tech_lead", "product_manager", "architect")
+    # `architect` is now both: a dossier persona and an org slot (ADR 0151 §2).
+    assert "architect" in _helpers.DOSSIER_PERSONAS and "architect" in _helpers.ALLOWED_ORG_PERSONAS
 
 
 # --- Criterion: auto delegation for a non-ratified persona enqueues no job ------------
@@ -243,19 +246,21 @@ def test_superseding_level_1_withdraws_dropped_gates_and_keeps_resolved(client):
     _seed(db_path)
 
     first = _open_level_1(api_client)
-    _approve(api_client, first, ratified=["business_stakeholder", "product_manager"])
+    # (was the PM's `feature_spec` gate; ADR 0151 §1 / spec phase-d/30 VD5 — QA's
+    # `test_coverage` is the dropped persona gate now)
+    _approve(api_client, first, ratified=["business_stakeholder", "qa_test_owner"])
 
     # resolve the feature_scope (opening) gate so it is already resolved before supersede
     run_a, _ = _all_approvals_for_dossier(db_path)
     scope = next(a for a in run_a if a["type"] == "feature_scope")
-    spec = next(a for a in run_a if a["type"] == "feature_spec")
+    spec = next(a for a in run_a if a["type"] == "test_coverage")
     _approve(api_client, scope["id"])
 
     before = {a["id"]: a["status"] for a in _run_approvals(db_path)}
     assert before[scope["id"]] == "approved"
     assert before[spec["id"]] == "pending"
 
-    # supersede: drop product_manager
+    # supersede: drop qa_test_owner
     second = _open_level_1(api_client)
     _approve(api_client, second, ratified=["business_stakeholder"])
 

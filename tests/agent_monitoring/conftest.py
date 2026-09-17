@@ -74,6 +74,13 @@ def override_identity_bearer(app, org_id: str = SEED_ORG_ID, user_id: str = SEED
     app.dependency_overrides[api.require_csrf_header] = ident
 
 
+def session_headers(org_id: str, user_id: str, csrf: str = SEED_CSRF) -> dict:
+    """A real signed-in browser session for `user_id` in `org_id`, for suites that mint
+    PATs: a decision route refuses a PAT (ADR 0151 §4), so approving goes through this."""
+    token = auth.create_session_token(auth.load_auth_config(), user_id, org_id, csrf)
+    return {"Cookie": f"{auth.SESSION_COOKIE_NAME}={token}", "x-csrf-token": csrf}
+
+
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch):
     db_path = tmp_path / "monitoring.db"

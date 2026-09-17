@@ -42,7 +42,6 @@ class TenantConfig(BaseModel):
     """Per-tenant registry entry for Model B webhook processing."""
 
     tenant_id: str
-    deployment_model: Literal["A", "B", "A-prime"] = "B"
     github_installation_id: Optional[int] = None
     repos: List[str] = Field(default_factory=list)
     codebase_map_uri: Optional[str] = None
@@ -53,3 +52,8 @@ class TenantConfig(BaseModel):
     # `ado_project` and `ado_organization` is carried along for `ado_boards.get_ticket()`.
     ado_organization: Optional[str] = None
     ado_project: Optional[str] = None
+    # unit R19 tasks/05 (VD11): the org's connected repos, keyed parallel to `repos` —
+    # lets the ADO webhook resolve a repo connection to clone against without a live DB
+    # query in the request path (ADR 0059/0060's rule): both lists are read from the
+    # same cached tenant-config fetch `repos` already is.
+    repo_connection_ids: List[str] = Field(default_factory=list)

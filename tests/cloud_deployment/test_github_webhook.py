@@ -26,7 +26,6 @@ def _registry():
     registry._tenants = [
         TenantConfig(
             tenant_id="tenant-demo",
-            deployment_model="B",
             repos=["octo/hello"],
             codebase_map_uri="s3://x/codebase-map.json",
             constitution_uri="s3://x/rules.md",
@@ -145,8 +144,8 @@ def test_reindex_push_fans_out_per_connection(monkeypatch):
     monkeypatch.setattr(
         cli.monitoring_db, "find_repo_connections_by_remote_url",
         lambda c, urls: [
-            {"org_id": "o1", "id": "c1", "remote_url": "https://github.com/octo/hello", "execution_mode": "hosted"},
-            {"org_id": "o2", "id": "c2", "remote_url": "https://github.com/octo/hello", "execution_mode": "hosted"},
+            {"org_id": "o1", "id": "c1", "remote_url": "https://github.com/octo/hello"},
+            {"org_id": "o2", "id": "c2", "remote_url": "https://github.com/octo/hello"},
         ],
     )
     stamped = []

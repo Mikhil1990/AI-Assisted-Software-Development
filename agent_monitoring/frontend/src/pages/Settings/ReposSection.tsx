@@ -32,7 +32,6 @@ import { OnboardingPanel, useOnboardingChecklist } from "./OnboardingPanel";
 // the rule lives here once and the stage strip imports it. Re-deriving "is the install
 // finished?" on Product would let the two screens disagree (Review Note 3).
 export function isInstallUnfinished(r: RepoConnection, orgInstallationId: number | null): boolean {
-  if (r.execution_mode !== "hosted") return false;
   if (r.provider !== "github") return false;
   return r.github_installation_id == null && orgInstallationId == null;
 }

@@ -86,10 +86,18 @@ export const ARC42_SECTION_LABEL: Record<string, string> = {
   "12": "Glossary",
 };
 
+/** The Tech Lead's "ready to build" click on a plan. Nothing is built here: marking it
+ * ready lets the developer's own coding tool pick it up. */
+export const PLAN_READY = {
+  approveLabel: "Mark ready to build",
+  explainer:
+    "Marking this ready doesn't start a build here. The build happens in the developer's own Claude Code, which picks up plans marked ready.",
+};
+
 /** Inbox card titles, by approval type. Each states the ask, not the mechanism. */
 export const APPROVAL_TITLE: Record<string, string> = {
   code_correction_patch: "A code fix is waiting for your OK",
-  feature_spec_build: "A plan is ready — approve it to start building",
+  feature_spec_build: "A plan is waiting — is it ready to build?",
   seam_change: "This change affects a shared interface",
   drift_check: "Did the code do what we predicted?",
   planning_question: "There's a question before planning can finish",
@@ -379,18 +387,9 @@ export const UI_REVIEW = {
 
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at
- * hand to read `option_labels` from (`RuntimeConfigSection.tsx`, which edits
- * `org_runtime_config` directly, outside the profile interview). The stored value never
- * changes (`agent_core/models/tenant.py::TenantConfig.deployment_model`, glossary
- * "Model A / Model B / Model A′") — only what a person reads.
+ * hand to read `option_labels` from — only what a person reads.
  */
-export const OPTION_LABEL: Record<string, Record<string, string>> = {
-  deployment_model: {
-    A: "Your own infrastructure",
-    B: "VyomGrid-hosted",
-    "A-prime": "Started by you, run on VyomGrid",
-  },
-};
+export const OPTION_LABEL: Record<string, Record<string, string>> = {};
 
 /**
  * A stored option value as a person should read it (unit U3, ADR 0140 §1). `labels` is

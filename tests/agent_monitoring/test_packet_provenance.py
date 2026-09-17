@@ -11,7 +11,7 @@ import pytest
 from agent_monitoring import db
 from agent_monitoring.history import AgentRunRecord
 
-from .conftest import SEED_EMAIL
+from .conftest import SEED_EMAIL, SEED_USER_ID
 
 
 @pytest.fixture
@@ -72,6 +72,16 @@ def test_create_packet_rejects_an_unknown_producer(conn):
 # --- Step 2 / Criterion 2: the declare-absent route + its mandatory reason ---
 
 
+def _as_admin(db_path):
+    """ADR 0151 §1/§2: marking `ux_intent` absent is the UX Designer's step; there is no
+    org-level UX slot, so outside a dossier assignment the org admin does it."""
+    conn = db.get_connection(db_path)
+    try:
+        db.set_org_role(conn, "local", SEED_USER_ID, "admin")
+    finally:
+        conn.close()
+
+
 @pytest.mark.parametrize("reason", ["", "   ", "\t\n"])
 def test_declare_absent_blank_reason_is_400(client, reason):
     api_client, _ = client
@@ -83,7 +93,8 @@ def test_declare_absent_blank_reason_is_400(client, reason):
 
 
 def test_declare_absent_with_reason_creates_a_signed_absent_packet(client):
-    api_client, _ = client
+    api_client, db_path = client
+    _as_admin(db_path)
     resp = api_client.post(
         "/api/packets/absent",
         json={"type": "ux_intent", "subject_id": "dos-1", "reason": "no UX designer on this team"},
@@ -130,6 +141,7 @@ def test_declaring_a_packet_absent_does_not_fail_the_run(client):
     finally:
         conn.close()
 
+    _as_admin(db_path)
     resp = api_client.post(
         "/api/packets/absent",
         json={"type": "ux_intent", "subject_id": "dos-1", "reason": "declined"},
@@ -210,6 +222,7 @@ def test_required_packets_lists_one_entry_per_ratified_type_and_three_states_dif
 def test_required_packets_carries_the_current_packet_once_one_exists(client):
     api_client, db_path = client
     _seed_dossier(db_path, ratified=["ux_designer"])
+    _as_admin(db_path)
 
     api_client.post(
         "/api/packets/absent",

@@ -29,6 +29,7 @@ import type {
   ProfileCompleteness,
   Org,
   OrgMember,
+  OrgPersona,
   Packet,
   RequiredPacketsResponse,
   Recommendation,
@@ -216,6 +217,16 @@ export function setMemberRole(orgId: string, userId: string, role: "admin" | "me
 
 // --- Repo connections ----------------------------------------------------
 
+// ADR 0151 §2: org-level role slots. A step with no feature dossier (a PR review, a plan
+// drafted without one, a product section) goes to whoever holds the slot, else an admin.
+export function fetchOrgPersonas(orgId: string): Promise<OrgPersona[]> {
+  return request<OrgPersona[]>(`/orgs/${orgId}/personas`);
+}
+
+export function assignOrgPersona(orgId: string, persona: string, userId: string): Promise<OrgPersona> {
+  return request(`/orgs/${orgId}/personas`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ persona, user_id: userId }) });
+}
+
 export function fetchRepoConnections(orgId: string): Promise<RepoConnection[]> {
   return request<RepoConnection[]>(`/orgs/${orgId}/repos`);
 }
@@ -228,7 +239,6 @@ export function createRepoConnection(
     default_branch?: string;
     cache_mode?: string;
     cache_config_ref?: string;
-    execution_mode?: "local" | "hosted";
     scan_root?: string;
   }
 ): Promise<RepoConnection> {

@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Optional
 
 from agent_core.context.context_bus import ContextBus
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
@@ -16,6 +17,67 @@ from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 00
 from agent_core.hosted_client import resolve_api_url
 
 
+def _materialize_repo_profile(repo_root: Path, repo_profile_text: str) -> None:
+    """ADR 0096 materialization into a developer's own checkout (unit R19, spec
+    phase-d/30 `tasks/06`) — the same collision-resolved hidden folder onboarding
+    writes into a throwaway clone (`resolve_repo_profile_dir`), but here the tree is
+    the developer's real working copy, so it must never show up as a change: the
+    folder is appended to `.git/info/exclude` (a local-only ignore, never committed to
+    the repo's own `.gitignore`) rather than left for the developer to notice in
+    `git status`."""
+    from agent_core.agents.onboarding import (
+        SDLC_AGENT_SENTINEL,
+        SDLC_AGENT_SENTINEL_TEXT,
+        resolve_repo_profile_dir,
+    )
+
+    profile_dir = resolve_repo_profile_dir(repo_root)
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    (profile_dir / SDLC_AGENT_SENTINEL).write_text(SDLC_AGENT_SENTINEL_TEXT, encoding="utf-8")
+    (profile_dir / "AGENTS.md").write_text(repo_profile_text, encoding="utf-8")
+
+    exclude_path = repo_root / ".git" / "info" / "exclude"
+    if exclude_path.parent.is_dir():
+        entry = profile_dir.name + "/"
+        existing = exclude_path.read_text(encoding="utf-8") if exclude_path.is_file() else ""
+        if entry not in existing.splitlines():
+            with exclude_path.open("a", encoding="utf-8") as f:
+                if existing and not existing.endswith("\n"):
+                    f.write("\n")
+                f.write(entry + "\n")
+
+
+def _fetch_runtime_context(args: argparse.Namespace, repo_root: Path) -> Optional[dict]:
+    """`GET /api/runtime/context` (unit R19, ADR 0152 §1) when a `--repo-connection-id`
+    and a PAT are both present — `None` (no error) otherwise, so `context`/
+    `plan-context` behave exactly as before when either is absent. Materializes the
+    returned repo profile into the caller's checkout on success."""
+    repo_connection_id = getattr(args, "repo_connection_id", None)
+    if not repo_connection_id:
+        return None
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    if not pat:
+        return None
+
+    from agent_core.hosted_client import HostedClientError, get_runtime_context
+
+    try:
+        bundle = get_runtime_context(
+            repo_connection_id,
+            getattr(args, "dossier_id", None),
+            api_url=resolve_api_url(),
+            pat=pat,
+        )
+    except HostedClientError as exc:
+        print(f"Error: could not read runtime context: {exc}", file=sys.stderr)
+        return None
+
+    repo_profile_text = (bundle.get("repo") or {}).get("repo_profile") or ""
+    if repo_profile_text:
+        _materialize_repo_profile(repo_root, repo_profile_text)
+    return bundle
+
+
 def cmd_context(args: argparse.Namespace) -> int:
     """Deterministic context gathering (diff + Product Understanding + Incident Learning) —
     no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
@@ -24,6 +86,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     out to `agent-cli impact`/`agent-cli correct`, which spawn their own single-shot LLM call.
     """
     repo_root = Path(args.repo_path).resolve()
+    runtime_context = _fetch_runtime_context(args, repo_root)
     diff, modified_files, diff_meta = resolve_impact_diff(
         repo_root,
         base_branch=args.base,
@@ -53,6 +116,8 @@ def cmd_context(args: argparse.Namespace) -> int:
         "past_incidents": [record.model_dump() for record in context.past_incidents],
         "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
         "diff_meta": diff_meta,
+        "product_sections": (runtime_context or {}).get("product", {}).get("sections", []),
+        "blocks": (runtime_context or {}).get("blocks", []),
     }
     text = json.dumps(output, indent=2)
     if args.output:
@@ -75,6 +140,7 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
     clarifying questions and write the Spec Plan/Task File itself instead of via an
     `agent-cli plan` subprocess call."""
     repo_root = Path(args.repo_path).resolve()
+    runtime_context = _fetch_runtime_context(args, repo_root)
     context = ContextBus(modified_files=args.files or [], metadata={"repo_root": str(repo_root)})
     ProductUnderstandingAgent().execute(context)
     # G1.1 (ADR 0122 §5): the native half of the same fix. `cmd_context` has always emitted
@@ -94,6 +160,8 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
         "product_rules_full": product_rules_full,
         "past_incidents": [record.model_dump() for record in context.past_incidents],
         "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
+        "product_sections": (runtime_context or {}).get("product", {}).get("sections", []),
+        "blocks": (runtime_context or {}).get("blocks", []),
     }
     text = json.dumps(output, indent=2)
     if args.output:
@@ -362,4 +430,76 @@ def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
         f"admitted: all {len(entries)} packet(s) in dossier {dossier_id}'s ratified "
         f"required set."
     )
+    return 0
+
+
+def cmd_submit_plan(args: argparse.Namespace) -> int:
+    """Submit a plan drafted **natively** — this conversation's own reasoning, not the
+    `agent-cli plan` subprocess — to the hosted app (unit R19, ADR 0152 §3, spec
+    phase-d/30 `tasks/07`). Used by the `feature-planning` skill's Output step: the
+    in-chat confirmation of the drafted Spec Plan / Task File stops being the approval
+    (ADR 0107 §3) — this call is what actually creates the `feature_spec` packet and the
+    `feature_spec_build` gate the Tech Lead marks ready in the app.
+
+    Requires `AGENT_PLATFORM_PAT` — there is no local-database fallback for this path
+    (unlike `agent-cli plan`'s DB-direct branch): a plan drafted in chat has never
+    written anywhere but this call, so without a PAT the result cannot reach the app at
+    all (ADR 0152 consequences)."""
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    if not pat:
+        print(
+            "Error: AGENT_PLATFORM_PAT is not set — a plan drafted in Claude Code can "
+            "only reach the app over a PAT (Settings screen); there is no local fallback.",
+            file=sys.stderr,
+        )
+        return 1
+
+    from agent_core.hosted_client import HostedClientError, post_plan_submission
+
+    body = {
+        "submission_key": args.submission_key,
+        "feature_spec": {
+            "summary": args.summary,
+            "spec_markdown": Path(args.spec_file).read_text(encoding="utf-8"),
+            "acceptance_criteria": [],
+        },
+        "task_file": Path(args.task_file).read_text(encoding="utf-8"),
+    }
+    if args.dossier_id:
+        body["dossier_id"] = args.dossier_id
+    if args.repo_connection_id:
+        body["repo_connection_id"] = args.repo_connection_id
+    if args.supersedes_packet_id:
+        body["supersedes_packet_id"] = args.supersedes_packet_id
+
+    try:
+        result = post_plan_submission(body, api_url=resolve_api_url(), pat=pat)
+    except HostedClientError as exc:
+        print(f"Error: could not submit the plan to the hosted app: {exc}", file=sys.stderr)
+        print(f"The drafted task file is kept at {args.task_file}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def cmd_ready_work(args: argparse.Namespace) -> int:
+    """`GET /api/runtime/ready-work` (unit R19, ADR 0152 §5, spec phase-d/30 `tasks/07`)
+    — the work ready for the calling person, printed as JSON. Called by `feature-build`
+    at the start of a session to pick up a signed plan, and by `feature-planning` to
+    check for a sent-back plan to revise."""
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    if not pat:
+        print("Error: AGENT_PLATFORM_PAT is not set.", file=sys.stderr)
+        return 1
+
+    from agent_core.hosted_client import HostedClientError, get_ready_work
+
+    try:
+        result = get_ready_work(api_url=resolve_api_url(), pat=pat)
+    except HostedClientError as exc:
+        print(f"Error: could not read ready work: {exc}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(result, indent=2))
     return 0

@@ -30,10 +30,11 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
    patch. With `--require-patch-approval` (or the blast-radius-triggered variant), the patch **pauses
    for approval** — the **Developer** persona sees it in the dashboard's approval inbox before it ever
    touches the repo.
-5. Developer approves in the dashboard → `apply_and_propose_patch()` runs (apply, sandboxed test,
-   push, open PR) → a second `code_correction_pr` approval is chained → Developer (or, if
-   blast-radius crosses a threshold, the **Tech Lead**) approves the merge in the dashboard →
-   a merge through the GitHub API using the org's GitHub App installation.
+5. Tech Lead approves the pre-apply gate in the dashboard → **no server-side apply** (unit R19,
+   ADR 0153 §4): the approval marks `patch_data.ready_for_developer = true` and the Tech Lead's own
+   Claude Code applies the patch, runs the test command, and opens the PR (ADR 0152 §5). Approving the
+   resulting `code_correction_pr` gate records the decision only — our servers never merge; the merge
+   happens in GitHub under the customer's own branch rules.
 6. Every step's `ContextBus` snapshot and both approvals are visible on the run detail page — full
    detail: [status/current-implementation.md](../status/current-implementation.md).
 
@@ -52,14 +53,20 @@ decision is made in the app.** Who decides each gate is
 **Legend:** ✅ built · **decided-not-built** = decided by ADR 0149, waiting on unit **R19**
 ([unit-catalog](../roadmap/unit-catalog.md)) — today's code still does the old thing named beside it.
 
+**Who may act on each step** is [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §1, built 2026-09-17 (spec phase-d/30 session A): every gate
+has one owning persona, and only that persona or the org admin acts on it — everyone else gets
+`403`, on all six decision verbs. A gate with no feature dossier resolves its owner through the
+org-level role slot (Settings → Org roles). **A decision needs a browser session** — an API token
+(Claude Code, the VS Code extension) is refused on every approve, reject, sign and ratify route.
+
 ```
  any org member ── raises a request + kind ───────────────▶ level-1 intake (app)  ✅
                                                                   │  persona set ratified
                                                                   ▼
  our servers: level-2 planning, routed questions, packets ─▶ persona gates (app)  ✅
-   (per-run clone — decided-not-built)                            │  spec approved
+   (per-run clone — decided-not-built)                            │
                                                                   ▼
-                                   plan marked ready for a developer (decided-not-built)
+                        Tech Lead marks the plan ready to build (app)  ✅
                                                                   │
                                                                   ▼
  developer's Claude Code: build on local checkout, self-check ─▶ submits to the app
@@ -77,28 +84,48 @@ decision is made in the app.** Who decides each gate is
    Raising is open to anyone and is not yet a workflow (ADR 0149 §6).
 2. **Intake.** The request **is** the `level_1_decision` approval. The kind seeds the computed
    persona set ([ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md));
-   one of architect / product manager / tech lead (or the admin substitute, never the requester)
-   ratifies it ✅.
+   the **Product Manager** (or the admin substitute, never the requester) approves the feature and
+   ratifies the set ✅. That approval also ratifies dossier §03 — the PM has no separate
+   `feature_spec` gate any more (ADR 0151 §1; a gate already pending on an older dossier still
+   holds the close until the PM resolves it) ✅.
 3. **Plan — on our servers.** Level-2 planning runs as a hosted job; clarifying questions reach the
    tagged persona as `planning_question` approvals and the answer re-runs planning
    ([ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)) ✅;
-   the ratified set opens its gates — `feature_scope`, `ux_intent`, `security_review` ✅.
-   - **decided-not-built:** these jobs read a per-run clone of the repo. Today the worker runs them
-     with `--repo-path .`, its own image.
-   - **decided-not-built:** only the persona who owns the workflow (or the admin substitute) may
-     draft its steps (ADR 0149 §4). Today only *approving* is persona-checked.
-   - A persona with Claude Code may draft the plan there instead; **decided-not-built:** the result
-     is submitted to the app in the same shape. Today it stays in a local database, and the submit
-     contract is an open decision (ADR 0149, deferred item 2).
-4. **Spec approval — in the app.** The `feature_spec_build` card shows the spec being signed ✅.
-   **decided-not-built:** approving marks the plan *ready for a developer*. Today it queues a hosted
-   `build` job. An in-chat "looks good" is never the approval.
+   the ratified set opens its gates — `feature_scope`, `test_coverage`, `ux_intent`,
+   `security_review` ✅.
+   - **Built (session D, tasks/05, VD11):** `level-2`, `plan` and `open-dossier` clone a per-run
+     checkout through `agent_core/cli/_clone.py::per_run_checkout` — never `/app` — deleted on exit
+     including when the job raises (ADR 0015 never-at-rest). A replay or recycle whose stashed argv
+     names only a local `--repo-path` (a pre-R19 native run) is refused with a reason, never run
+     against `/app`. **decided-not-built:** `audit`, `sre-digest`, `infra-audit`, `pipeline-audit`
+     still default to `--repo-path "."` when invoked with no path — no enqueue site in this codebase
+     fires them that way today, but nothing yet routes them through the same helper either.
+   - **Built (session F, tasks/07, VD13/VD15):** only the persona who owns the workflow (or the
+     admin substitute) may draft its steps (ADR 0149 §4, ADR 0151 §3) — `POST
+     /api/runtime/plan-submissions` checks the `feature_spec` packet's owner (the Tech Lead) before
+     writing anything, and `agent-cli plan`/`level-2` on a developer's machine pre-flight the same
+     check over `?check_only=true` **before constructing an LLM client**, exiting non-zero on `403`
+     with no model call spent.
+   - A persona with Claude Code may draft the plan there instead; **built:** the result submits to
+     the app in the exact same shape (`agent_monitoring.plan_submissions.submit_plan`, one function,
+     never two copies) — `POST /api/runtime/plan-submissions` from a developer's machine (via
+     `hosted_client.post_plan_submission`, or `agent-cli submit-plan` for a natively-drafted plan),
+     DB-direct with `identity=None` for the hosted worker. A failed submit exits non-zero and keeps
+     the drafted `task.md` on disk — never spooled.
+4. **Ready to build — in the app.** The `feature_spec_build` card is the **Tech Lead's** (dossier
+   Tech Lead, else the org Tech Lead slot, else the earliest admin as substitute) and shows the
+   spec being signed ✅. **Mark ready to build** signs the `feature_spec` packet and **queues
+   nothing** — no hosted `build` job, no task file on our servers
+   ([ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §4) ✅.
+   An in-chat "looks good" is never the approval.
 5. **Code — on the developer's machine.** Feature Build runs in the developer's Claude Code against
    their local checkout, self-checks with Change Impact Analysis and opens a draft PR ✅. Its "apply
    this?" prompt is the developer's own go-ahead, not an approval
    ([ADR 0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md) §3).
-   **decided-not-built:** how the developer learns a task is ready, and how the result is submitted
-   (ADR 0149, deferred item 2).
+   **Built (session F, tasks/07, VD14):** `agent-cli ready-work` (`GET /api/runtime/ready-work`)
+   tells the developer which signed plans are ready, which were sent back and why, and which
+   approved fixes are waiting — scoped to the personas/dossiers they hold. `ready` is computed from
+   a succeeded `feature-build` run carrying the packet id, not from approval status alone.
 6. **Review — in the app.** `ui_review` when UI files changed and `ux_designer` is ratified
    ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md)),
    the QA-signed test plan on `feature_build_pr`, Tech Lead escalation on a large blast radius, then
@@ -272,9 +299,10 @@ patch should be regenerable from its reason. See
 
 ## Concurrency note (applies to A, B, and E)
 
-`POST /api/approvals/{id}/approve` on a patch item runs `apply_and_propose_patch()` **inside the
-HTTP request handler**, while an `agent-cli correct`/`build` invocation can run the same function
-against the same checkout at the same time — both doing `git checkout -b` on one working tree.
-`orchestrator.RepoLock` serializes them. `JobWorkerPool` additionally caps global and per-tenant
-concurrency and kills a job that exceeds its wall-clock budget. See
-[05-building-block-view.md](05-building-block-view.md) § Level 2a.
+`POST /api/approvals/{id}/approve` on a `code_correction_patch` item no longer calls
+`apply_and_propose_patch()` at all (unit R19, ADR 0153 §4) — it only marks the patch
+`ready_for_developer` and resolves. Two `agent-cli correct`/`build` invocations run **locally**, on
+whatever machine calls them, and can still race each other against the same checkout by doing
+`git checkout -b` on one working tree; `orchestrator.RepoLock` serializes those. `JobWorkerPool`
+additionally caps global and per-tenant concurrency and kills a hosted job that exceeds its
+wall-clock budget. See [05-building-block-view.md](05-building-block-view.md) § Level 2a.

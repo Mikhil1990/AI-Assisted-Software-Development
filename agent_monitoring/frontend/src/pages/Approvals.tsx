@@ -36,6 +36,7 @@ import {
   personaLabel,
   SECTION_RATIFICATION,
   UI_REVIEW,
+  PLAN_READY,
 } from "../copy";
 import type { Approval, ApprovalDelta, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
 
@@ -485,6 +486,7 @@ function ApprovalCard({
 
       {isFeatureSpecBuild && (
         <div className="feature-spec-build">
+          <p className="hint">{PLAN_READY.explainer}</p>
           {/* unit A7 (ADR 0114 §1/§2/§3, VD1/VD6/VD7): the summary leads, above the
               existing "The plan" disclosure — nothing else about this card moves. */}
           <div>
@@ -849,7 +851,7 @@ function ApprovalCard({
             isPatch
               ? "Approve & apply"
               : isFeatureSpecBuild
-                ? "Approve & build"
+                ? PLAN_READY.approveLabel
                 : isSeamChange
                   ? DECISION.approve.label
                   : isDriftCheck

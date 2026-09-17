@@ -52,7 +52,7 @@ def test_store_roundtrips_through_db_layer(tmp_path):
         db.create_org(conn, "o1", name="o1")
         assert db.get_org_runtime_config(conn, "o1") is None
         db.upsert_org_runtime_config(
-            conn, "o1", deployment_model="B", cloud_provider="aws",
+            conn, "o1", cloud_provider="aws",
             secrets_manager_arn="arn:aws:secretsmanager:us-east-1:1:secret:x", updated_by="u1",
         )
         row = db.get_org_runtime_config(conn, "o1")
@@ -60,9 +60,8 @@ def test_store_roundtrips_through_db_layer(tmp_path):
         assert row["secrets_manager_arn"].startswith("arn:aws:secretsmanager:")
         assert row["updated_by"] == "u1"
         # upsert is a full replace
-        db.upsert_org_runtime_config(conn, "o1", deployment_model="A", cloud_provider=None)
+        db.upsert_org_runtime_config(conn, "o1", cloud_provider=None)
         row = db.get_org_runtime_config(conn, "o1")
-        assert row["deployment_model"] == "A"
         assert row["cloud_provider"] is None and row["secrets_manager_arn"] is None
     finally:
         conn.close()
@@ -90,12 +89,17 @@ def test_get_defaults_when_unconfigured(tmp_path):
     client = TestClient(app)
     member = _mint_pat(db_path, "org-y", "m", role="member")
     body = client.get("/api/orgs/org-y/runtime-config", headers=_h(member)).json()
-    assert body == {
-        "deployment_model": "B", "cloud_provider": None, "key_vault_uri": None,
-        "secrets_manager_arn": None, "secret_manager_project": None,
-        "github_installation_id": None, "ado_organization": None, "ado_project": None,
-        "updated_at": None, "updated_by": None, "configured": False,
-    }
+    assert "deployment_model" not in body
+    assert body["cloud_provider"] is None
+    assert body["key_vault_uri"] is None
+    assert body["secrets_manager_arn"] is None
+    assert body["secret_manager_project"] is None
+    assert body["github_installation_id"] is None
+    assert body["ado_organization"] is None
+    assert body["ado_project"] is None
+    assert body["updated_at"] is None
+    assert body["updated_by"] is None
+    assert body["configured"] is False
 
 
 def test_binding_must_match_cloud_provider(tmp_path):
@@ -119,14 +123,18 @@ def test_binding_without_cloud_provider_rejected(tmp_path):
     assert r.status_code == 422
 
 
-def test_bad_deployment_model_rejected(tmp_path):
+def test_deployment_model_in_body_is_ignored_not_validated(tmp_path):
+    """Unit R19 (ADR 0149): the switch is gone, so a stale client still sending
+    `deployment_model` is silently ignored (pydantic extra) rather than validated or
+    rejected — the route no longer knows the field exists."""
     app, db_path = _app(tmp_path)
     client = TestClient(app)
     admin = _mint_pat(db_path, "org-z3", "a", role="admin")
     r = client.put(
         "/api/orgs/org-z3/runtime-config", json={"deployment_model": "Z"}, headers=_h(admin)
     )
-    assert r.status_code == 422
+    assert r.status_code == 200, r.text
+    assert "deployment_model" not in r.json()
 
 
 def test_plaintext_secret_in_binding_rejected(tmp_path):

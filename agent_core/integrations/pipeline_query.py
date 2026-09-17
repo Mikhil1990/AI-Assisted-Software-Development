@@ -37,6 +37,7 @@ class PipelineQueryContext:
     # GitHub Actions
     repo_slug: Optional[str] = None  # "owner/repo"
     github_token: Optional[str] = None  # an installation / PAT token with Actions:read
+    org_id: Optional[str] = None  # unit R19, ADR 0153 §2 (VD9): resolves the App token when no github_token is given
     # Azure Pipelines (phase-b/23 tasks/02)
     ado_org_url: Optional[str] = None  # "https://dev.azure.com/<org>"
     ado_project: Optional[str] = None

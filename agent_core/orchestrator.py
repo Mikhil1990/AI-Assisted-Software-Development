@@ -245,8 +245,12 @@ class JobWorkerPool:
         conn = monitoring_db.get_connection(self.db_path)
         try:
             try:
+                # ADR 0153 §4: every job this pool launches runs on our servers, against a
+                # customer's repo — the one marker `open_draft_pr` checks to refuse a
+                # hosted PR. Never set on a developer's own `agent-cli` invocation.
+                job_env = {**os.environ, "AGENT_PLATFORM_HOSTED_WORKER": "1"}
                 proc = subprocess.Popen(
-                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=job_env
                 )
             except Exception as exc:
                 error = f"Failed to start subprocess: {exc}"

@@ -1,5 +1,6 @@
 """agent-cli open-dossier and auto-persona-decision (unit S6, ADR 0053)."""
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -14,6 +15,7 @@ from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.onboarding import RepoOnboarder
+from agent_core.cli._clone import per_run_checkout
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
     parse_pr_url,
@@ -67,11 +69,22 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _conn.close()
     _work_kind = _dossier_row.get("work_kind")
     _request_text = _dossier_row.get("request_text")
+    # unit R19 tasks/05 (VD11): a connection id clones through the shared per-run
+    # helper (credentialed — private repos work). No connection id (a bare --repo-url
+    # invocation) keeps the old credential-less clone, unchanged (ADR 0015 never-at-rest
+    # holds either way — both paths delete `clone_dir` in the `finally` below).
+    connection_id = getattr(args, "connection_id", None)
+    clone_stack = contextlib.ExitStack()
+    if connection_id:
+        clone_dir = clone_stack.enter_context(per_run_checkout(org_id, connection_id))
+    else:
+        clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
+        clone_stack.callback(shutil.rmtree, clone_dir, ignore_errors=True)
     onboarder = RepoOnboarder()
-    clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
     try:
         try:
-            onboarder._clone(args.repo_url, clone_dir)
+            if not connection_id:
+                onboarder._clone(args.repo_url, clone_dir)
             onboarder._generate_map(clone_dir, args.scan_root)
         except Exception as exc:
             state = {k: "error" for k in state}
@@ -233,7 +246,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
         return 0
     finally:
-        shutil.rmtree(clone_dir, ignore_errors=True)
+        clone_stack.close()
 
 
 def _compute_and_store_required_personas(

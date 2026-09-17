@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 import {
   ApiError,
-  createApiToken,
   fetchOnboarding,
   getRepoProfile,
   putRepoProfile,
@@ -16,12 +15,10 @@ import {
 import ErrorState from "../../components/ErrorState";
 import { relativeTime } from "../../format";
 import type {
-  MintedApiToken,
   OnboardingChecklist,
   OnboardingStep,
   RepoProfile,
 } from "../../types";
-import { MintedTokenReveal } from "./TokensSection";
 
 // The six headings the drafting pass (unit D9, `tasks/03`, ADR 0096 §2) produces —
 // shown here as guidance text only. The customer's document is free-form; nothing in
@@ -434,21 +431,6 @@ export function OnboardingPanel({ orgId, repoId, isAdmin, state }: { orgId: stri
         </div>
       )}
 
-      {/* unit X3 / ADR 0070 §4 (tasks/03 Step 6): a `local` connection runs onboarding on the
-          customer's own runtime — show the exact command. A `hosted` one shows nothing.
-          phase-b/39 Review Note 2: always visible, never inside a disclosure. */}
-      {checklist?.execution_mode === "local" && checklist.local_onboard_command && (
-        <div style={{ margin: "8px 0 0" }}>
-          <p className="hint" style={{ margin: "0 0 2px" }}>
-            Run this from the root of your copy of this repository, on the machine where your own copy of the agents is installed:
-          </p>
-          <pre className="code-block" style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>
-            {checklist.local_onboard_command}
-          </pre>
-          <LocalTokenMint />
-        </div>
-      )}
-
       {/* phase-b/39 `tasks/02` Step 6: project notes behind an expander; behavior inside unchanged. */}
       <details className="onboarding-project-notes">
         <summary className="hint">
@@ -475,42 +457,6 @@ export function OnboardingPanel({ orgId, repoId, isAdmin, state }: { orgId: stri
         )}
         <RepoProfileEditor orgId={orgId} repoId={repoId} />
       </details>
-    </div>
-  );
-}
-
-// phase-b/38 `tasks/04` (VD6): mint the command's AGENT_PLATFORM_PAT without leaving the
-// connect flow — the same `createApiToken` call and show-once display as TokensSection.
-function LocalTokenMint() {
-  const [minted, setMinted] = useState<MintedApiToken | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  async function handleMint() {
-    setBusy(true);
-    setError(null);
-    try {
-      setMinted(await createApiToken("local onboarding"));
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={{ margin: "4px 0 0" }}>
-      <p className="hint" style={{ margin: "0 0 4px" }}>
-        Without a token the run finishes but reports nothing, and this checklist stays empty.
-      </p>
-      {error ? <ErrorState error={error} /> : null}
-      {minted ? (
-        <MintedTokenReveal key={minted.id} minted={minted} />
-      ) : (
-        <button className="btn btn-sm" disabled={busy} onClick={handleMint}>
-          {busy ? "Minting…" : "Mint a token for this command"}
-        </button>
-      )}
     </div>
   );
 }

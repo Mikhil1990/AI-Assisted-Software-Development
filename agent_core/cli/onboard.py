@@ -24,38 +24,6 @@ from agent_core.cli.reporting import _flush_doc_mirror_spool
 # How often the hosted parent re-reads the sandboxed child's progress file.
 _PROGRESS_POLL_SECONDS = 2.0
 
-ONBOARDING_STATE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "onboarding-state.jsonl"
-
-
-def _flush_onboarding_state_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
-    """POST every spooled onboarding-state snapshot oldest-first (sibling of
-    `_flush_spool`). Each record is `{"org_id", "repo_id", "onboarding_state"}`; the
-    endpoint is idempotent (last write wins), so replaying all is safe."""
-    from agent_core.hosted_client import HostedClientError, post_onboarding_state
-
-    lines = _spool_lines(ONBOARDING_STATE_SPOOL_PATH)
-    if not lines:
-        return 0, 0, ""
-    flushed = 0
-    error = ""
-    for line in lines:
-        try:
-            body = json.loads(line)
-        except ValueError:
-            flushed += 1
-            continue
-        try:
-            post_onboarding_state(
-                body["org_id"], body["repo_id"], body["onboarding_state"], api_url=api_url, pat=pat
-            )
-        except HostedClientError as exc:
-            error = str(exc)
-            break
-        flushed += 1
-    remainder = lines[flushed:]
-    _write_spool(remainder, ONBOARDING_STATE_SPOOL_PATH)
-    return flushed, len(remainder), error
-
 
 def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
     """Internal — not part of the documented `agent-cli` surface. Runs
@@ -258,13 +226,10 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     never injects a synthetic breaking change, and holds nothing past the run.
 
     When `--org-id`/`--connection-id` are set, each step's outcome is persisted to
-    `repo_connections.onboarding_state` as it happens — **directly** on the hosted worker
-    (DB access, no PAT env), or **over HTTP** to `POST …/onboarding-state` when
-    `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (the customer's own runtime,
-    which has no DB access — unit X3 / ADR 0070 §4). Fail-open to
-    `~/.agent-platform/spool/onboarding-state.jsonl`; the next run (or `--flush-only`)
-    delivers it. `--repo-path` skips the clone entirely against an existing checkout.
-    Plain standalone CLI use (no org/connection) skips persistence and behaves as before.
+    `repo_connections.onboarding_state` as it happens, directly on the hosted worker
+    (DB access — ADR 0149: our servers always do the reading, there is no other runtime).
+    `--repo-path` skips the clone entirely against an existing checkout. Plain standalone
+    CLI use (no org/connection) skips persistence and behaves as before.
     """
     onboarder = RepoOnboarder()
     org_id = args.org_id
@@ -273,36 +238,12 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     repo_url = getattr(args, "repo_url", None)
     overall = {"status": "running", "steps": {}}
 
-    api_url = resolve_api_url()
-    pat = os.environ.get("AGENT_PLATFORM_PAT")
-    report_over_http = bool(api_url and pat)  # the customer runtime: HTTP, not DB
-
-    if report_over_http:
-        flushed, pending, _err = _flush_onboarding_state_spool(api_url, pat)
-        if flushed or pending:
-            print(f"flushed {flushed} spooled onboarding-state report(s); {pending} still pending")
-    if getattr(args, "flush_only", False):
-        return 0
-
     if not (repo_url or repo_path):
         print("onboard: one of --repo-url or --repo-path is required", file=sys.stderr)
         return 2
 
     def persist() -> None:
         if not (org_id and connection_id):
-            return
-        if report_over_http:
-            from agent_core.hosted_client import HostedClientError, post_onboarding_state
-
-            try:
-                post_onboarding_state(
-                    org_id, connection_id, dict(overall), api_url=api_url, pat=pat
-                )
-            except HostedClientError:
-                _append_spool(
-                    {"org_id": org_id, "repo_id": connection_id, "onboarding_state": dict(overall)},
-                    path=ONBOARDING_STATE_SPOOL_PATH,
-                )
             return
         conn = monitoring_db.get_connection()
         try:
@@ -324,30 +265,16 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     credential = None
     missing_credential_hint = None
     use_sandbox = False
-    # Only the hosted worker (DB access, no PAT env) resolves a stored credential / the
-    # repo profile from the DB. The customer runtime has the checkout in hand and
-    # uses ambient git credentials (ADR 0070 §4).
-    if org_id and connection_id and not report_over_http:
+    # The hosted worker (DB access) resolves a stored credential and the repo profile
+    # from the DB (ADR 0149: our servers always do the reading).
+    if org_id and connection_id:
         conn = monitoring_db.get_connection()
         try:
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
-            if connection is None:
-                # phase-b/38 `tasks/04` (VD6): no PAT and no local row for this connection
-                # means a customer runtime reporting to nothing. The hosted worker finds its
-                # row here and stays quiet. Announced, not refused — the run continues.
-                print(
-                    "\n" + "!" * 78 + "\n"
-                    "WARNING: AGENT_PLATFORM_PAT is not set, so this onboarding will NOT be\n"
-                    f"reported to your dashboard (org {org_id}, connection {connection_id}).\n"
-                    "The dashboard will show nothing for this repository. Mint a token in\n"
-                    "Settings, then: export AGENT_PLATFORM_PAT=<your-token> and run again.\n"
-                    + "!" * 78 + "\n",
-                    flush=True,
-                )
             repo_profile = connection.get("repo_profile") if connection else None
             # unit X3 / ADR 0070 §1-§3: the hosted clone resolves a per-provider credential
             # (GitHub App token, or a SecretResolver PAT) and injects it via GIT_ASKPASS.
-            if connection and connection.get("execution_mode") != "local":
+            if connection:
                 try:
                     credential = git_credentials.resolve_git_credential(
                         connection.get("provider") or "generic", org_id, connection, conn
@@ -363,10 +290,9 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                         connection.get("provider") or "generic", org_id, connection, conn
                     )
             # unit X3 / ADR 0070 §5, tasks/03 Step 8: the hosted clone/index/docs-bridge
-            # span is sandboxed. Only applies to a URL clone on a `hosted` connection —
-            # `--repo-path` has no clone step to sandbox, and `local` never reaches here
-            # (Step 3's gate never enqueues a job for it).
-            use_sandbox = bool(connection) and connection.get("execution_mode") != "local" and bool(repo_url) and not repo_path
+            # span is sandboxed. Only applies to a URL clone — `--repo-path` has no clone
+            # step to sandbox.
+            use_sandbox = bool(connection) and bool(repo_url) and not repo_path
         finally:
             conn.close()
         persist()
@@ -405,10 +331,8 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     run_interview = None
     product_profile_id = None
     if org_id and connection_id:
-        product_profile_id = _resolve_org_product_profile_id(
-            org_id, api_url, pat, report_over_http
-        )
-        if not report_over_http and trigger is None:
+        product_profile_id = _resolve_org_product_profile_id(org_id)
+        if trigger is None:
             if connection and connection.get("last_reindexed_at"):
                 trigger = "reread"
             else:
@@ -420,7 +344,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                     finally:
                         conn.close()
                 trigger = "new_repo" if (product_row or {}).get("last_understood_at") else "first_read"
-        if not report_over_http and product_profile_id and trigger in ("first_read", "new_repo"):
+        if product_profile_id and trigger in ("first_read", "new_repo"):
             def run_interview(clone_dir: Path, codebase_map: dict) -> dict:
                 return run_understanding(
                     org_id, product_profile_id, "repo",
@@ -430,11 +354,9 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     # Unit D9 (tasks/03, ADR 0096 §3): draft the repo profile once, guarded here on the
     # stored profile being empty — this single guard is what ADR 0096 §5's free-editing
     # guarantee depends on, since `RepoOnboarder` calls the callback unconditionally
-    # whenever one is given. DB-direct hosted-worker path only, matching the existing
-    # `repo_profile`-fetch gate above (`not report_over_http`) — the customer-runtime
-    # path already skips reading/writing the profile at all today.
+    # whenever one is given.
     draft_repo_profile = None
-    if org_id and connection_id and not report_over_http and not repo_profile and product_profile_id:
+    if org_id and connection_id and not repo_profile and product_profile_id:
         def draft_repo_profile(clone_dir: Path, codebase_map: dict) -> dict:
             return _draft_and_store_repo_profile(
                 clone_dir, codebase_map, org_id, connection_id, connection, product_profile_id
@@ -442,12 +364,11 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
 
     # Unit D9 (tasks/05/06, ADR 0096 §7 / ADR 0098 §4/§5): the contradiction check and
     # the growth check, both "at mirror time" against the connection's *current* stored
-    # repo profile — DB-direct hosted-worker path only, matching every other DB-reading
-    # step above. `prior_onboarding_state` is captured **before** `overall` overwrites
+    # repo profile. `prior_onboarding_state` is captured **before** `overall` overwrites
     # it, so the de-dup check below can compare against the last run's recorded
     # `repo_profile_version` rather than always firing.
     check_repo_profile = None
-    if org_id and connection_id and not report_over_http:
+    if org_id and connection_id:
         try:
             prior_onboarding_state = json.loads((connection or {}).get("onboarding_state") or "{}")
         except (TypeError, ValueError):
@@ -464,23 +385,15 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     compiled_skills = None
     if org_id:
         try:
-            if report_over_http:
-                from agent_core.hosted_client import HostedClientError, get_compiled_skills
-
-                try:
-                    compiled_skills = get_compiled_skills(api_url=api_url, pat=pat)
-                except HostedClientError as exc:
-                    logger.warning("compiled-skill fetch failed (%s); using shipped fallback", exc)
-            else:
-                conn = monitoring_db.get_connection()
-                try:
-                    compiled_skills = {
-                        str(p["scope"]).split("agent:", 1)[1]: p["body_md"]
-                        for p in monitoring_db.list_wiki_pages(conn, org_id, origin="compiled")
-                        if str(p["scope"]).startswith("agent:")
-                    }
-                finally:
-                    conn.close()
+            conn = monitoring_db.get_connection()
+            try:
+                compiled_skills = {
+                    str(p["scope"]).split("agent:", 1)[1]: p["body_md"]
+                    for p in monitoring_db.list_wiki_pages(conn, org_id, origin="compiled")
+                    if str(p["scope"]).startswith("agent:")
+                }
+            finally:
+                conn.close()
         except Exception as exc:  # noqa: BLE001 - never blocks an onboard
             logger.warning("compiled-skill resolution skipped: %s", exc)
 
@@ -531,9 +444,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     overall["status"] = "succeeded"
     persist()
     product_sections_error = ""
-    if org_id and connection_id and not report_over_http:
-        # The customer runtime has no DB; `POST …/onboarding-state` stamps
-        # `last_reindexed_at` on a `succeeded` report instead (unit X3).
+    if org_id and connection_id:
         from agent_monitoring.api._helpers import _resolve_org_product_id, repos_readiness
 
         conn = monitoring_db.get_connection()
@@ -718,18 +629,12 @@ def _post_or_spool_profile_answer(
     return None
 
 
-def _resolve_org_product_profile_id(
-    org_id: str, api_url: Optional[str], pat: Optional[str], report_over_http: bool
-) -> Optional[str]:
+def _resolve_org_product_profile_id(org_id: str) -> Optional[str]:
     """The `product_profile_id` a live onboarding interview answers against (unit D6,
-    ADR 0077 — one profile per org). The hosted worker (DB access) get-or-creates it
-    directly; the customer runtime (no DB) get-or-creates it over HTTP. Best-effort:
-    any failure returns `None` and the interview step is simply skipped this run."""
+    ADR 0077 — one profile per org), get-or-created directly against the hosted DB.
+    Best-effort: any failure returns `None` and the interview step is simply skipped
+    this run."""
     try:
-        if report_over_http:
-            from agent_core.hosted_client import ensure_org_product_profile
-
-            return ensure_org_product_profile(api_url=api_url, pat=pat, org_id=org_id)["id"]
         from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
 
         conn = monitoring_db.get_connection()
