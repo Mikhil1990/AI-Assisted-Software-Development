@@ -1,5 +1,6 @@
 %% Diagram 8 — Trigger & tenancy
 %% Phase: 0–1 | Cases: 1 | Model A primary; Model B scaffold
+%% 2026-09-17: historical — the Model A/B split is retired by ADR 0149 (our servers read, Claude Code writes code). Current flows: docs/architecture/06-runtime-view.md Scenarios B and H.
 flowchart TB
     subgraph modelA["Model A — customer CI ⚠️"]
         PR["PR opened on fork"]

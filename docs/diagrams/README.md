@@ -54,7 +54,7 @@ onboarding, spec & build (Cases 4, 5), and observe → learn → fix (Cases 3, 8
 |---|---|
 | One per agent (13+) | Duplicates the same PU → CIA pattern; unusable as context |
 | One per use case (9) | Cases 1/2 and 6 collapse to the same shape |
-| One giant diagram | Loses tenant vs. platform-ops separation and Model A vs. B |
+| One giant diagram | Loses tenant vs. platform-ops separation and Model A vs. B (the A/B split itself is retired — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)) |
 
 ## Conventions
 

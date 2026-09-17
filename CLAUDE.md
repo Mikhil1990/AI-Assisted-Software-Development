@@ -317,7 +317,7 @@ diligence, is what raises quality.
 | What is actually sold, and why we don't bet on one coding tool | [ADR 0031](docs/decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) — an org connection |
 | How anything signs in | [ADR 0032](docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) — through the hosted web app, always |
 | What each persona sees | Every user in an org sees the same four-location shell ([ADR 0018](docs/decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md), [phase-d/04](docs/constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)) |
-| How a customer onboards **today** (repo, cloud, local mode) | [docs/help/onboarding.md](docs/help/onboarding.md) |
+| How a customer onboards **today** (repo, cloud) | [docs/help/onboarding.md](docs/help/onboarding.md) |
 | What connecting a repo **should** leave behind (git file + hosted how-to and brain — vision, not built) | [docs/vision/future-activities.md](docs/vision/future-activities.md) §D |
 | **How to improve the cloud-connector experience** (what the panel does, what the API returns, what to build next) | [docs/help/connector-experience-playbook.md](docs/help/connector-experience-playbook.md) — the forward-looking brief; the three `docs/help/*field*.md` records are the dated evidence behind it |
 | The long-term ~20-agent catalog | [docs/vision/components/](docs/vision/components/README.md) |
@@ -410,7 +410,10 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
   [0030](docs/decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md),
   [0031](docs/decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md),
   [0032](docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md). The plugin /
-  `agent-cli` is the **execution runtime** (the hosted app never executes — [ADR 0015](docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md));
+  `agent-cli` is where **code is written** — our servers do all repo reading and non-code work
+  against a per-run clone, a developer's Claude Code writes code and only submits
+  ([ADR 0149](docs/decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md),
+  amending [ADR 0015](docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); decided, not built — unit R19);
   coding tools are interchangeable, so nothing may be reachable through one vendor's plugin only.
   Auth0 is the IdP ([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md));
   there is no anonymous local path.

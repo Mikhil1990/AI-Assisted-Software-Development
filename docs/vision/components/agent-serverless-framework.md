@@ -5,6 +5,7 @@
 > [`architecture/`](../../architecture/01-introduction-and-goals.md) or
 > [`product/`](../../product/hitl-decision-model.md), those win.
 > Catalog: [README.md](README.md).
+> **Model A / Model B below are retired** — [ADR 0149](../../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) replaced the deployment split: our servers do all reading and non-code work, a developer's Claude Code writes code.
 
 
 **Goal:** Enable developers to build trigger-agnostic agents locally and deploy them instantly to Azure Functions, AWS Lambda, or GCP Cloud Functions with support for multiple operational triggers.

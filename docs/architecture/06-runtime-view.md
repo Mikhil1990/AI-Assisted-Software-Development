@@ -1,8 +1,8 @@
 # 6. Runtime View
 
-*arc42 section 6. Seven scenarios. A and B are the headline flows — the analysis-only path that
-exists end-to-end today, and the full plan→build→approve→merge path that operationalizes the
-dashboard-first HITL decision ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md)).
+*arc42 section 6. Eight scenarios. A, B and H are the headline flows — the analysis-only path that
+exists end-to-end today, the request→plan→code→merge work cycle that operationalizes the
+dashboard-first HITL decision ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md)), and the repo lifecycle behind the product brain.
 C–G cover the paths a reader still has to reverse-engineer from code: onboarding, incident
 ingestion, the hosted webhook path, drift detection, and — the one nothing else documents —
 **what happens when a human says no**.*
@@ -10,12 +10,13 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
 | | Scenario | Status |
 |---|---|---|
 | A | [PR-triggered change impact + safeguard](#scenario-a--pr-triggered-change-impact--safeguard-built) | ✅ |
-| B | [Full plan → build → approve → merge](#scenario-b--full-plan--build--approve--merge-cycle-dashboard-first) | ⚠️ tail only |
-| C | [Repo onboarding](#scenario-c--repo-onboarding-built) | ✅ |
+| B | [The work cycle: request → plan → code → approve → merge](#scenario-b--the-work-cycle-request--plan--code--approve--merge) | ⚠️ gates built; where each step runs is decided-not-built (ADR 0149) |
+| C | [Repo onboarding](#scenario-c--repo-onboarding-built) — internal substrate | ✅ |
 | D | [Incident ingestion](#scenario-d--incident-ingestion-built) | ✅ |
 | E | [Hosted webhook path](#scenario-e--hosted-webhook-path-built-not-deployed) | ⚠️ |
 | F | [Eval / drift detection](#scenario-f--eval--drift-detection-built) | ✅ |
 | G | [**Rejection**](#scenario-g--rejection-what-happens-when-a-human-says-no) | ⚠️ underspecified |
+| H | [The repo lifecycle: connect → read → build the brain → keep it current](#scenario-h--the-repo-lifecycle-connect--read--build-the-product-brain--keep-it-current) | ⚠️ hosted path built; server-only reading is decided-not-built (ADR 0149) |
 
 ## Scenario A — PR-triggered change impact + safeguard (built)
 
@@ -38,55 +39,76 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
 
 Full detail diagram: [../diagrams/00-implemented-execution-detailed.mmd](../diagrams/00-implemented-execution-detailed.mmd).
 
-## Scenario B — Full plan → build → approve → merge cycle (dashboard-first)
+## Scenario B — The work cycle: request → plan → code → approve → merge
 
-This is the six-agent closed-loop demo hook, walked persona-by-persona through the dashboard, with the
-PR kept in sync at each step rather than being where the decision happens:
+How any piece of work moves once a product is onboarded, drawn to
+[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)'s
+split: **our servers do the non-code steps, a developer's Claude Code writes the code, and every
+decision is made in the app.** Who decides each gate is
+[hitl-decision-model.md](../product/hitl-decision-model.md); the approval as data is
+[approval-model.md](../product/approval-model.md); the plain-language version is
+[help/roles-and-reviews.md](../help/roles-and-reviews.md).
+
+**Legend:** ✅ built · **decided-not-built** = decided by ADR 0149, waiting on unit **R19**
+([unit-catalog](../roadmap/unit-catalog.md)) — today's code still does the old thing named beside it.
 
 ```
-Business Stakeholder          Product Manager        Domain Expert
-      │                              │                     │
-      │ approves scope/priority ⬜   │ writes feature       │ answers domain
-      │ (dashboard, simplified view) │ problem statement    │ clarifying question
-      └──────────────┬───────────────┴──────────┬──────────┘
-                      ▼                          ▼
-              ┌───────────────────────────────────────┐
-              │           Feature Planning              │
-              │  asks 2-3 clarifying questions,         │
-              │  produces spec + task breakdown         │
-              └────────────────┬────────────────────────┘
-                                ▼
-              Product Manager approves spec in dashboard ⬜
-                                │
-                                ▼
-              ┌───────────────────────────────────────┐
-              │             Feature Build               │
-              │  implements task file, self-checks via  │
-              │  Change Impact Analysis, opens DRAFT PR │
-              └────────────────┬────────────────────────┘
-                                │  draft PR synced to dashboard run ✅
-                                ▼
-        ┌───────────────┬──────────────────┬──────────────────┐
-        ▼               ▼                  ▼                  ▼
-  QA / Test Owner   UX Designer      Tech Lead (if        Developer
-  checks test        reviews UI/UX   blast-radius flagged) reviews/
-  coverage ⬜         diff ⬜         escalation ⬜          merges ✅
-        └───────────────┴──────────────────┴──────────────────┘
-                                │
-                                ▼
-                    Dashboard approval → PR merge
-                    (dashboard state is authoritative;
-                     PR comment/status mirrors it)
+ any org member ── raises a request + kind ───────────────▶ level-1 intake (app)  ✅
+                                                                  │  persona set ratified
+                                                                  ▼
+ our servers: level-2 planning, routed questions, packets ─▶ persona gates (app)  ✅
+   (per-run clone — decided-not-built)                            │  spec approved
+                                                                  ▼
+                                   plan marked ready for a developer (decided-not-built)
+                                                                  │
+                                                                  ▼
+ developer's Claude Code: build on local checkout, self-check ─▶ submits to the app
+                                                                  │
+                                                                  ▼
+                  ui_review · test plan · Tech Lead escalation · merge gate (app)  ✅
+                                                                  │
+                                                                  ▼
+                        close-time go/no-go (app) ✅ → skills compiled from the work ✅
 ```
 
-**Status legend:** ✅ built · ⬜ not yet built — see
-[../product/hitl-decision-model.md](../product/hitl-decision-model.md) for the exact per-persona build
-status. Today, only the Feature Build → Developer/Tech Lead → merge tail of this chain runs
-end-to-end; the Business Stakeholder/Product Manager/Domain Expert/QA/UX gates are the concrete gap
-this architecture is designed to close next, not aspirational scope creep — the pipeline stages and
-`ContextBus` fields to hang them on already exist.
+1. **Raise.** Any org member writes a request and picks one of nine kinds — `feature`,
+   `enhancement`, `bug`, `incident`, `security`, `tech_debt`, `hotfix`, `compliance`, `other`
+   (`WORK_KINDS`, [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)) ✅.
+   Raising is open to anyone and is not yet a workflow (ADR 0149 §6).
+2. **Intake.** The request **is** the `level_1_decision` approval. The kind seeds the computed
+   persona set ([ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md));
+   one of architect / product manager / tech lead (or the admin substitute, never the requester)
+   ratifies it ✅.
+3. **Plan — on our servers.** Level-2 planning runs as a hosted job; clarifying questions reach the
+   tagged persona as `planning_question` approvals and the answer re-runs planning
+   ([ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)) ✅;
+   the ratified set opens its gates — `feature_scope`, `ux_intent`, `security_review` ✅.
+   - **decided-not-built:** these jobs read a per-run clone of the repo. Today the worker runs them
+     with `--repo-path .`, its own image.
+   - **decided-not-built:** only the persona who owns the workflow (or the admin substitute) may
+     draft its steps (ADR 0149 §4). Today only *approving* is persona-checked.
+   - A persona with Claude Code may draft the plan there instead; **decided-not-built:** the result
+     is submitted to the app in the same shape. Today it stays in a local database, and the submit
+     contract is an open decision (ADR 0149, deferred item 2).
+4. **Spec approval — in the app.** The `feature_spec_build` card shows the spec being signed ✅.
+   **decided-not-built:** approving marks the plan *ready for a developer*. Today it queues a hosted
+   `build` job. An in-chat "looks good" is never the approval.
+5. **Code — on the developer's machine.** Feature Build runs in the developer's Claude Code against
+   their local checkout, self-checks with Change Impact Analysis and opens a draft PR ✅. Its "apply
+   this?" prompt is the developer's own go-ahead, not an approval
+   ([ADR 0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md) §3).
+   **decided-not-built:** how the developer learns a task is ready, and how the result is submitted
+   (ADR 0149, deferred item 2).
+6. **Review — in the app.** `ui_review` when UI files changed and `ux_designer` is ratified
+   ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md)),
+   the QA-signed test plan on `feature_build_pr`, Tech Lead escalation on a large blast radius, then
+   the merge gate ✅. Every gate takes the six decision verbs ✅.
+7. **Close.** The close-time go/no-go is the second of the two unconditional human stops
+   ([ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §7) ✅;
+   finished work feeds the compiled per-agent skills
+   ([ADR 0112](../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md)) ✅.
 
-**Dashboard/PR sync rule (applies to both scenarios):** the hosted approval inbox is the decision
+**Dashboard/PR sync rule (applies to A and B):** the hosted approval inbox is the decision
 surface; the PR receives **one idempotent sticky comment when the human decides** — the approve
 assessment, or [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)'s blocking
 comment — and **nothing before it**: no commit status, no check run, no draft→ready transition
@@ -98,7 +120,8 @@ directly on the PR reflecting back into the dashboard — is still not built (�
 
 ## Scenario C — Repo onboarding (built)
 
-Before any agent can say anything useful about a repo, the substrate has to exist.
+This is the **internal** substrate a repo needs before agents can score it — the hand-built path this
+repository itself uses. A **customer** connecting a repository in the web app is Scenario H.
 
 1. `codebase-memory-mcp` indexes the target repo; `agent_core/context/codebase_map_project.py` (CLI shim: `scripts/codebase_memory_to_codebase_map.py`)
    projects that graph into `codebase-map.json` — the dependency graph every deterministic
@@ -113,6 +136,45 @@ Before any agent can say anything useful about a repo, the substrate has to exis
 
 **Nothing re-runs step 1 automatically.** A stale `codebase-map.json` degrades every score
 downstream of it silently — tracked in [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
+
+## Scenario H — The repo lifecycle: connect → read → build the product brain → keep it current
+
+How a customer's repositories become the product brain and stay current, drawn to
+[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
+§1–§2: **our servers do all the reading, against a per-run clone; a local checkout is only for a
+developer writing code.** Clicks and screens are in [help/connect-your-repo-and-cloud.md](../help/connect-your-repo-and-cloud.md);
+today's machinery, including the local/hosted choice this replaces, is in
+[07-deployment-view.md](07-deployment-view.md).
+
+**Legend:** ✅ built · **decided-not-built** = decided by ADR 0149, waiting on unit **R19**
+([unit-catalog](../roadmap/unit-catalog.md)).
+
+1. **Connect.** An admin says how many repositories make the product and connects each one in
+   Settings ([ADR 0139](../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)) ✅.
+   Read access is granted here — the VyomGrid GitHub App, or a read-only provider token in the org's
+   own secret store ([ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md) §1–§3) ✅ —
+   and is a condition of connecting. **decided-not-built:** no "hosted or local" choice. Today the
+   form still asks, and defaults to local.
+2. **Read — on our servers.** Onboarding clones the repository into a sandboxed, per-run clone and
+   wipes it afterwards; no durable copy of source is kept
+   ([ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), as amended) ✅
+   for a hosted connection. **decided-not-built:** this is the only path. Today a local connection
+   hands the admin an `agent-cli onboard` command instead.
+3. **Build from the reads — on our servers.** The codebase map (built per run, not stored), the
+   verbatim documentation mirror, the repository profile, the product-scoped baseline sections
+   01/03/12 derived from stored inputs
+   ([ADR 0135](../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md)),
+   and the AI-led clarifying questions on Product
+   ([ADR 0140](../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)) ✅
+   on the hosted path. Today a local connection's onboarding never starts understanding — that path
+   goes away with R19.
+4. **Keep it current.** A push webhook re-reads the connection, and **Re-read** in Settings does the
+   same by hand ✅. The costly understanding pass re-runs only on first read, all repositories read,
+   a new repository, or an admin's click — never on a push
+   ([ADR 0141](../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md)) ✅.
+   **decided-not-built:** today a push against a local connection only marks a re-read as due.
+5. **What a local checkout is for.** Only a developer's Claude Code writing code (Scenario B step 5).
+   Nothing in steps 1–4 needs one — **decided-not-built** until R19 removes the local path.
 
 ## Scenario D — Incident ingestion (built)
 

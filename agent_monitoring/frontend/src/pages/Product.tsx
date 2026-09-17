@@ -1376,6 +1376,7 @@ function QuestionCard({
 // *this* page's own making still surfaces its error through the job poll.
 function ProductQuestions({
   questions,
+  hasAnsweredAny,
   repos,
   readiness,
   readinessError,
@@ -1386,6 +1387,10 @@ function ProductQuestions({
   onAnswer,
 }: {
   questions: ProductQuestion[] | null;
+  // Whether any question has ever reached answered/dismissed — the signal that tells
+  // "never interviewed" apart from "just finished answering, derivation not run yet"
+  // when `lastUnderstoodAt` is still null in both cases.
+  hasAnsweredAny: boolean;
   repos: RepoConnection[];
   readiness: RepoReadiness | null;
   readinessError: unknown;
@@ -1452,9 +1457,23 @@ function ProductQuestions({
     }
     if (questions === null) return <Loading />;
     if (ordered.length === 0) {
-      // 3/4 — read, but nothing has been worked out: either no run has happened or one
-      // failed. Same sentence, same control.
+      // 3/4/4b — read, but understanding hasn't been derived. Three different pasts
+      // produce the same `!lastUnderstoodAt`, and they read differently to a person:
+      // no run has ever happened, one failed, or one just happened and every question
+      // it asked has already been answered (`hasAnsweredAny`) but derivation hasn't run
+      // over those answers yet.
       if (!lastUnderstoodAt) {
+        if (hasAnsweredAny) {
+          return (
+            <>
+              <p className="hint" style={{ margin: 0 }}>
+                Every question is answered — understanding hasn&apos;t been worked out from
+                them yet.
+              </p>
+              {rerun}
+            </>
+          );
+        }
         return (
           <>
             <p className="hint" style={{ margin: 0 }}>
@@ -2149,6 +2168,18 @@ export default function Product() {
     return map;
   }, [allQuestions]);
 
+  // unit U5 (VD9 follow-up): tells "never interviewed" apart from "just answered every
+  // clarifying question, derivation hasn't run yet" when `last_understood_at` is still
+  // null in both cases (same `allQuestions` this file already loads for `draftStale`,
+  // scoped to interview moments — a note answered alone shouldn't read as "answered").
+  const hasAnsweredAny = useMemo(
+    () =>
+      (allQuestions ?? []).some(
+        (q) => q.moment in MOMENT_RANK && (q.status === "answered" || q.status === "dismissed"),
+      ),
+    [allQuestions],
+  );
+
   // unit U5 (VD9): "your draft is older than your answers" — the newest `answered_at`
   // over every question row that is `answered` or `dismissed` (a note counts; so does a
   // withdrawn note, since withdrawing is itself a later fact) is later than
@@ -2394,6 +2425,7 @@ export default function Product() {
         return (
           <ProductQuestions
             questions={questions}
+            hasAnsweredAny={hasAnsweredAny}
             repos={repos}
             readiness={runtimeConfig?.repos ?? null}
             readinessError={runtimeError}

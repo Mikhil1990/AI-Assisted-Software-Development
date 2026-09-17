@@ -5,8 +5,16 @@
 ## Today — a hosted app over a local runtime
 
 The **product** is the hosted web app ([ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md));
-the **execution** is always local, because [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
-forbids the hosted app from running agents on its own compute against a durable clone. `agent-cli`
+agent execution was designed to be local under [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
+original posture — no hosted agent runs against a durable clone.
+
+> **Decided 2026-09-17, not built — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).** ADR 0015 is amended: our servers
+> do all repo reading and non-code agent work against a per-run clone (still never a durable copy),
+> and code is written only by a developer's Claude Code, which submits to the app. There is no
+> company-wide `deployment_model` and no per-repo `execution_mode`. **This is the one standing
+> statement of that posture** — other docs link here. The rest of this page describes the code as it
+> is today, until unit R19 ([unit-catalog](../roadmap/unit-catalog.md)) lands. How the target works
+> step by step: [06 Scenario H](06-runtime-view.md) (repos) and [Scenario B](06-runtime-view.md) (work). `agent-cli`
 (Python) plus the Claude Code plugin (`claude_plugin/`, six skills) run on a developer's machine or in
 customer CI. The `agent-cli` execution path (`impact` / `correct` / …) still works standalone — it
 writes run history through the direct-DB path, not `/api/*`. **The dashboard (`agent-cli serve`) no
@@ -54,7 +62,7 @@ fail-closed posture, scoped to the execution runtime only — the API's auth bou
 The spool is a plain JSONL file; deleting it discards unsent records, and the next successful
 `agent-cli report-run` drains it.
 
-**Repo onboarding is local-first by default (unit X3, [ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)).**
+**Repo onboarding is local-first by default (unit X3, [ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)).** *Today's code; [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removes the local-first default and `execution_mode` — unit R19.*
 `repo_connections.execution_mode` defaults to `'local'` (`'hosted'` is an explicit per-connection
 opt-in): `POST /api/orgs/{id}/repos/{repo_id}/onboard` enqueues **no hosted job** for a `local`
 connection — it returns the exact `export AGENT_PLATFORM_PAT=<…>` + `agent-cli onboard --repo-url … --org-id … --connection-id …`

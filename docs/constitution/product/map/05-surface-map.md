@@ -399,18 +399,25 @@ each step's body the reused component named above; after step 5, one collapsed `
   `"other"`) shows as one status line under the heading, "*question*" — *warning*, held by
   `ProductQuestions` (not the card, which unmounts when the answered question leaves the open queue)
   until the next answer.
-- **"Questions for you" tells its five states apart** (2026-09-17, review finding D13). One sentence,
-  *"Questions start once every repository is read."*, used to cover five distinguishable situations.
-  Now, in order: a failed `GET …/questions` renders `ErrorState` (never "No open questions."); a failed
+- **"Questions for you" tells its states apart** (2026-09-17, review finding D13; extended
+  2026-09-17, review finding F-1). One sentence, *"Questions start once every repository is
+  read."*, used to cover several distinguishable situations. Now, in order: a failed
+  `GET …/questions` renders `ErrorState` (never "No open questions."); a failed
   `GET …/runtime-config` renders "We couldn't check which repositories are read" (never a `0 of 0`
   count derived from the read that failed); `!all_read` renders "*read* of *declared* repositories
   read — questions start once every repository is read." plus a link into Settings; read with
-  `last_understood_at` null renders "Every repository is read — we haven't worked out any questions
-  yet." plus the re-run control; read with a `last_understood_at` and an empty queue renders "Read and
-  understood — no open questions." plus the re-run control. **A run that never happened and a run that
-  failed deliberately share wording** — nothing stored tells them apart, and the honest sentence and
-  the useful control are the same either way. Both inputs (`repos`, `last_understood_at`) already ride
-  on the runtime-config payload: no new field, no new route.
+  `last_understood_at` null and no interview-moment question ever answered renders "Every
+  repository is read — we haven't worked out any questions yet." plus the re-run control; read
+  with `last_understood_at` still null but at least one `new_repo`/`cross_repo`/`repo` question
+  `answered`/`dismissed` (`hasAnsweredAny`, derived from the `status: null` `allQuestions` fetch
+  `Product.tsx` already holds for `draftStale`) renders "Every question is answered —
+  understanding hasn't been worked out from them yet." plus the re-run control — the case a person
+  hits right after finishing the interview, before a derivation run; read with a `last_understood_at`
+  and an empty queue renders "Read and understood — no open questions." plus the re-run control.
+  **A run that never happened and a run that failed deliberately still share wording** — nothing
+  stored tells those two apart, and the honest sentence and the useful control are the same either
+  way. All inputs (`repos`, `last_understood_at`, `allQuestions`) already ride on payloads
+  `Product.tsx` fetches for other reasons: no new field, no new route.
 - **Every panel that can render empty can render broken** (2026-09-17, review finding D1). `Product.tsx`
   discarded **eight** fetch rejections, four of which became a confident, wrong statement ("No open
   questions.", "No repository is connected yet." with a *Connect a repository* button on an org with

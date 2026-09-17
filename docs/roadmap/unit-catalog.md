@@ -106,6 +106,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A11** | A deployment failure never becomes an incident record (G7.2) — the only bridge to `incidents/*.md` is a human writing a postmortem. Auto-drafting one is a ratification question ([ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)), not digest plumbing — deliberately split out of **A10** ([ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)) rather than riding a unit that closed as no-build. Named so it is not rediscovered as a surprise; **not queued.** | Mode A | `agent-context` |
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
 | **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
+| **R19** | **ADR 0149's code work — nothing of it is built.** [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) removes the company-wide `deployment_model` and the per-repo `execution_mode`: our servers do all repo reading and non-code work against a per-run clone, and code is written only by a developer's Claude Code, which submits to the app. **Done when** the ADR's own *Removed* and *Changed* lists are implemented and verified — including the persona check on drafting (§4). Its three *deferred* items (how Claude Code reads server-side context; the app↔plugin submit contract; GitHub App scope) are open decisions, so the "submit" half needs a Mode A first. Until this lands, the help pages and `architecture/07` describe the old local/hosted choice, marked with a pointer here. | Mode A, then Mode B | `deployment` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
 last step. Everything else above is either a milestone (X1, X2), a usage-gated follow-on (R18),
@@ -842,7 +843,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-b/40 The understanding journey | **U2** — decisions closed, three Mode B sessions |
 
-**Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A
+**Units with no existing spec:** **X2**, **R18**, **A11**, **R19** (**A11** and **R19** are Mode A
 first — the spec is its Mode A's output, under `phase-b/` unless its Mode A says otherwise).
 **A8** is built — `phase-3/08`. **A9** is built — spec `phase-3/09`. **A10** closed with no
 spec at all — see its detail entry.

@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-62 entries, 2336 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+62 entries, 2338 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2407–2411 |
+| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2407–2413 |
 | 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2392–2406 |
 | 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2331–2391 |
 | 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2230–2330 |
@@ -2409,3 +2409,5 @@ transcript is shared. Audit item 2 (non-GitHub secret-store access) remains open
 Stream `deployment`. `deployment-model-workflow-audit-report.md` found `deployment_model` is read by exactly one line (`azure_functions.py:92`) and that gate approvals, schedules, the ADO webhook and onboarding follow-up ignore it. After a conversation with the owner, recorded as [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md): both switches go; server = all reading and non-code work, Claude Code = code writing only; Claude Code only submits, approvals stay in the app; first action wins between an admin substitute and the assigned persona. Supersede pointers were added to the headers of ADRs 0147 (§1–§2), 0065 (the field), 0070 (§4) and 0133 (all), and 0015 is marked amended.
 
 **Not built. Nothing in code changed this session.** The removal and change list is ADR 0149 § Consequences. A spec is needed before a code session picks it up. The audit's schedule-route allowlist gap (any member can schedule any `agent-cli` action) is a separate bug fix and still open. **Next:** a separate decision session on (1) how Claude Code reads server-side context mid-task and (2) the app↔plugin communication contract.
+
+**Correction, same day:** the "anyone may draft" line in ADR 0149 §4 was wrong — the owner corrected it: drafting a workflow's steps is persona-gated the same as approving them (only the owning persona or the admin substitute), open-to-anyone applies only to raising an informal proposal (§6, new). Neither drafting- nor approval-gating exists in code today for `agent-cli plan`/`level-2` — this is new work, not a restatement. Also added: attribution already works (`POST /api/tokens` is per-person, not just per-org — no new plumbing needed there), and a new deferred item — the installed GitHub App (`vyomgrid-sdlc`) can only read, not post PR comments or read issues; PR comments go through a separate, older app credential. ADR 0149 updated in place (append-only within its own body is not required for a same-day, pre-anyone-else-reading correction; still nothing built).

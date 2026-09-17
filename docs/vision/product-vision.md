@@ -209,7 +209,9 @@ loop with a human approval gate — narrow, and correct to be narrow. As of
 **hosted** wedge with a local runtime: the product is the web app you sign into, and the plugin/CLI is
 what actually executes agents (the hosted app never does —
 [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)) and how the platform
-reaches a developer in the editor. That ordering follows this section's own logic: personas, shared
+reaches a developer in the editor. *(Superseded for where work runs by
+[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md): our servers do all reading and non-code work; the plugin writes code
+only — see [architecture/07](../architecture/07-deployment-view.md).)* That ordering follows this section's own logic: personas, shared
 approval state, and a decision graph cannot exist in a single-operator local tool.
 
 Two further decisions the same day put the rest of §2's logic into the product's shape:

@@ -10,6 +10,8 @@ direction if answered differently, not a general risk list.
 
 ### Monetization × enterprise SDLC adoption, with a focus on MCP
 
+> **2026-09-17:** "Model B" below is the retired deployment split — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removed it; the hosted SaaS is simply the product. The questions stand as asked.
+
 1. **No pricing/monetization model is written down anywhere in this document**, despite
    this section's own header naming monetization as the goal. Is the paid product the
    hosted Model B / Phase B backend (multi-tenant SaaS), a licensed/enterprise tier of an
@@ -167,7 +169,7 @@ direction if answered differently, not a general risk list.
    `~/.agent-platform/spool/runs.jsonl`, and a "report the run" step in all four native SKILL.md
    files. Verified end to end against a live local `agent-cli serve` with a real bearer PAT — a
    native run now appears in `GET /api/runs` with `deployment_model="native"` and `initiated_by`
-   populated. This half of the question is closed.
+   populated (run records stop carrying a mode label under [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) — unit R19). This half of the question is closed.
 
 ### From the 2026-08-22 session (standalone dashboard app)
 

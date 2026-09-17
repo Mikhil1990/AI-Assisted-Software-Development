@@ -11,6 +11,8 @@
 > **Staying here? Start with [Section 0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
 > **Everything on this page describes what the product does today.**
 
+> **Coming change (decided 2026-09-17):** the per-repository choice between local and hosted mode is being removed — VyomGrid will read every connected repository on its own servers, and your own copy of the code will only be needed by a developer writing code. This page updates when that work ships; until then it describes the product as it works today.
+
 ---
 
 ## ⚡ Fast Track for Startups & Solo Teams (3-Minute Setup)
@@ -25,19 +27,9 @@ If you are a fast-moving team looking to get started immediately, follow these t
    In **Settings → Connected repos → Connect a repo**, paste your repo URL and click **Connect**. The
    repository's onboarding checklist then shows the command to run, with your org and connection
    already filled in — copy it from there. Click **Mint a token for this command** beside it for the
-   token. Run inside your project directory:
-   ```bash
-   # Install the command-line tool. Use the install command your dashboard shows when you
-   # connect the repository — it names the version that matches your plugin. Don't pick one by hand.
-   export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
-   # AGENT_PLATFORM_API_URL defaults to https://app.vyomgrid.com — only set it yourself
-   # if you're pointing at a self-hosted deployment.
-
-   # Preflight check & local onboard (the dashboard's command has your ids filled in)
-   agent-cli doctor --repo-path .
-   agent-cli onboard --repo-path . --org-id <filled-in> --connection-id <filled-in>
-   ```
-   Without the token the onboard still runs but reports nothing, and it prints a warning saying so.
+   token. Run `agent-cli doctor --repo-path .`, then the command, inside your project directory —
+   exactly as [Section 3.3–3.4](#33-preflight-health-check) shows. Without the token the onboard
+   still runs but reports nothing, and it prints a warning saying so.
 3. **Confirm your profile**: Open the link displayed in your terminal, review the auto-detected
    stack, then open the item waiting in your **Inbox** and click **Approve**. You are live!
 
@@ -525,7 +517,8 @@ back from activating.
 
 `AGENT_AWS_REGION` still applies, but only to the **non-federated** path — a self-hosted deployment
 or `execution_mode=local` that resolves static AWS keys from the operator's own environment. It is
-never consulted for a federated grant.
+never consulted for a federated grant. (Local mode is being removed — see the notice at the top of
+this page.)
 
 ---
 

@@ -165,7 +165,9 @@ and our own materialized folder, **suffixed** if the name collides. The customer
 file freely in the web app, with no approval gate** — that is what turns a drafted file into a
 human-written one, which is the only variant research found to help. Staleness is caught by **running
 the commands** the file names, in the execution runtime (never hosted —
-[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)), riding runs we
+[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); **unsettled since
+[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)** moved non-code work onto our servers without deciding whether running a
+repo's build/test commands counts as code execution), riding runs we
 already make rather than on a schedule. This **reverses**
 [knowledge-placement.md](knowledge-placement.md)'s "GitHub is source of truth for code *and* the repo
 constitution" — git is now source of truth for **code only** — and it is reconciled there.

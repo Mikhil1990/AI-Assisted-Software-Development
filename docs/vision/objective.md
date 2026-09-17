@@ -39,6 +39,11 @@ Repo onboarding prepares **knowledge artifacts** agents need. Runtime deployment
 
 ### Deployment models (trust boundaries)
 
+> **Superseded 2026-09-17 for where work runs — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).** There is no
+> company-wide Model A/B/A′ switch: our servers do all reading and non-code work, a developer's
+> Claude Code writes code. The table below is kept as the original framing; the current posture is
+> [architecture/07](../architecture/07-deployment-view.md).
+
 Customers adopt under different trust models. All three remain first-class — see [specs/phase-0/06-ci-trigger/spec-plan.md](../constitution/specs/phase-0/06-ci-trigger/spec-plan.md).
 
 | Model | Who runs compute | Typical trigger | Agent IP / prompts |
@@ -174,7 +179,7 @@ connector, this platform's own agents. The cross-tool premise of §0 stays unbui
 
 Continuously understand, maintain, improve, and build software systems with minimal human involvement.
 
-All agents below run through the **SDK core** and are delivered via **Model A, Model B, or local CLI** depending on customer trust model. Agent-specific logic never depends on a single cloud or git provider.
+All agents below run through the **SDK core** and are delivered via **Model A, Model B, or local CLI** depending on customer trust model. *(Retired framing — [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md).)* Agent-specific logic never depends on a single cloud or git provider.
 
 ### Product Understanding Agent
 

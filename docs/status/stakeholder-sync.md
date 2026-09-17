@@ -5,30 +5,31 @@
 
 ### Entry index — newest first
 
-20 entries, 603 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+21 entries, 683 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 614–636 |
-| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 589–613 |
-| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 556–588 |
-| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 530–555 |
-| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 489–529 |
-| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 447–488 |
-| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 419–446 |
-| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 379–418 |
-| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 351–378 |
-| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 323–350 |
-| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 299–322 |
-| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 271–298 |
-| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 246–270 |
-| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 231–245 |
-| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 203–230 |
-| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 171–202 |
-| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 138–170 |
-| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 104–137 |
-| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 54–103 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 50–53 |
+| 2026-09-17 | [Docs aligned to ADR 0149: two workflow explanations, one standing home for where work runs](#2026-09-17-docs-aligned-to-adr-0149-two-workflow-explanations-one-standing-home-for-where-work-runs) | 639–717 |
+| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 615–638 |
+| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 590–614 |
+| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 557–589 |
+| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 531–556 |
+| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 490–530 |
+| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 448–489 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 420–447 |
+| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 380–419 |
+| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 352–379 |
+| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 324–351 |
+| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 300–323 |
+| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 272–299 |
+| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 247–271 |
+| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 232–246 |
+| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 204–231 |
+| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 172–203 |
+| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 139–171 |
+| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 105–138 |
+| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 55–104 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 51–54 |
 
 <!-- END GENERATED: log-index -->
 
@@ -634,3 +635,83 @@ documented fallback; `render_help_docs.py --check` exit 0; `npm run build` exit 
 `spec_status_rollup.py --check` exit 0. **Not run** (user instruction): pytest / vitest —
 `tests/agent_monitoring/test_execution_mode.py:91` only asserts the command is non-null, no test
 asserts `--repo-url`. No new tests (K7).
+
+## 2026-09-17 — Docs aligned to ADR 0149: two workflow explanations, one standing home for where work runs
+
+**Stream:** `stakeholder-sync`. Docs lane, maintenance pass run from the owner's review report
+(`docs-workflow-review-report`, findings F1–F12) and fix brief (decisions D1–D7). No direction change
+— [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)
+already carries it — so no `direction-wedge.md` line. No code, no tests (K7), no commit (K8).
+
+**Findings addressed:**
+- **F9 / D5** — new unit **R19** in `roadmap/unit-catalog.md` (*What is left* row + *units with no
+  spec* list): ADR 0149's *Removed*/*Changed* lists, Mode A first for its three deferred items. One row
+  in `status/not-built.md`. `R19` is the next free unit id in the deployment series; `map/03`'s
+  `R19` heading is a runtime-flow id, a separate numbering.
+- **F3 / D2** — `architecture/06-runtime-view.md` new **Scenario H** (repo lifecycle: connect → read
+  on our servers → build brain/docs/profile/sections → push/re-read upkeep; local checkout only for
+  code). **F4 / D2** — **Scenario B rewritten** to the work cycle (raise with kind → level-1 →
+  planning + gates on our servers → spec approval → developer's Claude Code → review gates → close +
+  compiled skills). Both carry `decided-not-built` markers (15) naming R19 on every unlanded clause;
+  built gates stay ✅ (level-1, planning questions, feature_scope/ux_intent/security_review,
+  feature_spec_build card, ui_review, test plan, merge, close go/no-go, compiled skills — checked
+  against `specs/README.md` rows phase-d/20–27 and `hitl-decision-model.md`). **F10** — Scenario C
+  gains one sentence: internal substrate, customer connection is Scenario H.
+- **F2** — `architecture/07-deployment-view.md` "Today" rationale reworded; a dated ADR 0149 note there
+  is now **the one standing statement** of the amended ADR 0015 posture; the local-first onboarding
+  paragraph is marked as today's code, removed by R19.
+- **F7 / F8 / D6** — glossary: Model A/B/A′ marked **retired** with the ADR 0149 pointer; new entry
+  for session Mode A / Mode B.
+- **D7** — `CLAUDE.md` §6 onboarding row drops "local mode"; §8 settled bullet reworded to the
+  amended posture (decided, not built — R19).
+- **F7 / F12** — supersede pointers: `vision/product-vision.md` §9, `vision/objective.md` (deployment
+  models table + agent-delivery line), `vision/item-list.md`; `vision/future-activities.md` §D's
+  "never hosted" marked unsettled under ADR 0149 (not resolved).
+- **F1 / D4** — dated "coming change" notice on `help/onboarding.md` and
+  `help/connect-your-repo-and-cloud.md`. **No ADR citation** in it: `render_help_docs.py` refuses
+  customer pages that cite ADRs. Neither page rewritten to the target.
+- **F5** — `help/roles-and-reviews.md`: both "agents … produce the change" sentences now say a
+  developer's Claude Code writes the code and the result comes back into the app.
+- **F11** — collapsed now: `onboarding.md` Fast Track's duplicate command block → link to §3.3–3.4;
+  `connect-your-repo-and-cloud.md`'s mode-choice paragraph → link to `onboarding.md`'s comparison
+  table; the "hosted app never executes" posture → single home in `architecture/07`, CLAUDE.md and
+  product-vision link to it.
+
+**Deferred, with reason:**
+- Custody story duplicate (`connect-your-repo-and-cloud.md` *What actually gets uploaded?* vs
+  `onboarding.md` §1.1) and the per-provider hosted-mode callout copied in both help pages — customers
+  act on both today, and both disappear or change with R19; consolidate in R19's docs close-out.
+- **F6** — `claude_plugin/skills/feature-planning/SKILL.md` :185–192 still calls the in-chat
+  confirmation the approval gate. Outside `docs/` (plugin source, code lane) and its replacement
+  depends on ADR 0149's undecided submit contract — belongs to R19.
+- Residual `Model A/B` / `deployment_model` / `execution_mode` hits not edited: `map/01/03/04/05`
+  (describe today's code — correct until R19), `architecture/06` Scenario E and `11-risks` ("Model B
+  `tenant_id`", today's identity gap), `architecture/07` "Model B webhook catcher" heading (page has
+  the note), `vision/open-questions.md`, `vision/components/agent-serverless-framework.md`,
+  `diagrams/README.md`, `diagrams/04-*.mmd`, `diagrams/08-*.mmd`, `help/onboarding.md:519`,
+  `help/connector-experience-playbook.md:460` — not in the brief's edit list; historical vision/diagram
+  framing or today's-code facts. Take in R19's close-out.
+- Owner's calls, untouched: renaming Scenario C; the F12 build/test-command question (ADR 0149 deferred
+  session); when R19 runs.
+
+**Verified:** `spec_status_rollup.py --check` → "spec status consistent across 106 specs", exit 0;
+`render_help_docs.py --write` regenerated `agent_monitoring/frontend/src/helpContent.generated.ts`
+(generated, not hand-edited), `--check` → "help docs consistent (3 doc(s), 7 guard rule(s))", exit 0;
+every `../decisions/` link in `06-runtime-view.md` resolves to a file; `grep -c decided-not-built
+06-runtime-view.md` → 15; residual term grep listed above. **`map/` rows unchanged** — no surface,
+contract or module edge moved. **Not verified:** no `docs_sync` hook output was surfaced for these
+edits, so the reconcile set is the brief's list, not a hook-named one; GitHub-style anchors for the two
+new help links and the rewritten Scenario B/H table rows were derived by hand, not click-tested; no
+codebase-memory graph used (ripgrep + slab reads).
+
+**Next session starts at:** unit R19's Mode A — ADR 0149's deferred items 1–3 — before any code.
+
+**Follow-up, same session (owner asked):** the residual-term list above is now annotated, not left
+bare — ADR 0149 pointers added to `vision/open-questions.md` (Monetization section note; the
+`deployment_model="native"` run-label line), `vision/components/agent-serverless-framework.md`
+banner, `diagrams/README.md` table row, `diagrams/04-pre-merge-analysis.mmd` and
+`diagrams/08-trigger-tenancy.mmd` (`%%` comment lines), `help/connector-experience-playbook.md` rule
+15, and `help/onboarding.md`'s AWS-region line (plain words, no ADR cite — customer page). Still
+deliberately bare: `map/` rows and `architecture/06` Scenario E / `11-risks` (today's code, correct
+until R19). Verified: `render_help_docs.py --write` then `--check` exit 0; `spec_status_rollup.py
+--check` exit 0; every added `../decisions/0149-…` link resolves.

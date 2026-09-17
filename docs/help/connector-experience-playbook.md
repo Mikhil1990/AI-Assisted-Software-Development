@@ -459,7 +459,8 @@ Collected because we, or the specification, got each of these wrong once.
     an ADR.
 15. **Implying a cloud grant requires hosted execution.** A grant and `execution_mode` are
     **independent axes**: an org may run its code locally and still hold a hosted cloud grant. Never
-    gate one on the other in copy or in logic.
+    gate one on the other in copy or in logic. *(2026-09-17: `execution_mode` itself is removed by
+    [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) — unit R19; until then this rule stands.)*
 
 ---
 

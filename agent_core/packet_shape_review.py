@@ -273,11 +273,12 @@ def review_shape(inp: ShapeReviewInput, *, llm_client: Optional[LLMClient] = Non
         document=document_json,
     )[: _MAX_INPUT_CHARS]
 
+    # Not a `with` block: its exit waits for the call to finish, which defeats the timeout.
+    ex = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-            raw = ex.submit(client.call, _SYSTEM_PROMPT, user).result(
-                timeout=_MODEL_TIMEOUT_SECONDS
-            )
+        raw = ex.submit(client.call, _SYSTEM_PROMPT, user).result(
+            timeout=_MODEL_TIMEOUT_SECONDS
+        )
     except concurrent.futures.TimeoutError as exc:
         raise ShapeReviewUnavailable(
             f"shape-review model timed out after {_MODEL_TIMEOUT_SECONDS}s"
@@ -286,6 +287,8 @@ def review_shape(inp: ShapeReviewInput, *, llm_client: Optional[LLMClient] = Non
         raise
     except Exception as exc:  # noqa: BLE001 — every model failure is "no verdict"
         raise ShapeReviewUnavailable(f"shape-review model call failed: {exc}") from exc
+    finally:
+        ex.shutdown(wait=False)
 
     return _parse_reply(raw, present_required)
 

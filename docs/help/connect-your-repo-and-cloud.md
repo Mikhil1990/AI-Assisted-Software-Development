@@ -12,6 +12,8 @@ needs somebody technical.
 Looking for security, compliance and audit detail, exact permission lists, or Terraform? That's the
 [Customer Onboarding & Security Guide](onboarding.md) — this page is the short version.
 
+> **Coming change (decided 2026-09-17):** the per-repository choice between local and hosted mode is being removed — VyomGrid will read every connected repository on its own servers, and your own copy of the code will only be needed by a developer writing code. This page updates when that work ships; until then it describes the product as it works today.
+
 ---
 
 ## Step 1 — Sign in and create your organization
@@ -44,9 +46,8 @@ the form is tucked behind a **Connect another repo** button.
 
 ### Which mode should I pick?
 
-**Local mode is the default** — you run one command on your own machine or CI, and **your code never
-leaves it**; only the results are sent to us. **Hosted mode** — a VyomGrid worker clones and indexes
-the repository for you, so there's nothing to run yourself. It's a per-repository choice.
+It's a per-repository choice, and **local mode is the default**. The two are compared side by side in
+[the onboarding guide](onboarding.md#two-ways-to-connect-your-repo--pick-one).
 
 **The providers differ in how hosted mode is set up.** GitHub has an app you install in a couple of
 clicks, so hosted mode is offered right in the form. GitLab, Azure DevOps and Bitbucket have no app

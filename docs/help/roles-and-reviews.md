@@ -3,8 +3,8 @@
 Your team's guide to working in the web app. It covers what each role is asked to sign off on, what
 you are *not* expected to judge, and the handful of things everyone should watch for.
 
-> **The short version.** Someone raises a request. The agents do the work — reading your code,
-> writing a plan, producing a change. At a few points they stop and ask a person. This page is about
+> **The short version.** Someone raises a request. The agents read your code and write a plan; a
+> developer's Claude Code writes the code, and it all lands back in the app. At a few points they stop and ask a person. This page is about
 > those points: who gets asked, what they're deciding, and what happens after they click.
 
 New here? Start with [connecting your code and your cloud](connect-your-repo-and-cloud.md).
@@ -15,8 +15,9 @@ New here? Start with [connecting your code and your cloud](connect-your-repo-and
 
 ### What actually happens between "raise a request" and "done"?
 
-You describe what you want in **Raise a request**. The agents read your code, write a plan, and
-produce the change. Along the way they pause and put a decision in the right person's **Inbox** —
+You describe what you want in **Raise a request**. The agents read your code and write a plan; a
+developer writes the code with Claude Code, and the result comes back into the app for review. Along
+the way they pause and put a decision in the right person's **Inbox** —
 never a generic queue. Work waits there until a person acts; nothing merges or deploys on its own.
 
 ### What kinds of request can I raise?
