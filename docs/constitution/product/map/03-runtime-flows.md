@@ -1404,7 +1404,11 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
                                     → run_cross_repo_pass(product_evidence) — `_product_evidence()`
                                       reshapes _load_product_inputs (roster/connections/profile
                                       answers) + each drafted 01/03/12 baseline_sections row
-                                    → store → sync_roster_from_parts (ADR 0159) →
+                                    → store (ADR 0167: `cross_repo`/`new_repo` pass the model
+                                      `existing_answers` WITHOUT "I don't know" rows; a proposal
+                                      for one of those fields becomes an open, cited
+                                      `product_questions` row — never an `auto` row) →
+                                      sync_roster_from_parts (ADR 0159) →
                                       _maybe_derive_section_05 (best-effort; §05 is drafted from
                                       the roster and 01/03/12 embed §05's projection, so it goes
                                       first — without it the understand path left §05 undrafted

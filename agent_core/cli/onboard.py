@@ -769,8 +769,9 @@ def run_understanding(
         derive_product_sections_from_inputs,
         sync_roster_from_parts,
     )
-    from agent_core.onboarding_interview import run_repo_pass, run_cross_repo_pass, run_fit_pass
+    from agent_core.onboarding_interview import load_interview_prompt, run_repo_pass, run_cross_repo_pass, run_fit_pass
     from agent_core.ontology import load_ontology
+    from agent_core.ontology.loader import UNKNOWN_ANSWER
     from agent_monitoring.api._helpers import ingest_profile_answer
 
     if moment not in ("repo", "cross_repo", "new_repo"):
@@ -797,14 +798,64 @@ def run_understanding(
         # is already covered by `existing_answers`; a free-form one lives only here.
         asked_questions = monitoring_db.list_product_questions(conn, org_id, product_id)
 
-        def _store(result) -> None:
+        # ADR 0167: a field the owner marked "I don't know" is offered to the cross-repo
+        # and fit passes again (the docs may answer it now). Its proposal becomes an open
+        # question, never an `auto` row: the store would drop the write over a human row
+        # (ADR 0157 §1), and a confirmed answer is a person's click.
+        idk_keys = set()
+        pass_answers = existing_answers
+        if moment in ("cross_repo", "new_repo"):
+            idk_keys = {k for k, v in existing_answers.items() if v == UNKNOWN_ANSWER}
+            pass_answers = {k: v for k, v in existing_answers.items() if k not in idk_keys}
+        seen_questions = {q["question"] for q in asked_questions}
+        open_fact_keys = {q["fact_key"] for q in asked_questions if q["status"] == "open" and q.get("fact_key")}
+
+        def _proposal_to_question(p: dict, corpus_paths: list) -> Optional[dict]:
+            field = ontology.field(p["fact_key"])
+            value = p.get("value")
+            if field.type in ("parts", "secret_ref") or not isinstance(value, str) or not value.strip():
+                logger.debug("idk proposal %s dropped: type or value", p["fact_key"])
+                return None
+            if field.enum_values and (value not in field.enum_values or value == "other"):
+                logger.debug("idk proposal %s dropped: %r not a usable enum value", p["fact_key"], value)
+                return None
+            evidence = p.get("evidence") or ""
+            if not any(path and path in evidence for path in corpus_paths):
+                logger.debug("idk proposal %s dropped: evidence cites no corpus document", p["fact_key"])
+                return None
+            question = f"We read {field.label} as \u201c{value}\u201d. Is that right?"
+            if question in seen_questions or p["fact_key"] in open_fact_keys:
+                logger.debug("idk proposal %s dropped: already asked or open", p["fact_key"])
+                return None
+            seen_questions.add(question)
+            open_fact_keys.add(p["fact_key"])
+            return {
+                "moment": moment, "question": question, "options": [value],
+                "fact_key": p["fact_key"], "evidence": evidence, "source_repo_ids": [],
+                "prompt_version": load_interview_prompt()[2],
+            }
+
+        def _store(result, corpus_paths: Optional[list] = None) -> None:
+            questions = list(result.questions)
             for p in result.proposals:
+                if p["fact_key"] in idk_keys:
+                    try:
+                        card = _proposal_to_question(p, corpus_paths or [])
+                    except Exception as exc:
+                        logger.warning("idk proposal %s not converted: %s", p.get("fact_key"), exc)
+                        card = None
+                    if card:
+                        questions.append(card)
+                    continue
                 ingest_profile_answer(
                     conn, org_id, product_profile_id=product_id,
                     field_key=p["fact_key"], value=p["value"], produced_by="auto", updated_by=None,
                 )
-            if result.questions:
-                monitoring_db.create_product_questions(conn, org_id, product_id, questions=result.questions)
+            if questions:
+                monitoring_db.create_product_questions(conn, org_id, product_id, questions=questions)
+
+        def _corpus_paths(product_evidence: dict) -> list:
+            return [d["path"] for r in product_evidence["repos"] for d in r["docs"] if d.get("path")]
 
         if moment == "repo":
             from agent_core.agents.product_import import _part_paths_by_url
@@ -830,9 +881,9 @@ def run_understanding(
             product_evidence = _product_evidence(conn, org_id, product_id)
             result = run_cross_repo_pass(
                 llm_client, ontology, product_evidence,
-                existing_answers=existing_answers, asked_questions=asked_questions,
+                existing_answers=pass_answers, asked_questions=asked_questions,
             )
-            _store(result)
+            _store(result, _corpus_paths(product_evidence))
             # The parts tree becomes blocks and realizations *before* the description is
             # drafted (ADR 0159), so §05 and 01/03/12 read the roster this same run rather
             # than the next one. No model call, no migration — everything it needs is the
@@ -872,9 +923,9 @@ def run_understanding(
         }
         result = run_fit_pass(
             llm_client, ontology, new_repo_evidence, product_evidence,
-            existing_answers=existing_answers, asked_questions=asked_questions,
+            existing_answers=pass_answers, asked_questions=asked_questions,
         )
-        _store(result)
+        _store(result, _corpus_paths(product_evidence))
         sync_roster_from_parts(conn, org_id, product_id)  # ADR 0159, as in `cross_repo`
         _maybe_derive_section_05(conn, org_id, product_id)  # §05 before 01/03/12, as in `cross_repo`
         derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
