@@ -5,49 +5,52 @@
 
 ### Entry index — newest first
 
-39 entries, 2154 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+42 entries, 2398 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2137–2206 |
-| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2106–2136 |
-| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2075–2105 |
-| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2045–2074 |
-| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1987–2044 |
-| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1940–1986 |
-| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1909–1939 |
-| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1864–1908 |
-| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1835–1863 |
-| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1766–1834 |
-| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1680–1765 |
-| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1586–1679 |
-| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1548–1585 |
-| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1468–1547 |
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1454–1467 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1435–1453 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1404–1434 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1364–1403 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1324–1363 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1234–1323 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1191–1233 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1146–1190 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1072–1145 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1046–1071 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1021–1045 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1011–1020 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 966–1010 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 929–965 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 892–928 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 742–891 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 575–741 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 473–574 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 353–472 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 213–352 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 128–212 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 121–127 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 79–120 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 72–78 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 68–71 |
+| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2377–2453 |
+| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2312–2376 |
+| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2211–2311 |
+| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2140–2210 |
+| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2109–2139 |
+| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2078–2108 |
+| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2048–2077 |
+| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1990–2047 |
+| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1943–1989 |
+| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1912–1942 |
+| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1867–1911 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1838–1866 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1769–1837 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1683–1768 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1589–1682 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1551–1588 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1471–1550 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1457–1470 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1438–1456 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1407–1437 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1367–1406 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1327–1366 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1237–1326 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1194–1236 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1149–1193 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1075–1148 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1049–1074 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1024–1048 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1014–1023 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 969–1013 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 932–968 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 895–931 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 745–894 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 578–744 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 476–577 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 356–475 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 216–355 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 131–215 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 124–130 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 82–123 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 75–81 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 71–74 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2204,3 +2207,247 @@ Files: `agent_core/ontology/product_ontology.v3.json`, `agent_core/ontology/load
 `docs/decisions/0155-…md` (new), `docs/constitution/product/map/05-surface-map.md`,
 `docs/constitution/product/map/04-data-contracts.md`. No new tests beyond the one
 rewrite (K7). Uncommitted.
+
+### 2026-09-18 — visual system upgrade, session 1: the token layer (`/tech-change`)
+
+Session 1 of six in an approved plan to modernise the SPA's *visual* layer while changing
+**no** UX. The user's framing: "the UX looks settled now but I am not happy with UI —
+the world has improved so much with today's frontend design." A full review of
+`agent_monitoring/frontend/` preceded this and found the CSS architecture sound (a real
+~101-property token layer, working dark mode, self-hosted Inter, a documented contrast
+pass) but the visual language dated. Three decisions taken with the user before any edit:
+**upgrade the system in place** (no Tailwind, no component library, **no new dependency** —
+the design system is a contract in `map/05` and a rewrite buys nothing the retune cannot),
+**a new visual identity is allowed**, and **full responsive down to phone** (session 6).
+
+This session is CSS and theme plumbing only — no component adoption, no TSX restructuring.
+
+1. **Type scale retuned and the inversion fixed.** `--text-xs..--text-3xl` is now
+   12/13/14/15/17/20/24/30px. The old ladder was *derived from the literals already in the
+   file*, which faithfully reproduced a real defect: body was 14px and `h3` was **13px**, so
+   a heading rendered smaller than its own paragraph. Element rules retuned onto it — `h1`
+   24px, `h2` 17px, `h3` 15px, body 14px — plus new `--leading-*` and `--tracking-*` tokens,
+   with negative tracking applied only above 20px.
+2. **Spacing moved to a 4px grid** — `--space-1..9` = 2/4/8/12/16/20/24/32/48px. 2px and 4px
+   are kept as hairline rungs deliberately: a pure 4px ladder from rung 1 would have doubled
+   every component-internal padding (`.btn` would have gone to 12px/24px).
+3. **A five-step surface ladder** — `--bg`, `--surface-sunken`, `--surface`,
+   `--surface-raised`, `--surface-overlay` — separating by shadow in light and by
+   **lightness** in dark, because a shadow on a near-black canvas is invisible.
+   `--bg-raised`/`--surface-2`/`--surface-3` are kept as **aliases** onto it rather than
+   renamed: ~2,400 lines of the stylesheet still name them and renaming buys no pixels.
+   Shadows are now multi-layer (contact + ambient); `.card-raised`/`.card-sunken` added for
+   session 2's `Card` variants.
+4. **New palette.** Accent is indigo-violet — `#5b4bd6` light, `#a5a0ff` dark — and the old
+   muted teal survives as the brand gradient's second stop, so the mark stays recognisable.
+   Neutrals gained a slight cool cast; dark's canvas moved from `#0f1116` to `#0b0b11` with
+   genuinely separated surfaces above it. Status colours gained `-border` tokens so session
+   2's `Badge` has something to build on.
+5. **Contrast verified by computation, not assertion.** All 26 foreground/background pairs
+   across both palettes measured with the WCAG relative-luminance formula. One real failure
+   was caught and fixed: the proposed light `--green` `#0d8f5b` measured **4.12:1** both as
+   text on white and as `.btn-success`'s background — below AA. Moved to `#0b8253`
+   (**4.85:1**). Every other pair is ≥4.5:1; the weakest survivors are light `--text-faint`
+   on `--bg` at 4.76:1 and light `--yellow` at 4.73:1.
+6. **Motion tokens and a `prefers-reduced-motion` guard.** `--dur-fast｜--dur-base` and
+   `--ease-out｜--ease-spring`, applied to buttons, cards and row hovers, plus press
+   feedback on `.btn:active`. **There was no reduced-motion handling in the file at all**
+   before this — the shimmer, status pulse and toast slide ran unconditionally. The new
+   block is scoped to `*` so a later animation cannot forget to opt in.
+7. **Theme gained a third state: light｜dark｜system, defaulting to system.** Expressed by
+   *removing* `vyomgrid-theme-v2` rather than storing a third value, which keeps the
+   pre-paint script in `index.html` a single boolean test. `Nav.tsx` cycles
+   light → dark → system and labels the button with the state it is in *and* what the click
+   does, because one icon cannot carry three states; while in `system` it subscribes to the
+   media query so an OS flip re-themes an open tab. **This supersedes the light-by-default
+   position** recorded in `map/05` (2026-09-09), which stands as history.
+8. **`.hint`'s top margin removed.** It is the root cause of most of the 158 inline
+   `style={{}}` in the SPA — the class shipped `margin: 4px 0 12px` and ~90 call sites
+   existed to cancel it. The *bottom* margin stays until sessions 3–5 give the parents a
+   flex gap to own the rhythm; dropping both now would collapse spacing on every screen
+   before anything replaced it.
+
+**Signals.** `npm run build` (`tsc -b && vite build`) clean. `npx vitest run`: **60 passed
+(8 files)** — the pre-change baseline, restored after one fix. `uv run pytest` not run: no
+Python changed this session, and it is owed at close-out of the last session, not this one.
+
+**One test-environment fix was required and it is not a new test (K7).** jsdom ships no
+`window.matchMedia`, which `Nav.tsx` now reads to resolve `system`, so every mount of the
+shell threw and 6 tests across 2 files failed. Polyfilled in `src/test/setup.ts` — the
+app code is correct and the environment was incomplete, so the fix belongs there rather
+than as a defensive branch in the component. It defaults to "does not match", preserving
+the light default the existing `Nav.test.tsx` assertions are written against.
+
+**Verified in a browser — and this is the first entry in three that can say so.** The
+existing Playwright story harness (`src/test/visual/story.html`, real `Approvals` + real
+`DecisionActions`, fixed data, no server) was rendered at 1000×1150 @2x in **both themes**,
+against the new stylesheet and again against the original (restored from a backup) for a
+true before/after. Both themes are materially improved; dark now has real surface
+separation where before the card and canvas were nearly the same value. **Not yet seen:
+every other screen** — the harness only mounts Approvals, so Activity, Product, Dossier,
+Settings, Sessions, Agents and Help are unverified against the new tokens and are checked
+in their own adoption sessions.
+
+**Known and deliberately unresolved.** The same content is roughly **25% taller** than
+before, which is the cost of the new rhythm; the Inbox is a queue people scan, so this is
+put to the user before session 3 rather than settled unilaterally. The literal sweep — 79
+raw `font-size` and 182 raw spacing declarations still in the file — was **not** done this
+session: it is mechanical, it is large, and doing it before the direction is approved would
+be work thrown away if the palette or scale changes. It moves into sessions 3–5, which
+touch the same rules anyway.
+
+**Files touched:** `agent_monitoring/frontend/src/index.css`,
+`agent_monitoring/frontend/index.html`, `agent_monitoring/frontend/src/components/Nav.tsx`,
+`agent_monitoring/frontend/src/test/setup.ts`,
+`docs/constitution/product/map/05-surface-map.md`. No new tests (K7), no new dependency
+(K2), no ADR — no seam moved; if the new identity is treated as a brand decision rather
+than a styling one, that is the one ADR this plan may still owe. Uncommitted, on `main`.
+
+**Next session (2):** the primitives in `src/components/ui.tsx` — `Table` (13 files hand-roll
+`<table>` today), `Badge` (folds in `StatusBadge`, 6 hand-composed call sites), `Modal`
+(folds in `ConfirmDialog`; `CommandPalette` and `RaiseRequestModal` each rebuild overlay +
+Escape today), `Stack`/`Inline`, and `Card`/`Button` variants. No adoption in that session
+either — adoption is 3, 4 and 5.
+
+### 2026-09-18 — Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)
+
+Stream `frontend-ux`. Acts on `.audit-reports/ui-ux-review/2026-09-18-decision-actions-inbox.md`
+(verdict `act`, 4 findings, 0 high), whose origin was the user's own report: *"close for good
+required reason it was written but i missed it."* Separate from the same day's visual-system work —
+these are placement and visibility defects, not styling, and the user asked for them explicitly.
+
+**First, the other review in the same window is closed and needs nothing.**
+`.audit-reports/product-tab-ux/2026-09-17-product-tab-and-connect-repo.md` (12 rows, 13 findings)
+was checked for residual relevance before any code: Steps 0–3 were all built on 2026-09-17, and the
+two items it raised-but-did-not-build have since landed — **D10** (product vs org name) via
+[ADR 0146](../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md),
+with the admin-only inline rename at `Product.tsx:2016`, and **P7** (parts-tree keyboard cost) as the
+skip link at `Product.tsx:1203`. Nothing queued from that chain.
+
+1. **P1 (medium) — the requirement is now shown at the verb that carries it.** The Reason field and
+   its hint sat above a *collapsed* "Other options" disclosure holding two of the three verbs the
+   field gates, so the requirement was a screen away from the control. Each of `reject`, `kill` and
+   `recycle` now renders a **"Needs a reason"** marker while the box is empty. The three verbs are
+   named once in a `REASON_GATED` constant used by both the guard in `run()` and the render, because
+   the previous arrangement is exactly how the two drifted: the condition was dynamic and the
+   presentation was not.
+2. **P2 (low) — and the report's literal fix was not implementable.** It proposed marking the field
+   required "once that verb is chosen". **There is no such moment** — this component has no
+   selected-verb state; all six buttons act on click. The live equivalent shipped instead: the
+   marker keys off real state (reason empty vs filled) and clears the instant text is typed.
+   Verified in a browser: **3 markers with the box empty, 0 after typing.** The field's own hint is
+   now conditional too — the "Required to…" sentence while empty, "Recorded with your decision."
+   once filled — so it stops being a permanent disclaimer the eye learns to skip.
+3. **P3 (low) — all six verbs carry their consequence.** The pattern reached only the three behind
+   the disclosure; `DECISION.approve/approve_with_conditions/reject.consequence` already existed in
+   `copy.ts` and were simply unused. The primary three stay **side by side** in a new
+   `.decision-primary-option` column rather than being restacked into the disclosure's row form:
+   they are the everyday path and must not get slower to reach.
+4. **P4 (plausible) — grouped, deliberately not collapsed.** The two inputs are wrapped in
+   `.decision-inputs` so they read as belonging to the verbs above. The review's suggestion to
+   collapse Reason/Note until relevant was **rejected with reason, not skipped**: hiding the Reason
+   box is the opposite of the P1 fix, and with no selection state there is nothing to key "show it
+   now" off.
+5. **One thing the review did not name.** A blocked submit set an error string at the bottom of the
+   card; on a wide card that can land a screen away from the field it refers to. It now also focuses
+   and scrolls to the Reason input. The error text itself is unchanged — `Approvals.test.tsx:98`
+   asserts it.
+
+**Untouched, per the report's hand-off:** the "Other options" grouping, the two-primary /
+three-behind-a-disclosure split, and every wire value. `Disclosure`'s `open` stays a literal `false`
+(ADR 0018/0037). The marker is a **word**, not a colour — amber is reinforcement only, per ADR 0145
+and this stylesheet's own colour-independence rule.
+
+**Signals.** `npm run build` clean. `npx vitest run`: **60 passed (8 files)** — unchanged; the two
+tests that reach this component (`Approvals.test.tsx:91,103`) pass untouched, including the one
+asserting the exact guard message. **Browser-verified** via the Playwright story harness at 950×1000
+@2x: all six consequence lines render, the three markers appear and clear correctly, and the grouped
+inputs do not collide with the disclosure's own left rule.
+
+**Not verified:** `Dossier.tsx` reuses this same component for its gate rows and inherits every one
+of these changes; that screen was **not** opened in a browser this session. The review named it as
+the next screen to look at for exactly this reason.
+
+**Files touched:** `agent_monitoring/frontend/src/components/DecisionActions.tsx`,
+`agent_monitoring/frontend/src/index.css`, `docs/constitution/product/map/05-surface-map.md` — whose
+`DecisionActions` layout row claimed "each verb's consequence is visible text" when that was true of
+only three of six; corrected there rather than left to drift again. No new tests (K7), no new
+dependency (K2), no ADR (no seam moved, no closed decision reopened). Uncommitted, on `main`.
+
+### 2026-09-18 — step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no longer demote a person's answer (ADR 0157, `/tech-change`)
+
+User bug report, from the browser: step 3 "Answer our questions" sat at **in progress** with the
+detail "Answer questions: 3 to confirm" while the step's own body said "Read and understood — no
+open questions." and offered one button labelled **Done** that did nothing visible. There was no
+reachable control anywhere in the SPA that could move the step to done. The user's own trace was
+supplied with the brief and **verified line by line before any edit** — all four points held.
+
+1. **The real defect: nowhere to confirm a proposal.** `compute_completeness` skips every
+   `produced_by='auto'` row by design (ADR 0071 §2 / Review Note 4 — an auto value is a proposal,
+   not an answer), and that stays. But the understanding run stores proposals for *any* required
+   field as `auto`, and the whole SPA had exactly two `postProfileAnswer` callers: the parts tree's
+   per-item Confirm (`parts` only) and ADR 0155's clarify-critical box (fires only for a field
+   already in `unresolved_critical`). So `product_name`/`product_description` proposals were
+   unconfirmable by any means, and re-running only re-proposed them as `auto`. **New `ProposalCard`
+   in `ProductQuestions`** — one per `autoProposalKeys(completeness, answers)` entry, above the open
+   queue, in the same card and the same visual family. Field name from `GET /api/ontology` (never a
+   second hardcoded map); **Confirm · Change · I don't know**, all three through the existing
+   `POST /api/profile/answers`. *Change* on an enum reuses the field's own `enum_values`/
+   `option_labels` + *Other*; a `string` field gets a text input. **No Dismiss** — on a question it
+   is a question-row status change whose only profile effect is `unknown=True` (ADR 0155 §3), so
+   here it would duplicate *I don't know* exactly (put to the user, who had expected Dismiss; the
+   reasoning was accepted). `parts` excluded — the parts tree owns it (ADR 0142 §2).
+2. **The step stopped contradicting itself.** `answerWork`'s `toConfirm` counted **every** `auto`
+   answer including non-required ones that block nothing. It now counts `autoProposalKeys`, the same
+   derivation the cards render, so header count == card count **by construction**. The `answer`
+   step's `NextAction` was computed and never rendered (`StepList` excludes `answer` from
+   `StepAction`) — **deleted**, not wired: the step body owns its controls, exactly as for `signoff`,
+   and its label duplicated `answerDetail` verbatim. `ActionKind`'s now-unreferenced
+   `"answer_questions"` went with it.
+3. **The button no longer says "Done."** `rerunButtonLabel` returned a terminal-state word and held
+   it until unmount. Now always *Re-run understanding* outside `queued`/`running` (both kept, both
+   still disable it), with the terminal state on its own status line — "Last run finished." / "The
+   last run failed." The job's `error` still surfaces through `actionError`.
+4. **An `auto` write can no longer demote a confirmed answer** — the K1 seam change, hence
+   [ADR 0157](../decisions/0157-an-auto-proposal-never-overwrites-a-confirmed-answer-and-a-proposal-is-confirmable-in-the-ui.md).
+   The content-hash-differs UPDATE in `db_sqlite.py`/`db_postgres.py` overwrote the value **and**
+   reset `produced_by`, so a re-run proposing a different value silently replaced a person's answer.
+   Guarded in **both backends** (ADR 0007 parity), placed ahead of that branch so it cannot fall
+   through into the producer-flip branch. **The user chose option A of the three put to them**: the
+   rejected proposal is dropped — not recorded in a new column, and not surfaced as a question
+   (ADR 0157 §2 records why, and names the question route as the deferred follow-up whose real cost
+   is question volume). Guard in the store, not `ingest_profile_answer`, so a direct store call
+   cannot bypass it. No migration.
+
+**Signals — all real, and the browser walkthrough the last two entries on this code could not
+give.** `uv run pytest` **before the first edit: 673 passed, 12 skipped, exit 0**; after: **673
+passed, 12 skipped** — no regressions. (The ledger's two preceding entries disagreed, 673 vs 674
+with "one pre-existing failure"; **neither matched — there is no failing test in this tree.**)
+`npx tsc --noEmit` exits **0**. `npx vitest run` **60 passed (8 files)**, the documented baseline.
+
+**Verified in a browser** (scratch SQLite seeded to the exact reported state — three required
+fields answered only by `auto`, zero open questions — dummy OIDC env, cookie minted via
+`auth.create_session_token`, `agent-cli serve` + `npx vite`, Playwright/chromium; screenshots in
+the session scratchpad):
+- Three proposal cards render in "Questions for you"; header reads "3 to confirm" against exactly
+  three cards; the button reads *Re-run understanding*.
+- Confirm → header walks **3 → 2 → 1 to confirm**, each field leaving `missing_required`.
+- *I don't know* on the critical `cloud_provider` → step 3 flips to **done** with the yellow
+  **needs attention** badge, and the standing critical-field banner names "Cloud provider".
+- *Change* on `cloud_provider` offers the ontology's own options (azure/aws/gcp/other/none + Other);
+  saving `aws` stored `"aws" / interview` while the untouched proposal stayed `auto`.
+- The §1 guard proved directly against the store with both negative controls: an `auto` write of a
+  different value over a confirmed row left it `"Acme Shop" / interview / v1`; `auto`-over-`auto`
+  still updates; a human write over an `auto` row still updates.
+
+**Files:** `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/frontend/src/pages/Product.tsx`,
+`agent_monitoring/frontend/src/pages/understanding.ts`,
+`docs/decisions/0157-…md` (new), `docs/constitution/product/map/05-surface-map.md`,
+`docs/constitution/product/map/04-data-contracts.md`. No new tests (K7 — and none of the existing
+ones asserted the old contract, so no rewrite was owed either), no migration, no new route, no new
+dependency. Uncommitted, on `main` (N18/K8).
+
+**One thing to note, not caused deliberately:** the untracked `agent_monitoring/frontend/undefined/`
+directory present at session start is gone. It was untracked, so nothing in git history is affected,
+and it was not deleted on purpose — most likely swept by the `npx vite` dev-server run.

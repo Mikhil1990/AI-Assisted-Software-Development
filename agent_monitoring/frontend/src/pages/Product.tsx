@@ -66,6 +66,7 @@ import type {
   CriticalClarificationProposal,
   OnboardingChecklist,
   Ontology,
+  OntologyField,
   PartItem,
   ProductFolder,
   ProductProfile,
@@ -79,6 +80,7 @@ import type {
 } from "../types";
 import { BenchmarkPanel } from "./Settings/BenchmarkPanel";
 import {
+  autoProposalKeys,
   deriveUnderstandingStage,
   openSectionGates,
   type NextAction,
@@ -646,12 +648,22 @@ function YourRepos({
 // that fixes it — the click (ADR 0141 §3). Admin-only, matching the route's own 403.
 // unit U4 (ADR 0142 §6, VD11): what the button says while its job is live — the poll
 // in Product.tsx drives `jobStatus` through queued/running to a terminal state.
+// ADR 0157 §5: the label is the action, never the outcome. It used to return "Done" on
+// `succeeded` and hold it until the page unmounted — a terminal-state word, on a button that
+// starts a job, on the one step a person was trying to finish. `Queued…`/`Running…` stay:
+// they describe this button's own live job and are what it reads while disabled. A terminal
+// status belongs in `rerunStatusLine` below, not on the control.
 function rerunButtonLabel(jobStatus: string | null): string {
   if (jobStatus === "queued") return "Queued…";
   if (jobStatus === "running") return "Running…";
-  if (jobStatus === "succeeded") return "Done";
-  if (jobStatus === "failed") return "Failed";
   return "Re-run understanding";
+}
+
+function rerunStatusLine(jobStatus: string | null): string | null {
+  if (jobStatus === "succeeded") return "Last run finished.";
+  // The job's own `error` still surfaces through the page-level `actionError` banner.
+  if (jobStatus === "failed") return "The last run failed.";
+  return null;
 }
 
 // D11 (2026-09-17, decided in the 2026-09-17 Step 0 entry): this banner used to be the
@@ -693,11 +705,17 @@ function RerunUnderstanding({
     return <p className="hint" style={{ margin: "8px 0 0" }}>An admin can re-run this.</p>;
   }
   const jobLive = jobStatus === "queued" || jobStatus === "running";
+  const status = rerunStatusLine(jobStatus);
   return (
     <div style={{ marginTop: 8 }}>
       <button className="btn btn-sm btn-primary" disabled={busy || jobLive} onClick={onRerun}>
         {rerunButtonLabel(jobStatus)}
       </button>
+      {status && (
+        <p className="hint" style={{ margin: "4px 0 0" }} role="status">
+          {status}
+        </p>
+      )}
       <p className="hint" style={{ margin: "4px 0 0" }}>
         Uses your answers and the current code to work out what your product is, and writes new
         questions if any are left.
@@ -725,6 +743,18 @@ function isAutoItem(item: PartItem | undefined): boolean {
 // label never shows one, and neither does anything we write back into `parts`.
 function cleanRemoteUrl(url: string): string {
   return url.replace(/^([a-zA-Z][\w+.-]*:\/\/)[^/@]*@/, "$1");
+}
+
+// ADR 0157 §3: one stored answer's value, as stored — JSON-encoded (ADR 0071 §5). Same
+// never-throw-out-of-a-render rule as `parsePartItems` below; a value we cannot parse falls
+// back to the raw string rather than hiding the proposal that is blocking the step.
+function parseAnswerValue(answer: ProfileAnswer | undefined): unknown {
+  if (!answer?.value_json) return null;
+  try {
+    return JSON.parse(answer.value_json);
+  } catch {
+    return answer.value_json;
+  }
 }
 
 function parsePartItems(answer: ProfileAnswer | undefined): PartItem[] {
@@ -1367,6 +1397,154 @@ function QuestionCard({
   );
 }
 
+// ADR 0157 §3: one `auto` proposal on a required field, offered for confirming. Until this
+// existed the understanding run could propose `product_name`/`product_description` and no
+// control anywhere in the SPA could turn that proposal into an answer, so step 3 could not
+// be finished (the parts tree covers `parts`, the clarify-critical box only fires for a
+// field already in `unresolved_critical`).
+//
+// A sibling of `QuestionCard`, not a reuse of it: that component's props are a
+// `ProductQuestion` row and an `onAnswer(questionId, …)`, and a proposal has no question row.
+// The card shape, the classes and `optionLabel` are shared; the answer route is the same
+// `POST /api/profile/answers`. No Dismiss — on a question it is a question-row status change
+// whose only profile effect is `unknown=True` (ADR 0155 §3), so here it would duplicate
+// *I don't know* exactly.
+function ProposalCard({
+  field,
+  fieldKey,
+  value,
+  onAnswer,
+}: {
+  // `null` when `GET /api/ontology` failed — the card still renders (it is the blocker),
+  // named by its raw key with a free-text input, rather than hiding what stops the step.
+  field: OntologyField | null;
+  fieldKey: string;
+  value: unknown;
+  onAnswer: (fieldKey: string, body: { value?: unknown; unknown?: boolean }) => Promise<void>;
+}) {
+  const [changing, setChanging] = useState(false);
+  const [choice, setChoice] = useState("");
+  const [other, setOther] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const options = field?.enum_values ?? [];
+  const label = field?.label ?? fieldKey;
+  const shown = typeof value === "string" ? value : JSON.stringify(value);
+
+  async function send(body: { value?: unknown; unknown?: boolean }) {
+    setBusy(true);
+    setError(null);
+    try {
+      await onAnswer(fieldKey, body);
+    } catch (e) {
+      // `cloud_provider` writes through to `org_runtime_config`, so a member's Confirm
+      // comes back 403 — shown on the card that made the call, the way `QuestionCard`
+      // already does, and the proposal stays.
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const replacement = options.length > 0 ? (choice === "__other__" ? other.trim() : choice) : text.trim();
+
+  return (
+    <li className="question-card">
+      <p className="question-text" style={{ margin: 0 }}>
+        {label}
+      </p>
+      <p style={{ margin: "4px 0 0" }}>
+        {options.length > 0 ? optionLabel(shown, field?.option_labels, fieldKey) : shown}{" "}
+        <span className="hint">— we worked this out from your code; is it right?</span>
+      </p>
+      {changing && (
+        <fieldset className="question-options" style={{ marginTop: 8 }}>
+          <legend className="hint">What should it be?</legend>
+          {options.map((option) => (
+            <label key={option} className="question-option">
+              <input
+                type="radio"
+                name={`proposal-${fieldKey}`}
+                checked={choice === option}
+                disabled={busy}
+                onChange={() => setChoice(option)}
+              />{" "}
+              {optionLabel(option, field?.option_labels, fieldKey)}
+            </label>
+          ))}
+          {options.length > 0 && (
+            <label className="question-option">
+              <input
+                type="radio"
+                name={`proposal-${fieldKey}`}
+                checked={choice === "__other__"}
+                disabled={busy}
+                onChange={() => setChoice("__other__")}
+              />{" "}
+              Other
+            </label>
+          )}
+          {options.length > 0 ? (
+            choice === "__other__" && (
+              <input
+                className="input"
+                aria-label="Your own answer"
+                value={other}
+                disabled={busy}
+                onChange={(e) => setOther(e.target.value)}
+              />
+            )
+          ) : (
+            <input
+              className="input"
+              aria-label={label}
+              value={text}
+              disabled={busy}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+        </fieldset>
+      )}
+      {error ? <ErrorState error={error} /> : null}
+      <div className="settings-row">
+        {changing ? (
+          <>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={busy || replacement.length === 0}
+              onClick={() => send({ value: replacement })}
+            >
+              Save
+            </button>
+            <button className="link-button" disabled={busy} onClick={() => setChanging(false)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              onClick={() => send({ value })}
+            >
+              Confirm
+            </button>
+            <button className="link-button" disabled={busy} onClick={() => setChanging(true)}>
+              Change
+            </button>
+          </>
+        )}
+        <span className="hint">·</span>
+        <button className="link-button" disabled={busy} onClick={() => send({ unknown: true })}>
+          I don&apos;t know
+        </button>
+      </div>
+    </li>
+  );
+}
+
 // D13 (2026-09-17): "Questions start once every repository is read." used to be the one
 // sentence behind five distinguishable situations. All five are told apart here, from
 // reads the page already has — `repos.all_read`/`read`/`declared` and `last_understood_at`
@@ -1389,6 +1567,8 @@ function ProductQuestions({
   orgId,
   resolvedCritical,
   criticalFieldName,
+  proposals,
+  onAnswerField,
   rerun,
   onAnswer,
 }: {
@@ -1407,6 +1587,10 @@ function ProductQuestions({
   // still critical and unresolved — the per-question yellow marker's data.
   resolvedCritical: ProductQuestion[];
   criticalFieldName: (fieldKey: string) => string;
+  // ADR 0157 §3/§4: the `auto` proposals that keep step 3 open (`autoProposalKeys`), joined
+  // to the ontology for their label and enum options. Same set the step header counts.
+  proposals: { fieldKey: string; field: OntologyField | null; value: unknown }[];
+  onAnswerField: (fieldKey: string, body: { value?: unknown; unknown?: boolean }) => Promise<void>;
   rerun: JSX.Element;
   onAnswer: (
     id: string,
@@ -1466,6 +1650,39 @@ function ProductQuestions({
       );
     }
     if (questions === null) return <Loading />;
+    // ADR 0157 §3: the proposals render above the open queue and in **every** state below,
+    // including "no open questions" — that state with unconfirmed proposals is exactly the
+    // reported bug (the step said "3 to confirm" over a body that offered nothing to
+    // confirm). `rerun` is hoisted out of the branches so it still renders exactly once.
+    return (
+      <>
+        {proposals.length > 0 && (
+          <>
+            <p className="hint" style={{ margin: 0 }}>
+              We worked these out from your code. Confirm each one, or change it.
+            </p>
+            <ul className="question-list">
+              {proposals.map((p) => (
+                <ProposalCard
+                  key={p.fieldKey}
+                  field={p.field}
+                  fieldKey={p.fieldKey}
+                  value={p.value}
+                  onAnswer={onAnswerField}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+        {questionsBody()}
+        {rerun}
+      </>
+    );
+  }
+
+  // The open queue alone — the five states D13 tells apart, unchanged except that `rerun`
+  // now hangs off `body()` above rather than being repeated in each branch.
+  function questionsBody() {
     if (ordered.length === 0) {
       // 3/4/4b — read, but understanding hasn't been derived. Three different pasts
       // produce the same `!lastUnderstoodAt`, and they read differently to a person:
@@ -1475,43 +1692,33 @@ function ProductQuestions({
       if (!lastUnderstoodAt) {
         if (hasAnsweredAny) {
           return (
-            <>
-              <p className="hint" style={{ margin: 0 }}>
-                Every question is answered — understanding hasn&apos;t been worked out from
-                them yet.
-              </p>
-              {rerun}
-            </>
+            <p className="hint" style={{ margin: 0 }}>
+              Every question is answered — understanding hasn&apos;t been worked out from
+              them yet.
+            </p>
           );
         }
         return (
-          <>
-            <p className="hint" style={{ margin: 0 }}>
-              Every repository is read — we haven't worked out any questions yet.
-            </p>
-            {rerun}
-          </>
+          <p className="hint" style={{ margin: 0 }}>
+            Every repository is read — we haven't worked out any questions yet.
+          </p>
         );
       }
-      // 5 — a run happened and legitimately had nothing to ask.
+      // 5 — a run happened and legitimately had nothing to ask. With proposals above, this
+      // sentence is no longer the whole body, so it no longer reads as "nothing to do".
+      if (proposals.length > 0) return null;
       return (
-        <>
-          <p className="hint" style={{ margin: 0 }}>
-            Read and understood — no open questions.
-          </p>
-          {rerun}
-        </>
+        <p className="hint" style={{ margin: 0 }}>
+          Read and understood — no open questions.
+        </p>
       );
     }
     return (
-      <>
-        <ul className="question-list">
-          {ordered.map((q) => (
-            <QuestionCard key={q.id} question={q} repos={repos} onAnswer={answer} />
-          ))}
-        </ul>
-        {rerun}
-      </>
+      <ul className="question-list">
+        {ordered.map((q) => (
+          <QuestionCard key={q.id} question={q} repos={repos} onAnswer={answer} />
+        ))}
+      </ul>
     );
   }
 
@@ -2215,6 +2422,39 @@ export default function Product() {
   );
   const unresolvedCritical = completeness?.unresolved_critical ?? [];
 
+  // ADR 0157 §3/§4: the `auto` proposals that keep step 3 open, joined to the ontology for
+  // each field's label and enum options. `autoProposalKeys` is the same derivation
+  // `answerWork` counts, so the header's "N to confirm" and these cards cannot disagree.
+  const fieldByKey = useMemo(() => {
+    const map = new Map<string, OntologyField>();
+    for (const cat of ontology?.categories ?? []) {
+      for (const f of cat.fields) map.set(f.key, f);
+    }
+    return map;
+  }, [ontology]);
+  const proposals = useMemo(
+    () =>
+      autoProposalKeys(completeness, answers).map((key) => ({
+        fieldKey: key,
+        field: fieldByKey.get(key) ?? null,
+        value: parseAnswerValue(answers.find((a) => a.field_key === key)),
+      })),
+    [completeness, answers, fieldByKey],
+  );
+
+  // ADR 0157 §3: Confirm, Change and "I don't know" are all one route — the same
+  // `POST /api/profile/answers` every other interview answer uses, so enum normalization,
+  // write-through and its admin gate apply unchanged. Throws so the card that made the call
+  // renders the error itself (a member's 403 on `cloud_provider`).
+  async function handleAnswerField(
+    fieldKey: string,
+    body: { value?: unknown; unknown?: boolean },
+  ): Promise<void> {
+    if (!profile) return;
+    await postProfileAnswer({ product_profile_id: profile.id, field_key: fieldKey, ...body });
+    if (productId) await reloadJourney(productId);
+  }
+
   // unit U5 (ADR 0145 §2, VD6): active (`status === "answered"`) notes, grouped by the
   // section they're on — `evidence` is `arc42_section:NN` (session A). Only `moment ===
   // "note"` rows: a person's real answered clarifying question never shows up here
@@ -2546,6 +2786,8 @@ export default function Product() {
                 unresolvedCritical.includes(q.fact_key),
             )}
             criticalFieldName={criticalFieldName}
+            proposals={proposals}
+            onAnswerField={handleAnswerField}
             rerun={
               <RerunUnderstanding
                 isAdmin={isAdmin}

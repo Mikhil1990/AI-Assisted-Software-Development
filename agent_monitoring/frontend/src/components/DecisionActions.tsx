@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { resolveDecision } from "../api";
 import ConfirmDialog from "./ConfirmDialog";
 import { useToast } from "./Toast";
@@ -45,6 +45,20 @@ const DECISION_TOAST: Record<Parameters<typeof resolveDecision>[1], string> = {
   recycle: "Sent back to re-run",
 };
 
+// The three verbs the server-side guard below refuses without a reason. Named once so the
+// check in `run()` and the marker rendered beside each button cannot drift apart — they did
+// before: the condition was dynamic and the field's presentation was not.
+const REASON_GATED = ["reject", "kill", "recycle"] as const;
+
+// P1/P2 (ui-ux-review 2026-09-18). The requirement is shown *at* the verb that carries it,
+// and only while it is unmet. The review proposed marking the field required "once that verb
+// is chosen" — there is no such moment: this component has no selected-verb state, every
+// button acts on click. The live equivalent is to mark the gated verbs themselves whenever
+// the reason box is empty, which is real state and disappears the instant it is filled.
+function NeedsReason() {
+  return <span className="decision-needs-reason">Needs a reason</span>;
+}
+
 export default function DecisionActions({
   approval,
   onResolved,
@@ -79,6 +93,7 @@ export default function DecisionActions({
   // confirms.
   suggestedReasons?: { label: string; hint?: string; reason: string }[];
 }) {
+  const reasonInput = useRef<HTMLInputElement>(null);
   const [reason, setReason] = useState("");
   const [conditions, setConditions] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,11 +101,17 @@ export default function DecisionActions({
   const [recycleConfirmOpen, setRecycleConfirmOpen] = useState(false);
   const toast = useToast();
 
-  const reasonRequired = reason.trim().length === 0;
+  // "is the box empty", not "is a reason required" — the old name read as the latter.
+  const reasonMissing = reason.trim().length === 0;
 
   async function run(decision: Parameters<typeof resolveDecision>[1], opts?: { conditions?: string[] }) {
-    if ((decision === "reject" || decision === "kill" || decision === "recycle") && reasonRequired) {
+    if ((REASON_GATED as readonly string[]).includes(decision) && reasonMissing) {
       setError(`Add a reason first — ${DECISION[decision].label.toLowerCase()} needs one.`);
+      // The field is above the disclosure these verbs live in, so on a wide card the error
+      // can land off-screen from it. Move the cursor there rather than leaving the person to
+      // hunt for which box the message means.
+      reasonInput.current?.focus();
+      reasonInput.current?.scrollIntoView({ block: "nearest" });
       return;
     }
     setBusy(true);
@@ -115,23 +136,37 @@ export default function DecisionActions({
 
   return (
     <div className="approval-actions decision-actions">
+      {/* P3: the consequence line was applied only to the three verbs behind the disclosure,
+          so the surface read as two different UIs. All six carry it now. The primary three stay
+          side by side — they are the everyday path and must not get slower to reach. */}
       <div className="decision-primary">
-        <Button variant="success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
-          {approveLabel}
-        </Button>
-        <Button
-          disabled={busy || approveBlocked}
-          onClick={() =>
-            run("approve_with_conditions", {
-              conditions: conditions.trim() ? [conditions.trim()] : undefined,
-            })
-          }
-        >
-          {DECISION.approve_with_conditions.label}
-        </Button>
-        <Button variant="danger" disabled={busy} onClick={() => run("reject")}>
-          {rejectLabel}
-        </Button>
+        <div className="decision-primary-option">
+          <Button variant="success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
+            {approveLabel}
+          </Button>
+          <span className="hint">{DECISION.approve.consequence}</span>
+        </div>
+        <div className="decision-primary-option">
+          <Button
+            disabled={busy || approveBlocked}
+            onClick={() =>
+              run("approve_with_conditions", {
+                conditions: conditions.trim() ? [conditions.trim()] : undefined,
+              })
+            }
+          >
+            {DECISION.approve_with_conditions.label}
+          </Button>
+          <span className="hint">{DECISION.approve_with_conditions.consequence}</span>
+        </div>
+        <div className="decision-primary-option">
+          <Button variant="danger" disabled={busy} onClick={() => run("reject")}>
+            {rejectLabel}
+          </Button>
+          <span className="hint">
+            {DECISION.reject.consequence} {reasonMissing && <NeedsReason />}
+          </span>
+        </div>
       </div>
 
       {suggestedReasons && suggestedReasons.length > 0 && (
@@ -145,43 +180,52 @@ export default function DecisionActions({
         </div>
       )}
 
-      <Field
-        label="Reason"
-        hint={
-          reasonPlaceholder ??
-          "Required to send back, close for good, or ask for another attempt."
-        }
-      >
-        {(id) => (
-          <input
-            id={id}
-            className="input"
-            type="text"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        )}
-      </Field>
+      {/* P4: grouped so the two inputs read as belonging to the verbs above rather than as
+          free-floating fields. Deliberately NOT collapsed behind a disclosure — the review
+          suggested that, but hiding the Reason box is the opposite of the P1 fix, and with no
+          selected-verb state there is nothing to key "show it now" off. */}
+      <div className="decision-inputs">
+        <Field
+          label="Reason"
+          hint={
+            reasonPlaceholder ??
+            (reasonMissing
+              ? "Required to send back, close for good, or ask for another attempt."
+              : "Recorded with your decision.")
+          }
+        >
+          {(id) => (
+            <input
+              id={id}
+              ref={reasonInput}
+              className="input"
+              type="text"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
+        </Field>
 
-      <Field
-        label="Note"
-        hint={
-          <>
-            Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next
-            person to read — nothing checks it.
-          </>
-        }
-      >
-        {(id) => (
-          <input
-            id={id}
-            className="input"
-            type="text"
-            value={conditions}
-            onChange={(e) => setConditions(e.target.value)}
-          />
-        )}
-      </Field>
+        <Field
+          label="Note"
+          hint={
+            <>
+              Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next
+              person to read — nothing checks it.
+            </>
+          }
+        >
+          {(id) => (
+            <input
+              id={id}
+              className="input"
+              type="text"
+              value={conditions}
+              onChange={(e) => setConditions(e.target.value)}
+            />
+          )}
+        </Field>
+      </div>
 
       {/* `open` is a constant, never derived from who is viewing: ADR 0018/0037 want one
           shell with the same content and the same defaults for every member. */}
@@ -198,14 +242,18 @@ export default function DecisionActions({
               <Button disabled={busy} onClick={() => setRecycleConfirmOpen(true)}>
                 {DECISION.recycle.label}
               </Button>
-              <span className="hint">{DECISION.recycle.consequence}</span>
+              <span className="hint">
+                {DECISION.recycle.consequence} {reasonMissing && <NeedsReason />}
+              </span>
             </div>
           )}
           <div className="decision-option decision-option-destructive">
             <Button variant="danger" disabled={busy} onClick={() => run("kill")}>
               {DECISION.kill.label}
             </Button>
-            <span className="hint">{DECISION.kill.consequence}</span>
+            <span className="hint">
+              {DECISION.kill.consequence} {reasonMissing && <NeedsReason />}
+            </span>
           </div>
         </div>
       </Disclosure>

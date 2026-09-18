@@ -1,6 +1,6 @@
 # Spec Plan: `reasoning_effort` joins the workload-class table
 
-**Status:** `decisions closed 2026-09-18; ready to schedule`
+**Status:** `built 2026-09-18`
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
 **Unit:** not yet in [roadmap/unit-catalog.md](../../../../roadmap/unit-catalog.md) — a small

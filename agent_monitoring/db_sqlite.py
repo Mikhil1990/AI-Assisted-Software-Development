@@ -1579,6 +1579,13 @@ def delete_repo_connection(
         "DELETE FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ?",
         (connection_id, org_id),
     )
+    # The cached ranking is derived from the mirror it ranks, so it goes with it
+    # (ADR 0158 §2) — a stale order keyed to a re-minted connection id would never match
+    # anyway, but leaving orphans behind is how a cache becomes a leak.
+    conn.execute(
+        "DELETE FROM doc_selection_orders WHERE repo_connection_id = ? AND tenant_id = ?",
+        (connection_id, org_id),
+    )
     # unit U3 (ADR 0139 VD3): a connection is never edited, only removed and re-added —
     # everything learned from it is cleared, scoped to this connection alone.
     if product_id is not None:
@@ -2874,6 +2881,16 @@ def upsert_profile_answer(
             (id, org_id, product_profile_id, field_key, value_json, content_hash, produced_by, now, now),
         )
         conn.commit()
+    elif (
+        produced_by == "auto"
+        and existing["produced_by"] is not None
+        and existing["produced_by"] != "auto"
+    ):
+        # ADR 0157 §1: an `auto` proposal never overwrites a confirmed answer. Ahead of the
+        # content-hash branch below, which would otherwise reset `produced_by` to 'auto'
+        # along with the value — a re-run silently replacing a person's answer with a guess.
+        # The rejected proposal is dropped, by decision (ADR 0157 §2), not recorded.
+        return dict(existing)
     elif existing["content_hash"] != content_hash:
         conn.execute(
             """
@@ -3382,6 +3399,55 @@ def replace_doc_mirror_files(
         conn.commit()
 
     return get_doc_mirror_files(conn, org_id, repo_connection_id)
+
+
+def get_doc_selection_order(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str
+) -> Optional[dict]:
+    """The cached document ranking for one connection, or `None` (ADR 0158 §2).
+
+    A cache miss is never an error — `doc_corpus.fallback_order` is a complete
+    deterministic order on its own, so the caller simply re-ranks."""
+    row = conn.execute(
+        "SELECT * FROM doc_selection_orders WHERE repo_connection_id = ? AND tenant_id = ?",
+        (repo_connection_id, org_id),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def upsert_doc_selection_order(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    repo_connection_id: str,
+    tree_hash: str,
+    ordered_paths_json: str,
+) -> dict:
+    """Store this connection's ranking against the tree it was made for. One row per
+    connection — a new `tree_hash` overwrites the old order in place, because a ranking
+    of a tree that no longer exists is of no use to anyone."""
+    now = _now()
+    existing = get_doc_selection_order(conn, org_id, repo_connection_id)
+    if existing is None:
+        conn.execute(
+            """
+            INSERT INTO doc_selection_orders
+                (id, tenant_id, repo_connection_id, tree_hash, ordered_paths_json, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (str(uuid.uuid4()), org_id, repo_connection_id, tree_hash, ordered_paths_json, now, now),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE doc_selection_orders
+               SET tree_hash = ?, ordered_paths_json = ?, updated_at = ?
+             WHERE repo_connection_id = ? AND tenant_id = ?
+            """,
+            (tree_hash, ordered_paths_json, now, repo_connection_id, org_id),
+        )
+    conn.commit()
+    return get_doc_selection_order(conn, org_id, repo_connection_id)
 
 
 def get_doc_mirror_files(conn: sqlite3.Connection, org_id: str, repo_connection_id: str) -> List[dict]:

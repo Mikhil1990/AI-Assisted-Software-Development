@@ -1,9 +1,25 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Activity, Bot, Building2, CircleHelp, FilePlus2, Inbox, Layers, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
+import { Activity, Bot, Building2, CircleHelp, FilePlus2, Inbox, Layers, LogOut, MessagesSquare, Monitor, Moon, Search, Settings, Sun } from "lucide-react";
 import { fetchStats, logout, switchOrg } from "../api";
 import { BrandMark } from "./ui";
 import { useIdentity } from "../identity";
+
+type ThemePreference = "light" | "dark" | "system";
+
+const THEME_CYCLE: Record<ThemePreference, ThemePreference> = {
+  light: "dark",
+  dark: "system",
+  system: "light",
+};
+
+// The label names the *current* state and what the click does, because the icon alone
+// cannot say which of the three the viewer is in.
+const THEME_LABEL: Record<ThemePreference, string> = {
+  light: "Light theme — switch to dark",
+  dark: "Dark theme — switch to system",
+  system: "System theme — switch to light",
+};
 
 export default function Nav() {
   const identity = useIdentity();
@@ -11,13 +27,16 @@ export default function Nav() {
   const linkClass = ({ isActive }: { isActive: boolean }) => `sidebar-link${isActive ? " active" : ""}`;
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [switching, setSwitching] = useState(false);
-  // Light is the default; dark is the stored opt-in. The key is versioned because the
-  // previous one was written on every mount (not only on toggle), so every existing user
-  // has a "dark" value whether or not they ever chose it — reading that key would have
-  // made the default flip invisible to exactly the people already using the app.
-  const [theme, setTheme] = useState<"dark" | "light">(() =>
-    localStorage.getItem("vyomgrid-theme-v2") === "dark" ? "dark" : "light"
-  );
+  // Three states: an explicit "light"/"dark", or "system" (the key absent) which follows
+  // the OS. The key is versioned because the previous one was written on every mount (not
+  // only on toggle), so every existing user has a "dark" value whether or not they ever
+  // chose it — reading that key would have made the default flip invisible to exactly the
+  // people already using the app. Storing only on toggle is what keeps "never chose"
+  // distinguishable from a real preference, and so what makes "system" expressible at all.
+  const [theme, setTheme] = useState<ThemePreference>(() => {
+    const stored = localStorage.getItem("vyomgrid-theme-v2");
+    return stored === "dark" || stored === "light" ? stored : "system";
+  });
 
   useEffect(() => {
     fetchStats()
@@ -27,9 +46,18 @@ export default function Nav() {
 
   // Reflect the theme onto <html>, but do NOT persist here: writing on mount is what made
   // "never chose" indistinguishable from a real preference. Persisting is the toggle's job.
+  // In "system" mode we also have to re-apply when the OS flips while the tab is open.
   useEffect(() => {
-    if (theme === "dark") document.documentElement.dataset.theme = "dark";
-    else delete document.documentElement.dataset.theme;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = theme === "dark" || (theme === "system" && media.matches);
+      if (dark) document.documentElement.dataset.theme = "dark";
+      else delete document.documentElement.dataset.theme;
+    };
+    apply();
+    if (theme !== "system") return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
   }, [theme]);
 
   async function handleSignOut() {
@@ -140,14 +168,18 @@ export default function Nav() {
           <button
             className="theme-toggle"
             onClick={() => {
-              const next = theme === "light" ? "dark" : "light";
+              const next = THEME_CYCLE[theme];
               setTheme(next);
-              localStorage.setItem("vyomgrid-theme-v2", next);
+              // "system" is the absence of a preference, so it is stored by removing the
+              // key rather than by writing a third value the pre-paint script would then
+              // have to special-case.
+              if (next === "system") localStorage.removeItem("vyomgrid-theme-v2");
+              else localStorage.setItem("vyomgrid-theme-v2", next);
             }}
-            title={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
-            aria-label="Toggle color theme"
+            title={THEME_LABEL[theme]}
+            aria-label={THEME_LABEL[theme]}
           >
-            {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
+            {theme === "light" ? <Sun size={14} /> : theme === "dark" ? <Moon size={14} /> : <Monitor size={14} />}
           </button>
         </div>
         <div className="sidebar-user">

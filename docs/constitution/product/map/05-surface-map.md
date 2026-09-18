@@ -122,7 +122,7 @@ with an API token (ADR 0151 §4)"` — cookie session only.
 | `GET /api/orgs/{org_id}/repos/{repo_id}/docs-mirror/{file_path:path}` | `db.get_doc_mirror_file` | as above plus the file's current verbatim `text`; `404` when the path is not in the mirror |
 | `GET /api/ontology?org_id=<id>[&version=]` | `agent_core.ontology.load_ontology` | cookie or bearer PAT + `_require_org_membership` on `org_id` (unit D6, [ADR 0071](../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md), spec phase-d/13 `tasks/01`, **built 2026-09-01**; v2 added unit D8, [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)); the authored ontology artifact — `{version, categories: [{key, label, fields: [{key, label, question, type, required, consumed_by, enum_values, help, detectable, writes_through_to, item_fields, asked, critical}]}]}`. `item_fields` (v2, `null` unless `type == "record_list"`) is `[{key, label, question, type, required, enum_values, help}]` — the per-item schema. `critical` (v3, [ADR 0155](../../../decisions/0155-critical-vs-good-to-have-product-questions-and-free-text-clarification.md)) is `true` for the 11 fields that feed a live integration or `org_runtime_config` — see `compute_completeness` below. `?version=` defaults to v1; `org_id` is required only to gate the read; the artifact itself is not org-scoped |
 | `GET /api/orgs/{org_id}/products/{product_id}/profile` | `db.get_product_profile` + `db.get_profile_answers` | cookie or bearer PAT + `_require_org_membership` (unit D6, **built 2026-09-01**); `{profile, answers}`. `404` if no such product profile in this org |
-| `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness` | `agent_core.ontology.compute_completeness` | as above (unit D6, **built 2026-09-01**; `unresolved_critical` added [ADR 0155](../../../decisions/0155-critical-vs-good-to-have-product-questions-and-free-text-clarification.md), 2026-09-18); `{overall, by_category, missing_required, unresolved_critical}`, computed against the profile's own `ontology_version`, never stored. `UNKNOWN_ANSWER`/dismiss always counts as answered now (never in `missing_required`); a `critical` field resolved that way is listed in `unresolved_critical` instead — a warning, never a gate. A `produced_by='auto'` answer (a detected-but-unconfirmed proposal) does not count until re-submitted under a different `produced_by` |
+| `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness` | `agent_core.ontology.compute_completeness` | as above (unit D6, **built 2026-09-01**; `unresolved_critical` added [ADR 0155](../../../decisions/0155-critical-vs-good-to-have-product-questions-and-free-text-clarification.md), 2026-09-18); `{overall, by_category, missing_required, unresolved_critical}`, computed against the profile's own `ontology_version`, never stored. `UNKNOWN_ANSWER`/dismiss always counts as answered now (never in `missing_required`); a `critical` field resolved that way is listed in `unresolved_critical` instead — a warning, never a gate. A `produced_by='auto'` answer (a detected-but-unconfirmed proposal) does not count until re-submitted under a different `produced_by` — the Product page's proposal cards ([ADR 0157](../../../decisions/0157-an-auto-proposal-never-overwrites-a-confirmed-answer-and-a-proposal-is-confirmable-in-the-ui.md) §3, 2026-09-18) are how a person does that; before they existed a `product_name`/`product_description` proposal was unconfirmable and the step could never be finished |
 | `POST /api/orgs/{org_id}/products/{product_id}/profile/clarify-critical` | `agent_core.critical_field_clarification.extract_field_clarifications` | cookie + `_require_org_membership` (ADR 0155, 2026-09-18); body `{text}` — one free-text note from the Product-page banner. Proposes, never writes: `{proposals: [{field_key, label, value}], unavailable}` for the profile's current `unresolved_critical` fields, one small class-C LLM call (same shape as `enum_answer_match`, ADR 0150, but a separate seam — it attributes text to a field, never to an enum option). `unavailable: true` on any model failure (no proposals lost, no 500). The person reviews and confirms each proposal through the existing `POST /api/profile/answers` below |
 | `POST /api/profile/answers` | `db.upsert_profile_answer` | cookie or bearer PAT (unit D6, spec phase-d/13 `tasks/02`, **built 2026-09-01**); ingest one onboarding-interview answer, the `POST /api/baseline/sections` sibling. `422` on an unknown `field_key` (not in the loaded ontology) or a token-looking `secret_ref` value. A field declaring `writes_through_to: org_runtime_config` is written through via the same validated `PUT /api/orgs/{id}/runtime-config` path (`_validate_binding_reference` still runs, existing bindings preserved) — but only for a confirmed answer (`produced_by != 'auto'`, `unknown=False`); an auto-proposal is stored, never written through. **Since unit U2 (phase-b/40 VD6, ADR 0134 §3, 2026-09-15): a `writes_through_to: org_runtime_config` field is admin-only** — `ingest_profile_answer` raises `PermissionError` → **403** (nothing stored) for a non-`auto`, non-`unknown` answer when `updated_by` is a non-admin member; `updated_by is None` (the hosted in-process path, ADR 0131) is not gated, and the CLI treats a 403 as not saved and never spools it (a retry would be refused forever). After each answer, opens a `profile_ratification` approval per category once that category's required fields are all answered (idempotent), resolved through the existing `POST /api/approvals/{id}/approve\|reject` → `db.ratify_profile_answers`. The `product_profile` row is get-or-created by `POST /api/orgs/{org_id}/product-profile` (below) |
 | `POST /api/orgs/{org_id}/product-profile` | `db.get_or_create_org_product_profile` | cookie or bearer PAT + `_require_org_membership` (unit D6, [ADR 0077](../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md), spec phase-d/13 `tasks/03`, **built 2026-09-01**); get-or-create the org's **single** product profile (org ≡ tenant, ADR 0067), named after the org, `ontology_version` pinned to `agent_core.ontology.CURRENT_ONTOLOGY_VERSION` (`2` since unit D8, ADR 0095 §4) for a *new* profile — an existing profile is returned as-is, never re-pinned or backfilled. Idempotent — returns the same row every call. `cmd_onboard_repo`'s interview step and the SPA Product-profile panel both resolve `product_profile_id` here |
@@ -390,7 +390,12 @@ each step's body the reused component named above; after step 5, one collapsed `
   keeps that `job_id` in state instead of discarding it. `api.ts` gains `fetchJob(jobId)` →
   `GET /api/jobs/{job_id}`; a `setInterval` (the same 2 s shape the onboarding-checklist poll already
   uses) polls it while status is `queued`/`running`, clearing on unmount or a terminal status. The
-  button is disabled and reads **Queued…** then **Running…**; on `succeeded` it reads **Done** and
+  button is disabled and reads **Queued…** then **Running…**; on `succeeded` it used to read **Done**
+  (superseded 2026-09-18 by [ADR 0157](../../../decisions/0157-an-auto-proposal-never-overwrites-a-confirmed-answer-and-a-proposal-is-confirmable-in-the-ui.md)
+  §5 — a terminal-state word on a control that starts a job, held until unmount, on the one step a
+  person was trying to finish. The label is now always *Re-run understanding* outside
+  `queued`/`running`, and the terminal state moved to a status line under the button:
+  "Last run finished." / "The last run failed.") and
   `reloadJourney` runs exactly once, at that point; on `failed` it reads **Failed** and the job's
   `error` surfaces through the existing `actionError` banner. No backend change, no new route, no
   migration — **deliberately no checkpointing**: `_run_loop`/`derive_product_sections_from_inputs`
@@ -405,7 +410,26 @@ each step's body the reused component named above; after step 5, one collapsed `
   (Review Note 5). An answer that comes back with a `warning` (ADR 0148 — typed text that landed on
   `"other"`) shows as one status line under the heading, "*question*" — *warning*, held by
   `ProductQuestions` (not the card, which unmounts when the answered question leaves the open queue)
-  until the next answer. Below the open queue, a second list (ADR 0155, 2026-09-18) shows every
+  until the next answer.
+
+  **Above** the open queue, the `auto` **proposal cards** ([ADR 0157](../../../decisions/0157-an-auto-proposal-never-overwrites-a-confirmed-answer-and-a-proposal-is-confirmable-in-the-ui.md)
+  §3, 2026-09-18) — one per `autoProposalKeys(completeness, answers)` entry, i.e. an answer row whose
+  `produced_by` is `'auto'` and whose field is still in `missing_required`, minus `parts` (the parts
+  tree owns that one, ADR 0142 §2). Each card: the field's `label` from `GET /api/ontology` (never a
+  second hardcoded map), the proposed value, and **Confirm** · **Change** · *I don't know*. All three
+  POST the existing `POST /api/profile/answers` (`produced_by: "interview"` fixed client-side);
+  *Change* opens the enum radio group built from the field's own `enum_values`/`option_labels` plus
+  *Other* free text, or a text input for a `string` field. **No Dismiss** — on a question it is a
+  question-row status change whose only profile effect is `unknown=True` (ADR 0155 §3), so here it
+  would duplicate *I don't know*. A member's `403` on `cloud_provider` (write-through to
+  `org_runtime_config`) renders on the card and the proposal stays, the way `QuestionCard` behaves.
+  These cards render in **every** non-error state including "no open questions" — that state with
+  unconfirmed proposals was the bug ADR 0157 fixes: the step read "3 to confirm" over a body that
+  offered nothing to confirm, and no control in the SPA could finish the step. A failed ontology read
+  still renders the cards, named by raw `field_key` with a free-text input, rather than hiding the
+  blocker. `rerun` is rendered once, below both lists.
+
+  Below the open queue, a second list (ADR 0155, 2026-09-18) shows every
   fact-bound question resolved "I don't know"/dismissed whose field is still in
   `unresolved_critical` — each with a yellow `badge-pending_approval` marker, tooltip "This affects
   *label* — it may not work as expected."
@@ -569,16 +593,42 @@ was written while no font was ever loaded, so the app had always rendered in the
 No Google Fonts CDN — the hosted app must not phone out on a cold load. This supersedes the
 2026-08-26 dark-default entry in `docs/status/backend-ui.md`, which stands as history.
 
+**Theme — the third state (2026-09-18, visual system upgrade session 1):** the preference is now
+**light｜dark｜system**, and `system` is the default. The key still holds only a deliberate choice,
+so `system` is expressed by **removing** `vyomgrid-theme-v2` rather than by writing a third value —
+which is what keeps the pre-paint script in `index.html` a single boolean test. An absent key now
+resolves through `window.matchMedia("(prefers-color-scheme: dark)")` instead of always to light, so
+a viewer whose OS is dark gets dark on first load; this supersedes the light-by-default position in
+the paragraph above, which stands as history. `Nav.tsx` cycles light → dark → system, labels the
+button with the state it is in *and* what the click does (the icon alone cannot carry three
+states), and subscribes to the media query while in `system` so an OS flip re-themes an open tab.
+jsdom ships no `matchMedia`, so `src/test/setup.ts` polyfills it — the shell throws on mount
+without it.
+
 **Design system — the size scale and the shared primitives (2026-09-10, unit A6 session 1):**
 type, spacing and radius are CSS custom properties defined **once on a bare `:root`**, ahead of
 both palettes and independent of them — a 13px label is 13px in either theme, so these have no
 business in a theme block (`--radius-*` and the font stacks previously sat in the light block and
-reached dark only by accident of `:root` matching everywhere). The ladder is `--space-1..8`
-(2/4/6/8/10/12/16/24px), `--text-xs..--text-2xl` (11/12/13/14/15/20/22px), `--radius-sm｜--radius｜
---radius-lg｜--radius-pill`. It is **derived from the literals already in `index.css`**, ranked by
-frequency, not invented; off-ladder values (14px spacing, 11.5px/12.5px type) are deliberately left
-as literals, since snapping them to a neighbouring step would be a visual change rather than a
-refactor. `src/components/ui.tsx` carries the primitives that wrap the existing class hooks —
+reached dark only by accident of `:root` matching everywhere). The ladder is `--space-1..9`
+(2/4/8/12/16/20/24/32/48px), `--text-xs..--text-3xl` (12/13/14/15/17/20/24/30px), `--radius-sm｜
+--radius｜--radius-lg｜--radius-xl｜--radius-pill` (8/10/14/20/999px), plus `--leading-*`,
+`--tracking-*` and the motion pair `--dur-fast｜--dur-base` with `--ease-out｜--ease-spring`.
+
+**Retuned 2026-09-18 (visual system upgrade, session 1).** The ladder was previously *derived from
+the literals `index.css` already used*, ranked by frequency, with off-ladder values left alone on
+the grounds that snapping them would be a visual change rather than a refactor. That was right for
+a refactor and wrong as a permanent position: it faithfully reproduced a broken hierarchy in which
+body text was 14px and `h3` was **13px**, so a heading rendered smaller than the paragraph beneath
+it. The ladder above is now a real scale and the element rules sit on it — `h1` 24px, `h2` 17px,
+`h3` 15px, body 14px. Spacing is a 4px grid from `--space-3` up, with 2px/4px kept as hairline
+rungs so component-internal padding did not have to double. Surfaces are a five-step ladder
+(`--bg`, `--surface-sunken`, `--surface`, `--surface-raised`, `--surface-overlay`) separating by
+shadow in light and by **lightness** in dark; `--bg-raised`/`--surface-2`/`--surface-3` remain as
+aliases onto it because ~2,400 lines still name them. The accent is indigo-violet (`#5b4bd6` light,
+`#a5a0ff` dark); the former teal survives as the brand gradient's second stop. Every foreground/
+background pair in both palettes is **≥4.5:1** — the light `--green` moved to `#0b8253` because the
+proposed `#0d8f5b` measured 4.12:1 as `.btn-success`'s background. A global
+`@media (prefers-reduced-motion: reduce)` block now exists; there was none before. `src/components/ui.tsx` carries the primitives that wrap the existing class hooks —
 `Button` (`.btn` + variant/size), `Card` (`.card`, passing `id` through because cards are
 `#run-<id>` deep-link anchors), `Field` (generates the id and hands it to the caller, so the
 `<label htmlFor>` binding cannot be forgotten), `Disclosure` and `Chip` — alongside the existing
@@ -737,6 +787,23 @@ derived from the viewer, per [ADR 0018](../../../decisions/0018-phase-d-four-loc
 Each verb's consequence is visible text (it was a `title=` tooltip, unreachable on touch and
 unreliable under a screen reader); the reason and note inputs have real `<label>`s. A decision now
 raises a toast — before this, approving gave no feedback at all while *Raise urgency* beside it did.
+
+**Correction and follow-through (2026-09-18, `/tech-change` on `ui-ux-review` findings P1–P4).** The
+sentence above was **half true when written**: the consequence line reached only the three verbs
+behind the disclosure, so the primary three showed a label and nothing else and the surface read as
+two different UIs. All six now carry it, the primary three in a `.decision-primary-option` column
+that keeps them side by side (they are the everyday path and must not get slower to reach). Two more
+changes from the same findings: the three reason-gated verbs (`reject`, `kill`, `recycle` — named
+once in `REASON_GATED`, so the guard and the marker cannot drift) each render a **"Needs a reason"**
+marker whenever the reason box is empty, which disappears the moment it is filled; and a blocked
+submit now focuses and scrolls to the Reason input rather than only printing an error that can land
+a screen away from the field it means. The marker is a **word**, not a colour — the amber is
+reinforcement only. The reason/note inputs are grouped in `.decision-inputs` but are deliberately
+**not** collapsed behind a disclosure: the review proposed that, and hiding the Reason box is the
+opposite of the fix, with no selected-verb state to key "show it now" off. **The review's P2 as
+literally written — "mark it required once that verb is chosen" — is not implementable here: this
+component has no selection step, every button acts on click.** The "Other options" grouping and the
+two-primary split are untouched, per that report's hand-off.
 
 **`seam_change` card (unit D8, [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §4, rewritten 2026-09-09):**
 this card's whole payload is wire-shaped (`seam_key`, `consumer_block_key`, `evidence`,

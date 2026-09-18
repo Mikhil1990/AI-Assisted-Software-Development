@@ -1222,6 +1222,19 @@ is confirmed) — `agent_core.ontology.compute_completeness` still keys off the 
 only and is untouched, so a freshly-proposed `parts` answer still counts as unanswered no matter
 what its items carry (ADR 0035, Review Note 1).
 
+**`product_profile_answers.produced_by` is now ranked, not just recorded** ([ADR 0157](../../../decisions/0157-an-auto-proposal-never-overwrites-a-confirmed-answer-and-a-proposal-is-confirmable-in-the-ui.md)
+§1, 2026-09-18). `db.upsert_profile_answer` (both backends, ADR 0007 parity) refuses a
+`produced_by='auto'` write whose value differs from an existing row whose `produced_by` is anything
+other than `'auto'`: the call is a no-op and returns the existing row unchanged. Previously the
+content-hash-differs UPDATE overwrote the value **and** reset `produced_by`, so an understanding
+re-run proposing a different value silently replaced a person's confirmed answer and sent the step
+that had gone green back to blocked. **A confirmed answer now outranks a proposal, permanently.**
+Unchanged: `auto` over `auto` still updates, any non-`auto` write still updates whatever is there,
+and the same-value-different-producer branch (the confirm-a-proposal flip, no version bump) is
+untouched. The rejected proposal is **dropped** — not stored, not re-asked as a question (ADR 0157
+§2 names the deferred alternative). The guard lives in the store rather than in
+`api/_helpers.py::ingest_profile_answer` so a direct store call cannot bypass it. No migration.
+
 `agent_core.ontology.derive_repo_import_order` is a pure helper (next to the loader, no DB, no API)
 turning a role-bearing item list into the suggested multi-repo import order — backends, then
 database, then frontend, then other, stable by answer order (it reads only each item's `role`, so it

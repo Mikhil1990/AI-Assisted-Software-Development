@@ -48,7 +48,6 @@ export type ActionKind =
   | "set_up"
   | "rescan"
   | "sign_profile"
-  | "answer_questions"
   | "ask_for_signoff"
   | "connect_repo"
   | "retry_checklist"
@@ -154,6 +153,24 @@ export function openSectionGates(approvals: Approval[]): Map<string, Approval> {
   return out;
 }
 
+/**
+ * ADR 0157 §4: the `auto` proposals that actually keep step 3 open — an auto answer whose
+ * field is still in `missing_required`, minus `parts` (its own per-item Confirm in the parts
+ * tree owns it, ADR 0142 §2). `ProductQuestions` renders one card per key and `answerWork`
+ * counts the same set, so the number in the step header is the number of cards in the step
+ * body by construction. A non-required `auto` answer blocks nothing and is in neither.
+ */
+export function autoProposalKeys(
+  completeness: ProfileCompleteness | null,
+  answers: ProfileAnswer[],
+): string[] {
+  const autoKeys = new Set(answers.filter((a) => a.produced_by === "auto").map((a) => a.field_key));
+  // A `record_list` reports its gaps per item ("repositories[0].url") — the field is one
+  // question either way, so gaps are counted against the field they belong to.
+  const missingFields = new Set((completeness?.missing_required ?? []).map((k) => k.split("[")[0]));
+  return [...autoKeys].filter((k) => k !== "parts" && missingFields.has(k));
+}
+
 /** VD4's Drafted row: how many `auto` guesses await confirming, how many required answers are absent. */
 export function answerWork(
   completeness: ProfileCompleteness | null,
@@ -161,12 +178,10 @@ export function answerWork(
 ): { toConfirm: number; unanswered: number } {
   const autoKeys = new Set(answers.filter((a) => a.produced_by === "auto").map((a) => a.field_key));
   const missing = completeness?.missing_required ?? [];
-  // A `record_list` reports its gaps per item ("repositories[0].url") — the field is one
-  // question either way, so gaps are counted against the field they belong to.
   const missingFields = new Set(missing.map((k) => k.split("[")[0]));
   let unanswered = 0;
   for (const key of missingFields) if (!autoKeys.has(key)) unanswered += 1;
-  return { toConfirm: autoKeys.size, unanswered };
+  return { toConfirm: autoProposalKeys(completeness, answers).length, unanswered };
 }
 
 function pluralRepos(n: number): string {
@@ -353,19 +368,11 @@ export function deriveUnderstandingStage(inputs: UnderstandingInputs): Understan
     return { kind: "none", label: "", adminOnly: false };
   })();
 
-  // unit U3 (ADR 0140 §5): *Answer questions* now opens step 3 rather than scrolling
-  // (`Product.tsx` wires the click); the derivation only names the action.
-  const answerAction: NextAction = ((): NextAction => {
-    if (!reposAllRead) return { kind: "none", label: "", adminOnly: false };
-    if (toConfirm > 0 || unanswered > 0 || openQuestionCount > 0) {
-      const parts: string[] = [];
-      if (unanswered > 0) parts.push(`${unanswered} unanswered`);
-      if (toConfirm > 0) parts.push(`${toConfirm} to confirm`);
-      if (openQuestionCount > 0) parts.push(`${openQuestionCount} question${openQuestionCount === 1 ? "" : "s"}`);
-      return { kind: "answer_questions", label: `Answer questions (${parts.join(", ")})`, adminOnly: false };
-    }
-    return { kind: "none", label: "", adminOnly: false };
-  })();
+  // ADR 0157 §4: `answer` has no action of its own. `StepList` excludes it from
+  // `StepAction` for the same reason it excludes `signoff` — the step body owns every
+  // control, and `ProductQuestions` (proposal cards, question cards, Re-run) is that body.
+  // The label this used to compute duplicated `answerDetail` below word for word.
+  const answerAction: NextAction = { kind: "none", label: "", adminOnly: false };
 
   // Session C builds the note box (VD6); this step has no action of its own yet.
   const reviewAction: NextAction = { kind: "none", label: "", adminOnly: false };

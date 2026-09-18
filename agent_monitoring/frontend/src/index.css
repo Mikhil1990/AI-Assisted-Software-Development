@@ -34,131 +34,191 @@
    — hence the bare `:root` carries the light palette and dark is the explicit override. */
 
 /* ---------- Size scale ----------
-   Type, spacing and radius, defined ONCE and theme-independent: a 13px label is 13px in
-   both palettes, so these have no business in the light/dark blocks below (--radius-* and
-   the font stacks used to live in the light block and were inherited by dark by accident
-   of `:root` matching everywhere).
+   Type, spacing, radius and motion, defined ONCE and theme-independent: a 14px label is
+   14px in both palettes, so these have no business in the light/dark blocks below.
 
-   Derived from what this stylesheet already uses, not invented. The ladder is the
-   frequency ranking of every literal in the file: 10px/12px/8px lead spacing, 13px leads
-   type. Off-ladder literals — 14px spacing, 11.5px/12.5px type — are deliberately left
-   alone: snapping them to a neighbouring step would be a visual change, not a refactor. */
+   Retuned 2026-09-18 (visual system upgrade, session 1). The previous ladder was derived
+   from the literals this file already used, which faithfully reproduced a problem: body
+   text sat at 14px while `h3` sat at 13px, so a heading was *smaller* than the paragraph
+   under it and the type carried no hierarchy at all. The ladder below is a real scale, and
+   the element rules further down were retuned to sit on it. Spacing is a 4px grid from
+   --space-3 up, with 2px/4px kept as hairline rungs so component-internal padding did not
+   have to double. */
 :root {
   --space-1: 2px;
   --space-2: 4px;
-  --space-3: 6px;
-  --space-4: 8px;
-  --space-5: 10px;
-  --space-6: 12px;
-  --space-7: 16px;
-  --space-8: 24px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-7: 24px;
+  --space-8: 32px;
+  --space-9: 48px;
 
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-base: 13px;
-  --text-md: 14px;
-  --text-lg: 15px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
   --text-xl: 20px;
-  --text-2xl: 22px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
 
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+  /* Optical tracking: only large type needs negative tracking, and small type set tight
+     is what made the old dense tables hard to scan. */
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.04em;
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-pill: 999px;
+
+  /* Motion. Every interactive surface uses one of these two durations; anything slower
+     reads as lag in a dashboard people click through all day. Honoured only when the
+     viewer has not asked for reduced motion — see the media query after the base rules. */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
 
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
+/* ---------- Palettes ----------
+   Light is the default and must be what a bare `:root` carries, because Nav *deletes* the
+   data-theme attribute rather than setting "light" (see index.html's pre-paint script).
+
+   Surfaces are a five-step ladder — --bg, --surface-sunken, --surface, --surface-raised,
+   --surface-overlay. In light they separate by shadow; in dark they separate by lightness,
+   because a shadow on a near-black canvas is invisible and dark UIs read depth as "closer
+   to white". --bg-raised/--surface-2/--surface-3 are kept as aliases onto the new ladder:
+   ~2,400 lines of this stylesheet still name them, and renaming them here would be a
+   find-and-replace with no visual payoff. */
 :root,
 :root[data-theme="light"] {
-  --bg: #fafafa;
-  --bg-raised: #ffffff;
+  --bg: #f6f6f9;
+  --surface-sunken: #f0f0f5;
   --surface: #ffffff;
-  --surface-2: #f2f4f7;
-  --surface-3: #e7eaf0;
-  --border: rgba(16, 20, 32, 0.1);
-  --border-strong: rgba(16, 20, 32, 0.18);
-  --text: #1a1d26;
-  --text-muted: #525b70;
-  /* AA on --bg at 4.6:1. The old #8a93a8 was 2.9:1 — a real failure, and this pass leans
-     on muted text for progressive disclosure, so it would only have compounded. */
-  --text-faint: #6b7385;
-  --accent: #0f6f8c;
-  --accent-hover: #0b5871;
-  --accent-soft: rgba(15, 111, 140, 0.1);
-  --accent-text: #0b5871;
+  --surface-raised: #ffffff;
+  --surface-overlay: #ffffff;
+  --bg-raised: #ffffff;
+  --surface-2: #f0f0f5;
+  --surface-3: #e4e4ed;
+
+  --border: rgba(20, 20, 43, 0.09);
+  --border-strong: rgba(20, 20, 43, 0.16);
+
+  --text: #16161d;
+  --text-muted: #55566b;
+  /* AA on --bg at 4.5:1 or better. The pass that introduced these leans on muted text for
+     progressive disclosure, so a faint tier that fails contrast compounds everywhere. */
+  --text-faint: #6b6c81;
+
+  /* Indigo-violet is now the single accent. The old muted teal (#0f6f8c) survives as the
+     second stop of the brand gradient, so the mark stays recognisable. */
+  --accent: #5b4bd6;
+  --accent-hover: #4a3bc4;
+  --accent-soft: rgba(91, 75, 214, 0.09);
+  --accent-text: #4f40c4;
   --accent-contrast: #ffffff;
-  --accent-2: #6d5ae8;
-  --brand-gradient: linear-gradient(100deg, #6d5ae8, #0f6f8c);
-  --green: #0f9d63;
-  --green-hover: #0c8253;
-  --green-soft: rgba(15, 157, 99, 0.1);
+  --accent-2: #0f6f8c;
+  --brand-gradient: linear-gradient(115deg, #6d5ae8, #2f9fb8);
+
+  --green: #0b8253;
+  --green-hover: #097547;
+  --green-soft: rgba(11, 130, 83, 0.1);
+  --green-border: rgba(11, 130, 83, 0.3);
   --on-success: #ffffff;
-  --yellow: #a9730f;
-  --yellow-soft: rgba(169, 115, 15, 0.1);
-  --red: #d53f36;
-  --red-soft: rgba(213, 63, 54, 0.08);
-  --blue: #1f74d6;
-  --blue-soft: rgba(31, 116, 214, 0.1);
+  --yellow: #9a6a0c;
+  --yellow-soft: rgba(154, 106, 12, 0.1);
+  --yellow-border: rgba(154, 106, 12, 0.3);
+  --red: #cc3a31;
+  --red-soft: rgba(204, 58, 49, 0.08);
+  --red-border: rgba(204, 58, 49, 0.3);
+  --blue: #1b6fd0;
+  --blue-soft: rgba(27, 111, 208, 0.1);
+  --blue-border: rgba(27, 111, 208, 0.3);
   --violet: #6d5ae8;
-  --overlay: rgba(16, 20, 32, 0.35);
-  --skeleton-base: #eef0f4;
-  --skeleton-sheen: #dfe3ea;
-  --scrollbar-thumb: #cdd3de;
+
+  --overlay: rgba(16, 16, 32, 0.4);
+  --skeleton-base: #ecedf2;
+  --skeleton-sheen: #dcdde6;
+  --scrollbar-thumb: #cbccd8;
   --brand-mark-bg: var(--brand-gradient);
   --brand-mark-fg: #ffffff;
   --brand-mark-border: transparent;
   --brand-mark-glow: none;
   --knob: #ffffff;
-  --shadow-1: 0 1px 2px rgba(16, 16, 24, 0.06);
-  --shadow-2: 0 8px 24px rgba(16, 16, 24, 0.1);
-  --shadow-3: 0 16px 48px rgba(16, 16, 24, 0.16);
+
+  /* Multi-layer: a tight contact shadow plus a wide ambient one. A single blurred shadow
+     is what makes a flat card look like a 2015 card. */
+  --shadow-1: 0 1px 2px rgba(20, 20, 43, 0.06), 0 1px 1px rgba(20, 20, 43, 0.04);
+  --shadow-2: 0 2px 4px rgba(20, 20, 43, 0.05), 0 8px 20px rgba(20, 20, 43, 0.08);
+  --shadow-3: 0 4px 8px rgba(20, 20, 43, 0.06), 0 20px 48px rgba(20, 20, 43, 0.14);
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #0f1116;
-  --bg-raised: #141720;
-  --surface: #171a23;
-  --surface-2: #1e222e;
-  --surface-3: #262b39;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.17);
-  --text: #e8eaf2;
-  --text-muted: #a8b0c4;
-  /* 4.6:1 on --bg; the old #6b7387 was 4.1:1. */
-  --text-faint: #7d8599;
-  --accent: #4fd4e8;
-  --accent-hover: #7ee2f2;
-  --accent-soft: rgba(79, 212, 232, 0.12);
-  --accent-text: #7ee2f2;
-  --accent-contrast: #06121a;
-  --accent-2: #7c6cff;
-  --brand-gradient: linear-gradient(100deg, #7c6cff, #4fd4e8);
+  --bg: #0b0b11;
+  --surface-sunken: #101017;
+  --surface: #16161f;
+  --surface-raised: #1c1c27;
+  --surface-overlay: #22222e;
+  --bg-raised: #101017;
+  --surface-2: #1c1c27;
+  --surface-3: #262633;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text: #e9e9f2;
+  --text-muted: #a9aac0;
+  /* 4.5:1 or better on --bg. */
+  --text-faint: #8b8ca3;
+
+  --accent: #a5a0ff;
+  --accent-hover: #c0bcff;
+  --accent-soft: rgba(165, 160, 255, 0.13);
+  --accent-text: #bcb8ff;
+  --accent-contrast: #14122e;
+  --accent-2: #4fd4e8;
+  --brand-gradient: linear-gradient(115deg, #8b7cff, #4fd4e8);
+
   --green: #3ecf8e;
   --green-hover: #5cdda2;
-  --green-soft: rgba(62, 207, 142, 0.12);
-  --on-success: #06281a;
+  --green-soft: rgba(62, 207, 142, 0.13);
+  --green-border: rgba(62, 207, 142, 0.32);
+  --on-success: #05271a;
   --yellow: #f0b455;
-  --yellow-soft: rgba(240, 180, 85, 0.12);
-  --red: #f0645c;
-  --red-soft: rgba(240, 100, 92, 0.12);
-  --blue: #5ea6f5;
-  --blue-soft: rgba(94, 166, 245, 0.12);
-  --violet: #7c6cff;
-  --overlay: rgba(0, 0, 0, 0.55);
-  --skeleton-base: #171a23;
-  --skeleton-sheen: #262b39;
-  --scrollbar-thumb: #262b39;
+  --yellow-soft: rgba(240, 180, 85, 0.13);
+  --yellow-border: rgba(240, 180, 85, 0.32);
+  --red: #f4706a;
+  --red-soft: rgba(244, 112, 106, 0.13);
+  --red-border: rgba(244, 112, 106, 0.32);
+  --blue: #6fb0f7;
+  --blue-soft: rgba(111, 176, 247, 0.13);
+  --blue-border: rgba(111, 176, 247, 0.32);
+  --violet: #8b7cff;
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --skeleton-base: #16161f;
+  --skeleton-sheen: #262633;
+  --scrollbar-thumb: #2c2c3a;
   --brand-mark-bg: #05060b;
   --brand-mark-fg: #f4f5f8;
   --brand-mark-border: rgba(255, 255, 255, 0.12);
-  --brand-mark-glow: 0 0 12px color-mix(in srgb, var(--accent) 18%, transparent);
+  --brand-mark-glow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
   --knob: #ffffff;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.6);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 4px 8px rgba(0, 0, 0, 0.4), 0 20px 48px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 
@@ -177,8 +237,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -240,6 +300,21 @@ kbd {
   background: transparent;
 }
 
+/* Motion is a preference, not a given. The shimmer, the status pulse and the toast slide
+   are all decorative; a viewer who has asked their OS for reduced motion gets the same
+   information with none of it. Scoped to `*` deliberately — a later rule that adds an
+   animation should not have to remember to opt in here. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ---------- App shell ---------- */
 
 .app-shell {
@@ -256,48 +331,52 @@ kbd {
 .page {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 28px 32px 56px;
+  padding: var(--space-8) var(--space-8) var(--space-9);
 }
 
 .page-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: var(--space-5);
+  margin-bottom: var(--space-8);
 }
 .page-header h1 {
-  font-size: 22px;
+  font-size: var(--text-2xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-4);
 }
 .page-header .page-description {
   color: var(--text-muted);
-  font-size: 13px;
-  margin: 6px 0 0;
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  margin: var(--space-3) 0 0;
+  max-width: 68ch;
 }
 .page-header .page-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-3);
   align-items: center;
   flex-shrink: 0;
 }
 
 h2 {
-  font-size: 15px;
+  font-size: var(--text-lg);
   font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 28px 0 10px;
+  letter-spacing: var(--tracking-tight);
+  line-height: var(--leading-tight);
+  margin: var(--space-8) 0 var(--space-4);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-3);
 }
 h2 .count-pill {
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 500;
   color: var(--text-muted);
   background: var(--surface-2);
@@ -306,9 +385,10 @@ h2 .count-pill {
   padding: 1px 8px;
 }
 h3 {
-  font-size: 13px;
+  font-size: var(--text-md);
   font-weight: 600;
-  margin: 18px 0 8px;
+  line-height: var(--leading-tight);
+  margin: var(--space-6) 0 var(--space-3);
 }
 
 /* ---------- Sidebar ---------- */
@@ -498,7 +578,7 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
+  padding: var(--space-3) var(--space-5);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -506,8 +586,13 @@ h3 {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   font-weight: 500;
+  line-height: var(--leading-tight);
   cursor: pointer;
   white-space: nowrap;
+  transition: background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
   transition: background 100ms ease, border-color 100ms ease, color 100ms ease, opacity 100ms ease;
 }
 .btn:hover {
@@ -523,6 +608,10 @@ h3 {
   border-color: var(--accent);
   color: var(--accent-contrast);
   font-weight: 600;
+  box-shadow: var(--shadow-1);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 .btn-primary:hover {
   background: var(--accent-hover);
@@ -685,6 +774,18 @@ textarea.input:focus {
   border-radius: var(--radius-lg);
   padding: var(--space-7);
   box-shadow: var(--shadow-1);
+  transition: box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+/* The elevation ladder, opt-in per surface. Session 2's Card primitive exposes these as
+   variants; until then they are available to any call site that needs depth. */
+.card-raised {
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-2);
+}
+.card-sunken {
+  background: var(--surface-sunken);
+  box-shadow: none;
 }
 
 .table-card {
@@ -697,27 +798,28 @@ textarea.input:focus {
 .table-card table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 .table-card th,
 .table-card td {
   text-align: left;
-  padding: 9px 16px;
+  padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border);
 }
 .table-card th {
   color: var(--text-faint);
-  font-weight: 500;
-  font-size: 11px;
+  font-weight: 600;
+  font-size: var(--text-xs);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  background: var(--bg-raised);
+  letter-spacing: var(--tracking-wide);
+  background: var(--surface-sunken);
+  white-space: nowrap;
 }
 .table-card tbody tr:last-child td {
   border-bottom: none;
 }
 .table-card tbody tr {
-  transition: background 80ms ease;
+  transition: background var(--dur-fast) var(--ease-out);
 }
 .table-card tbody tr:hover td {
   background: color-mix(in srgb, var(--accent) 5%, transparent);
@@ -930,7 +1032,7 @@ table:not(.unstyled) tbody tr:last-child td {
   display: flex;
   align-items: center;
   gap: 8px;
-  transition: background 80ms ease;
+  transition: background var(--dur-fast) var(--ease-out);
 }
 .agent-section summary::-webkit-details-marker {
   display: none;
@@ -1040,8 +1142,51 @@ pre.report {
 .decision-primary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-5);
+  align-items: flex-start;
+}
+/* The primary three keep their row — they are the everyday path — but each now carries its
+   consequence beneath it, so all six verbs read as one system (ui-ux-review P3). The column
+   is capped so three cells wrap sensibly instead of stretching to the card's full width. */
+.decision-primary-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 34ch;
+}
+.decision-primary-option > .hint {
+  margin: 0;
+}
+
+/* "Needs a reason", rendered beside every verb the guard refuses without one, and only
+   while the box is empty (ui-ux-review P1/P2). It is a word, not a colour: the amber is
+   reinforcement, never the carrier — ADR 0145 and the legibility precedent in this file. */
+.decision-needs-reason {
+  display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: var(--text-xs);
+  color: var(--yellow);
+  background: var(--yellow-soft);
+  border: 1px solid var(--yellow-border);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-3);
+}
+.decision-needs-reason::before {
+  content: "!";
+  font-weight: 700;
+}
+
+/* The two inputs read as belonging to the verbs above, not as free-floating fields (P4). */
+.decision-inputs {
+  margin-top: var(--space-5);
+  padding-left: var(--space-6);
+  border-left: 2px solid var(--border);
+}
+.decision-inputs > .field:first-child {
+  margin-top: 0;
 }
 .decision-consequence {
   margin: var(--space-4) 0 0;
@@ -1373,7 +1518,11 @@ pre.report {
 .hint {
   color: var(--text-muted);
   font-size: var(--text-sm);
-  margin: var(--space-2) 0 var(--space-6);
+  line-height: var(--leading-normal);
+  /* Top margin removed: it is what ~90 inline `style={{ margin: ... }}` overrides across
+     the SPA existed to cancel. The bottom margin stays until the adoption sweeps give the
+     parents a flex gap to own the rhythm instead (sessions 3-5). */
+  margin: 0 0 var(--space-4);
 }
 
 .onboarding-panel {

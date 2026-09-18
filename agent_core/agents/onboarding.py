@@ -59,16 +59,22 @@ def resolve_repo_profile_dir(tree_root: Path) -> Path:
 # must not be read as text) and a per-file size ceiling (one oversized generated file is
 # skipped, the batch still ships).
 #
-# `agents` and `claude` (unit D9, ADR 0096 §3): a root `AGENTS.md` / `CLAUDE.md` was
-# otherwise invisible to the mirror. Both are needed twice over downstream — the repo
-# profile's drafting-by-subtraction pass (`tasks/03`) and the contradiction check against
-# the customer's own file (`tasks/05`) — so the next reader should not take these two names
-# for stylistic drift. Widening `DOC_MIRROR_EXTENSIONS` to catch `.cursorrules` and similar
-# extensionless files is explicitly out of scope: the allowlist is what keeps arbitrary
-# non-documentation text out of the mirror, and that gap is an accepted, recorded one.
+# The top-level pass takes **every** doc-extension file at the repository root, not a
+# named allowlist (ADR 0158 §3). It used to keep only `README*`/`CONTRIBUTING*`/
+# `CHANGELOG*`/`AGENTS*`/`CLAUDE*`, which made a root-level document under its own name —
+# `personal_context_graph_coding_build_brief.md` in the evidence ADR 0158 was written
+# against — invisible to the product brain no matter how good it was. The extension
+# allowlist below is what still keeps arbitrary non-documentation text out of the mirror;
+# widening it to catch `.cursorrules` and similar extensionless files remains out of scope.
+#
+# `agents`/`claude` stay named in `DOC_MIRROR_AGENT_FILE_PREFIXES` because the *count* of
+# them is a downstream signal (unit D9, ADR 0096 §3): the repo profile's
+# drafting-by-subtraction pass (`tasks/03`) and the contradiction check against the
+# customer's own file (`tasks/05`) both need to tell "they have one" from "they do not".
+# That is a statistic now, no longer a filter.
 DOC_MIRROR_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
 DOC_MIRROR_MAX_FILE_BYTES = 1_048_576  # 1 MiB
-DOC_MIRROR_TOPLEVEL_PREFIXES = ("readme", "contributing", "changelog", "agents", "claude")
+DOC_MIRROR_AGENT_FILE_PREFIXES = ("agents", "claude")
 
 
 def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
@@ -78,7 +84,8 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     it is deleted — it needs no LLM credentials, so it is safe inside the sandboxed span.
 
     Scope: `docs_bridge.DEFAULT_DOC_ROOTS` (recursively, minus `EXCLUDED_DOC_DIRS`) plus
-    top-level README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE* files. Extension allowlist
+    **every** top-level file with a documentation extension (ADR 0158 §3 — no name
+    allowlist; a root document under its own name used to be invisible). Extension allowlist
     (`DOC_MIRROR_EXTENSIONS`); a file over `DOC_MIRROR_MAX_FILE_BYTES` or one that is not
     valid UTF-8 is skipped, not read. **Never** walks our own materialized repo profile
     (unit D9, ADR 0096 §3/§6) — mirroring our own drafted `AGENTS.md` back as "customer
@@ -124,8 +131,6 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
             continue
         if path.suffix.lower() not in DOC_MIRROR_EXTENSIONS:
             continue
-        if not path.name.lower().startswith(DOC_MIRROR_TOPLEVEL_PREFIXES):
-            continue
         seen.setdefault(path.name, path)
 
     files: list = []
@@ -143,7 +148,7 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
             skipped_unreadable += 1
             continue
         files.append({"path": rel, "text": text})
-        if path.name.lower().startswith(("agents", "claude")):
+        if path.name.lower().startswith(DOC_MIRROR_AGENT_FILE_PREFIXES):
             agents_claude_files += 1
 
     stats = {
