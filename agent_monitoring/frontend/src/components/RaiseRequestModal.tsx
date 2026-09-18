@@ -16,6 +16,9 @@ import { X } from "lucide-react";
 import { fetchRepoConnections, openDossier } from "../api";
 import { useIdentity } from "../identity";
 import type { RepoConnection, WorkKind } from "../types";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { INPUT } from "./card-parts";
 
 // unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` Step 8): exported so the level-1
 // panel's kind-correction select (`Dossier.tsx`) shares this one label list rather than
@@ -64,8 +67,6 @@ export default function RaiseRequestModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity.org_id]);
 
-  if (!open) return null;
-
   async function handleSubmit() {
     if (!requestText.trim() || !workKind || !repoId) return;
     setBusy(true);
@@ -85,34 +86,40 @@ export default function RaiseRequestModal() {
     }
   }
 
+  const LABEL = "text-sm text-muted";
   return (
-    <div className="command-palette-overlay" onClick={() => setOpen(false)}>
-      <div className="raise-request-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="raise-request-header">
-          <h2>Raise a request</h2>
-          <button onClick={() => setOpen(false)} title="Close" aria-label="Close">
-            <X size={16} />
-          </button>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <DialogTitle>Raise a request</DialogTitle>
+          <DialogClose asChild>
+            <Button variant="ghost" size="icon" aria-label="Close">
+              <X className="size-4" aria-hidden />
+            </Button>
+          </DialogClose>
         </div>
-        <label className="hint" htmlFor="raise-request-text">
+        <DialogDescription className="sr-only">
+          Describe a problem or a change; a feature page is opened for it.
+        </DialogDescription>
+        <label className={LABEL} htmlFor="raise-request-text">
           What's the problem or the change you need?
         </label>
         <textarea
           id="raise-request-text"
-          className="raise-request-textarea"
+          className={`${INPUT} w-full resize-y`}
           rows={5}
           value={requestText}
           onChange={(e) => setRequestText(e.target.value)}
           placeholder="Describe what needs to happen…"
         />
-        <div className="raise-request-row">
-          <div>
-            <label className="hint" htmlFor="raise-request-kind">
+        <div className="flex gap-3">
+          <div className="flex flex-1 flex-col gap-1">
+            <label className={LABEL} htmlFor="raise-request-kind">
               Kind
             </label>
             <select
               id="raise-request-kind"
-              className="select"
+              className={INPUT}
               value={workKind}
               onChange={(e) => setWorkKind(e.target.value as WorkKind)}
             >
@@ -127,13 +134,13 @@ export default function RaiseRequestModal() {
             </select>
           </div>
           {repos.length > 1 && (
-            <div>
-              <label className="hint" htmlFor="raise-request-repo">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <label className={LABEL} htmlFor="raise-request-repo">
                 Repo
               </label>
               <select
                 id="raise-request-repo"
-                className="select"
+                className={`${INPUT} min-w-0`}
                 value={repoId}
                 onChange={(e) => setRepoId(e.target.value)}
               >
@@ -146,30 +153,30 @@ export default function RaiseRequestModal() {
             </div>
           )}
         </div>
-        <label className="hint" htmlFor="raise-request-pr">
+        <label className={LABEL} htmlFor="raise-request-pr">
           PR URL (optional)
         </label>
         <input
           id="raise-request-pr"
-          className="input"
+          className={INPUT}
           value={prUrl}
           onChange={(e) => setPrUrl(e.target.value)}
           placeholder="https://…"
         />
-        {error ? <p className="raise-request-error">{String(error)}</p> : null}
-        <div className="raise-request-footer">
-          <button className="btn btn-sm" onClick={() => setOpen(false)}>
+        {error ? (
+          <p role="alert" className="m-0 text-sm text-danger">
+            {String(error)}
+          </p>
+        ) : null}
+        <div className="mt-1 flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
             Cancel
-          </button>
-          <button
-            className="btn btn-sm btn-primary"
-            disabled={busy || !requestText.trim() || !workKind || !repoId}
-            onClick={handleSubmit}
-          >
+          </Button>
+          <Button size="sm" disabled={busy || !requestText.trim() || !workKind || !repoId} onClick={handleSubmit}>
             {busy ? "Submitting…" : "Submit request"}
-          </button>
+          </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

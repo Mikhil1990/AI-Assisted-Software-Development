@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { CheckCircle2, Info, X, XCircle } from "lucide-react";
 
 type ToastKind = "success" | "error" | "info";
@@ -10,6 +11,8 @@ const ToastContext = createContext<(message: string, kind?: ToastKind) => void>(
 export function useToast() {
   return useContext(ToastContext);
 }
+
+const TONE: Record<ToastKind, string> = { success: "text-success", error: "text-danger", info: "text-info" };
 
 const ICONS = {
   success: <CheckCircle2 size={16} />,
@@ -36,12 +39,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="toast-container" role="status">
+      <div className="fixed bottom-5 right-5 z-[200] flex max-w-[360px] flex-col gap-2 max-sm:inset-x-4 max-sm:right-4 max-sm:max-w-none" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`}>
-            {ICONS[t.kind]}
-            <span className="toast-message">{t.message}</span>
-            <button onClick={() => dismiss(t.id)} aria-label="Dismiss">
+          <div key={t.id} className="flex animate-toast-in items-start gap-2.5 rounded-md border border-border-strong bg-surface-raised px-3.5 py-2.5 text-sm shadow-2">
+            <span className={cn("mt-px shrink-0", TONE[t.kind])}>{ICONS[t.kind]}</span>
+            <span className="flex-1 text-fg">{t.message}</span>
+            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" className="grid cursor-pointer place-items-center border-0 bg-transparent p-0 text-faint hover:text-fg">
               <X size={14} />
             </button>
           </div>

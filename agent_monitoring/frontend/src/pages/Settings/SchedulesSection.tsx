@@ -1,26 +1,19 @@
-// Scheduled runs, and the enable/disable toggle.
-//
-// Split out of the former single-file pages/Settings.tsx.
+// Scheduled runs, and the enable/disable switch. `next_fire_at`/`last_job_status`/`last_run_id`
+// are computed server-side (`_enrich_schedule`, the same value `SchedulerLoop` acts on), not
+// re-derived here — a client-side cron re-implementation could drift from the loop.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  fetchSchedules,
-  setScheduleEnabled,
-} from "../../api";
+import { fetchSchedules, setScheduleEnabled } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
-import EmptyState from "../../components/EmptyState";
 import StatusBadge from "../../components/StatusBadge";
+import { Switch } from "@/components/ui/switch";
+import { Tooltip } from "@/components/ui/tooltip";
 import { formatDateTime, relativeTime } from "../../format";
 import { useIdentity } from "../../identity";
-import type {
-  Schedule,
-} from "../../types";
+import type { Schedule } from "../../types";
+import { NOTE, Panel, Row, RowList } from "./parts";
 
-// Phase 4 spec 03 task 04 — the schedule visibility view. `next_fire_at`/`last_job_status`/
-// `last_run_id` are computed server-side by `agent_monitoring/api.py::_enrich_schedule`
-// (same value `SchedulerLoop` itself acts on), not re-derived here — a client-side cron
-// re-implementation could drift from what the loop actually does.
 export function SchedulesSection() {
   const identity = useIdentity();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
@@ -52,73 +45,59 @@ export function SchedulesSection() {
     }
   }
 
-  return (
-    <section className="card settings-section">
-      <h2>Schedules</h2>
-      <p className="hint">
-        Recurring `agent-cli` actions (cron, action, args). A firing submits a job through the
-        same queue as any manual run — it appears in Activity like any other, with no
-        special-casing.
-      </p>
-      {error ? <ErrorState error={error} /> : null}
+  const on = schedules.filter((s) => s.enabled).length;
+  const summary = loading || error ? undefined : `${schedules.length} scheduled · ${on} on`;
 
+  return (
+    <Panel
+      title="Schedules"
+      summary={summary}
+      action={
+        <Tooltip content="A schedule submits a job through the same queue as a manual run, so it shows up in Activity like any other.">
+          <span className="cursor-help text-xs text-muted" tabIndex={0}>
+            What is this?
+          </span>
+        </Tooltip>
+      }
+    >
+      {error ? <ErrorState error={error} /> : null}
       {loading ? (
         <Loading />
       ) : schedules.length === 0 ? (
-        <EmptyState message="No schedules yet." />
+        <p className={NOTE}>No schedules yet.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Cron</th>
-              <th>Next fire</th>
-              <th>Last fired</th>
-              <th>Last job</th>
-              <th>Overlap policy</th>
-              <th>Enabled</th>
-            </tr>
-          </thead>
-          <tbody>
-            {schedules.map((schedule) => (
-              <tr key={schedule.schedule_id}>
-                <td>{schedule.name}</td>
-                <td>
-                  <code>{schedule.cron}</code>
-                </td>
-                <td className="cell-muted num">{formatDateTime(schedule.next_fire_at)}</td>
-                <td className="cell-muted num">{schedule.last_fired_at ? relativeTime(schedule.last_fired_at) : "never"}</td>
-                <td>
-                  {schedule.last_job_status ? (
-                    schedule.last_run_id ? (
-                      <Link to={`/orgs/${identity.org_id}/runs/${schedule.last_run_id}`}>
-                        <StatusBadge status={schedule.last_job_status} />
-                      </Link>
-                    ) : (
-                      <StatusBadge status={schedule.last_job_status} />
-                    )
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td className="cell-muted">{schedule.overlap_policy}</td>
-                <td>
-                  <label className="toggle" aria-label={schedule.enabled ? "Disable schedule" : "Enable schedule"}>
-                    <input
-                      type="checkbox"
-                      checked={schedule.enabled}
-                      disabled={busyId === schedule.schedule_id}
-                      onChange={() => handleToggle(schedule)}
-                    />
-                    <span className="toggle-track" />
-                  </label>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <RowList label="Schedules">
+          {schedules.map((schedule) => (
+            <Row key={schedule.schedule_id}>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium text-fg">{schedule.name}</span>
+                <span className="text-xs text-muted">
+                  <code>{schedule.cron}</code> · next {formatDateTime(schedule.next_fire_at)} · last{" "}
+                  {schedule.last_fired_at ? relativeTime(schedule.last_fired_at) : "never"} · overlap:{" "}
+                  {schedule.overlap_policy}
+                </span>
+              </div>
+              {schedule.last_job_status &&
+                (schedule.last_run_id ? (
+                  <Link to={`/orgs/${identity.org_id}/runs/${schedule.last_run_id}`}>
+                    <StatusBadge status={schedule.last_job_status} />
+                  </Link>
+                ) : (
+                  <StatusBadge status={schedule.last_job_status} />
+                ))}
+              <label className="flex items-center gap-2 text-sm text-muted">
+                <Switch
+                  aria-label={`${schedule.name} schedule`}
+                  checked={schedule.enabled}
+                  disabled={busyId === schedule.schedule_id}
+                  onChange={() => handleToggle(schedule)}
+                />
+                {schedule.enabled ? "On" : "Off"}
+              </label>
+            </Row>
+          ))}
+        </RowList>
       )}
-    </section>
+    </Panel>
   );
 }
-

@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Pause, Play, Search, XCircle } from "lucide-react";
-import { cancelJob, fetchActivity, fetchStats, pauseJob, resumeJob, subscribeToActivity } from "../api";
+import { useParams, useSearchParams } from "react-router-dom";
+import { CircleDollarSign, CircleX, Hand, LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
+import { fetchStats } from "../api";
 import ErrorState from "../components/ErrorState";
-import Loading from "../components/Loading";
-import EmptyState from "../components/EmptyState";
-import StatusBadge from "../components/StatusBadge";
-import ConfirmDialog from "../components/ConfirmDialog";
-import { PageHeader } from "../components/ui";
-import { useToast } from "../components/Toast";
+import { SkeletonRows } from "../components/ui/skeleton";
+import { SummaryTiles } from "../components/card-parts";
+import { IN_FLIGHT, JobControls, WorkRow } from "../components/WorkRow";
+import { useActivityFeed, useNow, useRunContexts } from "../hooks/useActivityFeed";
 import { agentLabel, statusLabel } from "../copy";
-import { relativeTime } from "../format";
 import type { ActivityItem, Stats, UnifiedStatus } from "../types";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 // Scroll position is per-tab, not meaningfully a URL concern (task 02 step 7) — keyed by
 // org so switching orgs doesn't restore the wrong scroll offset.
@@ -19,9 +19,10 @@ function scrollStorageKey(orgId: string): string {
   return `activity-scroll:${orgId}`;
 }
 
-const IN_FLIGHT: UnifiedStatus[] = ["queued", "running", "waiting_on_human", "paused"];
-const STATUS_OPTIONS: (UnifiedStatus | "")[] = [
-  "",
+// How many in-flight rows get their reached stages read — one request each.
+const STAGES_READ = 5;
+
+const STATUS_OPTIONS: UnifiedStatus[] = [
   "queued",
   "running",
   "waiting_on_human",
@@ -32,157 +33,28 @@ const STATUS_OPTIONS: (UnifiedStatus | "")[] = [
   "rejected",
 ];
 const GROUP_OPTIONS = [
-  { value: "", label: "No grouping" },
   { value: "repo", label: "By repo" },
   { value: "action", label: "By agent" },
   { value: "actor", label: "By actor" },
 ] as const;
 
-// Polling fallback cadence when the SSE connection drops (spec-plan.md's Contracts
-// section: "a dropped connection degrades to polling; the state is always re-derivable
-// from the API") — matches the backend's own poll-and-diff interval so a lost stream
-// doesn't feel meaningfully slower than a live one.
-const POLL_INTERVAL_MS = 3000;
+// The URL keys a filter lives under — the command palette and the Agents page link here
+// with `?repo=` / `?agent=`, so they must not change.
+const FILTER_KEYS = ["repo", "agent", "actor", "status", "group"] as const;
+type FilterKey = (typeof FILTER_KEYS)[number];
 
-// Job endpoints reject the wrong-state call server-side (409), but only offering the
-// button that can currently succeed avoids a click that's guaranteed to fail
-// (agent_monitoring/db_sqlite.py::pause_job/resume_job/cancel_job): pause only from
-// queued, resume only from paused, cancel from queued/paused/running/waiting_on_human
-// (still a running subprocess underneath an unresolved approval).
-function RowControls({ item, onChanged }: { item: ActivityItem; onChanged: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const toast = useToast();
-
-  if (!item.job_id) return null;
-  const jobId = item.job_id;
-
-  async function run(action: () => Promise<unknown>, verb: string) {
-    setBusy(true);
-    try {
-      await action();
-      toast(`${verb} ${agentLabel(item.action)} on ${item.repo ?? "this repo"}`);
-      onChanged();
-    } catch (e) {
-      toast(String(e instanceof Error ? e.message : e), "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <span className="row-controls">
-      {item.unified_status === "queued" && (
-        <button className="btn btn-sm" disabled={busy} onClick={() => run(() => pauseJob(jobId), "Paused")}>
-          <Pause size={12} /> Pause
-        </button>
-      )}
-      {item.unified_status === "paused" && (
-        <button className="btn btn-sm" disabled={busy} onClick={() => run(() => resumeJob(jobId), "Resumed")}>
-          <Play size={12} /> Resume
-        </button>
-      )}
-      {(item.unified_status === "queued" ||
-        item.unified_status === "paused" ||
-        item.unified_status === "running" ||
-        item.unified_status === "waiting_on_human") && (
-        <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirming(true)}>
-          <XCircle size={12} /> Cancel
-        </button>
-      )}
-      <ConfirmDialog
-        open={confirming}
-        title="Cancel this run?"
-        body={`${agentLabel(item.action)} on ${item.repo ?? "this repo"} will stop. Work already in progress is ended immediately.`}
-        confirmLabel="Cancel run"
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          run(() => cancelJob(jobId), "Cancelled");
-        }}
-      />
-    </span>
-  );
+function filterBadgeLabel(key: FilterKey, value: string): string {
+  if (key === "agent") return `Agent: ${agentLabel(value)}`;
+  if (key === "status") return `Status: ${statusLabel(value)}`;
+  if (key === "group") return GROUP_OPTIONS.find((g) => g.value === value)?.label ?? value;
+  return `${key === "repo" ? "Repo" : "Started by"}: ${value}`;
 }
 
-function ActivityRow({ item, orgId, onChanged }: { item: ActivityItem; orgId: string; onChanged: () => void }) {
-  const detailPath = item.run_id ? `/orgs/${orgId}/runs/${item.run_id}` : null;
-  return (
-    <tr>
-      <td>
-        {detailPath ? (
-          <Link to={detailPath} className="cell-primary">
-            {item.repo ?? "—"}
-          </Link>
-        ) : (
-          <span className="cell-primary">{item.repo ?? "—"}</span>
-        )}
-      </td>
-      <td className="cell-muted">{agentLabel(item.action)}</td>
-      <td>
-        <StatusBadge status={item.unified_status} />
-      </td>
-      <td className="cell-muted">{item.actor ?? "unknown"}</td>
-      <td className="cell-muted num" title={new Date(item.started_at).toLocaleString()}>
-        {relativeTime(item.started_at)}
-      </td>
-      <td>
-        {detailPath ? (
-          <Link to={detailPath} className="cell-muted">
-            Open →
-          </Link>
-        ) : (
-          <span className="hint">nothing to open yet</span>
-        )}
-      </td>
-      <td>
-        <RowControls item={item} onChanged={onChanged} />
-      </td>
-    </tr>
-  );
-}
+const SELECT =
+  "h-8 min-w-0 cursor-pointer rounded-sm border border-border bg-surface px-2 font-sans text-sm text-fg hover:border-border-strong";
 
-function ActivityTable({
-  items,
-  orgId,
-  emptyMessage,
-  onChanged,
-}: {
-  items: ActivityItem[];
-  orgId: string;
-  emptyMessage: string;
-  onChanged: () => void;
-}) {
-  return (
-    <div className="table-card">
-      <table>
-        <thead>
-          <tr>
-            <th>Repo</th>
-            <th>Agent</th>
-            <th>Status</th>
-            <th>Actor</th>
-            <th>Started</th>
-            <th></th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.length === 0 ? (
-            <tr>
-              <td colSpan={7}>
-                <EmptyState message={emptyMessage} />
-              </td>
-            </tr>
-          ) : (
-            items.map((item) => (
-              <ActivityRow key={`${item.kind}-${item.id}`} item={item} orgId={orgId} onChanged={onChanged} />
-            ))
-          )}
-        </tbody>
-      </table>
-    </div>
-  );
+function newestFirst(a: ActivityItem, b: ActivityItem) {
+  return new Date(b.started_at).getTime() - new Date(a.started_at).getTime();
 }
 
 export default function Activity() {
@@ -194,15 +66,12 @@ export default function Activity() {
   const status = searchParams.get("status") ?? "";
   const group = searchParams.get("group") ?? "";
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const [items, setItems] = useState<ActivityItem[]>([]);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [live, setLive] = useState(false);
-  // phase-b/11 (P6, VD11) — org-wide total spend, shown compactly in the header.
+  const { items, loading, error, live, reload } = useActivityFeed({ repo, agent, actor, status });
+  const now = useNow();
+  // phase-b/11 (P6, VD11) — org-wide total spend, one tile of the summary.
   const [totalCostUsd, setTotalCostUsd] = useState<number | null>(null);
-  const itemsRef = useRef<ActivityItem[]>([]);
-  itemsRef.current = items;
 
   function setParam(key: string, value: string) {
     const next = new URLSearchParams(searchParams);
@@ -211,69 +80,11 @@ export default function Activity() {
     setSearchParams(next);
   }
 
-  function load() {
-    setLoading(true);
-    fetchActivity({
-      repo: repo || undefined,
-      agent: agent || undefined,
-      actor: actor || undefined,
-      status: status || undefined,
-    })
-      .then((rows) => {
-        setItems(rows);
-        setError(null);
-      })
-      .catch(setError)
-      .finally(() => setLoading(false));
-  }
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, [repo, agent, actor, status]);
-
   useEffect(() => {
     fetchStats()
       .then((s: Stats) => setTotalCostUsd(s.total_cost_usd))
       .catch(() => setTotalCostUsd(null));
   }, [orgId]);
-
-  // Live updates via SSE, merged into the current row set by (kind, id). Falls back to
-  // polling `fetchActivity` on any stream error, since the backend's push is an
-  // optimization layered over the same source of truth the plain GET route reads.
-  useEffect(() => {
-    let pollTimer: ReturnType<typeof setInterval> | null = null;
-    const stopPolling = () => {
-      if (pollTimer) {
-        clearInterval(pollTimer);
-        pollTimer = null;
-      }
-    };
-    const startPolling = () => {
-      if (pollTimer) return;
-      pollTimer = setInterval(load, POLL_INTERVAL_MS);
-    };
-
-    const unsubscribe = subscribeToActivity(
-      (changed) => {
-        setLive(true);
-        stopPolling();
-        setItems((current) => {
-          const byKey = new Map(current.map((i) => [`${i.kind}-${i.id}`, i]));
-          for (const item of changed) byKey.set(`${item.kind}-${item.id}`, item);
-          return Array.from(byKey.values());
-        });
-      },
-      () => {
-        setLive(false);
-        startPolling();
-      }
-    );
-
-    return () => {
-      unsubscribe();
-      stopPolling();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Restore scroll position on the initial render only, once data has actually loaded
   // (restoring against an empty/loading page would scroll to nothing) — then save it on
@@ -309,14 +120,18 @@ export default function Activity() {
   // Client-side text search over the already-loaded rows — narrows repo/agent/actor
   // text without another round-trip; the dropdown filters stay server-side.
   const q = query.trim().toLowerCase();
-  const searched = q
-    ? items.filter((i) =>
-        [i.repo, i.action, i.actor].some((v) => v?.toLowerCase().includes(q))
-      )
-    : items;
+  const searched = (
+    q ? items.filter((i) => [i.repo, i.action, agentLabel(i.action), i.actor].some((v) => v?.toLowerCase().includes(q))) : items
+  )
+    .slice()
+    .sort(newestFirst);
 
   const inFlight = searched.filter((i) => IN_FLIGHT.includes(i.unified_status));
   const history = searched.filter((i) => !IN_FLIGHT.includes(i.unified_status));
+  const stageContexts = useRunContexts(
+    inFlight.flatMap((i) => (i.run_id ? [i.run_id] : [])).slice(0, STAGES_READ),
+    30_000
+  );
 
   function groupKey(item: ActivityItem): string {
     if (group === "repo") return item.repo ?? "(no repo yet)";
@@ -338,102 +153,173 @@ export default function Activity() {
 
   if (!orgId) return null;
 
-  return (
-    <div>
-      <PageHeader
-        title={
-          <>
-            Activity
-            <span className={`live-indicator ${live ? "live" : "polling"}`} title={live ? "Updating as things change" : "Checking for changes every few seconds"}>
-              <span className="badge-dot" />
-              {live ? "Live" : "Checking"}
-            </span>
-          </>
-        }
-        description={
-          <>
-            Everything your agents are doing, in flight and finished.
-            {" · Total spend "}
-            <strong>{totalCostUsd == null ? "—" : `$${totalCostUsd.toFixed(2)}`}</strong>
-          </>
-        }
-      />
+  const active = FILTER_KEYS.filter((k) => searchParams.get(k));
+  const showSelects = filtersOpen || active.length > 0;
 
-      <div className="filters">
-        <span className="search-input">
-          <Search size={13} />
-          <input
-            className="input"
-            placeholder="Filter by text…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+  function renderList(rows: ActivityItem[], empty: string) {
+    if (rows.length === 0) {
+      return <p className="m-0 rounded-lg border border-border bg-surface px-4 py-4 text-sm text-muted shadow-1">{empty}</p>;
+    }
+    return groupRows(rows).map(([key, groupItems]) => (
+      <div key={key || "all"} className="flex flex-col gap-1.5">
+        {key && <h3 className="m-0 text-sm font-semibold text-muted">{key}</h3>}
+        <ul className="m-0 list-none divide-y divide-border rounded-lg border border-border bg-surface p-0 shadow-1">
+          {groupItems.map((item) => (
+            <WorkRow
+              key={`${item.kind}-${item.id}`}
+              item={item}
+              orgId={orgId!}
+              now={now}
+              stages={item.run_id ? stageContexts[item.run_id]?.stages : undefined}
+              controls={IN_FLIGHT.includes(item.unified_status) ? <JobControls item={item} onChanged={reload} /> : undefined}
+            />
+          ))}
+        </ul>
+      </div>
+    ));
+  }
+
+  return (
+    <div className="flex max-w-[960px] flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="m-0 text-2xl font-semibold tracking-tight text-fg">Activity</h1>
+        <span title={live ? "Updating as things change" : "Checking for changes every few seconds"}>
+          <Badge tone={live ? "success" : "neutral"}>
+            <span className={cn("size-1.5 rounded-full", live ? "bg-success" : "bg-faint")} aria-hidden />
+            {live ? "Live" : "Checking"}
+          </Badge>
         </span>
-        <select className="select" value={repo} onChange={(e) => setParam("repo", e.target.value)}>
-          <option value="">All repos</option>
-          {repoOptions.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={agent} onChange={(e) => setParam("agent", e.target.value)}>
-          <option value="">All agents</option>
-          {agentOptions.map((a) => (
-            <option key={a} value={a}>
-              {agentLabel(a)}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={actor} onChange={(e) => setParam("actor", e.target.value)}>
-          <option value="">All actors</option>
-          {actorOptions.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={status} onChange={(e) => setParam("status", e.target.value)}>
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>
-              {s === "" ? "All statuses" : statusLabel(s)}
-            </option>
-          ))}
-        </select>
-        <select className="select" value={group} onChange={(e) => setParam("group", e.target.value)}>
-          {GROUP_OPTIONS.map((g) => (
-            <option key={g.value} value={g.value}>
-              {g.label}
-            </option>
-          ))}
-        </select>
+      </div>
+
+      {!loading && !error && (
+        <SummaryTiles
+          tiles={[
+            {
+              label: "Running",
+              value: items.filter((i) => i.unified_status === "running").length,
+              icon: LoaderCircle,
+              tone: "text-info",
+            },
+            {
+              label: "Waiting on a person",
+              value: items.filter((i) => i.unified_status === "waiting_on_human").length,
+              icon: Hand,
+              tone: "text-warning",
+            },
+            { label: "Failed", value: items.filter((i) => i.unified_status === "failed").length, icon: CircleX, tone: "text-danger" },
+            {
+              label: "Total spend",
+              value: totalCostUsd == null ? "—" : `$${totalCostUsd.toFixed(2)}`,
+              icon: CircleDollarSign,
+              tone: "text-success",
+            },
+          ]}
+        />
+      )}
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-sm border border-border bg-surface px-2.5 focus-within:border-accent sm:max-w-80">
+            <Search className="size-3.5 shrink-0 text-faint" aria-hidden />
+            <input
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-sm text-fg outline-none placeholder:text-faint"
+              placeholder="Search repo, agent or person"
+              aria-label="Search activity"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          {/* While a filter is set the dropdowns stay open, so there is nothing to toggle. */}
+          {active.length === 0 && (
+            <Button size="sm" variant="secondary" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((v) => !v)}>
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              Filters
+            </Button>
+          )}
+        </div>
+
+        {showSelects && (
+          <div className="flex flex-wrap items-center gap-2">
+            <select className={SELECT} aria-label="Repository" value={repo} onChange={(e) => setParam("repo", e.target.value)}>
+              <option value="">All repos</option>
+              {repoOptions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+            <select className={SELECT} aria-label="Agent" value={agent} onChange={(e) => setParam("agent", e.target.value)}>
+              <option value="">All agents</option>
+              {agentOptions.map((a) => (
+                <option key={a} value={a}>
+                  {agentLabel(a)}
+                </option>
+              ))}
+            </select>
+            <select className={SELECT} aria-label="Started by" value={actor} onChange={(e) => setParam("actor", e.target.value)}>
+              <option value="">Anyone</option>
+              {actorOptions.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+            <select className={SELECT} aria-label="Status" value={status} onChange={(e) => setParam("status", e.target.value)}>
+              <option value="">Any status</option>
+              {STATUS_OPTIONS.map((s) => (
+                <option key={s} value={s}>
+                  {statusLabel(s)}
+                </option>
+              ))}
+            </select>
+            <select className={SELECT} aria-label="Grouping" value={group} onChange={(e) => setParam("group", e.target.value)}>
+              <option value="">No grouping</option>
+              {GROUP_OPTIONS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {active.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {active.map((key) => (
+              <Badge key={key} tone="accent" className="pr-0.5">
+                {filterBadgeLabel(key, searchParams.get(key)!)}
+                <button
+                  type="button"
+                  className="grid size-4 cursor-pointer place-items-center rounded-pill border-0 bg-transparent p-0 text-inherit hover:bg-accent/15"
+                  aria-label={`Remove filter ${filterBadgeLabel(key, searchParams.get(key)!)}`}
+                  onClick={() => setParam(key, "")}
+                >
+                  <X aria-hidden />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        )}
       </div>
 
       {error ? <ErrorState error={error} /> : null}
 
       {loading ? (
-        <Loading />
+        <SkeletonRows />
       ) : (
         <>
-          <h2>
-            In flight <span className="count-pill">{inFlight.length}</span>
-          </h2>
-          {groupRows(inFlight).map(([key, rows]) => (
-            <div key={key || "in-flight"}>
-              {key && <h3>{key}</h3>}
-              <ActivityTable items={rows} orgId={orgId} emptyMessage="Nothing in flight." onChanged={load} />
-            </div>
-          ))}
-
-          <h2>
-            History <span className="count-pill">{history.length}</span>
-          </h2>
-          {groupRows(history).map(([key, rows]) => (
-            <div key={key || "history"}>
-              {key && <h3>{key}</h3>}
-              <ActivityTable items={rows} orgId={orgId} emptyMessage="No history yet." onChanged={load} />
-            </div>
-          ))}
+          <section aria-live="polite" className="flex flex-col gap-2">
+            <h2 className="m-0 text-md font-semibold text-fg">
+              In flight <span className="font-normal text-muted tabular-nums">{inFlight.length}</span>
+            </h2>
+            {renderList(inFlight, "Nothing in flight.")}
+          </section>
+          <section aria-live="polite" className="flex flex-col gap-2">
+            <h2 className="m-0 text-md font-semibold text-fg">
+              History <span className="font-normal text-muted tabular-nums">{history.length}</span>
+            </h2>
+            {renderList(history, "No history yet.")}
+          </section>
         </>
       )}
     </div>

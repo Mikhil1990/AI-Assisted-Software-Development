@@ -105,7 +105,7 @@ describe("Dossier — persona assignment", () => {
 
     await screen.findByText(DOSSIER_SECTION_LABEL["01"].label);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.getByText(/Assigned: Bob Builder/)).toBeInTheDocument();
+    expect(screen.getByText("Bob Builder")).toBeInTheDocument();
   });
 });
 

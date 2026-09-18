@@ -15,7 +15,7 @@ New here? Start with [connecting your code and your cloud](connect-your-repo-and
 
 ### What actually happens between "raise a request" and "done"?
 
-You describe what you want in **Raise a request**. The agents read your code and write a plan; a
+You describe what you want in **New request**. The agents read your code and write a plan; a
 developer writes the code with Claude Code, and the result comes back into the app for review. Along
 the way they pause and put a decision in the right person's **Inbox** —
 never a generic queue. Work waits there until a person acts; nothing merges or deploys on its own.
@@ -28,16 +28,18 @@ moment's thought rather than defaulting everything to Feature.
 
 ### Where is everything in the app?
 
-Seven places in the left sidebar:
+In the left sidebar:
 
 | Where | What it's for |
 |---|---|
-| **Raise a request** | Start a new piece of work |
-| **Inbox** | Decisions waiting for *you* — your main screen |
-| **Activity** | What the agents have been doing lately |
-| **Agents** | Each agent's recent runs and results |
-| **Sessions** | A detailed trace of individual runs |
-| **Settings** | Repositories, cloud connections, people and roles |
+| **New request** | Start a new piece of work |
+| **Home** | Where you land: what needs you, which agents are working now, and what just finished |
+| **Inbox** | Decisions waiting for *you* |
+| **Activity** | Everything the agents have done, with filters |
+| **Product** | What we know about your product, your repositories, and the steps to build that picture |
+| **Agents** | What each agent does, whether it is running (an admin can turn one off), and its recent results |
+| **Sessions** | What was learned in each piece of work, for you to read and correct |
+| **Settings** | Team and roles, cloud connections, notifications, and advanced settings |
 | **Help** | These guides, in the app — open to everyone, no role needed |
 
 If you belong to more than one organization, the switcher at the bottom moves between them. Search

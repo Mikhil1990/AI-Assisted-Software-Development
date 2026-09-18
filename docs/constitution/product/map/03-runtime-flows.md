@@ -318,9 +318,10 @@ Dossier and a model recommendation resolves its gates under the standing delegat
    human. `resolved_by = enabled_by`.
 6. **Fail-closed:** any exception in step 4 → the job logs, prints `{"failed": …}`, exits `1`; the
    approval stays `pending`. Never approve/reject on error (contrast R9's fail-open telemetry spool).
-7. `Dossier.tsx` renders a gate with `patch_data.auto === true` as "⚙️ Decided by auto — delegated by
-   ‹admin› · ‹model›" + the rationale in a `<details>` — distinct from "(substitute)" and a plain
-   "Resolved by". `DELETE …/auto-delegations/{persona}` removes the standing delegation only; past
+7. `Dossier.tsx` renders a gate with `patch_data.auto === true` as "Decided by an agent — turned on
+   by ‹admin› · ‹model›" (with an agent icon) + the rationale behind a *Why the agent decided this*
+   reveal — distinct from "— standing in for the assignee" and a plain "Resolved by" (wording
+   changed 2026-09-18, UI redesign session 2). `DELETE …/auto-delegations/{persona}` removes the standing delegation only; past
    auto decisions stand.
 
 ---

@@ -16,6 +16,9 @@ import type {
 } from "../../types";
 import { CopyLinkField } from "./CopyBlock";
 import { CLOUD_LABEL } from "./copy";
+import { Button } from "@/components/ui/button";
+import { INPUT } from "../card-parts";
+import { Disclosure, Field, NOTE, TEXT } from "./ui";
 
 // unit R14 (ADR 0082 §3) — the wait state and the issue/revoke controls for the delegated
 // cloud step. Admin-only (rendered under `canManage`). Everything it shows is derived from
@@ -77,29 +80,29 @@ export function DelegationPanel({
   const link = issued?.link ?? null;
   const issueForm = (
     <>
-      <div className="settings-row">
-        <label>Who will finish this?</label>
+      <Field label="Who will finish this?" htmlFor={`delegate-${cloud}`}>
         <input
-          className="input"
+          id={`delegate-${cloud}`}
+          className={INPUT}
           value={recipient}
           onChange={(e) => setRecipient(e.target.value)}
           placeholder="name or email — shown to you as the wait state, not sent anything"
         />
-      </div>
-      <div className="settings-row">
-        <button
-          className="btn"
+      </Field>
+      <div>
+        <Button
+          variant="secondary"
           disabled={busy || working || recipient.trim().length === 0}
           onClick={issue}
         >
           {working ? "Generating…" : "Generate a connection link"}
-        </button>
+        </Button>
       </div>
       {link && (
         <>
-          <p className="hint">
-            Copy this now — it is shown only once. Send it to {issued?.delegation?.recipient}{" "}
-            however you normally reach them.
+          <p className={NOTE}>
+            Copy this now — it is shown only once. Send it to {issued?.delegation?.recipient} however you normally
+            reach them.
           </p>
           <CopyLinkField link={link} />
         </>
@@ -108,54 +111,49 @@ export function DelegationPanel({
   );
 
   return (
-    <details className="cloud-delegation" open={routed && !d?.active}>
-      <summary>
-        Hand this step to whoever holds {CLOUD_LABEL[cloud]} access
-        {routed && !d?.active ? " — recommended, from your readiness answer" : ""}
-      </summary>
-      <p className="hint">
-        Generates a signed link that does exactly one thing: finish this{" "}
-        {CLOUD_LABEL[cloud]} connection for this organization. It needs no account, it
-        expires, and you can revoke it at any time. It cannot read anything else about your
-        org, it cannot change what this grant may read, and every action taken through it
-        is recorded against the link — not against you. We do not send it: copy it and pass
-        it to them yourself.
+    <Disclosure
+      open={routed && !d?.active}
+      summary={
+        <>
+          Hand this step to whoever holds {CLOUD_LABEL[cloud]} access
+          {routed && !d?.active ? " — recommended, from your readiness answer" : ""}
+        </>
+      }
+    >
+      <p className={NOTE}>
+        A signed link that does exactly one thing: finish this {CLOUD_LABEL[cloud]} connection. It needs no
+        account, it expires, and you can revoke it at any time. It cannot read anything else about your org or
+        change what this grant may read, and every action through it is recorded against the link, not you. We do
+        not send it: copy it and pass it on yourself.
       </p>
       {error ? <ErrorState error={error} /> : null}
 
       {d?.active ? (
-        <div className="cloud-delegation-wait">
-          <p style={{ margin: "0 0 6px" }}>
-            <strong>Link sent to {d.recipient}.</strong> Issued{" "}
-            {relativeTime(d.issued_at as string)}.{" "}
-            {d.opened_at
-              ? `Opened ${relativeTime(d.opened_at)}.`
-              : "Not opened yet."}{" "}
-            Expires {relativeTime(d.expires_at as string)}.
+        <div className="flex flex-col gap-2">
+          <p className={TEXT}>
+            <strong>Link sent to {d.recipient}.</strong> Issued {relativeTime(d.issued_at as string)}.{" "}
+            {d.opened_at ? `Opened ${relativeTime(d.opened_at)}.` : "Not opened yet."} Expires{" "}
+            {relativeTime(d.expires_at as string)}.
           </p>
           {link ? (
             <CopyLinkField link={link} />
           ) : (
-            <p className="hint">
-              The link itself is shown only once, when it is generated. If you did not copy
-              it, revoke this one and generate a new link.
+            <p className={NOTE}>
+              The link itself is shown only once, when it is generated. If you did not copy it, revoke this one and
+              generate a new link.
             </p>
           )}
-          <div className="settings-row">
-            <button
-              className="btn"
-              disabled={busy || working}
-              onClick={() => setConfirmRevoke(true)}
-            >
+          <div>
+            <Button variant="secondary" disabled={busy || working} onClick={() => setConfirmRevoke(true)}>
               Revoke link
-            </button>
+            </Button>
           </div>
         </div>
       ) : d?.revoked_at ? (
         <>
-          <p className="hint">
-            The previous link was revoked {relativeTime(d.revoked_at)}. Generate a new one
-            if you still need to hand this step off.
+          <p className={NOTE}>
+            The previous link was revoked {relativeTime(d.revoked_at)}. Generate a new one if you still need to hand
+            this step off.
           </p>
           {issueForm}
         </>
@@ -177,7 +175,7 @@ export function DelegationPanel({
           revoke();
         }}
       />
-    </details>
+    </Disclosure>
   );
 }
 

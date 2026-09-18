@@ -16,6 +16,7 @@ import type {
 } from "../../types";
 import { CLOUD_AUDIT_GUIDE_COPY, CLOUD_AUDIT_TRAIL, CLOUD_SCOPES, GCP_SCRIPT_OUTPUT_EVIDENCE_COPY } from "./copy";
 import { RawProviderResponse, summariseDetail } from "./ProviderResponse";
+import { Disclosure, NOTE } from "./ui";
 
 // One refused read. Branches STRICTLY on the server-computed `denial_is_evidence`
 // (ADR 0081 §5) — a `permission_denied` is a verified boundary, anything else is
@@ -24,26 +25,26 @@ function DenialRow({ check: c }: { check: CloudGrantCheck }) {
   const evidence = Boolean(c.denial_is_evidence);
   const { line, truncated } = summariseDetail(c.detail);
   return (
-    <li className="cloud-check">
-      <div className="cloud-check-line">
-        <span className={`step-icon ${evidence ? "" : "warn"}`}>
-          {evidence ? <CheckCircle2 size={14} /> : <CircleDashed size={14} />}
-        </span>{" "}
-        <strong>{evidence ? "Verified boundary:" : "Inconclusive:"}</strong>{" "}
+    <li className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm text-fg">
+        <span className={evidence ? "text-success" : "text-warning"}>
+          {evidence ? <CheckCircle2 className="size-4" aria-hidden /> : <CircleDashed className="size-4" aria-hidden />}
+        </span>
+        <strong>{evidence ? "Verified boundary:" : "Inconclusive:"}</strong>
         {evidence ? (
-          <>
+          <span>
             a <code>{c.check}</code> read was evaluated by your cloud and refused.
-          </>
+          </span>
         ) : (
-          <>
+          <span>
             the <code>{c.check}</code> read did not establish a permission boundary.
-          </>
+          </span>
         )}
       </div>
-      <div className="cloud-check-body">
-        {line && <div className="hint cloud-check-outcome">{line}</div>}
+      <div className="flex flex-col gap-1.5 pl-6">
+        {line && <div className={NOTE}>{line}</div>}
         {truncated && <RawProviderResponse raw={c.detail} />}
-        <div className="hint">
+        <div className={NOTE}>
           {evidence
             ? "This is direct evidence the grant does not carry that access."
             : c.failure_class === "service_disabled"
@@ -63,42 +64,34 @@ function DenialRow({ check: c }: { check: CloudGrantCheck }) {
 export function EvidencePanel({ grant, cloud }: { grant: CloudGrant; cloud: string }) {
   const scopeOptions = CLOUD_SCOPES[cloud] ?? [];
   const notRequested = scopeOptions.filter((s) => !grant.feature_scopes.includes(s.key));
-  // "A read that was attempted and refused" — from the stored check array, nothing
-  // re-derived.
+  // "A read that was attempted and refused" — from the stored check array, nothing re-derived.
   const denials = (grant.checks ?? []).filter((c) => c.ok === false);
   const gatheredAt = grant.last_validated_at ?? grant.last_check_attempted_at;
   const audit = CLOUD_AUDIT_TRAIL[cloud];
   const extPrefix = grant.external_id ? grant.external_id.slice(0, 8) : null;
 
   return (
-    <div className="cloud-evidence">
-      <section className="cloud-evidence-card">
-        <h4>What this connection cannot do</h4>
+    <div className="flex flex-col gap-3 border-t border-border pt-3">
+      <Disclosure summary="What this connection cannot do">
         {gatheredAt && (
-          <p className="hint cloud-evidence-stale">
-            Evidence gathered {relativeTime(gatheredAt)}. It is not re-checked when you open
-            this page — staleness is shown, never chased.
+          <p className={NOTE}>
+            Evidence gathered {relativeTime(gatheredAt)}. It is not re-checked when you open this page — staleness
+            is shown, never chased.
           </p>
         )}
 
         {notRequested.length > 0 && (
           <>
-            <p className="hint">
-              You did not grant these scopes, so the artifact you ran contains no permission
-              for them — the identity it created cannot perform them at all:
+            <p className={NOTE}>
+              You did not grant these scopes, so the artifact you ran contains no permission for them — the
+              identity it created cannot perform them at all:
             </p>
-            <ul className="onboarding-checklist cloud-check-list">
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {notRequested.map((s) => (
-                <li key={s.key} className="cloud-check">
-                  <div className="cloud-check-line">
-                    <span className="step-icon">
-                      <CheckCircle2 size={14} />
-                    </span>{" "}
-                    <span className="cloud-check-name">{s.label}</span>{" "}
-                    <span className="hint" style={{ margin: 0 }}>
-                      — not requested; not readable
-                    </span>
-                  </div>
+                <li key={s.key} className="flex flex-wrap items-center gap-1.5 text-sm text-fg">
+                  <CheckCircle2 className="size-4 text-success" aria-hidden />
+                  <span>{s.label}</span>
+                  <span className={NOTE}>— not requested; not readable</span>
                 </li>
               ))}
             </ul>
@@ -106,7 +99,7 @@ export function EvidencePanel({ grant, cloud }: { grant: CloudGrant; cloud: stri
         )}
 
         {denials.length > 0 && (
-          <ul className="onboarding-checklist cloud-check-list">
+          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
             {denials.map((c) => (
               <DenialRow key={c.region ? `${c.check}@${c.region}` : c.check} check={c} />
             ))}
@@ -114,38 +107,33 @@ export function EvidencePanel({ grant, cloud }: { grant: CloudGrant; cloud: stri
         )}
 
         {cloud === "gcp" && (
-          <details className="cloud-what-stops-you">
-            <summary>The connect script already printed your proof</summary>
-            <p className="hint" style={{ marginTop: 8 }}>
-              {GCP_SCRIPT_OUTPUT_EVIDENCE_COPY}
-            </p>
-          </details>
+          <Disclosure summary="The connect script already printed your proof">
+            <p className={NOTE}>{GCP_SCRIPT_OUTPUT_EVIDENCE_COPY}</p>
+          </Disclosure>
         )}
-      </section>
+      </Disclosure>
 
       {audit && (
-        <section className="cloud-evidence-card cloud-audit-trail">
-          <h4>Verify this yourself, in your own logs</h4>
-          <p className="hint">{audit.how}</p>
+        <Disclosure summary="Verify this yourself, in your own logs">
+          <p className={NOTE}>{audit.how}</p>
           {cloud === "aws" && (
-            <p className="hint">
+            <p className={NOTE}>
               The caller identity to filter on is{" "}
               <code>
                 {`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-${
                   extPrefix ?? "<external-id prefix>"
                 }/vyomgrid-${extPrefix ?? "<external-id prefix>"}…`}
               </code>{" "}
-              — both the role name and the session name carry this grant's{" "}
-              <code>external_id</code>.
+              — both the role name and the session name carry this grant's <code>external_id</code>.
             </p>
           )}
-          <p className="hint">
+          <p className="m-0 text-sm">
             <a href={audit.url} target="_blank" rel="noopener noreferrer">
               Open {audit.name}
             </a>
           </p>
-          <p className="hint">{CLOUD_AUDIT_GUIDE_COPY}</p>
-        </section>
+          <p className={NOTE}>{CLOUD_AUDIT_GUIDE_COPY}</p>
+        </Disclosure>
       )}
     </div>
   );

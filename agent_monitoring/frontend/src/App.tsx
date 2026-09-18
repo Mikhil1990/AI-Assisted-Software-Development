@@ -1,20 +1,19 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { ApiError, fetchMe, loginUrl, switchOrg } from "./api";
-import Nav from "./components/Nav";
-import CommandPalette from "./components/CommandPalette";
-import RaiseRequestModal from "./components/RaiseRequestModal";
+import AppShell, { PAGE } from "./components/AppShell";
 import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
 import { ToastProvider } from "./components/Toast";
-import { BrandMark } from "./components/ui";
+import { BrandMark } from "./components/ui/brand-mark";
 import { IdentityContext, type OrgIdentity } from "./identity";
-import Activity from "./pages/Activity";
+import Home from "./pages/Home";
 
-// Code-split every route except the landing one (Activity). These were all eagerly
+// Code-split every route except the landing one (Home, ADR 0163). These were all eagerly
 // imported, so a cold load downloaded and parsed every screen in the app — settings,
-// dossiers, session detail — before it could paint the one the user asked for. Activity
+// dossiers, session detail — before it could paint the one the user asked for. Home
 // stays eager on purpose: lazy-loading the default route would only move the waterfall.
+const Activity = lazy(() => import("./pages/Activity"));
 const Agents = lazy(() => import("./pages/Agents"));
 const AgentDetailPage = lazy(() =>
   import("./pages/Agents").then((m) => ({ default: m.AgentDetailPage }))
@@ -60,21 +59,30 @@ function readFounderError(): string | null {
 function FounderErrorNotice({ code }: { code: string }) {
   if (code !== "email_mismatch") return null;
   return (
-    <p className="founder-error-notice" role="alert">
+    <p className="m-0 border-b border-danger-border bg-danger-soft px-4 py-2 text-center text-sm text-danger" role="alert">
       That founder link was sent to a different email address. Sign in with the address
       the invite was sent to.
     </p>
   );
 }
 
+// The sign-in and waiting screens share one card (they render before the shell exists).
+const SCREEN =
+  "grid min-h-screen place-items-center bg-[radial-gradient(600px_320px_at_50%_-80px,color-mix(in_srgb,var(--accent)_7%,transparent),transparent_70%),radial-gradient(520px_300px_at_82%_-60px,color-mix(in_srgb,var(--accent-2)_7%,transparent),transparent_70%)] bg-bg";
+const CARD = "w-[min(400px,90vw)] rounded-lg border border-border bg-surface px-8 py-9 text-center shadow-3";
+const TITLE = "m-0 mb-1.5 bg-[image:var(--brand-gradient)] bg-clip-text text-xl font-extrabold tracking-tight text-transparent";
+const COPY = "m-0 mb-5 text-sm text-muted";
+const SIGN_IN =
+  "inline-flex w-full items-center justify-center gap-1.5 rounded-pill bg-accent px-5 py-2 text-base font-semibold text-on-accent no-underline transition-colors hover:bg-accent-hover hover:no-underline";
+
 function SignInScreen() {
   return (
-    <div className="sign-in-screen">
-      <div className="sign-in-card">
-        <BrandMark size={22} />
-        <h1>VyomGrid</h1>
-        <p>Sign in to see your organization&apos;s runs and approvals.</p>
-        <a className="sign-in-button" href={loginUrl()}>
+    <div className={SCREEN}>
+      <div className={CARD}>
+        <BrandMark size={22} className="mx-auto mb-4 size-10 rounded-[10px]" />
+        <h1 className={TITLE}>VyomGrid</h1>
+        <p className={COPY}>Sign in to see your organization&apos;s runs and approvals.</p>
+        <a className={SIGN_IN} href={loginUrl()}>
           Sign in
         </a>
       </div>
@@ -112,11 +120,11 @@ function WaitingForOrgScreen({ onJoined }: { onJoined: (me: Me) => void }) {
   }, [onJoined]);
 
   return (
-    <div className="sign-in-screen">
-      <div className="sign-in-card">
-        <BrandMark size={22} />
-        <h1>Waiting for an invite</h1>
-        <p>You&apos;re signed in, but not on a team yet. Ask your team&apos;s admin to add you.</p>
+    <div className={SCREEN}>
+      <div className={CARD}>
+        <BrandMark size={22} className="mx-auto mb-4 size-10 rounded-[10px]" />
+        <h1 className={TITLE}>Waiting for an invite</h1>
+        <p className={COPY}>You&apos;re signed in, but not on a team yet. Ask your team&apos;s admin to add you.</p>
       </div>
     </div>
   );
@@ -198,7 +206,7 @@ export default function App() {
 
   if (status === "loading") {
     return (
-      <div className="page" style={{ margin: "0 auto" }}>
+      <div className={PAGE}>
         <Loading />
       </div>
     );
@@ -213,7 +221,7 @@ export default function App() {
   }
   if (status === "error") {
     return (
-      <div className="page" style={{ margin: "0 auto" }}>
+      <div className={PAGE}>
         <ErrorState error={bootError} />
       </div>
     );
@@ -244,11 +252,8 @@ export default function App() {
     <BrowserRouter basename="/app">
       <IdentityContext.Provider value={orgIdentity}>
         <ToastProvider>
-          <div className="app-shell">
-            <Nav />
-            <main className="app-main">
-              <div className="page">
-                <Suspense fallback={<Loading />}>
+          <AppShell>
+<Suspense fallback={<Loading />}>
                 <Routes>
                   <Route path="/" element={<Navigate to={`/orgs/${orgIdentity.org_id}/`} replace />} />
                   {/* Help sits OUTSIDE the /orgs/:orgId shell on purpose: it needs no org
@@ -257,13 +262,15 @@ export default function App() {
                   <Route path="/help" element={<Navigate to="/help/getting-started" replace />} />
                   <Route path="/help/:slug" element={<Help />} />
                   <Route path="/orgs/:orgId" element={<OrgShell me={orgIdentity} />}>
-                    <Route index element={<Activity />} />
+                    <Route index element={<Home />} />
+                    <Route path="activity" element={<Activity />} />
                     <Route path="runs/:runId" element={<RunDetail />} />
                     <Route path="approvals" element={<Approvals />} />
                     <Route path="product" element={<Product />} />
                     <Route path="agents" element={<Agents />} />
                     <Route path="agents/:name" element={<AgentDetailPage />} />
                     <Route path="settings" element={<Settings />} />
+                    <Route path="settings/:section" element={<Settings />} />
                     <Route path="dossiers/:dossierId" element={<DossierPage />} />
                     <Route path="repos/:repoId/vision-sections" element={<VisionSectionsPage />} />
                     <Route path="sessions" element={<Sessions />} />
@@ -272,11 +279,7 @@ export default function App() {
                   <Route path="*" element={<Navigate to={`/orgs/${orgIdentity.org_id}/`} replace />} />
                 </Routes>
                 </Suspense>
-              </div>
-            </main>
-            <CommandPalette />
-            <RaiseRequestModal />
-          </div>
+          </AppShell>
         </ToastProvider>
       </IdentityContext.Provider>
     </BrowserRouter>

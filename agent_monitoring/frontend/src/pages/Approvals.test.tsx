@@ -83,7 +83,7 @@ describe("Approvals — approve/reject", () => {
       expect(resolveDecision).toHaveBeenCalledWith("a1", "approve", expect.anything())
     );
     await waitFor(() =>
-      expect(document.querySelector(".toast-message")?.textContent).toBe("Approved")
+      expect(document.querySelector("[role=status]")?.textContent).toBe("Approved")
     );
     await waitFor(() => expect(fetchApprovals).toHaveBeenCalledTimes(2));
   });
@@ -92,11 +92,12 @@ describe("Approvals — approve/reject", () => {
     fetchApprovals.mockResolvedValue([pendingApproval()]);
     renderWithProviders(<Approvals />);
 
+    // Send back opens the reason box; its confirm stays disabled until a reason exists.
     fireEvent.click(await screen.findByRole("button", { name: DECISION.reject.label }));
+    const confirm = await screen.findByRole("button", { name: DECISION.reject.label });
+    expect(confirm).toBeDisabled();
+    fireEvent.click(confirm);
 
-    expect(
-      await screen.findByText(`Add a reason first — ${DECISION.reject.label.toLowerCase()} needs one.`)
-    ).toBeInTheDocument();
     expect(resolveDecision).not.toHaveBeenCalled();
   });
 
@@ -105,7 +106,8 @@ describe("Approvals — approve/reject", () => {
     resolveDecision.mockResolvedValue(pendingApproval({ status: "rejected" }));
     renderWithProviders(<Approvals />);
 
-    fireEvent.change(await screen.findByLabelText("Reason"), {
+    fireEvent.click(await screen.findByRole("button", { name: DECISION.reject.label }));
+    fireEvent.change(await screen.findByLabelText("Why are you sending it back?"), {
       target: { value: "not ready" },
     });
     fireEvent.click(screen.getByRole("button", { name: DECISION.reject.label }));

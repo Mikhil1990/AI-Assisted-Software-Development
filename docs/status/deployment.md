@@ -5,77 +5,79 @@
 
 ### Entry index — newest first
 
-67 entries, 2582 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+69 entries, 2679 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | [(later still) proddb's first real review: the brain is NOT empty; two answers lost; empty-table](#2026-09-18-later-still-proddbs-first-real-review-the-brain-is-not-empty-two-answers-lost-empty-table-wording-fixed) | 2635–2662 |
-| 2026-09-18 | [(later same session) `agent-cli proddb` built: one command for the prod-data quality review (`/t](#2026-09-18-later-same-session-agent-cli-proddb-built-one-command-for-the-prod-data-quality-review-tech-change-deployment-stream) | 2603–2634 |
-| 2026-09-18 | [Kudu diagnosed: prod SQLite is directly queryable from a session (Answer lane, no code)](#2026-09-18-kudu-diagnosed-prod-sqlite-is-directly-queryable-from-a-session-answer-lane-no-code) | 2558–2602 |
-| 2026-09-18 | [Two R19 regressions fixed: subject-less plan submissions, and a drift_check on every close (`/te](#2026-09-18-two-r19-regressions-fixed-subject-less-plan-submissions-and-a-driftcheck-on-every-close-tech-change) | 2440–2557 |
-| 2026-09-17 | [R19 Mode A closed: one owner per step, the Claude Code ↔ app contract, GitHub App scope; Part B](#2026-09-17-r19-mode-a-closed-one-owner-per-step-the-claude-code-app-contract-github-app-scope-part-b-section-capture-decided) | 2420–2439 |
-| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2412–2419 |
-| 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2397–2411 |
-| 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2336–2396 |
-| 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2235–2335 |
-| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2217–2234 |
-| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2154–2216 |
-| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2142–2153 |
-| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2107–2141 |
-| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2021–2106 |
-| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 2008–2020 |
-| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1965–2007 |
-| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1895–1964 |
-| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1874–1894 |
-| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1782–1873 |
-| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1727–1781 |
-| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1675–1726 |
-| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1575–1674 |
-| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1554–1574 |
-| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1525–1553 |
-| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1490–1524 |
-| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1407–1489 |
-| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1349–1406 |
-| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1302–1348 |
-| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1214–1301 |
-| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1176–1213 |
-| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1011–1175 |
-| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 985–1010 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 926–984 |
-| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 893–925 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 874–892 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 860–873 |
-| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 846–859 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 827–845 |
-| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 789–826 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 770–788 |
-| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 728–769 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 714–727 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 702–713 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 690–701 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 674–689 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 661–673 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 651–660 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 638–650 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 569–637 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 552–568 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 528–551 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 501–527 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 454–500 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 431–453 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 406–430 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 382–405 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 338–381 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 311–337 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 278–310 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 243–277 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 213–242 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 180–212 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 170–179 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 138–169 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 120–137 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 101–119 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 97–100 |
+| 2026-09-18 | [(final) document-quality review: generated §01/§03/§12 judged against the real `personalAgent` r](#2026-09-18-final-document-quality-review-generated-010312-judged-against-the-real-personalagent-repo) | 2704–2761 |
+| 2026-09-18 | [(later still) the by-design review: two proddb findings retracted against the ADRs, the check th](#2026-09-18-later-still-the-by-design-review-two-proddb-findings-retracted-against-the-adrs-the-check-they-came-from-fixed) | 2666–2703 |
+| 2026-09-18 | [(later still) proddb's first real review: the brain is NOT empty; two answers lost; empty-table](#2026-09-18-later-still-proddbs-first-real-review-the-brain-is-not-empty-two-answers-lost-empty-table-wording-fixed) | 2637–2665 |
+| 2026-09-18 | [(later same session) `agent-cli proddb` built: one command for the prod-data quality review (`/t](#2026-09-18-later-same-session-agent-cli-proddb-built-one-command-for-the-prod-data-quality-review-tech-change-deployment-stream) | 2605–2636 |
+| 2026-09-18 | [Kudu diagnosed: prod SQLite is directly queryable from a session (Answer lane, no code)](#2026-09-18-kudu-diagnosed-prod-sqlite-is-directly-queryable-from-a-session-answer-lane-no-code) | 2560–2604 |
+| 2026-09-18 | [Two R19 regressions fixed: subject-less plan submissions, and a drift_check on every close (`/te](#2026-09-18-two-r19-regressions-fixed-subject-less-plan-submissions-and-a-driftcheck-on-every-close-tech-change) | 2442–2559 |
+| 2026-09-17 | [R19 Mode A closed: one owner per step, the Claude Code ↔ app contract, GitHub App scope; Part B](#2026-09-17-r19-mode-a-closed-one-owner-per-step-the-claude-code-app-contract-github-app-scope-part-b-section-capture-decided) | 2422–2441 |
+| 2026-09-17 | [Execution split decided: no company mode (ADR 0149, `/product-change`, docs only)](#2026-09-17-execution-split-decided-no-company-mode-adr-0149-product-change-docs-only) | 2414–2421 |
+| 2026-09-14 | [Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)](#2026-09-14-email-turned-on-gmail-smtp-with-a-key-vault-app-password-audit-item-10) | 2399–2413 |
+| 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2338–2398 |
+| 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2237–2337 |
+| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2219–2236 |
+| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2156–2218 |
+| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2144–2155 |
+| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2109–2143 |
+| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2023–2108 |
+| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 2010–2022 |
+| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1967–2009 |
+| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1897–1966 |
+| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1876–1896 |
+| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1784–1875 |
+| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1729–1783 |
+| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1677–1728 |
+| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1577–1676 |
+| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1556–1576 |
+| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1527–1555 |
+| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1492–1526 |
+| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1409–1491 |
+| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1351–1408 |
+| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1304–1350 |
+| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1216–1303 |
+| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1178–1215 |
+| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1013–1177 |
+| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 987–1012 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 928–986 |
+| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 895–927 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 876–894 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 862–875 |
+| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 848–861 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 829–847 |
+| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 791–828 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 772–790 |
+| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 730–771 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 716–729 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 704–715 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 692–703 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 676–691 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 663–675 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 653–662 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 640–652 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 571–639 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 554–570 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 530–553 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 503–529 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 456–502 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 433–455 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 408–432 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 384–407 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 340–383 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 313–339 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 280–312 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 245–279 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 215–244 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 182–214 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 172–181 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 140–171 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 122–139 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 103–121 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 99–102 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2660,3 +2662,100 @@ with no answer recorded`). The unanswered `primary_language` likely explains why
 
 **Not a defect, worth knowing:** §02/§04/§06/§08/§09 baseline sections are absent because their
 drafting agents don't exist (CLAUDE.md §8 *Still absent*) — consistent, not drift.
+
+## 2026-09-18 — (later still) the by-design review: two proddb findings retracted against the ADRs, the check they came from fixed
+
+The user was right to make me re-read the ADRs before calling anything an issue. Three of the digest's
+and the review's findings are **by design**, not defects:
+
+1. **"Lost answers" was a false positive.** ADR 0140 §2/VD8: **"I don't know" is stored as
+   `status='answered'` with `answer_option` and `answer_text` both NULL** — the write-through posts the
+   fact to `product_profile_answers` with `unknown=True`. Both flagged questions (`primary_language`,
+   `notification_channel`) have exactly that profile row: nothing was lost. The `answered_without_answer`
+   check was wrong by construction and is replaced by **`answered_fact_without_profile_row`** — it fires
+   only when the write-through never landed (an answered fact question with no matching
+   `product_profile_answers` row). Verified live: the corrected digest reports **0** for this org.
+2. **"Mirror drift vs GitHub" is not a gap — it is ADR 0075's decision.** The documentation mirror is a
+   durable verbatim copy, refreshed on push events (`reindex-push`, ADR 0068's push-triggered family
+   posture) — it is never re-probed against GitHub. Staleness is *surfaced*, never enforced (ADR 0039).
+   The design-consistent check is now in: **`mirror_behind_last_push`** — a connection whose
+   `last_reindexed_at` is older than its `last_push_seen_at`, rendered as a yellow "will catch up on the
+   next reindex" line.
+3. **Seams empty on the Product-tab path is ADR 0159 §3's explicit decision** — no codebase map is
+   stored hosted-side (ADR 0015), so the DB-side roster derivation writes no seams rather than inventing
+   them from folder names.
+
+One finding **revised, not retracted**: `product_blocks` empty is no longer "import-product never ran".
+**ADR 0159 (2026-09-18) moved the roster write into `understand-product` itself**
+(`sync_roster_from_parts`, before §05/01/03/12 derive) precisely because the customer path never ran the
+import. Prod's last understand-product ran 2026-09-17 23:35 — before this shipped — so prod's 0 blocks
+are a *deployment timing* state, not a flow defect: the next understand-product run against an image
+containing ADR 0159 populates them. The digest's `_TABLE_PRODUCERS` entry for `product_blocks` now names
+`understand-product` (ADR 0159) with `import-product` as the per-repo-grain alternative.
+
+Also added: a **`data_as_of`** record and a "Snapshot fetched / newest row write" header line — the
+digest never said how old the picture was. Verified live: fetched 12:45Z, newest write 11:38Z.
+
+**Unverified:** whether the prod image now contains ADR 0159's `sync_roster_from_parts` (the 11:38Z
+`parts` write suggests *something* ran, but `product_blocks` is still 0 — either the image predates the
+ADR or the sync skipped; not probed further this session). Full suite re-run after the check rewrite:
+673 passed, 12 skipped.
+
+## 2026-09-18 — (final) document-quality review: generated §01/§03/§12 judged against the real `personalAgent` repo
+
+Ground truth: the local checkout `/home/mikhil-shetty/Desktop/sdlcEngineering/personalAgent`
+(commit `2dd7535`, 2026-09-12). Generated side: the prod snapshot's `baseline_sections`
+(§01/§03/§12 v6 ratified), `doc_mirror_files` (6 files), `product_profile_answers` (13).
+
+**Verdict: the workflow needs the improvement, not the documents.** The repo's own docs are
+excellent — `docs/00-product-brief.md` is a dense, accurate brief *written for the onboarding
+interview to read* (product idea, constraints, multi-user/Play-Store decision, Kotlin/FastAPI/Cloud
+Run stack, roadmap, dogfood protocol). The generated sections are honest — they never invent, and
+every gap says "requires a human check" (ADR 0093 §5's posture works) — but they are starved of
+evidence that exists.
+
+**Actual issues found, with root cause:**
+
+1. §01 claims *"The repository has no README, so … no additional documentation was available"* while
+   the mirror held the 6-file corpus, including the product brief that answers nearly every lamented
+   unknown. Root cause: the §01 derivation read the README alone — **fixed by ADR 0158 (2026-09-18,
+   "the product description reads the whole mirrored corpus under a budget")**. Deploy + rerun needed.
+2. Even the mirror missed the richest document — the root-level
+   `personal_context_graph_coding_build_brief.md` (26 KB) — because discovery used a name allowlist.
+   **Also fixed by ADR 0158 §3** (every root doc-extension file is now discovered).
+3. `primary_language: "__unknown__"` for a Kotlin + Python/FastAPI repo whose stack table sits in the
+   mirrored `docs/01`. Real remaining gap: **no deterministic manifest reader** (build.gradle,
+   requirements.txt) feeding auto answers; the corpus read may paper over it, but detection should
+   not depend on prose.
+4. §03 misspells the owner's repo as `Mikhel1990` — inside a **ratified** section. Real gap: no
+   deterministic identifier lint (every URL/proper noun in a draft checked against stored answers and
+   the mirror) before sign-off; the ratification gate is human-only and did not catch it.
+5. §03 says "note the scan root `src`" — the connection's default `scan_root=src` does not exist in
+   this repo. Connection defaults are not fitted to the repo at connect time.
+
+**Not issues:** only §01/§03/§12 exist (the other sections' drafting agents are absent by design —
+CLAUDE.md §8); seams empty on this path (ADR 0159 §3); the `__unknown__` answers (ADR 0140 "I don't
+know").
+
+**Next:** redeploy the image carrying ADRs 0158/0159, re-run understand-product, re-run
+`agent-cli proddb`, and re-judge §01/§03 against the same checkout — that rerun is the acceptance
+test for both ADRs. The identifier lint and manifest detection are new work (needs a unit).
+
+**Correction (same day, re-checked):** review item 5 ("scan root `src` misfit") is **retracted** —
+G6, corrected (`agent_core/agents/onboarding.py` ~line 424): `scan_root` is stored per-connection
+metadata only and **does not scope indexing** — `build_map` always covers the whole checkout, and a
+0-file result is diagnosed as an empty/excluded repo, never a scan-root mismatch. The prod row's
+`scan_root='src'` is inert metadata; §03's "note the scan root `src`" phrase is cosmetic draft prose
+with no functional effect. Remaining open items from the review: the identifier lint and the
+manifest-based language detection.
+
+**Correction 2 (same day):** the review's "no deterministic manifest reader" was imprecise. Detection
+**exists** — `onboarding_interview.detect_answers` (deterministic, `produced_by='auto'`, ADR 0140) —
+but it only looks for `pyproject.toml` / `package.json` at the **repo root** (plus `language` fields in
+the codebase map's entities). `personalAgent` keeps its manifests one level down (`backend/`), and the
+map's entities carried no language, so nothing was detected and the interview asked. The LLM
+proposal-and-confirm path the user remembers also exists — ADR 0155 `clarify-critical` (proposes only,
+never writes) — but it is reactive: it runs only when the person types a free-text note, and matches
+still-unresolved critical fields; it does not proactively read the mirrored corpus. Root-only detection
++ reactive proposal is why `primary_language` stayed `__unknown__`. Smallest real fix: teach
+`detect_answers` to scan one directory deep and recognize `build.gradle` → Kotlin.

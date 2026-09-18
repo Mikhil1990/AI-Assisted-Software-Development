@@ -1,63 +1,54 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Ban, Clock, Flame, MessageSquarePlus, MoreHorizontal, RotateCcw, Undo2 } from "lucide-react";
 import { resolveDecision } from "../api";
-import ConfirmDialog from "./ConfirmDialog";
 import { useToast } from "./Toast";
 import { AGENT_OPTIONS, DECISION } from "../copy";
-import { Button, Disclosure, Field } from "./ui";
+import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Approval } from "../types";
 
 // The six ADR 0102 §1 verbs, shared by Approvals.tsx (the Inbox) and Dossier.tsx (a
-// dossier's own gate rows) so the reason/conditions/recycle-confirmation rules live in
-// exactly one place. `approve`/`reject` still hit their own long-standing routes
-// (unchanged, Review Note 1); `approve_with_conditions`/`kill`/`hold`/`recycle` go
-// through `POST /api/approvals/{id}/decision`.
+// dossier's own gate rows) so the reason/conditions/recycle rules live in exactly one
+// place. `approve`/`reject` still hit their own long-standing routes (Review Note 1);
+// `approve_with_conditions`/`kill`/`hold`/`recycle` go through
+// `POST /api/approvals/{id}/decision`. Wire values are untouched.
 //
-// The six used to render as one flat row of equal-weight buttons — so "yes" and "abandon
-// this for good" looked like peers — with each verb's meaning hidden in a `title=`
-// tooltip, which is unreachable on touch and unreliable under a screen reader. Now: the
-// two everyday choices lead, the three rare ones sit behind a disclosure, and every
-// consequence is visible text. Wire values are untouched.
+// Layout (ADR 0162 principle 2): one primary verb, *Send back* beside it, everything else
+// under ⋯. A verb that needs words — a reason, a note — opens one small composer when it
+// is chosen, instead of every card carrying two always-open fields and a sentence under
+// every button. The composer's confirm button is disabled until the words exist, so the
+// requirement is shown by the control itself, not by a "Needs a reason" label.
 
-// Best-effort label for the recycle confirmation ("names the producing agent",
-// tasks/04 Step 4) — client-side only, from the approval's own `type`. The server is
-// the actual authority on which packet regenerates and refuses anything not
-// independently re-invokable (VD10/VD11); this is display text, nothing more.
+type Verb = Parameters<typeof resolveDecision>[1];
+// Verbs that open the composer. `urgency` is not a decision — it is the card's own
+// *Raise urgency*, offered from the same menu so the card has one place for secondary
+// actions.
+type ComposerKind = "approve_with_conditions" | "reject" | "kill" | "recycle" | "urgency";
+
+// Best-effort label for the recycle confirmation — client-side only, from the approval's
+// own `type`. The server is the authority on which packet regenerates (VD10/VD11).
 const PRODUCING_AGENT_LABEL: Record<string, string> = {
   feature_spec_build: "Feature Planning",
   test_coverage: "QA Test Owner (test plan)",
   deployment_view: "Infrastructure (deployment view)",
 };
 
-function agentLabel(approval: Approval): string {
-  return PRODUCING_AGENT_LABEL[approval.type] ?? "the producing agent";
-}
-
-// Confirmation that the decision landed. Before this, `onResolved()` was the only
-// feedback — the row simply vanished from the list — while the *Raise urgency* control
-// beside it toasted. So the lesser action confirmed and the merge approval did not.
 // Keyed by verb because "Approved" is wrong for four of the six.
-const DECISION_TOAST: Record<Parameters<typeof resolveDecision>[1], string> = {
+const DECISION_TOAST: Record<Verb, string> = {
   approve: "Approved",
-  approve_with_conditions: "Approved with conditions",
+  approve_with_conditions: "Approved with a note",
   reject: "Sent back",
-  hold: "Put on hold — still in the queue",
+  hold: "Put on hold — still in your inbox",
   kill: "Closed for good",
   recycle: "Sent back to re-run",
 };
-
-// The three verbs the server-side guard below refuses without a reason. Named once so the
-// check in `run()` and the marker rendered beside each button cannot drift apart — they did
-// before: the condition was dynamic and the field's presentation was not.
-const REASON_GATED = ["reject", "kill", "recycle"] as const;
-
-// P1/P2 (ui-ux-review 2026-09-18). The requirement is shown *at* the verb that carries it,
-// and only while it is unmet. The review proposed marking the field required "once that verb
-// is chosen" — there is no such moment: this component has no selected-verb state, every
-// button acts on click. The live equivalent is to mark the gated verbs themselves whenever
-// the reason box is empty, which is real state and disappears the instant it is filled.
-function NeedsReason() {
-  return <span className="decision-needs-reason">Needs a reason</span>;
-}
 
 export default function DecisionActions({
   approval,
@@ -68,59 +59,65 @@ export default function DecisionActions({
   hideRecycle = false,
   answers,
   approveBlocked = false,
+  approveBlockedHint,
+  approveUnavailable,
   suggestedReasons,
+  onRaiseUrgency,
 }: {
   approval: Approval;
   onResolved: () => void;
   approveLabel?: string;
   rejectLabel?: string;
-  /** Extra guidance under the reason field, when this gate type needs it. */
+  /** What the reason means for this gate type, shown in the send-back composer. */
   reasonPlaceholder?: string;
-  // unit D16 (ADR 0108 §9, VD11): `recycle` is refused on a `planning_question` gate —
-  // re-running the producer with no new input just re-asks the same question. The server
-  // 422 stays the enforcement; this drops the control that can only ever fail there.
+  // unit D16 (ADR 0108 §9, VD11): `recycle` is refused on a `planning_question` gate.
+  // The server 422 stays the enforcement; this drops the control that can only fail.
   hideRecycle?: boolean;
-  // unit D16 (ADR 0108 §3, VD5): the reviewer's answer text, one per question on the
-  // approval's `patch_data`, in the same order. Travels with `approve` /
-  // `approve_with_conditions`. The server 422 on missing answers is the guarantee;
-  // `approveBlocked` only stops a user reaching it (Review Note 4).
+  // unit D16 (ADR 0108 §3, VD5): answer text, one per question, sent with approve.
   answers?: string[];
+  /** A temporary block the person can clear on this card (e.g. unanswered questions). */
   approveBlocked?: boolean;
-  // unit A7 (ADR 0114 §4, VD10, Review Note 9): the alternatives a `feature_spec`'s
-  // producer rejected while choosing, offered as one-click reason fills. Clicking one
-  // only sets the reason text below — it never opens the recycle confirmation, never
-  // picks the verb, and never submits. The reviewer still chooses `recycle` and still
-  // confirms.
+  approveBlockedHint?: string;
+  // ADR 0162 principle 3: approving can never succeed in this state (e.g. the section
+  // changed since the sign-off was asked), so the approve verbs are not rendered at all.
+  // The card shows why and one next step instead; the other verbs still work.
+  approveUnavailable?: { reason: ReactNode; action?: ReactNode };
+  // unit A7 (ADR 0114 §4, VD10): alternatives the producer rejected, offered as
+  // one-click reason fills. A click only fills the text — it never picks or submits a verb.
   suggestedReasons?: { label: string; hint?: string; reason: string }[];
+  /** Present on Inbox cards only: adds *Raise urgency* to the ⋯ menu. */
+  onRaiseUrgency?: (reason: string) => Promise<void>;
 }) {
-  const reasonInput = useRef<HTMLInputElement>(null);
-  const [reason, setReason] = useState("");
-  const [conditions, setConditions] = useState("");
+  const [composer, setComposer] = useState<ComposerKind | null>(null);
+  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [recycleConfirmOpen, setRecycleConfirmOpen] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const toast = useToast();
 
-  // "is the box empty", not "is a reason required" — the old name read as the latter.
-  const reasonMissing = reason.trim().length === 0;
+  useEffect(() => {
+    if (composer) textRef.current?.focus();
+  }, [composer]);
 
-  async function run(decision: Parameters<typeof resolveDecision>[1], opts?: { conditions?: string[] }) {
-    if ((REASON_GATED as readonly string[]).includes(decision) && reasonMissing) {
-      setError(`Add a reason first — ${DECISION[decision].label.toLowerCase()} needs one.`);
-      // The field is above the disclosure these verbs live in, so on a wide card the error
-      // can land off-screen from it. Move the cursor there rather than leaving the person to
-      // hunt for which box the message means.
-      reasonInput.current?.focus();
-      reasonInput.current?.scrollIntoView({ block: "nearest" });
-      return;
-    }
+  function open(kind: ComposerKind) {
+    setComposer(kind);
+    setError(null);
+  }
+
+  function close() {
+    setComposer(null);
+    setText("");
+    setError(null);
+  }
+
+  async function run(decision: Verb, opts?: { reason?: string; conditions?: string[] }) {
     setBusy(true);
     setError(null);
     try {
       await resolveDecision(approval.id, decision, {
-        reason: reason || undefined,
+        ...(opts?.reason ? { reason: opts.reason } : {}),
         ...(answers ? { answers } : {}),
-        ...opts,
+        ...(opts?.conditions ? { conditions: opts.conditions } : {}),
       });
       toast(
         DECISION_TOAST[decision],
@@ -134,145 +131,192 @@ export default function DecisionActions({
     }
   }
 
-  return (
-    <div className="approval-actions decision-actions">
-      {/* P3: the consequence line was applied only to the three verbs behind the disclosure,
-          so the surface read as two different UIs. All six carry it now. The primary three stay
-          side by side — they are the everyday path and must not get slower to reach. */}
-      <div className="decision-primary">
-        <div className="decision-primary-option">
-          <Button variant="success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
-            {approveLabel}
-          </Button>
-          <span className="hint">{DECISION.approve.consequence}</span>
-        </div>
-        <div className="decision-primary-option">
-          <Button
-            disabled={busy || approveBlocked}
-            onClick={() =>
-              run("approve_with_conditions", {
-                conditions: conditions.trim() ? [conditions.trim()] : undefined,
-              })
-            }
-          >
-            {DECISION.approve_with_conditions.label}
-          </Button>
-          <span className="hint">{DECISION.approve_with_conditions.consequence}</span>
-        </div>
-        <div className="decision-primary-option">
-          <Button variant="danger" disabled={busy} onClick={() => run("reject")}>
-            {rejectLabel}
-          </Button>
-          <span className="hint">
-            {DECISION.reject.consequence} {reasonMissing && <NeedsReason />}
-          </span>
-        </div>
-      </div>
+  async function confirm() {
+    const words = text.trim();
+    if (!composer || !words) return;
+    if (composer === "urgency") {
+      setBusy(true);
+      setError(null);
+      try {
+        await onRaiseUrgency?.(words);
+        close();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    if (composer === "approve_with_conditions") {
+      await run("approve_with_conditions", { conditions: [words] });
+      return;
+    }
+    await run(composer, { reason: words });
+  }
 
-      {suggestedReasons && suggestedReasons.length > 0 && (
-        <div className="decision-suggestions">
-          <p className="hint">{AGENT_OPTIONS.alternativesHeading}</p>
-          {suggestedReasons.map((s, i) => (
-            <Button key={i} size="sm" title={s.hint} onClick={() => setReason(s.reason)}>
-              {s.label}
-            </Button>
-          ))}
+  const spec = composer ? COMPOSER[composer] : null;
+  const agent = PRODUCING_AGENT_LABEL[approval.type] ?? "The agent that made this";
+
+  return (
+    <div className="decision-actions flex flex-col gap-3">
+      {approveUnavailable && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-fg">
+          <span className="min-w-0 flex-1 basis-56">{approveUnavailable.reason}</span>
+          {approveUnavailable.action}
         </div>
       )}
 
-      {/* P4: grouped so the two inputs read as belonging to the verbs above rather than as
-          free-floating fields. Deliberately NOT collapsed behind a disclosure — the review
-          suggested that, but hiding the Reason box is the opposite of the P1 fix, and with no
-          selected-verb state there is nothing to key "show it now" off. */}
-      <div className="decision-inputs">
-        <Field
-          label="Reason"
-          hint={
-            reasonPlaceholder ??
-            (reasonMissing
-              ? "Required to send back, close for good, or ask for another attempt."
-              : "Recorded with your decision.")
-          }
-        >
-          {(id) => (
-            <input
-              id={id}
-              ref={reasonInput}
-              className="input"
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          )}
-        </Field>
-
-        <Field
-          label="Note"
-          hint={
-            <>
-              Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next
-              person to read — nothing checks it.
-            </>
-          }
-        >
-          {(id) => (
-            <input
-              id={id}
-              className="input"
-              type="text"
-              value={conditions}
-              onChange={(e) => setConditions(e.target.value)}
-            />
-          )}
-        </Field>
-      </div>
-
-      {/* `open` is a constant, never derived from who is viewing: ADR 0018/0037 want one
-          shell with the same content and the same defaults for every member. */}
-      <Disclosure className="decision-more" open={false} summary="Other options">
-        <div className="decision-more-body">
-          <div className="decision-option">
-            <Button disabled={busy} onClick={() => run("hold")}>
-              {DECISION.hold.label}
-            </Button>
-            <span className="hint">{DECISION.hold.consequence}</span>
-          </div>
-          {!hideRecycle && (
-            <div className="decision-option">
-              <Button disabled={busy} onClick={() => setRecycleConfirmOpen(true)}>
-                {DECISION.recycle.label}
+      {!composer && (
+        <div className="flex flex-wrap items-center gap-2">
+          {!approveUnavailable &&
+            (approveBlocked && approveBlockedHint ? (
+              <Tooltip content={approveBlockedHint}>
+                {/* A disabled button fires no pointer events, so the tooltip hangs off a wrapper. */}
+                <span tabIndex={0}>
+                  <Button variant="success" disabled>
+                    {approveLabel}
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <Button variant="success" disabled={busy || approveBlocked} loading={busy} onClick={() => run("approve")}>
+                {approveLabel}
               </Button>
-              <span className="hint">
-                {DECISION.recycle.consequence} {reasonMissing && <NeedsReason />}
-              </span>
-            </div>
+            ))}
+          <Button variant="secondary" disabled={busy} onClick={() => open("reject")}>
+            <Undo2 className="size-3.5" aria-hidden />
+            {rejectLabel}
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" disabled={busy} aria-label="More options">
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              {!approveUnavailable && (
+                <DropdownMenuItem onSelect={() => open("approve_with_conditions")}>
+                  <MessageSquarePlus />
+                  {DECISION.approve_with_conditions.label}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => run("hold")}>
+                <Clock />
+                {DECISION.hold.label}
+              </DropdownMenuItem>
+              {!hideRecycle && (
+                <DropdownMenuItem onSelect={() => open("recycle")}>
+                  <RotateCcw />
+                  {DECISION.recycle.label}
+                </DropdownMenuItem>
+              )}
+              {onRaiseUrgency && !approval.urgency_raised_by && (
+                <DropdownMenuItem onSelect={() => open("urgency")}>
+                  <Flame />
+                  Mark as urgent
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem tone="danger" onSelect={() => open("kill")}>
+                <Ban />
+                {DECISION.kill.label}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+
+      {composer && spec && (
+        <div
+          className="flex flex-col gap-2.5"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") close();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void confirm();
+          }}
+        >
+          <label htmlFor={`composer-${approval.id}`} className="text-sm font-medium text-fg">
+            {spec.label}
+          </label>
+          {(composer === "reject" || composer === "recycle" || composer === "kill") &&
+            suggestedReasons &&
+            suggestedReasons.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-faint">{AGENT_OPTIONS.alternativesHeading}</span>
+                {suggestedReasons.map((s, i) => (
+                  <Button key={i} size="sm" variant="secondary" title={s.hint} onClick={() => setText(s.reason)}>
+                    {s.label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          <textarea
+            id={`composer-${approval.id}`}
+            ref={textRef}
+            rows={2}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={composer === "reject" && reasonPlaceholder ? reasonPlaceholder : spec.placeholder}
+            className="w-full resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 font-sans text-sm leading-normal text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"
+          />
+          {composer === "recycle" && (
+            <p className="m-0 text-xs text-muted">
+              {agent} will run again with your reason and replace this version. Uses one more AI run.
+            </p>
           )}
-          <div className="decision-option decision-option-destructive">
-            <Button variant="danger" disabled={busy} onClick={() => run("kill")}>
-              {DECISION.kill.label}
+          {composer === "kill" && <p className="m-0 text-xs text-muted">This can&apos;t be undone.</p>}
+          <div className="flex items-center gap-2">
+            <Button
+              variant={composer === "kill" ? "danger" : composer === "approve_with_conditions" ? "success" : "default"}
+              disabled={!text.trim()}
+              loading={busy}
+              onClick={() => void confirm()}
+            >
+              {spec.confirm(rejectLabel)}
             </Button>
-            <span className="hint">
-              {DECISION.kill.consequence} {reasonMissing && <NeedsReason />}
-            </span>
+            <Button variant="ghost" disabled={busy} onClick={close}>
+              Cancel
+            </Button>
           </div>
         </div>
-      </Disclosure>
+      )}
 
-      {error && <div className="error-banner">{error}</div>}
-
-      {!hideRecycle && (
-        <ConfirmDialog
-          open={recycleConfirmOpen}
-          title="Ask for another attempt?"
-          body={`${agentLabel(approval)} will re-run with your reason as input, and write a new packet superseding this one. This costs a model call and cannot be undone.`}
-          confirmLabel="Yes — re-run it"
-          onConfirm={() => {
-            setRecycleConfirmOpen(false);
-            run("recycle");
-          }}
-          onCancel={() => setRecycleConfirmOpen(false)}
-        />
+      {error && (
+        <p role="alert" className="m-0 rounded-sm border border-danger-border bg-danger-soft px-3 py-2 text-sm text-danger">
+          {error}
+        </p>
       )}
     </div>
   );
 }
+
+const COMPOSER: Record<
+  ComposerKind,
+  { label: string; placeholder: string; confirm: (rejectLabel: string) => string }
+> = {
+  reject: {
+    label: "Why are you sending it back?",
+    placeholder: "Your reason is recorded and goes back with the work.",
+    confirm: (rejectLabel) => rejectLabel,
+  },
+  approve_with_conditions: {
+    label: "Note for the next person",
+    placeholder: "It goes ahead now; your note travels with it.",
+    confirm: () => "Approve with note",
+  },
+  recycle: {
+    label: "What should the next attempt do differently?",
+    placeholder: "Your reason is the input for the re-run.",
+    confirm: () => "Re-run it",
+  },
+  kill: {
+    label: "Why close this for good?",
+    placeholder: "Nothing will be regenerated.",
+    confirm: () => DECISION.kill.label,
+  },
+  urgency: {
+    label: "Why is this urgent?",
+    placeholder: "Shown to everyone on this card.",
+    confirm: () => "Mark as urgent",
+  },
+};

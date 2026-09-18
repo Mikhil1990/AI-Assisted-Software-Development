@@ -8,6 +8,8 @@ import {
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
+import { INPUT } from "../../components/card-parts";
+import { Panel, Row, RowList } from "./parts";
 import type {
   NotificationPreference,
 } from "../../types";
@@ -53,52 +55,37 @@ export function NotificationPreferencesSection() {
   }
 
   return (
-    <section className="card settings-section">
-      <h2>Notifications</h2>
-      <p className="hint">
-        No row means the default (immediate for approvals, digest otherwise). A change here persists
-        immediately and applies to future events — it does not affect anything already sent or queued.
-      </p>
+    <Panel title="Notifications" summary="Changes apply to future events, not anything already sent or queued.">
       {error ? <ErrorState error={error} /> : null}
-
       {loading ? (
         <Loading />
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Event</th>
-              <th>Channel</th>
-              <th>Frequency</th>
-            </tr>
-          </thead>
-          <tbody>
-            {NOTIFICATION_EVENT_TYPES.map(({ event_type, channel, label, defaultFrequency }) => {
-              const key = `${event_type}:${channel}`;
-              const frequency = frequencyFor(event_type, channel, defaultFrequency);
-              return (
-                <tr key={key}>
-                  <td>{label}</td>
-                  <td>{channel}</td>
-                  <td>
-                    <select
-                      className="select"
-                      value={frequency}
-                      disabled={busyKey === key}
-                      onChange={(e) => handleChange(event_type, channel, e.target.value)}
-                    >
-                      <option value="immediate">Immediate</option>
-                      <option value="digest">Digest</option>
-                      <option value="off">Off</option>
-                    </select>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <RowList label="Notification preferences">
+          {NOTIFICATION_EVENT_TYPES.map(({ event_type, channel, label, defaultFrequency }) => {
+            const key = `${event_type}:${channel}`;
+            const frequency = frequencyFor(event_type, channel, defaultFrequency);
+            return (
+              <Row key={key}>
+                <div className="flex min-w-[160px] flex-1 flex-col">
+                  <span className="text-sm font-medium text-fg">{label}</span>
+                  <span className="text-xs text-muted">By {channel}</span>
+                </div>
+                <select
+                  aria-label={`${label} frequency`}
+                  className={INPUT}
+                  value={frequency}
+                  disabled={busyKey === key}
+                  onChange={(e) => handleChange(event_type, channel, e.target.value)}
+                >
+                  <option value="immediate">Immediate</option>
+                  <option value="digest">Digest</option>
+                  <option value="off">Off</option>
+                </select>
+              </Row>
+            );
+          })}
+        </RowList>
       )}
-    </section>
+    </Panel>
   );
 }
-

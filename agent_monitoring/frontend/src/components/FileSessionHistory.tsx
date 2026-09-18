@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { fetchFileContext } from "../api";
 import Markdown from "./Markdown";
+import { PROSE, Reveal } from "./card-parts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { FileContextResponse } from "../types";
 
-// Backs scope item 6 (spec-plan.md, task 02 Step 6): "a human can read the session
-// history for a file." RunDetail is the closest existing view that already lists a
-// run's touched files (task 02 Step 7's "whatever view already shows a file") — no
-// dedicated per-file page exists yet in this codebase to reuse instead. A digest here
-// is evidence, not instruction (Contracts) — read-only, no "apply" affordance.
+// Earlier sessions that touched a run's files (spec-plan.md phase-d/09, task 02 Step 6): context
+// for the run, so it stays on the run page. A digest here is evidence, not instruction — read-only,
+// no "apply" affordance. Nothing is requested until a file is chosen.
 export default function FileSessionHistory({ files }: { files: string[] }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [context, setContext] = useState<FileContextResponse | null>(null);
@@ -28,35 +29,41 @@ export default function FileSessionHistory({ files }: { files: string[] }) {
   if (files.length === 0) return null;
 
   return (
-    <div>
-      <h2>Session history</h2>
-      <div className="file-chips">
+    <Reveal label={`Earlier work on these files (${files.length})`}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Files this run changed">
         {files.map((f) => (
-          <button
+          <Button
             key={f}
-            className={`file-chip${selected === f ? " active" : ""}`}
+            size="sm"
+            variant="secondary"
+            aria-pressed={selected === f}
+            className={selected === f ? "border-accent bg-accent-soft text-accent-fg" : undefined}
             onClick={() => handleSelect(f)}
           >
-            {f}
-          </button>
+            <span className="max-w-[320px] truncate font-mono text-xs">{f}</span>
+          </Button>
         ))}
       </div>
-      {loading && <p className="hint">Loading…</p>}
-      {error != null && <p className="hint">Session history unavailable for this file.</p>}
+      {loading && <p className="m-0 text-sm text-muted">Loading…</p>}
+      {error != null && <p className="m-0 text-sm text-warning">Earlier work is unavailable for this file.</p>}
       {context && context.digests.length === 0 && !loading && (
-        <p className="hint">No prior session digests touch {selected}.</p>
+        <p className="m-0 text-sm text-muted">No earlier sessions touched {selected}.</p>
       )}
       {context?.digests.map((d) => (
-        <details key={d.session_id} className="agent-section">
-          <summary>
-            {d.title}
-            <span style={{ color: "var(--text-muted)", fontSize: 12, marginLeft: 8 }}>
-              {d.reviewed ? "reviewed" : "unreviewed"}
+        <Reveal
+          key={d.session_id}
+          label={
+            <span className="flex items-center gap-2">
+              {d.title}
+              <Badge tone={d.reviewed ? "success" : "neutral"}>{d.reviewed ? "Checked" : "Not checked yet"}</Badge>
             </span>
-          </summary>
-          <Markdown>{d.digest_markdown}</Markdown>
-        </details>
+          }
+        >
+          <div className={PROSE}>
+            <Markdown>{d.digest_markdown}</Markdown>
+          </div>
+        </Reveal>
       ))}
-    </div>
+    </Reveal>
   );
 }

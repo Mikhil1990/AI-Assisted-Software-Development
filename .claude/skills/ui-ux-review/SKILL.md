@@ -1,6 +1,6 @@
 ---
 name: ui-ux-review
-description: Review the SPA's screens as a user meets them — honesty of empty/loading/error states, one-way doors and dead ends in flows, whether a signer sees what they sign, nav conformance to the four locations, and legibility for non-technical personas — always judged against this product's own decided standards (ADR 0142, ADR 0018, ADR 0035/0113), never a general UI/UX rubric. Periodic, not diff-driven — run weekly, after any change under agent_monitoring/frontend/src/, or whenever a user reports a UX gap. Analysis only — writes a report and a one-line-per-screen ledger to .audit-reports/, never edits code or docs. Use for "UI review", "UX review", "review this screen", "user-reported UX gap", "why is this screen confusing", "one-way door", "is this empty state honest", or as the periodic frontend step outside the daily maintenance loop.
+description: Review the SPA's screens as a user meets them — honesty of empty/loading/error states, one-way doors and dead ends in flows, whether a signer sees what they sign, nav conformance to the four locations, legibility for non-technical personas, and whether the screen explains itself (content first, one primary action, no dead buttons, no text doing the layout's job) — always judged against this product's own decided standards (ADR 0142, ADR 0018/0163, ADR 0035/0113, ADR 0162), never a general UI/UX rubric. Periodic, not diff-driven — run weekly, after any change under agent_monitoring/frontend/src/, or whenever a user reports a UX gap. Analysis only — writes a report and a one-line-per-screen ledger to .audit-reports/, never edits code or docs. Use for "UI review", "UX review", "review this screen", "user-reported UX gap", "why is this screen confusing", "one-way door", "is this empty state honest", or as the periodic frontend step outside the daily maintenance loop.
 ---
 
 # UI/UX review — the screen judged against the product's own decisions
@@ -12,8 +12,9 @@ line per reviewed screen to `.audit-reports/ui-ux-review/ledger.md`. Applying a 
 `/tech-change` session; a finding that needs a product decision is a later `/product-change` session.
 Never this one.
 
-**This is not a general UI/UX rubric.** It has no opinions about aesthetics, and it never proposes
-new product scope. It asks one question per screen: **does this screen meet the standards this
+**This is not a general UI/UX rubric.** It has no opinions about colour or taste, and it never proposes
+new product scope. Presentation *is* in scope wherever [ADR 0162](../../../docs/decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md)
+decided a standard for it — hierarchy, density, one primary action, content before controls. It asks one question per screen: **does this screen meet the standards this
 product has already decided, and where does it quietly fail a person using it?** Every check below
 traces to a closed decision or to a defect class this repo has already shipped and paid for. A UX
 idea that would contradict a closed decision is not a finding against the screen — it is a
@@ -51,7 +52,12 @@ These are the decisions the checks enforce. Read them first; cite them by ID in 
   — the honest-empty-state standard: a screen must distinguish **empty** (a real, verified absence),
   **loading** (not yet fetched), and **broken** (a fetch failed) — and never render one as another.
 - [ADR 0018](../../../docs/decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) —
-  every user sees the same four-location shell; the screen lives in one of them.
+  every user sees the same shell; the screen lives in one of its locations (Home is the landing
+  location since [ADR 0163](../../../docs/decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md)).
+- [ADR 0162](../../../docs/decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md)
+  — the six principles a screen is built against: content first, one primary action, no control
+  that cannot work, at most one explanatory sentence per card, agents as visible actors,
+  summaries before lists.
 - [ADR 0035](../../../docs/decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
   — only a human decision ratifies; a signature is the product's unit of trust. With
   [ADR 0113](../../../docs/decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
@@ -138,7 +144,28 @@ this way); the finding is then the presentation stack that makes it invisible, n
 feature. Also check the screen's parallel siblings (Settings sections, per-repo cards) carry
 matching affordances for matching state.
 
-### G. Signals
+### G. The screen explains itself — ADR 0162
+
+For each card and page in scope, count and report:
+
+- **Where the content sits.** Is the artifact or agent output the first thing, inline? Content
+  reachable only through a *Read* link, a collapsed block or a JSON dump is a finding (principle 1).
+- **Primary actions.** Exactly one visually primary control per card. Two or more equal-weight
+  verbs, or an input that only one verb needs rendered open before that verb is chosen, is a
+  finding (principle 2).
+- **Dead controls.** Any button rendered in a state where the server will refuse it, or labelled
+  for an effect it does not have (the *Approve & merge* on a section sign-off), is **high**
+  (principle 3).
+- **Explanatory sentences.** Count always-visible hint/consequence/disclaimer sentences per card.
+  More than one is a finding. **The fix is never another sentence.** Propose a layout, a tooltip or
+  a removal instead. Grep user-facing strings for internal words (principle 4).
+- **Agent presence and summaries.** A list page with no summary at its top, or running work shown
+  only as a table row, is a finding (principles 5–6).
+
+A fix proposed from any check in this skill must not add always-visible text. That is how the
+2026-09-18 Inbox card reached sixteen explanatory lines.
+
+### H. Signals
 
 ```bash
 cd agent_monitoring/frontend && npx vitest run 2>&1 | tail -5
@@ -158,7 +185,8 @@ skill — reproducing against a live server is a separate session's job.
   `/product-change` question, reported as a question. Never propose editing an ADR, a guardrail, or
   the nav model.
 - Propose adding tests (K7) or dependencies (K2) — a missing test is a note for `test-review`.
-- Report a screen's aesthetics as findings. Taste is not a standard; a decided one is.
+- Report colour or taste as findings. Taste is not a standard; a decided one is — and ADR 0162's
+  presentation principles are decided, so check G is not taste.
 
 **Verdicts are the README's `ok` / `watch` / `act` only.** A finding whose fix needs a product
 decision is still `act` — the lane (`/product-change`) goes in the finding text. (The ad-hoc
@@ -192,7 +220,7 @@ Standards loaded: <ADR ids from §1 that bore on this screen>
 **The user's report, answered first** <when the run started from one — trace whether the affordance
 exists before agreeing it is missing; the product-tab run's founding report is the pattern>
 
-| # | Sev | Type (D/P) | Evidence (file:line) | What a user sees | What ADR 0142/0018/0035/0113 requires | Smallest fix | Lane | CONFIRMED/PLAUSIBLE |
+| # | Sev | Type (D/P) | Evidence (file:line) | What a user sees | What ADR 0142/0018/0035/0113/0162 requires | Smallest fix | Lane | CONFIRMED/PLAUSIBLE |
 Watch (no failure scenario yet): <one line each>
 Still open from earlier runs: <ids>
 Left unexamined — screens ranked but not reviewed this run: <screen — why it is next> (rule 12)

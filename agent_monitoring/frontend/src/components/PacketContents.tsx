@@ -1,6 +1,6 @@
 import Markdown from "./Markdown";
-import { Disclosure } from "./ui";
-import { PACKET_CONTENTS } from "../copy";
+import { PROSE, RawJson, Reveal, SubHeading } from "./card-parts";
+import { PACKET_CONTENTS, humaniseKey } from "../copy";
 import type { Packet } from "../types";
 
 interface FieldSpec {
@@ -42,13 +42,13 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
     { key: "coverage_notes", label: "Coverage notes" },
   ],
   repo_handoff: [
-    { key: "slice", label: "Slice" },
-    { key: "seam_contracts", label: "Seam contracts" },
+    { key: "slice", label: "Parts it touches" },
+    { key: "seam_contracts", label: "Shared interfaces" },
     { key: "dossier_id", label: "Feature" },
     { key: "repo_connection_id", label: "Repository" },
     { key: "feature_description", label: "Feature description" },
     { key: "note", label: "Note" },
-    { key: "unknown_consumer_seams", label: "Unknown consumer seams" },
+    { key: "unknown_consumer_seams", label: "Shared interfaces with unconfirmed users" },
   ],
   deployment_view: [
     // unit A7 (ADR 0114 §2/§3, VD2/VD6): from the Infrastructure narration that already
@@ -66,7 +66,7 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
 function objectLine(obj: Record<string, unknown>): string {
   const parts = Object.entries(obj)
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
-    .map(([k, v]) => `${k}: ${v}`);
+    .map(([k, v]) => `${humaniseKey(k)}: ${v}`);
   return parts.length ? parts.join(" · ") : "(empty)";
 }
 
@@ -75,13 +75,13 @@ function FieldValue({ value }: { value: unknown }) {
     return value.trim() ? (
       <Markdown>{value}</Markdown>
     ) : (
-      <p className="hint">{PACKET_CONTENTS.noneGiven}</p>
+      <p className="m-0 text-sm text-faint">{PACKET_CONTENTS.noneGiven}</p>
     );
   }
   if (Array.isArray(value)) {
-    if (value.length === 0) return <p className="hint">{PACKET_CONTENTS.noneGiven}</p>;
+    if (value.length === 0) return <p className="m-0 text-sm text-faint">{PACKET_CONTENTS.noneGiven}</p>;
     return (
-      <ul>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg">
         {value.map((v, i) => (
           <li key={i}>
             {v !== null && typeof v === "object" ? objectLine(v as Record<string, unknown>) : String(v)}
@@ -104,7 +104,7 @@ export default function PacketContents({ packet }: { packet: Packet }) {
   const fields = FIELD_MAP[packet.type];
   const payload = packet.payload_json ?? {};
   return (
-    <div className="feature-spec-build">
+    <div className={`flex flex-col gap-3 ${PROSE}`}>
       {fields ? (
         fields.map(({ key, label }) => {
           const value = payload[key];
@@ -114,25 +114,25 @@ export default function PacketContents({ packet }: { packet: Packet }) {
           if (value === undefined) {
             if (key !== "plain_summary") return null;
             return (
-              <div key={key}>
-                <h3>{label}</h3>
-                <p className="hint">{PACKET_CONTENTS.noSummaryProduced}</p>
-              </div>
+              <section key={key} className="flex flex-col gap-1">
+                <SubHeading>{label}</SubHeading>
+                <p className="m-0 text-sm text-muted">{PACKET_CONTENTS.noSummaryProduced}</p>
+              </section>
             );
           }
           return (
-            <div key={key}>
-              <h3>{label}</h3>
+            <section key={key} className="flex flex-col gap-1">
+              <SubHeading>{label}</SubHeading>
               <FieldValue value={value} />
-            </div>
+            </section>
           );
         })
       ) : (
-        <p className="hint">{PACKET_CONTENTS.unknownType}</p>
+        <p className="m-0 text-sm text-muted">{PACKET_CONTENTS.unknownType}</p>
       )}
-      <Disclosure open={false} summary={PACKET_CONTENTS.rawPayloadSummary}>
-        <pre className="report">{JSON.stringify(payload, null, 2)}</pre>
-      </Disclosure>
+      <Reveal label={PACKET_CONTENTS.rawPayloadSummary}>
+        <RawJson value={payload} />
+      </Reveal>
     </div>
   );
 }

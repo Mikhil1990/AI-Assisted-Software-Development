@@ -35,7 +35,7 @@ import {
 } from "../../api";
 import ErrorState from "../ErrorState";
 import Loading from "../Loading";
-import { BrandMark } from "../ui";
+import { BrandMark } from "../ui/brand-mark";
 import { useIdentity } from "../../identity";
 import type {
   CloudGrant,
@@ -89,14 +89,18 @@ export function ConnectCloudSection() {
 
   const byCloud = new Map((grants ?? []).map((g) => [g.cloud, g]));
 
+  const connected = (grants ?? []).filter((g) => g.status === "active").length;
+
   return (
-    <section className="card settings-section">
-      <h2>Connect cloud</h2>
-      <p className="hint">
-        Read-only access to your own Azure, AWS or Google Cloud, granted by you, in your
-        console, with no credential anywhere. This platform reads and proposes; it never
-        applies a change to your cloud.
-      </p>
+    <section className="flex flex-col gap-4" aria-label="Connect cloud">
+      <header className="flex flex-col gap-0.5">
+        <h2 className="m-0 text-md font-semibold text-fg">Connect cloud</h2>
+        <p className="m-0 text-sm text-muted">
+          {grants === null ? "" : `${connected} of ${CLOUD_ORDER.length} connected · `}Read-only access to your own
+          cloud, granted by you in your console with no credential anywhere. This platform reads and proposes; it
+          never applies a change.
+        </p>
+      </header>
       {error ? <ErrorState error={error} /> : null}
       {grants === null && !error ? (
         <Loading />
@@ -153,18 +157,17 @@ export function DelegatedConnect({
     error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
 
   return (
-    <div className="page" style={{ maxWidth: 720, margin: "0 auto", padding: "32px 16px" }}>
-      <div className="settings-row" style={{ marginBottom: 16 }}>
+    <div className="mx-auto flex max-w-[720px] flex-col gap-4 px-4 py-8">
+      <div className="flex items-center gap-2">
         <BrandMark size={22} />
-        <strong style={{ marginLeft: 8 }}>VyomGrid</strong>
+        <strong className="text-fg">VyomGrid</strong>
       </div>
-      <section className="card settings-section">
-        <h2>Finish connecting {CLOUD_LABEL[cloud] ?? cloud}</h2>
+      <section className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-5 shadow-1">
+        <h2 className="m-0 text-lg font-semibold text-fg">Finish connecting {CLOUD_LABEL[cloud] ?? cloud}</h2>
         {dead ? (
-          <p className="hint">
-            This connection link is no longer valid — it may have expired or been revoked.
-            Ask the person who sent it to you to generate a new one. There is nothing else
-            to do on this page.
+          <p className="m-0 text-sm text-muted">
+            This connection link is no longer valid — it may have expired or been revoked. Ask the person who sent it
+            to you to generate a new one. There is nothing else to do on this page.
           </p>
         ) : error ? (
           <ErrorState error={error} />
@@ -172,11 +175,9 @@ export function DelegatedConnect({
           <Loading />
         ) : (
           <>
-            <p className="hint">
-              Someone at this organization asked you to finish connecting their{" "}
-              {CLOUD_LABEL[cloud] ?? cloud} account, because you hold the access to do it.
-              You are only seeing this one connection — nothing else about their
-              organization is reachable from this link, and it expires.
+            <p className="m-0 text-sm text-muted">
+              Someone at this organization asked you to finish connecting their {CLOUD_LABEL[cloud] ?? cloud} account,
+              because you hold the access to do it. You only see this one connection, and the link expires.
             </p>
             <CloudGrantCard
               cloud={cloud}

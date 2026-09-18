@@ -38,9 +38,9 @@ hand that one step to them without giving them an account.
 
 ## Step 2 — Connect your code
 
-Go to **Settings → Connected repos**, say where the repository is hosted (GitHub, GitLab, Azure
+Go to **Product → Repositories**, say where the repository is hosted (GitHub, GitLab, Azure
 DevOps or Bitbucket), and paste its URL. An org admin does this. Once one repository is connected,
-the form is tucked behind a **Connect another repo** button.
+the form is tucked behind a **Connect a repository** button.
 
 ### How is my repo read?
 
@@ -60,9 +60,9 @@ Choose **Connect and install GitHub App**. GitHub shows you two screens of its o
    and metadata, and nothing else: no write access, no issues, no pull requests, no webhooks.
 2. **Authorize** — used once, to confirm the installation really belongs to you, then thrown away.
 
-You're returned to Settings, and the repository's **Access** column shows *GitHub App installed*.
-If you closed GitHub before finishing, the column shows *install not finished* — click **Finish
-installing** to pick up where you left off. Nothing is installed on your computer.
+You're returned to **Product → Repositories**, which confirms *GitHub App installed*. If you closed
+GitHub before finishing, the repository shows *Install not finished* — click **Finish installing**
+to pick up where you left off. Nothing is installed on your computer.
 
 ### What actually gets uploaded?
 
@@ -81,15 +81,14 @@ reads "*N* of *M* connected". A single-repo product just answers `1`.
 
 ### What happens after I connect?
 
-**Settings → Connected repos** has two sections. **"Your repositories"** is where you declare the
-count and connect each one. **"Reached and read"** shows one row per connected repository, answering
-two questions: can we reach it, and have we read it. **Set up** runs the first time, **Re-read** after
-that (or **Finish installing**, if the GitHub install wasn't finished). Set up reads your repository
-and drafts a first description of your product; it takes a few minutes. Once every declared
-repository has been read, a banner appears: **"Go to Product to answer questions."**
+**Product → Repositories** opens with a summary line — how many repositories you've declared, how
+many are connected, how many are read — and one card per repository, showing whether we can reach
+it and whether we have read it. **Set up** runs the first time, **Re-read** after that (or **Finish
+installing**, if the GitHub install wasn't finished). Set up reads your repository and drafts a first
+description of your product; it takes a few minutes. Once every declared repository has been read,
+the questions on **Setup** open up.
 
-The full checklist, the local command, and your project notes sit behind that row's **More**
-disclosure:
+Each card shows its setup checklist, and your project notes sit behind **Project notes**:
 
 - **Needed** — we can reach your repository, your code has been read, and your architecture
   description was drafted. If one of these fails, setup fails, and a **Why did this fail?** link shows
@@ -101,10 +100,11 @@ A connected repository can't be edited — to change one, remove it and connect 
 clears everything learned from that repository, and the app warns you twice: once under the connect
 form, once in the remove confirmation.
 
-What setup produces lives in **Product**, in the left sidebar: your Product Profile, the architecture
-description (each part marked *draft* or *signed*), and, once features have finished, the rework
-tracker. Product also walks you through five steps and shows which one is open and what to do next
-— see Step 4.
+What setup produces lives in **Product**, in the left sidebar. It opens on **Overview** — what we
+know about your product, each part marked *Drafted*, *Signed* or *Needs re-signing*, and the next
+step to take. **Setup** walks you through the five steps, **Full write-up** shows all twelve
+sections, and **Connections** shows how the parts connect and, once features have finished, the
+rework tracker — see Step 4.
 
 ---
 
@@ -115,7 +115,7 @@ optional, it is always read-only, and **we never create or hold a password or ke
 
 ### Where do I do it?
 
-**Settings → Connect cloud** — one card per cloud. The panel walks you through it: it asks what you
+**Settings → Cloud** — one card per cloud. The panel walks you through it: it asks what you
 want us to be able to read, hands you the exact thing to run in your own console, takes the values
 you paste back, and verifies the connection. **Use the panel** rather than assembling steps by hand.
 
@@ -306,7 +306,7 @@ Revocation happens in **your** console and takes effect immediately: delete the 
 AWS, the identity pool or the impersonation binding in GCP, our application in your Azure directory,
 or the webhook and database role in Supabase. For code, uninstall the app in GitHub (**Settings →
 Applications → Installed GitHub Apps → VyomGrid → Uninstall**) — the connection then stops cloning —
-or revoke your token in **Settings → API tokens**.
+or revoke your token in **Settings → Advanced → API tokens**.
 
 **Deleting a connection inside VyomGrid is not revocation** — it removes our record of it, but it
 cannot reach into your account. If revoking is what you mean, do it on your side first; it needs

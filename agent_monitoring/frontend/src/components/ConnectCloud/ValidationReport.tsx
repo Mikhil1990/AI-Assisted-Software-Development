@@ -20,6 +20,8 @@ import type {
 import { CLOUD_FAILURE_CLASS_COPY, CLOUD_PROPAGATION_COPY, CLOUD_UNVERIFIABLE_COPY } from "./copy";
 import { ProviderFailure, RawProviderResponse, summariseDetail } from "./ProviderResponse";
 import { isPinningOrLeastPrivilegeCheck } from "./validation";
+import { Badge } from "@/components/ui/badge";
+import { CODE_BLOCK, Callout, NOTE, TEXT } from "./ui";
 
 // What the surface says when no rule in `knownErrors.ts` recognises the provider's text.
 // Unchanged in substance from what shipped: we do not claim to know, and the exact string
@@ -36,9 +38,9 @@ const LEAST_PRIVILEGE_INVERSION_COPY =
   "the expected result.";
 
 const CHECK_STATE_BADGE = {
-  passed: { cls: "badge badge-succeeded", label: "passed" },
-  unverified: { cls: "badge badge-queued", label: "could not verify" },
-  failed: { cls: "badge badge-failed", label: "failed" },
+  passed: { tone: "success", label: "passed" },
+  unverified: { tone: "warning", label: "could not verify" },
+  failed: { tone: "danger", label: "failed" },
 } as const;
 
 type CheckState = keyof typeof CHECK_STATE_BADGE;
@@ -57,36 +59,28 @@ function CheckRow({ check: c, provisional }: { check: CloudGrantCheck; provision
   // raw text with no headline at all, which is the honest default for a per-check detail
   // (the "we do not recognise this" sentence is said once, on the grant-level error).
   return (
-    <li className={`cloud-check cloud-check-${state}`}>
-      <div className="cloud-check-line">
-        <span className={`step-icon ${state === "failed" ? "warn" : ""}`}>
+    <li className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={state === "failed" ? "text-danger" : state === "passed" ? "text-success" : "text-faint"}>
           {state === "passed" ? (
-            <CheckCircle2 size={14} />
+            <CheckCircle2 className="size-4" aria-hidden />
           ) : state === "unverified" ? (
-            <CircleDashed size={14} />
+            <CircleDashed className="size-4" aria-hidden />
           ) : (
-            <AlertTriangle size={14} />
+            <AlertTriangle className="size-4" aria-hidden />
           )}
-        </span>{" "}
-        <span className="cloud-check-name">{c.check}</span>{" "}
-        <span className={CHECK_STATE_BADGE[state].cls}>
-          <span className="badge-dot" />
-          {CHECK_STATE_BADGE[state].label}
         </span>
-        {state === "failed" && c.failure_class && (
-          <span className="badge badge-queued" style={{ marginLeft: 6 }}>
-            <span className="badge-dot" />
-            {failureClassLabel(c.failure_class)}
-          </span>
-        )}
+        <span className="font-mono text-xs text-fg">{c.check}</span>
+        <Badge tone={CHECK_STATE_BADGE[state].tone}>{CHECK_STATE_BADGE[state].label}</Badge>
+        {state === "failed" && c.failure_class && <Badge tone="warning">{failureClassLabel(c.failure_class)}</Badge>}
       </div>
-      <div className="cloud-check-body">
-        {line && <div className="hint cloud-check-outcome">{line}</div>}
-        {/* The disclosure appears only when the summary left something out; when it did
-            not, the line above already IS the provider's verbatim detail. */}
+      <div className="flex flex-col gap-1.5 pl-6">
+        {line && <div className={NOTE}>{line}</div>}
+        {/* Only when the summary left something out; otherwise the line above IS the
+            provider's verbatim detail. */}
         {truncated && <RawProviderResponse raw={c.detail} />}
         {state === "failed" && c.remediation && !provisional && (
-          <pre className="cloud-remediation" style={{ margin: "4px 0 0", whiteSpace: "pre-wrap" }}>
+          <pre className={CODE_BLOCK}>
             <code>{c.remediation}</code>
           </pre>
         )}
@@ -110,7 +104,7 @@ function CheckGroup({
   const anyInverted = checks.some((c) => c.checked && isPinningOrLeastPrivilegeCheck(c.check));
   return (
     <>
-      <ul className="onboarding-checklist cloud-check-list">
+      <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
         {checks.map((c) => (
           <CheckRow
             key={c.region ? `${c.check}@${c.region}` : c.check}
@@ -120,9 +114,9 @@ function CheckGroup({
         ))}
       </ul>
       {(anyUnverified || anyInverted) && (
-        <div className="cloud-check-notes">
-          {anyUnverified && <p className="hint">{CLOUD_UNVERIFIABLE_COPY}</p>}
-          {anyInverted && <p className="hint">{LEAST_PRIVILEGE_INVERSION_COPY}</p>}
+        <div className="flex flex-col gap-1.5">
+          {anyUnverified && <p className={NOTE}>{CLOUD_UNVERIFIABLE_COPY}</p>}
+          {anyInverted && <p className={NOTE}>{LEAST_PRIVILEGE_INVERSION_COPY}</p>}
         </div>
       )}
     </>
@@ -168,69 +162,60 @@ export function ValidationReport({ grant, attempts }: { grant: CloudGrant; attem
     failed && attempts <= 1 && (!failureClass || failureClass === "not_propagated");
 
   return (
-    <div className="cloud-validation">
-      {/* check_failed is presented as OUR problem, in our words, with a retry — never a
-          reason to send the customer back to their console (ADR 0081 §2, Step 7). It never
-          clears the evidence below, which is why this renders ABOVE the (possibly stale,
+    <div className="flex flex-col gap-3">
+      {/* check_failed is OUR problem, in our words, with a retry — never a reason to send the
+          customer back to their console (ADR 0081 §2). It renders ABOVE the (possibly stale,
           dated) checks rather than replacing them. */}
       {checkFailed && (
-        <div className="urgency-banner">
-          <strong>We could not complete this check.</strong>{" "}
-          {grant.last_error ?? "This is a problem on our side, not your configuration."} Use
-          "Re-check now" to retry — the checks below are from the last time we could tell.
-        </div>
+        <Callout>
+          <p className={TEXT}>
+            <strong>We could not complete this check.</strong>{" "}
+            {grant.last_error ?? "This is a problem on our side, not your configuration."} Use
+            "Re-check now" to retry — the checks below are from the last time we could tell.
+          </p>
+        </Callout>
       )}
       {otherWarnings.length > 0 && (
-        <div className="urgency-banner">
+        <Callout>
           {otherWarnings.map((w) => (
-            <p key={w} style={{ margin: 0 }}>
+            <p key={w} className={TEXT}>
               {w}
             </p>
           ))}
-        </div>
+        </Callout>
       )}
       {/* Propagation lag (~45–90s) is only a plausible read on the FIRST failure, and only
-          when the class is `not_propagated` or we could not classify it — a
-          `permission_denied` or `service_disabled` will not fix itself by waiting. */}
+          when the class is `not_propagated` or unclassified. */}
       {provisional && (
-        <div className="urgency-banner" style={{ marginTop: 8 }}>
-          <p style={{ margin: 0 }}>{CLOUD_PROPAGATION_COPY}</p>
-          <p style={{ margin: "8px 0 0" }}>
-            Click <strong>{grant.status === "active" ? "Re-check now" : "Verify connection"}</strong>{" "}
-            again in a moment. If it still fails, we will show what to fix.
+        <Callout>
+          <p className={TEXT}>{CLOUD_PROPAGATION_COPY}</p>
+          <p className={TEXT}>
+            Click <strong>{grant.status === "active" ? "Re-check now" : "Verify connection"}</strong> again in a
+            moment. If it still fails, we will show what to fix.
           </p>
-        </div>
+        </Callout>
       )}
-      {/* The failure message is keyed on the stored class, not on provider prose (ADR 0081
-          §3). `service_disabled` shows the exact `gcloud services enable …` line the
-          backend derived — never rendered with the same words as `permission_denied`,
-          because that denial proves nothing about least privilege (§5). Held back while
-          the failure is still provisional (Step 6). */}
+      {/* The failure message is keyed on the stored class, not on provider prose (ADR 0081 §3).
+          Held back while the failure is still provisional. */}
       {failed && classCopy && !provisional && (
-        <div className="urgency-banner" style={{ marginTop: 8 }}>
-          <p style={{ margin: 0 }}>{classCopy}</p>
+        <Callout>
+          <p className={TEXT}>{classCopy}</p>
           {failureClass === "service_disabled" && remediation && (
-            <pre className="cloud-remediation" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
+            <pre className={CODE_BLOCK}>
               <code>{remediation}</code>
             </pre>
           )}
-        </div>
+        </Callout>
       )}
-      {/* The stored provider error. This is the reload path — the per-attempt
-          `RemediationGuide` is gone by then — and until now it rendered as a bare banner
-          with no reading of any kind attached. A recognised failure gets a hedged headline;
-          an unrecognised one keeps the "we do not recognise this" wording. The text itself
-          is verbatim in both cases. */}
+      {/* The stored provider error — the reload path. A recognised failure gets a hedged
+          headline; the text itself is verbatim either way. */}
       {failed && grant.last_error && (
-        <div className="error-banner" style={{ marginTop: 8 }}>
-          <ProviderFailure
-            raw={grant.last_error}
-            unrecognisedCopy={UNRECOGNISED_GRANT_ERROR_COPY}
-          />
-        </div>
+        <Callout tone="danger">
+          <ProviderFailure raw={grant.last_error} unrecognisedCopy={UNRECOGNISED_GRANT_ERROR_COPY} />
+        </Callout>
       )}
       {grant.last_check_attempted_at && (
-        <p className="hint" style={{ margin: "4px 0 0" }}>
+        <p className={NOTE}>
           {checkFailed ? "check attempted" : "checked"} {relativeTime(grant.last_check_attempted_at)}
           {grant.last_validated_at && grant.last_validated_at !== grant.last_check_attempted_at
             ? ` · evidence from ${relativeTime(grant.last_validated_at)}`
@@ -254,8 +239,8 @@ export function ValidationReport({ grant, attempts }: { grant: CloudGrant; attem
           <>
             <CheckGroup checks={roleLevel} provisional={provisional} />
             {regions.map((rgn) => (
-              <div key={rgn} className="cloud-region-checks">
-                <p className="hint" style={{ margin: "8px 0 2px", fontWeight: 600 }}>
+              <div key={rgn} className="flex flex-col gap-1">
+                <p className="m-0 text-xs font-semibold text-muted">
                   Region <code>{rgn}</code>
                 </p>
                 <CheckGroup
@@ -287,8 +272,8 @@ export function OverPrivilegeBanner({ grant }: { grant: CloudGrant }) {
   if (!overPrivileged) return null;
   const warnings = grant.warnings ?? [];
   return (
-    <div className="urgency-banner cloud-overprivilege">
-      <p style={{ margin: 0 }}>
+    <Callout>
+      <p className={TEXT}>
         <strong>
           This grant carries more access than this platform asks for
           {writeCapable.length > 0 ? ` — ${writeCapable.join(", ")}` : ""}.
@@ -299,10 +284,10 @@ export function OverPrivilegeBanner({ grant }: { grant: CloudGrant }) {
         use, and narrowing it to the generated least-privilege artifact costs you nothing.
       </p>
       {warnings.map((w) => (
-        <p key={w} style={{ margin: "8px 0 0" }}>
+        <p key={w} className={TEXT}>
           {w}
         </p>
       ))}
-    </div>
+    </Callout>
   );
 }

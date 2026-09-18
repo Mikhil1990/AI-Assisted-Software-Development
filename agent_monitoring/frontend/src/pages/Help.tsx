@@ -3,6 +3,8 @@ import { NavLink, useNavigate, useParams } from "react-router-dom";
 import Markdown from "../components/Markdown";
 import { HELP_DOCS } from "../helpContent.generated";
 import { headingSlug } from "../components/Markdown";
+import { PROSE } from "../components/card-parts";
+import { cn } from "@/lib/utils";
 
 // The customer help pages. The markdown under docs/help/ is the only authored copy;
 // scripts/render_help_docs.py renders it into helpContent.generated.ts and refuses to
@@ -65,14 +67,22 @@ export default function Help() {
   );
 
   return (
-    <div className="help-layout">
-      <nav className="help-nav" aria-label="Help pages">
+    <div className="flex flex-col gap-5 md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-8">
+      <nav
+        aria-label="Help pages"
+        className="flex gap-1 overflow-x-auto md:sticky md:top-6 md:flex-col md:overflow-visible"
+      >
         {HELP_DOCS.map((d) => (
           <NavLink
             key={d.slug}
             to={`/help/${d.slug}`}
             className={({ isActive }) =>
-              `help-nav-link${isActive || d.slug === doc.slug ? " active" : ""}`
+              cn(
+                "block whitespace-nowrap rounded-sm px-3 py-2 text-sm no-underline hover:no-underline md:whitespace-normal",
+                isActive || d.slug === doc.slug
+                  ? "bg-accent-soft font-semibold text-accent-fg"
+                  : "text-muted hover:bg-surface-sunken hover:text-fg",
+              )
             }
           >
             {d.nav}
@@ -80,7 +90,17 @@ export default function Help() {
         ))}
       </nav>
 
-      <article className="help-body" ref={bodyRef} onClick={onClick}>
+      {/* Wide tables scroll inside the column and long identifiers wrap, so a guide never puts
+          the page into a sideways scroll; fenced blocks scroll rather than wrap, because
+          wrapping a command someone is about to copy changes what they copy. */}
+      <article
+        ref={bodyRef}
+        onClick={onClick}
+        className={cn(
+          PROSE,
+          "min-w-0 max-w-[76ch] [&_.prose-agent_table]:max-w-full [&_.prose-agent_:not(pre)>code]:[overflow-wrap:anywhere]",
+        )}
+      >
         <OnThisPage markdown={doc.markdown} />
         <Markdown headingIds>{doc.markdown}</Markdown>
       </article>
@@ -109,12 +129,14 @@ function OnThisPage({ markdown }: { markdown: string }) {
   if (headings.length < 3) return null;
 
   return (
-    <details className="help-toc">
-      <summary>On this page</summary>
-      <ul>
+    <details className="mb-6 rounded-md border border-border bg-surface-sunken px-4 py-3 text-sm">
+      <summary className="cursor-pointer font-semibold text-fg">On this page</summary>
+      <ul className="m-0 mt-2 grid list-none gap-1.5 p-0">
         {headings.map((h) => (
           <li key={h}>
-            <a href={`#${headingSlug(h)}`}>{h.replace(/[*`]/g, "")}</a>
+            <a href={`#${headingSlug(h)}`} className="text-muted hover:text-accent-fg">
+              {h.replace(/[*`]/g, "")}
+            </a>
           </li>
         ))}
       </ul>

@@ -22,7 +22,7 @@ If you are a fast-moving team looking to get started immediately, follow these t
    your organization and makes you its admin. Signing in without one leaves your account in a
    waiting state until an existing admin adds you to a team.
 2. **Connect Repo**:
-   In **Settings → Connected repos → Connect a repo**, pick where it's hosted, paste your repo URL
+   In **Product → Repositories → Connect a repository**, pick where it's hosted, paste your repo URL
    and click **Connect**. On GitHub you're sent to install the VyomGrid GitHub App (read-only,
    only the repositories you pick); on GitLab, Azure DevOps or Bitbucket, onboarding needs a
    read-only access token stored in your org's own secret store (Section 2, Step 2). VyomGrid's own
@@ -184,7 +184,7 @@ The end-to-end web onboarding workflow:
 
 ### Step 2: Connect Your Repository
 
-In the dashboard, an org admin navigates to **Settings → Connected repos → Connect a repo**, picks
+In the dashboard, an org admin navigates to **Product → Repositories → Connect a repository**, picks
 where the repository is hosted — **GitHub**, **GitLab**, **Azure DevOps** or **Bitbucket** — and
 pastes its URL. Every connection is read the same way, by VyomGrid's own servers; the providers
 differ only in how that read access is granted.
@@ -196,7 +196,7 @@ differ only in how that read access is granted.
     is a **GitHub-side integration**, not a program on your computer.
   * **GitHub shows you two screens.** First **Install**, where you choose the repositories; then
     **Authorize**, which VyomGrid uses once to confirm the installation belongs to you and then
-    throws away. GitHub then returns you to Settings, and the repository's **Access** column reads
+    throws away. GitHub then returns you to **Product → Repositories**, which confirms
     *GitHub App installed*.
   * **If you close GitHub part-way**, the connection stays, marked *install not finished*. Click
     **Finish installing** on it to resume — nothing is lost.
@@ -261,7 +261,7 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > end to end against a real customer account.** The per-cloud instructions below are generated from
 > the same code that produces your artifact, so they cannot drift from what you are actually handed.
 >
-> **The self-serve panel is the recommended path.** It lives at **Settings → Connect cloud** — one
+> **The self-serve panel is the recommended path.** It lives at **Settings → Cloud** — one
 > card per cloud, which walks an org admin through picking scopes, hands over the artifact to run in
 > *your* console, takes the values you paste back, and verifies the connection. The API flow shown
 > below is fully supported too, and is the better choice for Terraform/OpenTofu, scripted
@@ -709,7 +709,7 @@ output "service_account_email" {
 ##### Finishing the connection
 
 The script prints a **Workload Identity provider resource name** and a **service-account email**.
-Both go back onto the grant. In the **Settings → Connect cloud** panel you paste the script's last
+Both go back onto the grant. In the **Settings → Cloud** panel you paste the script's last
 two `echo` lines into a single box and the panel pulls both values out and cross-checks them (the
 provider carries the project number, the email the project id — a disagreement means two different
 projects) before any call. Over the API it is two fields:
@@ -895,17 +895,19 @@ If you require automated SQL log enrichment for errors:
 
 ### Step 4: Product Profile & Onboarding Questionnaire
 1. Once the repository is reached, our deterministic analyzer maps directory structures, package definitions, dependencies, and API boundaries into a codebase graph.
-2. In the dashboard, open **Product** in the left sidebar. It shows five steps — Connect your
-   repositories, Read the code, Answer our questions, Review what we drafted, Sign it off — the open
-   step shows what to do next, and you can rename your product at the top of the page.
+2. In the dashboard, open **Product** in the left sidebar. It opens on **Overview**: what we know
+   about your product so far, and one card naming the next step. **Setup** holds the five steps —
+   Connect your repositories, Read the code, Answer our questions, Review what we drafted, Sign it
+   off. **Full write-up** shows all twelve sections, and **Connections** shows how the parts talk to
+   each other. You can rename your product at the top of the page.
 3. Review the plain-language questionnaire, grouped by topic (repositories & access, CI/CD, cloud
    accounts, observability, and so on):
    * **Stack & Architecture:** Confirms detected runtimes and main entry points.
    * **Data Sensitivity:** Specify whether the service processes sensitive data (e.g., PII, HIPAA/clinical records, payment card data).
    * **Environments:** Designate production vs. staging branches and domains.
-4. Auto-detected values appear as a *suggestion* until a person confirms them. Answer each question
-   yourself, confirm a suggestion, or say **I don't know** if it doesn't apply — right there on the
-   Product page.
+4. Something we found on our own appears as "We found: … Is that right?" until a person confirms
+   it. Answer each question yourself, confirm or change a finding, or say **I don't know** if it
+   doesn't apply — in step 3 of **Setup** on the Product page.
 
 ---
 
@@ -971,7 +973,7 @@ Ensure you have the following installed on your workstation:
    README shows (Section 4.1) — it names the version matching your plugin. Don't pick a version by
    hand; the plugin and the tool are released as a matched pair.
 4. **Platform Authentication:**
-   * In `https://app.vyomgrid.com`, go to **Settings → API tokens** and click **Mint token**. The
+   * In `https://app.vyomgrid.com`, go to **Settings → Advanced → API tokens** and click **Create a token**. The
      token is scoped to your organization and shown once — copy it straight away.
    * Set the token in your terminal (this is the one step that must be done by hand — it's
      per-user, so nothing can do it for you):
@@ -1063,8 +1065,8 @@ install it, carries the full prerequisites and the version-pinning rules.
 
 ### 4.2 What's still genuinely manual
 
-- **`AGENT_PLATFORM_PAT`** — you have to mint this yourself, signed in, from
-  **Settings → API tokens**. It's per-user, so nothing can do this step on your behalf.
+- **`AGENT_PLATFORM_PAT`** — you have to create this yourself, signed in, from
+  **Settings → Advanced → API tokens**. It's per-user, so nothing can do this step on your behalf.
 - **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
   that gets you the plugin in the first place.
 - **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to
@@ -1174,7 +1176,7 @@ Because all access is federated without stored passwords, revocation takes effec
 * **GCP:** Delete the Workload Identity Pool or remove the impersonation binding from the Service Account.
 * **Azure:** Delete the VyomGrid Enterprise Application in your Microsoft Entra ID directory.
 * **Supabase:** Delete the webhook endpoint or revoke the `vyomgrid_observer` database role.
-* **Git:** Uninstall the app in GitHub (**Settings → Applications → Installed GitHub Apps → VyomGrid → Uninstall**), or revoke the API token in **Settings → API tokens**. For GitLab, Azure DevOps or Bitbucket, revoke the access token in that provider and remove it from your secret store.
+* **Git:** Uninstall the app in GitHub (**Settings → Applications → Installed GitHub Apps → VyomGrid → Uninstall**), or revoke the API token in **Settings → Advanced → API tokens**. For GitLab, Azure DevOps or Bitbucket, revoke the access token in that provider and remove it from your secret store.
 
 **Deleting the grant inside VyomGrid is not revocation.** `DELETE /api/orgs/{org_id}/cloud-grants/{cloud}`
 removes *our* record of the trust — it cannot reach into your account, and the trust relationship you

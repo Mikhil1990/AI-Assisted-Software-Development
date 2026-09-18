@@ -4,6 +4,7 @@ import { Bot, FolderGit2, Inbox, Play, Search, Timer } from "lucide-react";
 import { fetchActivity, fetchAgents, fetchRepoConnections, reindexRepo, startOnboarding } from "../api";
 import { agentLabel, statusLabel } from "../copy";
 import { useIdentity } from "../identity";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { ActivityItem, AgentCard, RepoConnection } from "../types";
 
 type Entry = {
@@ -38,8 +39,6 @@ export default function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((v) => !v);
-      } else if (e.key === "Escape") {
-        setOpen(false);
       }
     }
     // The sidebar's search button opens the palette through this event — the palette
@@ -109,7 +108,7 @@ export default function CommandPalette() {
       key: `repo-${item.repo}`,
       group: "Repos",
       label: item.repo,
-      run: () => go(() => navigate(`/orgs/${identity.org_id}/?repo=${encodeURIComponent(item.repo!)}`)),
+      run: () => go(() => navigate(`/orgs/${identity.org_id}/activity?repo=${encodeURIComponent(item.repo!)}`)),
     });
   }
   for (const agent of agents) {
@@ -145,37 +144,68 @@ export default function CommandPalette() {
     "Start a run": <Play size={14} />,
   };
 
-  if (!open) return null;
+  // Arrow keys move focus through the input and the result buttons (the buttons stay
+  // real, tabbable buttons; this is only the palette's expected fast path).
+  function handleArrows(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const focusables = Array.from(
+      e.currentTarget.querySelectorAll<HTMLElement>("input, button[data-palette-item]"),
+    );
+    const at = focusables.indexOf(document.activeElement as HTMLElement);
+    const next = focusables[at + (e.key === "ArrowDown" ? 1 : -1)];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+    }
+  }
 
   return (
-    <div className="command-palette-overlay" onClick={() => setOpen(false)}>
-      <div className="command-palette" onClick={(e) => e.stopPropagation()}>
-        <div className="command-palette-input-wrap">
-          <Search size={15} />
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent
+        placement="top"
+        onKeyDown={handleArrows}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          inputRef.current?.focus();
+        }}
+      >
+        <DialogTitle className="sr-only">Search</DialogTitle>
+        <DialogDescription className="sr-only">
+          Jump to a run, repo, agent or approval. Use the arrow keys to move through results.
+        </DialogDescription>
+        <div className="flex items-center gap-2.5 border-b border-border px-4 text-faint">
+          <Search className="size-[15px]" aria-hidden />
           <input
             ref={inputRef}
-            className="command-palette-input"
+            className="flex-1 border-0 bg-transparent py-3.5 font-sans text-base text-fg outline-none placeholder:text-faint"
             placeholder="Jump to a run, repo, agent, or approval…"
+            aria-label="Search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <kbd>esc</kbd>
         </div>
-        <div className="command-palette-list">
+        <div className="overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
-            <div className="hint command-palette-empty">No matches.</div>
+            <div className="px-4 py-6 text-center text-sm text-muted">No matches.</div>
           ) : (
             groups.map((group) => {
               const rows = filtered.filter((e) => e.group === group);
               if (rows.length === 0) return null;
               return (
                 <div key={group}>
-                  <div className="command-palette-group">{group}</div>
+                  <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-faint">{group}</div>
                   {rows.map((entry) => (
-                    <button key={entry.key} className="command-palette-item" onClick={entry.run}>
-                      {GROUP_ICONS[group]}
+                    <button
+                      key={entry.key}
+                      type="button"
+                      data-palette-item
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm border-0 bg-transparent px-2.5 py-2 text-left font-sans text-sm text-fg hover:bg-accent-soft focus-visible:bg-accent-soft"
+                      onClick={entry.run}
+                    >
+                      <span className="shrink-0 text-faint">{GROUP_ICONS[group]}</span>
                       <span>{entry.label}</span>
-                      {entry.hint && <span className="item-hint">{statusLabel(entry.hint)}</span>}
+                      {entry.hint && <span className="ml-auto text-xs text-faint">{statusLabel(entry.hint)}</span>}
                     </button>
                   ))}
                 </div>
@@ -183,15 +213,15 @@ export default function CommandPalette() {
             })
           )}
         </div>
-        <div className="command-palette-footer">
-          <span>
+        <div className="flex gap-3.5 border-t border-border px-4 py-2 text-[11.5px] text-faint">
+          <span className="inline-flex items-center gap-1.5">
             <kbd>↵</kbd> open
           </span>
-          <span>
+          <span className="inline-flex items-center gap-1.5">
             <kbd>esc</kbd> close
           </span>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

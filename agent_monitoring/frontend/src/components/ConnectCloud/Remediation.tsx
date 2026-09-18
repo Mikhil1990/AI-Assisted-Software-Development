@@ -8,6 +8,7 @@ import type {
   CloudRendererCorrection,
 } from "../../types";
 import { ProviderFailure } from "./ProviderResponse";
+import { CODE_BLOCK, NOTE, TEXT } from "./ui";
 
 export const REMEDIATION_PROVENANCE_LABEL: Record<CloudRemediationGuide["provenance"], string> = {
   knowledge_base: "Known fix",
@@ -37,24 +38,18 @@ export function RemediationGuide({
   if (provisional) return null;
 
   return (
-    <div className="cloud-remediation-guide">
-      <p className="hint" style={{ margin: "0 0 4px" }}>
-        {REMEDIATION_PROVENANCE_LABEL[guide.provenance]}
-      </p>
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-3">
+      <p className={NOTE}>{REMEDIATION_PROVENANCE_LABEL[guide.provenance]}</p>
       {guide.steps.length > 0 && (
-        <ol className="onboarding-checklist" style={{ margin: "0 0 8px" }}>
+        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-fg">
           {guide.steps.map((s) => (
             <li key={s}>{s}</li>
           ))}
         </ol>
       )}
-      {/* Two shapes share this one field. When `unrecognised` is false, `explanation` is
-          OUR prose about a class we know, and it reads as prose. When it is true,
-          `explanation` IS the provider's byte-equal text (connector_remediation.py, the
-          `unclassified` branch) — so it goes through the raw renderer, which keeps it
-          verbatim and selectable, and a rule-based hedged headline is offered above it
-          when one of `knownErrors.ts`'s patterns fits. On no match the wording is the one
-          that always shipped: we say plainly that we do not recognise it. */}
+      {/* Two shapes share this one field. When `unrecognised` is false, `explanation` is OUR
+          prose about a class we know. When it is true, `explanation` IS the provider's
+          byte-equal text, so it goes through the raw renderer, verbatim and selectable. */}
       {guide.unrecognised ? (
         <ProviderFailure
           raw={guide.explanation}
@@ -62,18 +57,15 @@ export function RemediationGuide({
           label="Show your cloud’s exact response"
         />
       ) : (
-        <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{guide.explanation}</p>
+        <p className={`${TEXT} whitespace-pre-wrap`}>{guide.explanation}</p>
       )}
       {guide.command && (
-        <pre
-          className="cloud-remediation"
-          style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}
-        >
+        <pre className={CODE_BLOCK}>
           <code>{guide.command}</code>
         </pre>
       )}
       {guide.retry_offered && (
-        <p className="hint" style={{ margin: "8px 0 0" }}>
+        <p className={NOTE}>
           Once that is done, click <strong>Verify connection</strong> again.
         </p>
       )}
@@ -88,23 +80,17 @@ export function RemediationGuide({
 export function RendererCorrection({ correction }: { correction: CloudRendererCorrection | null }) {
   if (!correction || !correction.corrected_artifact) return null;
   return (
-    <div className="cloud-remediation-guide">
-      <p style={{ margin: "0 0 4px", fontWeight: 600 }}>Corrected connect artifact</p>
-      {correction.message && (
-        <p style={{ margin: "0 0 8px" }}>{correction.message}</p>
-      )}
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken p-3">
+      <p className="m-0 text-sm font-semibold text-fg">Corrected connect artifact</p>
+      {correction.message && <p className={TEXT}>{correction.message}</p>}
       {correction.diff && (
-        <pre
-          className="cloud-remediation"
-          style={{ margin: "0 0 8px", whiteSpace: "pre-wrap" }}
-        >
+        <pre className={CODE_BLOCK}>
           <code>{correction.diff}</code>
         </pre>
       )}
-      <pre className="cloud-remediation" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+      <pre className={CODE_BLOCK}>
         <code>{correction.corrected_artifact}</code>
       </pre>
     </div>
   );
 }
-

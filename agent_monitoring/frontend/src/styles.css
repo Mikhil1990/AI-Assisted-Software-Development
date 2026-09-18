@@ -1,0 +1,282 @@
+/* Entry stylesheet (ADR 0162). Tailwind v4 on the design tokens (tokens.css).
+
+   The legacy stylesheet is gone (redesign session 6): Tailwind's reset (preflight) is on, in
+   the `base` layer, followed by this file's few document-level element rules. Every
+   component is styled with utilities; the only hand-written component CSS left is the
+   agent-prose block (`.prose-agent`) and the shimmer keyframes below. */
+@layer theme, base, components, utilities;
+
+@import "./tokens.css";
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* Dark mode is the `data-theme="dark"` attribute Nav and index.html's pre-paint script
+   already manage, not the OS media query. The tokens below swap by themselves, so this
+   variant is only needed for the rare utility that must differ beyond a token. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The existing tokens, exposed to Tailwind. `inline` makes each utility reference the live
+   CSS variable, so the light/dark swap in tokens.css keeps working with no second palette.
+
+   Tailwind's default theme uses several of the same variable names as tokens.css
+   (--text-sm, --radius-sm, --leading-normal, --ease-out, --font-sans…) with different
+   values. Each colliding namespace is reset and restated with the tokens.css value, so
+   utilities and the token file read one scale. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-text);
+  --color-on-accent: var(--accent-contrast);
+  --color-success: var(--green);
+  --color-success-hover: var(--green-hover);
+  --color-success-soft: var(--green-soft);
+  --color-success-border: var(--green-border);
+  --color-on-success: var(--on-success);
+  --color-warning: var(--yellow);
+  --color-warning-soft: var(--yellow-soft);
+  --color-warning-border: var(--yellow-border);
+  --color-danger: var(--red);
+  --color-danger-soft: var(--red-soft);
+  --color-danger-border: var(--red-border);
+  --color-info: var(--blue);
+  --color-info-soft: var(--blue-soft);
+  --color-info-border: var(--blue-border);
+  --color-violet: var(--violet);
+  --color-overlay: var(--overlay);
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+}
+
+@theme {
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+  --tracking-tight: -0.02em;
+  --tracking-wide: 0.04em;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* Below 768px the sidebar is a top bar + drawer; from 768px to 860px it is an icon rail
+   (Nav.tsx). `rail:` is the variant for "the rail is showing". */
+@custom-variant rail (@media (min-width: 768px) and (max-width: 860px));
+
+@theme {
+  --animate-shimmer: shimmer 1.4s ease infinite;
+  --animate-pulse-dot: pulse-dot 1.6s ease-in-out infinite;
+  --animate-toast-in: toast-in 160ms ease;
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Document-level element rules. Preflight strips every element bare; these put back the
+   handful the screens rely on (links, inline code, keys, section headings, plain tables,
+   the focus ring, the pointer on live buttons). */
+@layer base {
+  a {
+    color: var(--accent-text);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
+  }
+  code {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1px 5px;
+    font-size: 12px;
+  }
+  kbd {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 5px;
+    white-space: nowrap;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* Preflight sets `cursor: default` on buttons. */
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  h2 {
+    font-size: var(--text-lg);
+    font-weight: 600;
+    letter-spacing: var(--tracking-tight);
+    line-height: var(--leading-tight);
+    margin: var(--space-8) 0 var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  h3 {
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: var(--leading-tight);
+    margin: var(--space-6) 0 var(--space-3);
+  }
+  table:not(.unstyled) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table:not(.unstyled) th,
+  table:not(.unstyled) td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  table:not(.unstyled) th {
+    color: var(--text-faint);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  table:not(.unstyled) tbody tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+/* Agent-written markdown (unit S7, ADR 0113): one stylesheet for everything the model can
+   emit — headings, lists, quotes, code, tables. Utilities on a card wrapper (card-parts.tsx
+   PROSE) still win, since utilities sit above `components`. */
+@layer components {
+  .prose-agent {
+    font-size: var(--text-base);
+    line-height: 1.6;
+    color: var(--text-muted);
+  }
+  .prose-agent > :first-child { margin-top: 0; }
+  .prose-agent > :last-child { margin-bottom: 0; }
+  .prose-agent h1,
+  .prose-agent h2,
+  .prose-agent h3,
+  .prose-agent h4,
+  .prose-agent h5,
+  .prose-agent h6 {
+    display: block;
+    color: var(--text);
+    font-weight: 600;
+    margin: var(--space-7) 0 var(--space-4);
+    line-height: 1.3;
+  }
+  .prose-agent h1 { font-size: var(--text-xl); }
+  .prose-agent h2 { font-size: var(--text-lg); }
+  .prose-agent h3,
+  .prose-agent h4,
+  .prose-agent h5,
+  .prose-agent h6 { font-size: var(--text-md); }
+  .prose-agent p,
+  .prose-agent ul,
+  .prose-agent ol,
+  .prose-agent blockquote { margin: var(--space-5) 0; }
+  .prose-agent ul,
+  .prose-agent ol { padding-left: var(--space-8); }
+  .prose-agent ul { list-style: disc; }
+  .prose-agent ol { list-style: decimal; }
+  .prose-agent li > ul,
+  .prose-agent li > ol { margin: var(--space-2) 0; }
+  .prose-agent li + li { margin-top: var(--space-2); }
+  .prose-agent blockquote {
+    border-left: 2px solid var(--border-strong);
+    padding-left: var(--space-6);
+    color: var(--text-faint);
+  }
+  .prose-agent hr { border: 0; border-top: 1px solid var(--border); margin: var(--space-7) 0; }
+  .prose-agent strong { font-weight: 600; color: var(--text); }
+  .prose-agent code {
+    font-size: 0.92em;
+    padding: 1px 4px;
+  }
+  .prose-agent pre {
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: var(--space-6);
+    overflow-x: auto;
+  }
+  .prose-agent pre code { background: none; border: 0; padding: 0; }
+  .prose-agent table {
+    border-collapse: collapse;
+    margin: var(--space-5) 0;
+    font-size: var(--text-sm);
+    width: 100%;
+    display: block;
+    overflow-x: auto;
+  }
+  .prose-agent th,
+  .prose-agent td {
+    border: 1px solid var(--border);
+    padding: var(--space-3) var(--space-5);
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: inherit;
+  }
+  .prose-agent th {
+    background: var(--surface-2);
+    color: var(--text);
+    font-weight: 600;
+  }
+}

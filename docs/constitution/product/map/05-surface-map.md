@@ -44,7 +44,7 @@ reaches, so a surface question never needs a grep.
 | `doctor` | `cmd_doctor` | ❌ | stdout only (no writes) | unit R2 / [ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md). Preflight check for a runtime install: reports whether `codebase-memory-mcp` is on `PATH`, `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` are set, and (with `--repo-path`) the target repo has `codebase-map.json`. One line per check; exits non-zero if any fails. Pointed at from `claude_plugin/README.md` § Prerequisites. **Unit D11 ([ADR 0101](../../../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §Consequences, spec phase-d/20 `tasks/02`):** when `AGENT_PLATFORM_API_URL` is set it also probes `GET /healthz` then `GET /api/me` with the PAT (`agent_core.hosted_client.probe_hosted`) and reports *reachable + authenticated* / not — so an operator hitting a fail-closed `agent-cli build` refusal can tell the hosted app being down is why. That is the one check that touches the network. **Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7, spec phase-d/22 `tasks/06`):** also runs `agent_monitoring.packet_types.verify_packet_wiring()` — a code-level check, no network — and reports `N/6` types resolving both a producer and a consumer call site, naming the type and the broken dotted path on any failure |
 | `logdigest` | `agent_core/cli/logdigest.py::cmd_logdigest` | ❌ | one JSONL file at `--out` (default `./logdigest-<UTCtimestamp>.jsonl`) **and always** `<out>.md` beside it; nothing else | a human or coding-agent session during a live test — unit A12 / [phase-3/10](../../specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md); the CLAUDE.md §6 routing row points sessions at it for the hosted web app. `--file` (repeatable), `--since`/`--until` (ISO; files windowed only when both given), `--window` (cloud window, default `30m`), `--provider` (`azure` queried; `aws｜gcp｜supabase` → note + file-only in v1; anything else → the family's `query_observability` `ValueError`, exit 2), `--workspace-id`, `--correlation-id` (`OperationId` substring), `--max-rows` (default 200, max 1000), `--all` (default keeps `warning｜error｜critical｜unknown` only, and App Insights uses the fixed problems-only query: exceptions, failed requests, `SeverityLevel >= 2` traces). Record keys: `ts, source (file:<path>｜appinsights), level, message, correlation_id, service, exception_signature, attrs, count` — identical records are merged into the first with `count`, `attrs.last_ts`, up to 5 `attrs.correlation_ids`; `attrs` omits empty and already-promoted columns. stdout: `Read first: <md>`. **One-shot, never polls** (ADR 0068); read-only. Credentials: federated → `SecretResolver` SP → local `az login` ([ADR 0126](../../../decisions/0126-the-log-digest-window-query-may-fall-back-to-the-local-az-cli-sign-in.md)). Any cloud-half failure ⇒ exit 0, file-only, and a classified `App Insights was NOT read: <fix>` note (SDK missing ｜ `az` not installed ｜ not signed in ｜ other) on stderr **and** at the top of the `.md` (VD4) |
 | `package-webhook` | `cmd_package_webhook` | ❌ | a per-cloud bundle directory under `--out` | unit R1 / [phase-b/19](../../specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) `tasks/02` (VD3). `--cloud {azure,gcp,aws}` (required), `--out <dir>` (required), `--ref <tag>` / `--manifest <path>` (optional). Reads `cloud_deployment/webhook-bundle.json` and emits provider-native config (Azure `host.json` + `function_app.py` + `.funcignore`; GCP `main.py`; AWS `build.sh` + `bundle/`), plus `requirements.txt` (provider SDK + the [ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) pinned git ref, `[azure]` for Azure), `.env.example` (manifest `env[]` names grouped, **no** cloud-credential name — [ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)) and `DEPLOY.md`. Deterministic: **no LLM, no network**, exits 0 on a valid manifest / non-zero with a named error otherwise. Same no-LLM/no-network contract as `context` / `doctor` |
-| `proddb` | `agent_core/cli/proddb.py::cmd_proddb` | ❌ | one JSONL findings file at `--out` (default `./proddb-<UTCtimestamp>.jsonl`), `<out>.md` beside it, and the downloaded DB snapshot at `--keep-db` (default `./proddb-<UTCtimestamp>.db`) — nothing else, nothing remote | a human or coding-agent session reviewing the hosted app's **data quality** (product brain / repo docs), the local-diagnostic twin of `logdigest`. Fetches `/home/<--db-path>` (default `data/agent_monitoring.db`) over the App Service Kudu VFS (`GET /api/vfs/…` — VFS root is already `/home`; SCM basic creds read from `az webapp deployment list-publishing-credentials` at run time, [ADR 0126](../../../decisions/0126-the-log-digest-window-query-may-fall-back-to-the-local-az-cli-sign-in.md)'s ambient-`az` posture), proves the `SQLite format 3` header, opens `?mode=ro`, and digests. Findings: per-table row count + per-column NULL counts for all tables; named checks — `repo_connections.default_branch` missing, `product_profiles` `ontology_version` distribution, `product_profile_answers` by `produced_by|status`, `baseline_sections` by `produced_by`, `jobs` by `kind|action`+`status` and the last failed job's `error` tail, `product_questions` `answered_without_answer` (marked answered but both answer fields NULL — an interview/store defect), and an `empty_table` warning per empty `_TABLE_PRODUCERS` member **naming the flow that would fill it** (an empty table means its producer has not run, not that Product Understanding failed). The remote DB is **never written** — the snapshot is a point-in-time copy; heavier SQL runs locally against `--keep-db`. Any fetch failure ⇒ exit 1 with a classified `prod DB was NOT read: <fix>` stderr note (`az` missing ｜ not signed in ｜ 404 path ｜ non-SQLite body). **One-shot, never polls** (ADR 0068). The SCM container cold-starts on the first request (~46 s) — the fetch timeout is 180 s |
+| `proddb` | `agent_core/cli/proddb.py::cmd_proddb` | ❌ | one JSONL findings file at `--out` (default `./proddb-<UTCtimestamp>.jsonl`), `<out>.md` beside it, and the downloaded DB snapshot at `--keep-db` (default `./proddb-<UTCtimestamp>.db`) — nothing else, nothing remote | a human or coding-agent session reviewing the hosted app's **data quality** (product brain / repo docs), the local-diagnostic twin of `logdigest`. Fetches `/home/<--db-path>` (default `data/agent_monitoring.db`) over the App Service Kudu VFS (`GET /api/vfs/…` — VFS root is already `/home`; SCM basic creds read from `az webapp deployment list-publishing-credentials` at run time, [ADR 0126](../../../decisions/0126-the-log-digest-window-query-may-fall-back-to-the-local-az-cli-sign-in.md)'s ambient-`az` posture), proves the `SQLite format 3` header, opens `?mode=ro`, and digests. Findings: per-table row count + per-column NULL counts for all tables; named checks — `repo_connections.default_branch` missing, `product_profiles` `ontology_version` distribution, `product_profile_answers` by `produced_by|status`, `baseline_sections` by `produced_by`, `jobs` by `kind|action`+`status` and the last failed job's `error` tail, `answered_fact_without_profile_row` (an answered fact question — **"I don't know" is by design `answered` with both answer fields NULL, ADR 0140 §2/VD8** — whose write-through to `product_profile_answers` never landed: the profile row, not the NULLs, is the evidence), `mirror_behind_last_push` (surfaced staleness per ADR 0075/0039 — never a re-probe of GitHub), a `data_as_of` record, and an `empty_table` warning per empty `_TABLE_PRODUCERS` member **naming the flow that would fill it** (an empty table means its producer has not run, not that Product Understanding failed). The remote DB is **never written** — the snapshot is a point-in-time copy; heavier SQL runs locally against `--keep-db`. Any fetch failure ⇒ exit 1 with a classified `prod DB was NOT read: <fix>` stderr note (`az` missing ｜ not signed in ｜ 404 path ｜ non-SQLite body). **One-shot, never polls** (ADR 0068). The SCM container cold-starts on the first request (~46 s) — the fetch timeout is 180 s |
 
 | `audit` | `cmd_audit` | ✅ | `audit_reports` (`kind` arg) + `runs` | F18 architecture-compliance audit |
 | `infra-audit` | `cmd_infra_audit` / `_cmd_infra_audit_inventory` | ⚠️ narration only | `audit_reports` (`kind="infra"`, optional `repo_connection_id`) + `runs`; `--report-baseline` also → `baseline_sections("07")` via `report-baseline`; **the `--cloud` inventory path also writes one `deployment_view` packet (below)** | F19 (template/`--live` drift, Azure+Bicep) and **F20a** (`--cloud {azure,gcp,aws}` live inventory + `--question`, spec phase-b/21 R6). Read-only cloud call — one `list` per adapter, never a write. `--region` for aws/gcp. `--repo-connection-id` (optional) tags the `audit_reports` row for D4's repo-scoped §11 lookup. **`--report-baseline`** (unit D4, ADR 0073/VD1/VD2/VD7, opt-in): posts the `--cloud` narrative as arc42 section 07 through the existing `report-baseline` path — `_report_infra_audit_baseline` computes a hand-rolled `input_digest` from `{cloud, inventory, drift}` (never the narrative) via `baseline_deriver.canonical_json`, so an unchanged cloud doesn't bump §07's version despite fresh LLM wording each run; requires `--repo-connection-id`; no-ops with a warning when narration failed/absent rather than posting empty text. §07 never joins `baseline_deriver.BASELINE_SECTIONS` — no second LLM pass, no prompt pair. **Unit D13 (ADR 0103 §6, VD11, spec phase-d/22 `tasks/05`, 2026-09-06): `_cmd_infra_audit_inventory` PRODUCES one `deployment_view` packet** on a non-dry-run success (`producer='agent'`, `produced_by='infrastructure'`, `status='draft'`, `payload_json={resources, drift?}`, `subject_type='dossier'` per the frozen registry shape, `subject_id='cloud:<cloud>'` — no dossier is invented for the cloud path). Prints the packet id. Infrastructure gets **no admission check** — it consumes nothing, proposes nothing. Skill `infrastructure` |
@@ -255,23 +255,31 @@ cost of each one. This narrows, but does not supersede, [ADR 0008](../../../deci
 local-first guarantee, which is about the agent platform (plugin/`agent-cli`), not this fallback UI.
 
 **SPA client-side routing (phase-d/04 spec 04 task 02; index route updated phase-d/05 task 02
-session 2a; `product` added unit U1, spec phase-b/39 `tasks/01`, ADR 0129):** every entity route is
-org-scoped — `/app/orgs/:orgId/{runs/:runId, approvals, product, agents, agents/:name, settings,
-sessions, sessions/:sessionId, dossiers/:dossierId}`, plus the index (`/app/orgs/:orgId/`) for
-`Activity.tsx` — the standalone `/runs` list route and `Dashboard.tsx` are **removed** (D4: Activity
+session 2a; `product` added unit U1, spec phase-b/39 `tasks/01`, ADR 0129; **Home** added and
+Activity moved off the index 2026-09-18, [ADR 0163](../../../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md)):** every entity route is
+org-scoped — `/app/orgs/:orgId/{runs/:runId, approvals, activity, product, agents, agents/:name, settings,
+settings/:section, sessions, sessions/:sessionId, dossiers/:dossierId}` *(Settings is `settings/team｜cloud｜notifications｜advanced` since 2026-09-19, [ADR 0165](../../../decisions/0165-repository-connection-and-onboarding-live-on-the-product-page-settings-keeps-team-cloud-notifications-and-advanced.md); bare `/settings` opens Team, or Product's Repositories tab when the org has no repository, and forwards the GitHub-install callback's `?github_install=…&repo=…` there)*, plus the index (`/app/orgs/:orgId/`) for
+`Home.tsx` (the landing page; `/` and unknown paths redirect there). `Activity.tsx` lives at
+`/app/orgs/:orgId/activity` and reads `?repo|agent|actor|status|group` — the command palette's repo
+entry opens `/activity?repo=…`. The standalone `/runs` list route and `Dashboard.tsx` are **removed** (D4: Activity
 absorbs both). `:orgId` is a display/deep-link concern only, never an authorization boundary —
 `App.tsx`'s `OrgShell` compares it to `identity.org_id` on mount and calls
 `POST /api/session/switch-org` to resync (or renders `ErrorState`'s 403 view if the caller isn't a
-member). Seven top-level nav locations (`Nav.tsx`): Inbox (`/approvals`, badged with
-`stats.pending_approvals`), Activity (index only), **Product** (`/product` — the parts tree,
-the open-question queue, the architecture description read once from
-`GET /api/products/{id}/baseline`, the rework tracker, and **one** product-vision link
-([ADR 0138](../../../decisions/0138-the-product-page-shows-one-product-vision-link-not-one-per-repo.md),
-2026-09-16 — the per-repo links all opened the same product-wide page); same for every member, no
-role/persona branch),
+member). Eight top-level nav locations (`Nav.tsx`): **Home** (index only, first), Inbox (`/approvals`, badged with
+`stats.pending_approvals`), Activity (`/activity`), **Product** (`/product` — four views since 2026-09-18,
+[ADR 0164](../../../decisions/0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md):
+Overview · Setup · **Repositories** *(added 2026-09-19, ADR 0165)* · Full write-up · Connections, chosen by `?tab=overview|setup|repos|writeup|connections`
+(no `tab` = Overview) with `&step=connect|read|answer|review|signoff` for Setup's open step; the
+Inbox's *Ask again on Product* opens `?tab=setup&step=signoff`, the (removed) Settings repos panel's *Go to Product to answer
+questions* opened `?tab=setup&step=answer`; repo links from Home, the Setup steps, the parts tree and the questions now open `?tab=repos`. The Full write-up tab is **the** one product write-up
+([ADR 0138](../../../decisions/0138-the-product-page-shows-one-product-vision-link-not-one-per-repo.md)),
+embedded rather than linked; the old standalone route `/orgs/:orgId/repos/:repoId/vision-sections`
+still works and renders the same `pages/product/WriteUp.tsx`. Same for every member, no
+role/persona branch; see "Session 4 built" under § design system),
 Agents, Sessions, Settings, Help.
 
 **Product is one five-step guided flow (unit U5, spec phase-b/43 `tasks/02`, [ADR 0145](../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) §1, built 2026-09-17 — supersedes unit U2's four-stage strip, [ADR 0134](../../../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md) §1; §2/§3 still stand):**
+*(Layout superseded 2026-09-18 by [ADR 0164](../../../decisions/0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md) and "Session 4 built" under § design system: the five steps are now the Setup view's stepper, not the whole page, and `StepList`/`.step-list` are gone. The step names, order, word states, the derivation, `manualOpen`, the per-step bodies, the notes, the inline sign-off and every contract below still hold.)*
 the page **is** the stepper — one ordered `<ol className="step-list">` of five rows, `connect`
 *Connect your repositories* → `read` *Read the code* → `answer` *Answer our questions* → `review`
 *Review what we drafted* → `signoff` *Sign it off* — each showing an icon **and** its state in words
@@ -310,6 +318,7 @@ step's own action (reused: `startGithubInstall` / `startOnboarding` / `reindexRe
 drafted, unrequested section at once); a non-admin sees "An admin needs to …" instead of a disabled
 button. Onboarding is polled while any connection is `queued` or `running`.
 
+*(Layout superseded 2026-09-18 by "Session 4 built" under § design system: the name and admin-only Rename are the page header; the *More about your product* block is gone — connections and the rework tracker are the Connections tab, and the write-up link became the Full write-up tab.)*
 **Product's page after unit U3 (spec phase-b/41 `tasks/05`, VD14, [ADR 0140](../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md) §5 / [ADR 0141](../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) §1), unit U4 (spec phase-b/42, `tasks/02` + `tasks/03`, [ADR 0142](../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md), built 2026-09-16, spec closed) and unit U5** —
 above the step list, the product's own name ([ADR 0146](../../../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md), VD14/VD15 — a fact separate from the org's, `product_profiles.name`,
 seeded once from the org name at profile creation); an admin gets an inline **Rename** → text field
@@ -505,8 +514,8 @@ for members with "An admin answers this one." (see the "no questionnaire rows" b
 **Sign-offs, import, and the roster (`tasks/06`, ADR 0134 §2/§3/§5, VD7/VD8/VD10/VD11):** each
 architecture-description row (`ArchitectureDescription` in `Product.tsx`) carries its own action —
 *Ask for sign-off* on an `observed` section with no open gate, *Re-sign* on a stale one (the same
-`openSectionRatification(sectionId, persona)` call, reusing `VisionSections.tsx`'s exported
-`SECTION_OWNERSHIP` persona table so the section↔persona mapping is never duplicated), or "Waiting for
+`openSectionRatification(sectionId, persona)` call, reusing the exported
+`SECTION_OWNERSHIP` persona table (in `pages/product/sectionOwnership.ts` since 2026-09-18) so the section↔persona mapping is never duplicated), or "Waiting for
 <assignee>" once a gate is open — read from `understanding.ts`'s own exported `openSectionGates` map,
 never a second scan of `approvals`. A sign-off whose persona has no org-wide slot (every persona but
 `sre_ops`) adds "signing as substitute for <persona label>", on Product and on the matching Inbox card
@@ -531,7 +540,7 @@ not a run, is the subject), and reading `.slice` off that null threw out of `App
 blanked the whole Inbox — a pre-existing crash on exactly the rows U2 sends a signer to. And a
 `section_ratification` card's meta line carries the same substitute-persona note as Product (`tasks/06`).
 
-`Settings → Connected repos` (`ReposSection.tsx`) no longer
+*(Superseded 2026-09-19 by ADR 0165: the repository panel is `pages/product/Repositories.tsx` on Product's Repositories tab; Settings has no repositories page.)* `Settings → Connected repos` (`ReposSection.tsx`) no longer
 renders the product profile, architecture description or rework tracker — those three panels moved
 to Product. **Since unit U3 (ADR 0139 §1, spec phase-b/41 `tasks/01`, 2026-09-16, superseding the U1
 `tasks/02` single-table layout below), it is exactly two `<section>`s, each its own `<h2>`, and
@@ -551,7 +560,7 @@ nothing about what the product *is* appears here:**
   can't be edited. To change it, remove it and add it again — this clears everything learned from
   it." When `repos.all_read` (from `GET .../runtime-config`, VD2), a banner replaces nothing but adds
   "All *N* repositories are read. **Go to Product to answer questions →**" (`Link` to
-  `/orgs/:orgId/product`).
+  `/orgs/:orgId/product?tab=setup&step=answer` since 2026-09-18).
 - **"Reached and read"** — one row per repo: Repository, **Reachable** (from
   `checklist.steps.repo_reachable`: "Yes" / "No" + `step.error`, or "not checked yet"), **Read**
   (`checklist.status` → "not yet"/"waiting to start"/"reading…"/"read *time ago*"/"failed" + a "Why"
@@ -606,6 +615,22 @@ states), and subscribes to the media query while in `system` so an OS flip re-th
 jsdom ships no `matchMedia`, so `src/test/setup.ts` polyfills it — the shell throws on mount
 without it.
 
+**Design system — current description (2026-09-19; the ADR 0162 redesign plan is complete).** One description of what is true now; the session-by-session paragraphs after the *History* line below keep the reasoning and are superseded wherever they disagree with this block.
+
+- **Stack.** React + Vite, Tailwind v4 utilities, shadcn/ui-style components on Radix (`react-tabs`, `react-dropdown-menu`, `react-tooltip`, `react-avatar`, `react-slot`, `react-dialog`), `lucide-react`, `class-variance-authority`. No component library beyond that; a new Radix package needs a named reason in the diary (ADR 0162 §3).
+- **Tokens.** `src/tokens.css` (unlayered) is the one token file: Inter `@font-face`, the space/type/radius/leading/motion scale, the light palette on `:root` and the dark one on `:root[data-theme="dark"]`, selection, scrollbars, reduced-motion. `src/styles.css` is `@layer theme, base, components, utilities`: Tailwind theme, **preflight in `base`**, an `@theme inline` block exposing the palette as utilities (`bg-surface`, `text-muted`, `border-border`, `text-success`…) and an `@theme` block restating the scale (`--text-sm 13px`, `--radius-sm 8px`, `--leading-normal 1.55`), the `rail:` variant, the keyframes, a short `@layer base` block of document element rules (links, inline `code`, `kbd`, `h2`/`h3`, plain tables, the global `:focus-visible` ring, the pointer on live buttons) and `.prose-agent`. There is no other stylesheet; `index.css` is gone.
+- **Components.** `src/components/ui/`: `button` (default/success/secondary/ghost/danger/link × sm/default/lg/icon, `loading`), `badge` (six tones, always a word), `avatar`, `tabs`, `switch`, `tooltip`, `dropdown-menu`, `dialog`, `brand-mark`, `skeleton`, `disclosure`. `StatusBadge` maps a status word to a `Badge` tone. Shared card pieces live in `components/card-parts.tsx` (`PROSE`, `INPUT`, `Clamped`, `Reveal`, headings). Agents keep one icon and tint everywhere (`agentIdentity.tsx`).
+- **Card anatomy** (Inbox card, Feature page, Home rows): content first, at most one explanatory sentence, one primary action, the rest behind *Send back* / the ⋯ menu; long agent text is clipped by `Clamped` with a mask fade and a *Show all* toggle that carries `aria-expanded`. A state is never colour alone.
+- **Prose.** Agent-written markdown renders through `Markdown.tsx` into `.prose-agent` — the single stylesheet for headings, lists, quotes, code and tables. `skipHtml`, images-as-links and new-tab links are unchanged (ADR 0113); card wrappers step the headings down with `PROSE`.
+- **Overlays.** `ConfirmDialog`, `RaiseRequestModal`, `CommandPalette` and the phone menu are Radix Dialogs (`ui/dialog.tsx`: focus trap, Escape, `aria-modal`, a labelled title; placements centre / top / left sheet). The palette keeps ⌘K and moves with the arrow keys. `Toast` is a polite live region restyled in place.
+- **Shell.** `components/AppShell.tsx` is the one signed-in shell: *Skip to content* (first focusable) → `Nav` → `<main id="main">` → the palette and raise-a-request overlays; `App.tsx` and the story harness both render it. Four locations plus Settings/Help, same for every member (ADR 0018/0037).
+- **Phone shell.** Below 768 px the sidebar is a `<header>` bar whose menu button opens the same links, same order and badge, as a left sheet; 768–860 px keeps the icon rail (`rail:` variant); at full width it is the 240 px sidebar. Product and Settings tab bars wrap instead of scrolling; the parts tree keeps its fixed 30 px rows (react-arborist).
+- **Admin-only controls.** Config controls are hidden or replaced by words for a member, and the server refuses a member's write. The Agents on/off switch is admin-only in the UI ([ADR 0166](../../../decisions/0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md)); the matching server check is still queued in `status/backlog.md`, so that one gate is cosmetic today.
+- **Accessibility.** Landmarks (`<header>` on the phone bar, `<nav>`, `<main>`), skip link, `aria-live="polite"` on toasts and the async Home/Activity sections and the Product job status lines, `aria-expanded` on disclosures and *Show all*, `aria-label` on icon-only buttons, Radix arrow-key roving on tabs and menus. Text pairs measured ≥ 4.5:1 in both themes (light status tones darkened in session 6a).
+- **Tests.** vitest (`npx vitest run`, 60 tests / 8 files) covers behaviour; `npm run test:visual` (Playwright, `src/test/visual/ui.pw.ts` against the story harness `story.tsx`, time frozen, viewport tall, not `fullPage`) holds 21 baselines: the Inbox and eight views in both themes, plus shell + Inbox at 390 px. Real-backend verification recipe: scratch `AGENT_MONITORING_DB_PATH`, dummy OIDC env + a 32-byte session secret, cookies minted with `auth.create_session_token` (session **and** csrf), `agent-cli serve` + `npx vite`, `AGENT_ORCHESTRATOR_MAX_WORKERS=0`.
+
+**History — how the design system was built (kept for its reasoning; the block above is current).** The paragraphs below are dated build records. Where they name `index.css`, `.btn`/`.card`/`.md`, `legacy-ui.tsx`, "preflight off" or the `legacy` layer, those no longer exist — see the description above. The session diaries in `status/frontend-ux.md` hold the signals.
+
 **Design system — the size scale and the shared primitives (2026-09-10, unit A6 session 1):**
 type, spacing and radius are CSS custom properties defined **once on a bare `:root`**, ahead of
 both palettes and independent of them — a 13px label is 13px in either theme, so these have no
@@ -642,6 +667,345 @@ and [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-
 want one shell rendering the same content in the same default state for every member. Migrated so
 far: `Approvals.tsx` and `DecisionActions.tsx` only; the rest of the SPA still hand-assembles its
 markup and carries ~107 inline `style={{}}` (sessions 2–3).
+
+**Direction changed 2026-09-18 — not built yet.** [ADR 0162](../../../decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md)
+replaces the "same screens, same words" upgrade above with a redesign. Layout and wording are free;
+the six presentation principles are the standard; the stack moves to Tailwind v4 + shadcn/ui
+(Radix), with the tokens above mapped into Tailwind's theme and preflight off until `index.css` is
+gone. [ADR 0163](../../../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md)
+adds a Home landing location, and
+[ADR 0164](../../../decisions/0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md)
+unpins Product's vertical step list.
+
+**Session 1 built (2026-09-18) — the foundation, the shell and the Inbox card.**
+- **Stylesheet entry is `src/styles.css`** (imported by `main.tsx` and the visual story), not
+  `index.css`. It declares `@layer legacy, theme, base, components, utilities` and imports
+  `index.css` into `legacy`, the lowest layer, so a Tailwind utility beats any legacy element rule
+  without `!important`. Unmigrated screens use no utilities and render as before.
+  - **Preflight is not imported.** New components set every property a browser gives a
+    `<button>`/`<h3>`/`<p>` by default.
+  - `@theme inline` maps the index.css tokens to Tailwind colours (`bg-surface`, `text-muted`,
+    `bg-accent`, `text-success`, `border-border`, …). A second `@theme` block resets and restates
+    Tailwind's colliding namespaces (`--text-*`, `--radius-*`, `--leading-*`, `--tracking-*`,
+    `--ease-*`, `--font-*`) with the legacy values, because Tailwind's theme layer sits above
+    `legacy` and would otherwise resize unmigrated screens. `dark:` keys off `[data-theme="dark"]`.
+- **shadcn components live in `src/components/ui/`** (`button`, `badge`, `tooltip`,
+  `dropdown-menu`, `avatar`), plus `cn()` in `src/lib/utils.ts` and an `@/` → `src/` alias in
+  `vite.config.ts`, `vitest.config.ts` and `tsconfig.json`.
+  - The old primitives file is renamed `components/legacy-ui.tsx`; its 17 importers are repointed,
+    and nothing else about it changed.
+  - `Tooltip` carries its own Radix provider, so no tree needs a wrapper.
+  - `Badge` always renders a word; colour is reinforcement (ADR 0145).
+- **`Nav.tsx`**:
+  - same seven links, order and badge;
+  - *New request* is a real primary button;
+  - Search is a field-shaped button;
+  - Settings and Help are pinned to the bottom;
+  - the org picker stays a native `<select>` (label *Switch organization*);
+  - the account menu (avatar) holds the theme choice (light｜dark｜system, chosen directly
+    rather than cycled — same storage rule) and *Sign out*.
+- **The Inbox card (`Approvals.tsx`).** Order: header (title, who it is for, age, badges) →
+  the artifact, inline → *What changed since it was last signed* → background reveals →
+  comments → a sticky decision bar.
+  - A `section_ratification` card shows the section text **always**, clipped with *Show all*,
+    including when the request has moved on and when it supersedes an earlier one. Before, both
+    cases hid or demoted the text.
+  - The primary verb is labelled per type from `APPROVE_LABEL`. Unknown types fall back to
+    *Approve*, never *Approve & merge*: that fallback had offered to merge on section, profile and
+    policy sign-offs.
+  - When the section has moved on (`ratificationVersionMismatch`), `DecisionActions`'
+    `approveUnavailable` removes both approve verbs and shows one line plus *Ask again on Product*.
+  - *Raise urgency* moved from an always-open input into the ⋯ menu (`onRaiseUrgency`).
+- **`DecisionActions`**: primary verb + *Send back* + ⋯ (approve with a note, not right now,
+  another attempt, mark as urgent, close for good). This supersedes the two layout paragraphs
+  below.
+  - A verb that needs words opens one composer whose confirm stays disabled until they exist.
+  - The recycle composer replaces the `ConfirmDialog`: its confirm button is the confirmation.
+  - `approveBlockedHint` explains a disabled approve in a tooltip.
+  - Same six wire values, same routes, same `answers`/`conditions`/`reason` payloads. A plain
+    *Approve* no longer sends a reason; *Approve with a note* carries words.
+- **`RecommendationsBlock`** is one *Comment*/*n comments* button that opens the thread and an
+  input. Its root class is `.recommendations`; `.dossier-recommendations` and
+  `.recommendation-body` stay only for `Dossier.tsx`'s own hand-off list. *(Superseded by session 2:
+  both classes are deleted.)*
+- **`ErrorState`**: the generic failure and the CSRF *Action failed* state both offer a *Reload*
+  button.
+- **Deleted from `index.css`:** every `.decision-*` rule, `.approval-card` and
+  `.approval-card-header`.
+- **Not yet migrated:** every other screen, and the per-type bodies inside the Inbox card
+  (session 2). `Dossier.tsx` renders the new `DecisionActions` inside its old layout.
+  *(Superseded by session 2 below: the type bodies and `Dossier.tsx` are migrated.)*
+
+**Session 2 built (2026-09-18) — the Inbox list, every approval body, and the Feature page.**
+- **Shared card parts, `src/components/card-parts.tsx`:** `PROSE`, `Clamped` and `Reveal` moved
+  out of `Approvals.tsx`, plus `SubHeading` (a small uppercase label over one part of a body) and
+  `RawJson` (the one *Raw data* view). `Reveal` always starts closed, for every viewer.
+- **`PipelineStages.tsx` exports `StageStrip`**: steps with an icon *and* a word each
+  (Done｜In progress｜Failed｜Not run｜Not yet), joined by a rule on wide screens and wrapping on
+  narrow ones. `PipelineStages` maps a run's stages into it. The link rule changed:
+  - a *failed* stage no longer links to the Inbox;
+  - when `RunDetail` passes `waitingOnDecision` (`run.status === "pending_approval"`), the last
+    reached stage reads *Waiting for a decision* and links to
+    `/orgs/:org/approvals#run-<id>`. The old link also lacked the org prefix.
+  - `.pipeline-row`/`.pipeline-stage*` are deleted from `index.css`.
+- **The Inbox list (`Approvals`):**
+  - a plain `h1` with no description;
+  - the status tabs are a Tailwind button group with `aria-pressed` (same four labels);
+  - a summary strip on *Pending*/*All* counts, from the list already loaded: waiting, urgent,
+    waiting 7+ days, and assigned to you (`assigned_to === identity.user_id`);
+  - `?type=` is unchanged, shown as a *Showing … only* badge plus *Show everything*;
+  - the empty state is *All clear* plus one line, with *Show everything* as the next step under a
+    type filter.
+  - `PageHeader`, `EmptyState` and the `.segmented` CSS are gone from this page.
+- **Card header (all types):**
+  - a PR is a *View pull request ↗* link in the meta line, never the raw URL;
+  - no assignee reads *unassigned*, with a tooltip saying an org admin can decide;
+  - `standingIn` also covers `cloud_change.assignee_is_substitute`;
+  - a planning question's round (>1) is a badge;
+  - a resolved card never prints the decision enum (`RESOLVED_LABEL` gained `hold`; anything else
+    falls back to *Closed*);
+  - on narrow screens the badges wrap under the title and the type icon is hidden.
+- **Type bodies**, each with content first, at most one explanatory sentence, and raw data behind
+  `Reveal`:
+  - *code fix*: explanation, then the diff.
+  - *plan*: the summary leads, then *Asked for*, then the plan inside `Clamped`. The "nothing builds
+    here" sentence is a tooltip on the title. Repository root and task file sit behind *Build
+    notes*.
+  - *cloud change*: summary, then a risk `Badge` with its word, then under `SubHeading`s: Why,
+    Commands (the "we never run these" line is a tooltip), Checks, Infrastructure change,
+    Rollback, and Verification (a badge with icon). Raw data is behind a reveal.
+  - *shared-interface change*: one lead line, one compact warning when the list may be
+    incomplete, a *What depends on it* list with evidence badges, and a tooltip for who was told.
+  - *drift check*: one sentence and two humanised lists (*Predicted* / *Actually touched*). The
+    classification is a badge. `target_type:target_key` is never printed.
+  - *planning question*: the three-verb paragraph is gone. Each question is a block with option
+    chips (`Button sm secondary`, *Recommended* badge) above its textarea.
+  - *security review*: one sentence.
+  - *UI review*: screens, then wording, with files behind a reveal. The approve/reject paragraph
+    and the "nobody assigned" line are gone.
+- **Deleted from `index.css`:** `.planning-question*`, `.approval-card-meta`, `.risk-*`,
+  `.verification-*`, `.segmented`, `.dossier-recommendations`, `.recommendation-body`.
+  `.approval-actions` stays (SessionDetail).
+- **`copy.ts`:** `PLAN_READY.explainer`, `CLOUD_CHANGE.{neverRun,iacHeading,rawProposalSummary}`,
+  `PACKET_CONTENTS.{unknownType,rawPayloadSummary,noSummaryProduced}` and
+  `UI_REVIEW.{screensNone,pathsSummary,captureFailed}` were shortened and lost *packet*, *payload*
+  and *technical detail*.
+- **`PacketContents`:** `objectLine` humanises keys, headings are `SubHeading`s, raw data is behind
+  `Reveal`, and the `repo_handoff` labels read *Parts it touches* / *Shared interfaces*.
+- **`Dossier.tsx` (the Feature page), top to bottom.** This supersedes the layout described in
+  the *Feature Dossier UI* paragraphs below; their API wiring still holds.
+  - A back link to Settings.
+  - The title from the first line of `request_text`, a status badge (*In progress*/*Closed*),
+    kind, dates and *View pull request ↗*.
+  - A `StageStrip`, derived client-side: Request → Scope agreed → Sign-offs n/5 → Built → Closed.
+  - A *Your turn* strip listing the viewer's own open items (their level-1 or section
+    assignments, as anchors). It is data, not a role branch.
+  - *Scope and who signs off* (was `Level1Panel`):
+    - the request text, then humanised chips for parts, shared interfaces and repositories, plus
+      section → signer rows;
+    - the unknown-users warning is one line with detail in a tooltip, and the dispatch note is a
+      tooltip on the title;
+    - the persona checklist carries reasons as tooltips and *not suggested* badges;
+    - the footer's primary is *Approve scope · ask N people*. *Send back* opens the reason box only
+      after it is clicked. The calls are the same (`approveApproval(id, personas, kind)` /
+      `rejectApproval`);
+    - hand-offs are behind *What each repository received*.
+  - Five section cards in the Inbox card anatomy:
+    - the header carries the title, *Signed by the …*, a status badge, and a compact assignee
+      control (admin `<select>`, member read-only name, *Auto* badge or checkbox);
+    - the body carries section 03's spec (`PacketContents` in `Clamped`), section 01's *Value
+      estimate*, the resolver line, the agent's rationale behind a reveal, and comments;
+    - the footer carries `DecisionActions`, *Sign off*, or one *Waiting on …* line;
+    - `id="section-<key>"`.
+  - *Other sign-offs* (was `SectionlessGates`): a badge, the persona, the question, and *Open
+    Inbox*.
+  - *Evidence* (was `PacketInspector`):
+    - a collapsed card (state starts `false`) whose header counts documents and unsigned ones,
+      with a *n missing or unsigned* badge whose tooltip holds the reasons;
+    - inside, each document shows its contents before a `Button` *Sign*;
+    - *declare absent* and *upload* are each behind a reveal;
+    - a side panel was not used: it needs `@radix-ui/react-dialog` for no gain over a collapse.
+  - There are no inline `style={{}}` left in `Dossier.tsx`, and no *packet*, *yellow* or *vN* in
+    its on-screen text.
+- **Story harness:** `?view=dossier` renders the real Feature page in the shell, with a fixture
+  dossier, packets and required packets. Its fixtures gained `security_review`, a plan
+  `plain_summary` and a two-question planning request with options. The story's user id is now
+  `user-1`, so *assigned to you* and *Your turn* have data.
+- **New packages:** none.
+
+**Session 3 built (2026-09-18) — Home, Activity at `/activity`, and the run page ([ADR 0163](../../../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md)).**
+- **Routing:** `pages/Home.tsx` is the org index route and the one eager import in `App.tsx`;
+  `Activity.tsx` is lazy, at `path="activity"`. `Nav.tsx` has eight locations with **Home**
+  (`House`, `end`) first; Activity points at `/orgs/:org/activity`. The command palette's repo
+  entry and the Agents page's *Recent work →* (`?agent=`) open `/activity?…`. The org-switch
+  reloads still land on `/orgs/:org/`, now Home.
+- **Agent identity, `src/agentIdentity.tsx`:** `agentIdentity(action) → {name, icon, tone}`
+  and `AgentAvatar`. The name is still `copy.ts::agentLabel`; `AGENT_LABEL` gained the
+  `agent-cli` command names runs actually carry (`impact`, `correct`, `plan`, `build`,
+  `understand-product`, `onboard-repo`, …). Unknown actions get `Bot` and `humaniseKey`. Used on
+  Home, Activity and the run page; Agents gets it in session 5.
+- **One work row, two pages, `components/WorkRow.tsx`:** `workState()` → `WORK_STATE_LABEL`
+  (`copy.ts`): *Queued* (job, no run) / *Starting* (queued, run exists) / *Running* / *Paused* /
+  *Waiting on you* (the run is in the viewer's own `assigned_to=me` list — data, not a role
+  branch) / *Waiting on a person* / *Done* / *Failed* / *Stopped* (cancelled) / *Sent back*.
+  `WorkStateBadge` always pairs an icon with the word. A row shows the agent, "on *repo*", the
+  state, "Started 12m ago · by …", a compact `StageStrip`, and *Open the decision* when waiting.
+  The title link covers the row and opens `/runs/:id`. `JobControls` (moved from Activity's
+  `RowControls`) keeps the same pause/resume/cancel rules and confirm; with two controls the
+  second (Cancel run) is in a ⋯ menu.
+- **Feed hook, `src/hooks/useActivityFeed.ts`:** `useActivityFeed(filters)` owns
+  `GET /api/activity` + the SSE merge + the 3 s polling fallback, extracted from Activity (it
+  also fixes two old faults: the poll kept the first render's filters, and every poll flashed the
+  loading skeleton). `useNow(30s)` drives elapsed times. `useRunContexts(ids, refreshMs)` reads
+  `GET /api/runs/{id}/context` for a capped list: ≤5 newest in-flight runs (re-read every 30 s)
+  and, on Home, ≤3 newest finished runs (read once, for the first line of the impact report).
+- **`StageStrip` / `PipelineStages`:** `size="sm"` (icons + labels, the word as `sr-only`) and a
+  `className` prop. `inProgress` shows the stages the server calls `skipped` as *Not yet* while
+  the run is still going — `api/_helpers.py::derive_pipeline_stages` marks every unreached stage
+  `skipped`, and only `impact`/`correct` runs have stages at all.
+- **Home:** with zero repo connections (a read that *succeeded* empty), one *Connect a
+  repository* card → Settings and nothing else. Otherwise: a summary line (*n need you · n in
+  progress · n failed today*, each part only once its read is in), then *Needs you* (the
+  viewer's pending decisions, urgent first then newest, each row opening its Inbox card,
+  *n more in the Inbox* from `stats.pending_approvals − mine`), *Working now* (≤5 rows, then
+  *+n more running* → Activity) and *Recently finished* (8 rows, outcome first). Each section has
+  its own loading, empty and failed state.
+- **Activity:** `h1` + a *Live*/*Checking* badge; `SummaryTiles` (Running, Waiting on a person,
+  Failed, Total spend); a search box + *Filters* button that opens the five selects (always open
+  while a filter is set, when the button is hidden); active filters as removable badges; *In
+  flight* and *History* as `WorkRow` lists, grouping kept. Same `searchParams` keys.
+- **Run page (`RunDetail.tsx`):** header (agent avatar, "*Agent* on *repo*", state badge, started,
+  duration, by; *Open in IDE* ghost, and *Open the decision* when `pending_approval`); the error;
+  *What this change affects* in `Clamped`; the stage strip; *What each agent did* as rows, each
+  with its JSON behind *Raw data*; cost, tokens, finish time, prompt fingerprint and run
+  reference behind *Run details*. No hash in the main view. `FileSessionHistory` is unchanged
+  (session 5).
+- **`card-parts.tsx`** gained `SummaryTiles`, now shared by the Inbox and Activity.
+- **Deleted from `index.css`:** `.live-indicator`, `.search-input`.
+- **Story harness:** `?view=home` (`&empty=1` for setup), `?view=activity` (`&filtered=1`),
+  `?view=run`, in the real shell. `window.EventSource` is a no-op stub (no stream, no polling).
+  The fake server ignores query strings, so a filtered view still lists every row.
+- **New packages:** none.
+
+**Session 4 built (2026-09-18) — the Product page ([ADR 0164](../../../decisions/0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md)).**
+- **Split first, as a pure move:** `Product.tsx` (2,839 lines) keeps the page's state, reads and
+  handlers; its parts moved to `src/pages/product/` — `sections.tsx` (section text, `NoteBox`,
+  `ArchitectureDescription`, `SectionSignoffList`), `repos.tsx` (`YourRepos`, `CodeChangedBanner`,
+  `RerunUnderstanding`), `PartsTree.tsx`, `questions.tsx`, `steps.tsx` (`Stepper`, `StepAction`),
+  `connections.tsx`, `BenchmarkPanel.tsx` (moved from `Settings/`, its only importer was Product),
+  `sectionOwnership.ts` (`SECTION_OWNERSHIP`, moved from `VisionSections.tsx`), plus new
+  `Overview.tsx`, `WriteUp.tsx` and `ui.ts` (the card anatomy classes). `INPUT` moved from
+  `Dossier.tsx` to `card-parts.tsx`.
+- **Four views on shadcn `Tabs`** (`components/ui/tabs.tsx`, on `@radix-ui/react-tabs` — the one
+  package added, ADR 0162 §3), kept in the URL (`?tab=`, `&step=`; routing paragraph above). The
+  header is the product's name with the admin-only *Rename* (same `renameProduct` call). Page-level
+  notices sit above the tabs: action/profile errors, the "couldn't load everything" line, and the
+  ADR 0155 critical warning as **one line** with *Clarify* → Setup step 3 (hidden when already there
+  or when no repository is connected).
+- **Zero repositories** (a repo read that *succeeded* empty — Home's rule): the header, the notices
+  and one *Connect a repository* card; no tab bar.
+- **Overview:** "n of 5 steps done · n of 12 sections drafted"; one next-step card from
+  `journey.openStep` (primary *Open this step* → `?tab=setup&step=<key>`; all done → *Read the full
+  write-up*); **What we know about your product** — one card per drafted section, state as a word
+  badge (*Drafted* / *Signed* / *Needs re-signing* / *Waiting for sign-off*), text through
+  `<Markdown>` (`skipHtml`) in `Clamped` for **at most 3** sections (01/03/12 first) via the
+  existing `fetchProductBaselineSection`, the rest a *Read it in the full write-up* link;
+  *Suggest a change* (`NoteBox`) on 01/03/12 only; *Review and sign* → step 5 only when the viewer
+  can act (`waitingOnSomeoneElse`, the same rule as step 5). No new read: everything else is the
+  page's existing state, and the journey is `understanding.ts`'s one derivation, computed once.
+- **Setup:** `Stepper` — five buttons, a row from `lg:`, a column below; each with *Step n*, the
+  label, a lucide icon and the same five words (done / in progress / not started / blocked /
+  failed), `aria-current="step"` on the open one, `aria-disabled` + a tooltip with the reason on a
+  blocked one, *Needs re-signing* / *Needs attention* badges. The open step (URL `step` unless
+  blocked, else `journey.openStep`) is one card: *Step n*, label, the derivation's `detail`, the
+  body, and for steps 1–2 a footer with `StepAction`. Bodies:
+  - Connect: "n of m repositories read" + *Manage in Settings*.
+  - Read: the code-changed line, then the parts tree — chrome restyled (sub-heading, one
+    sentence, `Button`s, filter field); the arborist config, the 30 px rows and their renderer,
+    the three empty states, the truncation sentence and per-node *Confirm* are unchanged. The skip
+    link now moves focus to the step card's footer (`#skip-parts-tree-target`), which follows the
+    tree, since the stepper sits above it.
+  - Answer: *Check what we found* — `ProposalCard` reads "We found: **value**. Is that right?" with
+    *Yes, that's right* / *Change* / *I don't know* (same `POST /api/profile/answers`); open
+    questions split into *Needed so your connected tools work* and *Good to have* by the ontology
+    field's `critical` flag (one list when the ontology can't be read); a question's `evidence`
+    (not a note's `arc42_section:` marker) shows as a clipped "Based on …" line with its source
+    repos; option names come from the field's `option_labels`; the resolved-critical *Needs
+    attention* group; the clarification box behind *Clarify these* (same calls); one
+    `RerunUnderstanding`, secondary unless nothing is left to answer, its explanation a tooltip.
+  - Review: the out-of-date line + the same rerun control, then section rows with word badges
+    (no `vN`), *Read*/*Hide*, *Ask for sign-off*/*Re-sign*/"Waiting for …", `NoteBox` on 01/03/12,
+    the 05/11 sentence.
+  - Sign off: `SectionSignoffList` rows — badge, "Signer: <persona>", *Read it*, *Send back*
+    (opens its reason field first) and *Sign it off* (same `approveApproval`/`rejectApproval`),
+    409 → *Ask again*; loading and failed now render as such instead of "nothing drafted".
+- **Full write-up (`WriteUp.tsx`):** twelve cards in `SECTION_OWNERSHIP` order with
+  `ARC42_SECTION_LABEL` names, one header sentence, a badge, "Written from your code / Written by a
+  person / Nobody has written this yet · signer: …", the text in `Clamped`, and *Write it* / *Edit*
+  (a real textarea, same `saveBaselineSection`) plus *Send for sign-off* on a hand-written unsigned
+  section. A derived section offers no editor (ADR 0144). On Product it gets Product's own
+  `baseline` rows — `GET /api/orgs/{org}/repos/{repo}/baseline` resolves the org's product and
+  returns the same rows — and `repos[0].id` for its section reads; the standalone route fetches
+  its own rows. No note box here (ADR 0145 Review Note 6).
+- **Connections:** `ConnectionsBetweenParts` always renders a card now (an empty roster says so);
+  consumers named, an `unknown` one only as the warning badge. The rework tracker below it uses
+  `SummaryTiles` and plain words; the four server `joint_reading` strings are mapped to sentences
+  (an unknown one is shown as sent).
+- **Deleted from `index.css`:** `.step-list`/`.step-row`/`.step-header`/… (the whole step block),
+  `.parts-root`, `.parts-chrome`, `.question-*`, `.product-banner`. `.parts-row`/`.parts-name`/
+  `.parts-label`/`.skip-link` stay (the tree rows). No `style={{}}` object is left in Product's
+  files; the `#8a6d00` colour is gone.
+- **Story harness:** `?view=product&stage=empty|mid|done` (`&tab=`, `&step=` pass through) and
+  `?view=writeup-route`, fixtures in `src/test/visual/productFixtures.ts`.
+
+**Session 5 built (2026-09-19) — Settings, Connect cloud, Agents, Sessions, Help, and the repository move ([ADR 0165](../../../decisions/0165-repository-connection-and-onboarding-live-on-the-product-page-settings-keeps-team-cloud-notifications-and-advanced.md)).**
+- **Settings is four sub-pages** behind a left sub-nav (a scrolling tab bar under `md`):
+  `/orgs/:orgId/settings/team｜cloud｜notifications｜advanced`. Team = Organization, Members, Roles;
+  Cloud = Connect cloud; Notifications; Advanced = *Model & connection settings* (was *Runtime routing
+  config*), API tokens (*Create a token*, was *Mint a token*), Schedules. Bare `/settings` (`SettingsLanding`) forwards
+  the GitHub install callback's query to Product, else opens Team — or Product → Repositories when a
+  read that *succeeded* empty says there is no repository. Each panel is `pages/Settings/parts.tsx`'s
+  `Panel` (title, a summary line, at most one primary action) over `RowList`/`Row` — the 8 hand-rolled
+  tables are gone. Admin controls are hidden or disabled exactly as before; the layout never
+  branches on role.
+- **Repositories moved to Product** (ADR 0165): a fifth tab, `?tab=repos`, `pages/product/Repositories.tsx`
+  (summary line, declared count, connect form, one card per repository), `onboarding.tsx` (the
+  checklist, **visible** on each card — the three needed steps always; *Why did this fail?*, *More
+  detail* and *Project notes* behind reveals) and `ConnectRepoForm.tsx`. The zero-repo Product page is
+  this same panel. Same handlers, API calls, admin gates and the plain-words remove warning.
+  `isInstallUnfinished` is exported from `Repositories.tsx` (`understanding.ts` imports it). Home, the
+  Setup steps, the parts tree and the questions link to `?tab=repos`.
+- **Connect cloud** (`components/ConnectCloud/`): each grant is a status card — cloud, state as icon + word
+  (*Connected｜Not verified｜Check failed — retry｜Awaiting setup｜Revoked｜Not connected*), one next-step line, then
+  the flow. Small shared pieces in `ui.tsx` (`Disclosure` on native `<details>`, `Callout`, `Field`, `Choice`).
+  The verification report is behind a `Disclosure` that starts **open when the grant is not `active`**, so a
+  failure is never hidden; `OverPrivilegeBanner` stays a plain always-visible band. Copy blocks stay
+  copy-only. The wrong "Runtime routing config above" reference is fixed: the GCP note links to Settings →
+  Advanced → *Model & connection settings*. No `style={{}}` is left in the folder.
+- **Agents:** cards show identity (`AgentAvatar` + name), a one-line description, a running/last-result line and the
+  on/off `Switch` (`components/ui/switch.tsx`, a native checkbox with `role="switch"` — no new package). Provider,
+  model and the doc links are behind *Details*. `agentIdentity.tsx` gained a `does` line for the 15 registry
+  agents and `canonicalAgent(action)` (activity `action` → registry key); an action with no sure mapping
+  (`infra_propose`, `pipeline_*`, `reindex*`) shows no line rather than a wrong one. The toggle is **not**
+  admin-gated, as before (the route checks membership only). The detail page leads with recent results as `WorkRow`s
+  (`runAsWorkItem` in `WorkRow.tsx`).
+- **Sessions:** rows show title, *Still open｜Closed*, *Checked by X* and a plain-text preview of the digest
+  (`digestPreview`, first ~2 lines, no request per row). The detail page leads with *What was learned* (PROSE, the
+  frontmatter stripped for display only), then *Correct anything wrong* (a real editor; Save still PATCHes the full
+  text), participants as avatars, and *Related runs* (`WorkRow`).
+- **Help:** the reader is a sticky side nav (a scrolling row under `md`) and a PROSE column; the *On this page*
+  list keeps its anchors. `docs/help/*.md` were updated (Settings → Cloud, Product → Repositories, *Create a token*)
+  and `helpContent.generated.ts` regenerated.
+- **`FileSessionHistory`** stays on the run page as a *Earlier work on these files (n)* reveal.
+- **Deleted from `index.css`:** 91 rules for `.settings-*`, `.onboarding-*`, `.cloud-*`, `.agent-tile*`/`.agent-grid`,
+  `.file-chip*`, `.agent-section`, `.token-*`, `.help-*`.
+- **Story harness:** `?view=settings&section=…`, `?view=agents`, `?view=agent`, `?view=sessions`,
+  `?view=session&id=s1|s2`, `?view=help`, and `?view=product&tab=repos&stage=repos`; `&role=member` renders every
+  screen as a member; fixtures in `src/test/visual/settingsFixtures.ts`.
+- **New packages:** none.
+
+**Session 6a built (2026-09-19) — the legacy stylesheet is gone; Tailwind's reset is on.** `index.css` and `legacy-ui.tsx` are deleted. `src/tokens.css` (unlayered) holds the `@font-face` blocks, the size scale, both palettes, selection, scrollbars and reduced-motion; `src/styles.css` is `@layer theme, base, components, utilities` with Tailwind preflight in `base`, the `@theme` restatement of the scale, a short `@layer base` block of document element rules (links, inline code, `kbd`, `h2`/`h3`, plain tables, the `:focus-visible` ring, `button:not(:disabled){cursor:pointer}`) and one `@layer components` block, `.prose-agent` — the single stylesheet for agent-written markdown (`Markdown.tsx`, ADR 0113 rules unchanged). Every other component is utilities. New in `components/ui/`: `dialog.tsx` (Radix Dialog; centre, top and left-sheet placements; `aria-modal`), `brand-mark.tsx`, `skeleton.tsx`, `disclosure.tsx` (`open` is still a literal, never derived from the viewer); `StatusBadge` now wraps `Badge` (tone map by status word). `ConfirmDialog`, `RaiseRequestModal` and `CommandPalette` are Radix dialogs (focus trap, Escape, labelled title; the palette keeps ⌘K and adds arrow-key movement). `Toast` is restyled in place with `aria-live="polite"`. `components/AppShell.tsx` is the one signed-in shell (skip link → nav → `<main id="main">` → the palette and raise-a-request overlays), used by `App.tsx` and the story harness. **Phone shell:** below 768 px the sidebar is a `<header>` bar with a menu button opening the same links in the same order as a left sheet (`Nav.tsx`, `data-close` on items that should close it); 768–860 px keeps the icon rail via the `rail:` variant; Product and Settings tab bars wrap instead of scrolling. The *Show all* fade is a CSS mask on the clipped box. `pages/Agents.tsx`: the on/off switch is admin-only in the UI, a member sees "On/Off · an admin can change this" ([ADR 0166](../../../decisions/0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md); the server check is queued in `status/backlog.md`). Light-theme `--green/--yellow/--red/--blue` were darkened so badge text on its soft fill is ≥ 4.5:1 (5.2–5.4 measured). New dependency: `@radix-ui/react-dialog`. The real-backend walk, the Playwright rebaseline and the rewrite into "Design system — current description" were session 6b.
+
 
 **Shared renderers — `Markdown` and `UnifiedDiff` (unit S7, [ADR 0113](../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md), `tasks/01`, 2026-09-11).**
 Two frontend dependencies were added, exact-pinned: `react-markdown@10.1.0` +
@@ -781,7 +1145,8 @@ acronym-aware sentence case, so an unmapped key renders "UX designer", never "ux
 and never blocks the inbox), and renders `run_id` as a short link to the run rather than a bare
 UUID — the `id={`run-${run_id}`}` deep-link anchor is unchanged.
 
-**`DecisionActions` layout (unit D12 verbs unchanged, 2026-09-09):** the six verbs are no longer one
+*Superseded 2026-09-18 by the ADR 0162 session-1 paragraph under § design system; this and the next
+paragraph stand as history.* **`DecisionActions` layout (unit D12 verbs unchanged, 2026-09-09):** the six verbs are no longer one
 flat row of equal weight. `approve` (filled) / `approve_with_conditions` / `reject` lead; `hold`,
 `recycle` and `kill` sit behind an "Other options" `<details>` whose `open` is a **constant** — never
 derived from the viewer, per [ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/[ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md).
@@ -890,7 +1255,7 @@ summary prints the same screens and wording-change count, so the CLI and the inb
 nav location ([ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)) — `Nav.tsx` untouched.
 
 **Activity/fleet view UI (phase-d/05 task 02, sessions 2a+2b done 2026-08-24 — spec's frontend task
-complete):** `Activity.tsx` replaces `Dashboard.tsx` and `RunList.tsx` at the org index route.
+complete):** *(Route superseded 2026-09-18 by ADR 0163: Home is the index, Activity is at `/activity`; layout superseded by "Session 3 built" under § design system.)* `Activity.tsx` replaces `Dashboard.tsx` and `RunList.tsx` at the org index route.
 Renders an in-flight section (`queued`/`running`/`waiting_on_human`/`paused`) above a history
 section, both fed by `GET /api/activity` on load and merged with live rows from
 `subscribeToActivity` (SSE); a `live-indicator` shows live vs. polling. Filters
@@ -906,19 +1271,19 @@ onboarding/reindex on a connected repo — reusing the existing `startOnboarding
 entry points rather than a new raw `POST /api/jobs` form, since that endpoint's `argv` contract is
 agent-specific and has no defined repo→argv mapping for arbitrary actions.
 
-**Sessions UI (phase-d/09 task 02, done 2026-08-24; copy pass 2026-09-09):** `Sessions.tsx` (list, the same
+**Sessions UI (phase-d/09 task 02, done 2026-08-24; copy pass 2026-09-09)** *(layout superseded 2026-09-19 by "Session 5 built" under § design system)*: `Sessions.tsx` (list, the same
 fetch/filter pattern the old `RunList.tsx` used) and `SessionDetail.tsx` (digest as preformatted
 text — no Markdown renderer dependency exists in this frontend yet — participants, linked runs,
 reviewed/unreviewed marker,
 and an edit-and-save control that `PATCH`es the digest; D3: reviewing as-is is a save with the text
 unchanged, there is no separate approve action). **phase-b/11 task 03:** `RunDetail.tsx` shows a
-cost / tokens / prompt-hash line under the header ("—" when not captured); `Activity.tsx` shows
+cost / tokens / prompt-hash line under the header *(moved behind "Run details" 2026-09-18, "Session 3 built")* ("—" when not captured); `Activity.tsx` shows
 "Total spend" from `fetchStats().total_cost_usd`. `RunDetail.tsx` gained a "Session history" section
 (`components/FileSessionHistory.tsx`) listing the run's modified files — no dedicated per-file view
 exists elsewhere to reuse — each backed by `GET /api/files/context`. All four routes 503 cleanly
 when `AGENT_REPO_ROOT` is unset rather than erroring past it.
 
-**Both were rewritten for a reader in the 2026-09-09 part-2 copy pass.** `RunDetail.tsx`'s six
+**Both were rewritten for a reader in the 2026-09-09 part-2 copy pass.** *(RunDetail's layout superseded 2026-09-18 by "Session 3 built" under § design system.)* `RunDetail.tsx`'s six
 `<details>` accordions are each now a heading plus one sentence saying what the reader is looking at ("Read the product",
 "Checked past incidents", "Worked out the impact", "Corrected the code", "Planned the work", "Built
 it"), with the ContextBus blob demoted behind a `<details class="tech-detail">` whose `open` is a
@@ -934,7 +1299,7 @@ the enable toggle reads On/Off. `Activity.tsx`'s agent filter, "Agent" column an
 all go through `agentLabel()`, its status filter through `statusLabel()`, and the live indicator no
 longer says "SSE" or "Polling" to a customer.
 
-**Both large SPA surfaces are folders (2026-09-04).** `pages/Settings/` holds one module per
+**Both large SPA surfaces are folders (2026-09-04)** *(Settings is now four sub-pages and `ReposSection`/`OnboardingPanel`/`ConnectRepoForm` live in `pages/product/` — see "Session 5 built")*. `pages/Settings/` holds one module per
 panel (`OrgSection`, `MembersSection`, `ReposSection` + its `ConnectRepoForm`, `RuntimeConfigSection`, `TokensSection`,
 `SchedulesSection`, `NotificationPreferencesSection`, plus the three per-repo panels
 `OnboardingPanel` / `BaselinePanel`, and — until unit U3 deleted it on 2026-09-16 —
@@ -946,7 +1311,7 @@ tables. Both keep their old module specifier, so `App.tsx`'s two lazy imports an
 largest module in the panel on purpose — playbook §4 / ADR 0082 §6 keep the three clouds as
 three flows, not one parameterised column.
 
-**Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings/OnboardingPanel.tsx`
+**Onboarding checklist (phase-d/06 task 01, done 2026-08-24)** *(moved to `pages/product/onboarding.tsx`, shown as a visible checklist on each repository card, ADR 0165)*: `Settings/OnboardingPanel.tsx`
 renders under each connected-repo row — a set-up trigger and a polling (2s interval
 while `status: "running"`) per-step checklist (☑/☐/⚠️ with counts/errors) against
 `GET .../onboarding`. When the `repo_profile` step reports `found: false`, the panel offers
@@ -969,7 +1334,7 @@ a prominent rotate-and-re-enter warning when `credential_in_url` is set. **Unit 
 and the "where onboarding runs" prerequisite are removed — onboarding is hosted-only, so there is no
 command to hand out.
 
-**Runtime routing config (unit P7 task 01, ADR 0065):** `Settings/RuntimeConfigSection.tsx` — the
+**Runtime routing config (unit P7 task 01, ADR 0065)** *(renamed "Model & connection settings", under Settings → Advanced, 2026-09-19)*: `Settings/RuntimeConfigSection.tsx` — the
 org's `GET｜PUT /api/orgs/{id}/runtime-config`. **The "Deployment model" row is removed** (unit R19,
 spec phase-d/30 `tasks/04`, 2026-09-17): there is no more company-wide switch to derive or override,
 so ADR 0147's derive-on-connect write (`_derive_deployment_model_from_connect` →
@@ -983,7 +1348,7 @@ Ids arrive per connection through the install callback; the `PUT` route itself s
 field (no API change).
 
 **Connect a repo (unit X1, spec phase-b/38 `tasks/03`, ADR 0127 §5; rewired for unit R19, spec
-phase-d/30 `tasks/04`, 2026-09-17):** `Settings/ConnectRepoForm.tsx` under Connected repos, in R14's
+phase-d/30 `tasks/04`, 2026-09-17):** `Settings/ConnectRepoForm.tsx` *(now `pages/product/ConnectRepoForm.tsx`, on Product's Repositories tab, ADR 0165; Tailwind, the `cloud-*` classes are gone)* under Connected repos, in R14's
 visual language (`cloud-grant-card`, `cloud-outcome`, `cloud-artifact-reveal`, `cloud-scope`
 radios). Provider radios GitHub / GitLab / Azure DevOps (`azure_devops`) / Bitbucket — every
 connection is hosted now, so there is no local/hosted choice on the form. GitHub always installs
@@ -1018,7 +1383,8 @@ POSTing). The modal collects `requestText` + `workKind` (the shared `WORK_KINDS`
 exports for `Dossier.tsx`'s level-1 kind-correction `<select>`) and performs the
 `POST /api/orgs/{id}/repos/{repo_id}/dossiers` — the work-request intake, `pr_url` optional.
 
-**Feature Dossier UI (phase-d/06 task 02 Step 7, done 2026-08-24):** `Dossier.tsx`
+*(Layout superseded 2026-09-18 by "Session 2 built" under § design system; the wiring below still
+holds.)* **Feature Dossier UI (phase-d/06 task 02 Step 7, done 2026-08-24):** `Dossier.tsx`
 (`/app/orgs/:orgId/dossiers/:dossierId`). Since unit D15 the "Open Dossier" affordance no longer
 POSTs directly — it opened the Raise-a-request modal above with the repo pre-selected; unit U1
 (phase-b/39 `tasks/02`) removed the per-repo button, so the sidebar's *Raise a request* is the one

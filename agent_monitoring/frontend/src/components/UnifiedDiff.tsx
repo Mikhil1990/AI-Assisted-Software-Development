@@ -1,4 +1,4 @@
-import { Disclosure } from "./ui";
+import { Disclosure } from "./ui/disclosure";
 
 type DiffLine = { text: string; kind: "add" | "del" | "hunk" | "ctx" };
 type DiffFile = { path: string; added: number; removed: number; lines: DiffLine[] };
@@ -68,11 +68,18 @@ function parseUnifiedDiff(text: string): DiffFile[] | null {
   return files.filter((f) => f.lines.length > 0 || f.path);
 }
 
+const DIFF_TONE: Record<DiffLine["kind"], string> = {
+  add: "bg-success-soft text-success",
+  del: "bg-danger-soft text-danger",
+  hunk: "text-faint",
+  ctx: "text-muted",
+};
+
 export default function UnifiedDiff({ diff }: { diff: string }) {
   const files = parseUnifiedDiff(diff);
 
   if (!files || files.length === 0) {
-    return <pre className="report">{diff}</pre>;
+    return <pre className="m-0 whitespace-pre-wrap break-words rounded-md border border-border bg-surface p-4 font-mono text-[12.5px]">{diff}</pre>;
   }
 
   // Data-derived, identical for every viewer (VD3/VD10): open every file when there are
@@ -85,12 +92,12 @@ export default function UnifiedDiff({ diff }: { diff: string }) {
         <Disclosure
           key={`${file.path}:${i}`}
           open={allOpen}
-          className="tech-detail diff-file"
+          summaryClassName="font-mono"
           summary={`${file.path || "(unknown file)"} +${file.added} −${file.removed}`}
         >
-          <pre className="report diff-body">
+          <pre className="m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-xs">
             {file.lines.map((line, li) => (
-              <div key={li} className={`diff-${line.kind}`}>
+              <div key={li} className={DIFF_TONE[line.kind]}>
                 {line.text}
               </div>
             ))}

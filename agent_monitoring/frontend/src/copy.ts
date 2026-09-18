@@ -91,7 +91,7 @@ export const ARC42_SECTION_LABEL: Record<string, string> = {
 export const PLAN_READY = {
   approveLabel: "Mark ready to build",
   explainer:
-    "Marking this ready doesn't start a build here. The build happens in the developer's own Claude Code, which picks up plans marked ready.",
+    "Nothing builds here: the developer's own coding tool picks up plans marked ready.",
 };
 
 /** Inbox card titles, by approval type. Each states the ask, not the mechanism. */
@@ -216,6 +216,21 @@ export const AGENT_LABEL: Record<string, string> = {
   session_digest: "Session digest",
   reindex: "Re-index",
   reindex_push: "Re-index after a push",
+  // The `agent-cli` command names runs and jobs actually carry in `action`.
+  impact: "Change impact",
+  correct: "Code correction",
+  plan: "Feature planning",
+  build: "Feature build",
+  understand_product: "Product understanding",
+  onboard_repo: "Onboarding",
+  infra_audit_live: "Infrastructure audit",
+  infra_propose: "Infrastructure proposal",
+  pipeline_audit: "Pipeline audit",
+  pipeline_author: "Pipeline authoring",
+  pipeline_rerun_proposal: "Pipeline re-run proposal",
+  sre_digest: "Reliability digest",
+  write_session_digest: "Session digest",
+  review: "Review",
 };
 
 export function agentLabel(key: string | null | undefined, fallback = "Unknown"): string {
@@ -248,6 +263,28 @@ export function statusLabel(key: string | null | undefined, fallback = "Unknown"
   if (!key) return fallback;
   return STATUS_LABEL[key] ?? humaniseKey(key);
 }
+
+/**
+ * The state word on a piece of work on Home, Activity and a run's page (ADR 0162/0163).
+ * Finer than STATUS_LABEL where the reader needs it: a queued job with no run yet is
+ * *Queued*, one whose run exists is *Starting*; a run waiting on a person says whether
+ * that person is the viewer. A finished run leads with its outcome, and a cancelled one
+ * reads *Stopped*. Keys are derived in `WorkRow.tsx::workState`, not wire values.
+ */
+export const WORK_STATE_LABEL = {
+  queued: "Queued",
+  starting: "Starting",
+  running: "Running",
+  paused: "Paused",
+  waiting_on_you: "Waiting on you",
+  waiting_on_person: "Waiting on a person",
+  waiting_on_decision: "Waiting for a decision",
+  done: "Done",
+  failed: "Failed",
+  stopped: "Stopped",
+  sent_back: "Sent back",
+  unknown: "Unknown",
+} as const;
 
 /**
  * The connector failure taxonomy as a badge a customer can read. These are the short
@@ -299,9 +336,9 @@ export const DEPENDENCY_EVIDENCE_LABEL: Record<string, string> = {
 export const CLOUD_CHANGE = {
   rationaleHeading: "Why",
   commandsHeading: "Commands to run",
-  neverRun: "We never run these — you run them in your own terminal.",
+  neverRun: "We never run these. You run them in your own terminal.",
   checksHeading: "What we'll check afterwards (read-only)",
-  iacHeading: "Infrastructure patch",
+  iacHeading: "Infrastructure change",
   rollbackHeading: "Rollback",
   verificationHeading: "Verification",
   verificationOk: "Passed",
@@ -311,7 +348,7 @@ export const CLOUD_CHANGE = {
   checkUnverified: "not verified",
   approveLabel: "Approve — sanctioned to run",
   reasonHint: "Required to send back or ask again. Say what's wrong with the plan.",
-  rawProposalSummary: "The raw proposal (technical detail)",
+  rawProposalSummary: "Raw data",
 } as const;
 
 /**
@@ -320,12 +357,12 @@ export const CLOUD_CHANGE = {
  */
 export const PACKET_CONTENTS = {
   noneGiven: "none given",
-  unknownType: "This packet type isn't recognised — see the raw payload below.",
-  rawPayloadSummary: "The raw payload (technical detail)",
+  unknownType: "We don't have a reading view for this document yet. Its raw data is below.",
+  rawPayloadSummary: "Raw data",
   // unit A7 (ADR 0114 §2/§3, VD7): the summary is optional and its absence is stated
   // plainly, never hidden — the detail below (never collapsed) is the artifact.
   plainSummaryLabel: "Plain-language summary",
-  noSummaryProduced: "No plain-language summary was produced for this artifact — the detail below is the artifact.",
+  noSummaryProduced: "No summary was written. The detail below is the whole thing.",
   alternativesLabel: "Alternatives considered",
 } as const;
 
@@ -359,10 +396,7 @@ export const SECTION_STATUS_LABEL: Record<string, string> = {
 export const VISION_SECTION_SUBMIT = "Send for sign-off";
 
 export const SECTION_RATIFICATION = {
-  textHeading: "The section you are signing",
-  textDisclosureSummary: "The full section text (technical detail)",
-  versionMismatch:
-    "This gate was opened against an earlier version of the section — approving it will be refused.",
+  versionMismatch: "This section changed after you were asked, so this request can no longer be signed.",
   loadFailed: "We could not load the section text. This does not stop you from deciding.",
   // unit U2 (ADR 0134 VD7): shown whenever a sign-off's persona has no org-wide slot
   // (today, every persona but SRE / Ops) — it decides whose queue the request lands in,
@@ -372,17 +406,15 @@ export const SECTION_RATIFICATION = {
 
 export const UI_REVIEW = {
   screensHeading: "What this changes",
-  screensNone: "We could not work out which screens this affects. The changed files are listed below.",
+  screensNone: "We could not tell which screens this affects. The changed files are listed below.",
   wordingHeading: "Wording that changed",
   wordingNone: "No visible wording changed.",
   becomes: "becomes",
   wordingAdded: "New text:",
   wordingRemoved: "Text no longer shown:",
   wordingTruncated: "Only the first few wording changes are listed — the draft has the rest.",
-  pathsSummary: "The exact files that changed (technical detail)",
-  captureFailed:
-    "We could not summarise this change for you. That is our problem, not a reason to hold " +
-    "the work — the files below are what changed, and the draft has the full detail.",
+  pathsSummary: "Files that changed",
+  captureFailed: "We could not summarise this change. The files below are what changed.",
 } as const;
 
 /**

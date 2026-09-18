@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 237 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 243 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 253–254 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 213–252 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 201–212 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–200 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 259–260 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 219–258 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 207–218 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 67–206 |
 
 <!-- END GENERATED: log-index -->
 
@@ -26,6 +26,12 @@ and appends its outcome to that stream's ledger.
 - Add an item as `- [ ] (stream) one line — what "done" looks like`.
 
 ## Queue
+
+- [ ] (frontend-ux) **Server: make `PATCH /api/orgs/{org_id}/agents/{name}` admin-only** (queued 2026-09-19,
+      [ADR 0166](../decisions/0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md)).
+      Done when the route calls `_require_org_admin` (403 for a member), the store call is unchanged, and
+      the existing agent-setting API test is updated for the admin case. The SPA already shows members the
+      state read-only; this is the real boundary. Code lane, `agent_monitoring/api/_app.py`.
 
 - [ ] (agent-context) **Repo-level documents — structure + one recommendation.** Done when
       `docs/status/agent-context.md` carries a dated entry recommending **one** structure for the

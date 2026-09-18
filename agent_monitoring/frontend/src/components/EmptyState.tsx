@@ -11,10 +11,10 @@ export default function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="empty-state">
-      <div className="empty-icon">{icon ?? <Inbox size={18} />}</div>
-      {title && <div className="empty-title">{title}</div>}
-      <div className="empty-message">{message}</div>
+    <div className="flex flex-col items-center gap-1 px-6 py-10 text-center text-muted">
+      <div className="mb-2 grid size-10 place-items-center rounded-lg border border-border bg-surface-sunken text-faint">{icon ?? <Inbox size={18} />}</div>
+      {title && <div className="text-base font-semibold text-fg">{title}</div>}
+      <div className="max-w-[380px] text-sm">{message}</div>
     </div>
   );
 }

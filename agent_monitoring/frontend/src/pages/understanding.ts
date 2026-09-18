@@ -24,7 +24,7 @@ import type {
   ProfileCompleteness,
   RepoConnection,
 } from "../types";
-import { isInstallUnfinished } from "./Settings/ReposSection";
+import { isInstallUnfinished } from "./product/Repositories";
 
 export type StageKey = "connect" | "read" | "answer" | "review" | "signoff";
 export type StageState = "done" | "current" | "todo" | "blocked" | "failed";

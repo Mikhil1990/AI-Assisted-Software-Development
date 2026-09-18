@@ -74,7 +74,7 @@ export default function Markdown({
   headingIds?: boolean;
 }) {
   return (
-    <div className="md">
+    <div className="prose-agent">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         skipHtml

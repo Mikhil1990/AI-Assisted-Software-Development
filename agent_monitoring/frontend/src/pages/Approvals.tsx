@@ -1,6 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  ExternalLink,
+  Flame,
+  FileWarning,
+  GitPullRequest,
+  History,
+  Info,
+  Inbox as InboxIcon,
+  ShieldQuestion,
+  UserRound,
+  X,
+  XCircle,
+} from "lucide-react";
 import {
   ensureOrgProductProfile,
   fetchApprovalDelta,
@@ -12,13 +29,15 @@ import {
 import type { BaselineSectionDetail } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
-import EmptyState from "../components/EmptyState";
 import DecisionActions from "../components/DecisionActions";
 import Markdown from "../components/Markdown";
 import UnifiedDiff from "../components/UnifiedDiff";
 import RecommendationsBlock from "../components/RecommendationsBlock";
 import { CopyBlock } from "../components/ConnectCloud/CopyBlock";
-import { Button, Card, Chip, Disclosure, PageHeader } from "../components/ui";
+import { Clamped, RawJson, Reveal, SubHeading, SummaryTiles } from "../components/card-parts";
+import { Badge } from "@/components/ui/badge";
+import { Button as UiButton } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
@@ -26,6 +45,7 @@ import { memberName, membersById } from "../members";
 import {
   AGE_BAND_LABEL,
   AGENT_OPTIONS,
+  ARC42_SECTION_LABEL,
   APPROVAL_TITLE,
   APPROVAL_TITLE_DEFAULT,
   CLOUD_CHANGE,
@@ -43,11 +63,56 @@ import type { Approval, ApprovalDelta, CloudChangePayload, OrgMember, UiReviewEv
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
 // without an ADR or a migration. ADR 0035's "eleven days" example sits inside `stalled`.
-function ageBand(days: number): { label: string; className: string } {
-  if (days >= 7) return { label: AGE_BAND_LABEL.stalled, className: "age-band-stalled" };
-  if (days >= 3) return { label: AGE_BAND_LABEL.aging, className: "age-band-aging" };
-  return { label: AGE_BAND_LABEL.fresh, className: "age-band-fresh" };
+function ageBand(days: number): { label: string; tone: "danger" | "warning" | "success" } {
+  if (days >= 7) return { label: AGE_BAND_LABEL.stalled, tone: "danger" };
+  if (days >= 3) return { label: AGE_BAND_LABEL.aging, tone: "warning" };
+  return { label: AGE_BAND_LABEL.fresh, tone: "success" };
 }
+
+// The primary verb says what approving *does* for each gate type. The old chain fell
+// through to "Approve & merge" for every type it did not name — so a section sign-off,
+// a profile sign-off and a standing-rule proposal all offered to merge something.
+const APPROVE_LABEL: Record<string, string> = {
+  code_correction_patch: "Approve & apply",
+  feature_spec_build: PLAN_READY.approveLabel,
+  drift_check: "That's fine",
+  planning_question: "Send answers & continue",
+  security_review: "Approve — the rules hold",
+  ui_review: "Approve — this looks right",
+  cloud_change: CLOUD_CHANGE.approveLabel,
+  feature_build_pr: "Approve & merge",
+  section_ratification: "Sign off",
+  profile_ratification: "Sign off",
+  policy_guardrail: "Make it a rule",
+};
+
+const RESOLVED_LABEL: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = {
+  approve: { label: "Approved", tone: "success" },
+  approve_with_conditions: { label: "Approved with a note", tone: "success" },
+  reject: { label: "Sent back", tone: "danger" },
+  kill: { label: "Closed", tone: "neutral" },
+  recycle: { label: "Re-run", tone: "neutral" },
+  hold: { label: "On hold", tone: "neutral" },
+};
+// A resolved card never prints the wire enum, whatever the server wrote.
+const RESOLVED_FALLBACK = { label: "Closed", tone: "neutral" as const };
+
+// Cloud-change risk as a word with its colour, never the colour alone (ADR 0145).
+const RISK_TONE: Record<string, "success" | "warning" | "danger"> = {
+  low: "success",
+  medium: "warning",
+  high: "danger",
+};
+
+// What the `?type=` filter chip calls a type. Anything unnamed falls back to its
+// humanised key.
+const APPROVAL_TYPE_NAME: Record<string, string> = {
+  profile_ratification: "product description",
+  section_ratification: "write-up sign-off",
+  feature_spec_build: "plan",
+  cloud_change: "cloud change",
+  code_correction_patch: "code fix",
+};
 
 const STATUS_TABS = [
   { value: "pending", label: "Pending" },
@@ -67,8 +132,6 @@ function ApprovalCard({
   members: Map<string, OrgMember>;
   productId: string | null;
 }) {
-  const [urgencyReason, setUrgencyReason] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
@@ -81,22 +144,11 @@ function ApprovalCard({
     ? memberName(members.get(approval.assigned_to), approval.assigned_to)
     : null;
 
-  async function handleRaiseUrgency() {
-    if (!urgencyReason.trim()) {
-      setError("A reason is required to raise urgency.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await raiseUrgency(approval.id, urgencyReason);
-      toast("Urgency raised", "info");
-      onResolved();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
+  // Offered from the decision bar's ⋯ menu; a failure is shown there, beside the box.
+  async function handleRaiseUrgency(reason: string) {
+    await raiseUrgency(approval.id, reason);
+    toast("Marked as urgent", "info");
+    onResolved();
   }
 
   const isPatch = approval.type === "code_correction_patch";
@@ -156,17 +208,16 @@ function ApprovalCard({
   let attachedReliabilityNarrative = "";
   // unit S7 (ADR 0113 §5/VD8): the fields `create_section_ratification_approval` writes
   // (agent_monitoring/db_sqlite.py:478) — which section, which version this gate opened
-  // against, and whether it supersedes an earlier (now-stale) ratification.
+  // against. (It also records whether it supersedes an earlier ratification; that once
+  // hid the text behind a "technical detail" disclosure, and no longer changes the card.)
   let ratificationArc42Section = "";
   let ratificationTargetVersion: number | null = null;
-  let ratificationSupersedes = false;
   if (isSectionRatification && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       attachedReliabilityNarrative = data.audit_report_narrative ?? "";
       ratificationArc42Section = data.arc42_section ?? "";
       ratificationTargetVersion = typeof data.target_version === "number" ? data.target_version : null;
-      ratificationSupersedes = Boolean(data.supersedes);
     } catch {
       // patch_data wasn't valid JSON — leave the attached-evidence panel empty
     }
@@ -223,7 +274,7 @@ function ApprovalCard({
     try {
       seamChange = JSON.parse(approval.patch_data);
     } catch {
-      // patch_data wasn't valid JSON — leave the seam-change panel empty rather than crash
+      // patch_data wasn't valid JSON — leave the shared-part panel empty rather than crash
     }
   }
 
@@ -315,6 +366,7 @@ function ApprovalCard({
     }
   }
 
+
   const title = APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
   const icon = isPatch
     ? <FileWarning size={15} />
@@ -322,258 +374,312 @@ function ApprovalCard({
       ? <ShieldQuestion size={15} />
       : <GitPullRequest size={15} />;
 
+  const resolved = approval.resolved_at ? (RESOLVED_LABEL[approval.decision ?? ""] ?? RESOLVED_FALLBACK) : null;
+  const sectionName = ARC42_SECTION_LABEL[ratificationArc42Section] ?? humaniseKey(ratificationArc42Section);
+  // unit U2 (ADR 0134 VD7): every persona but SRE / Ops has no org-wide slot, so its
+  // sign-off lands on the earliest admin as a stand-in — said plainly, never silently.
+  // A cloud change says the same through its own `assignee_is_substitute` flag.
+  const standingIn =
+    (isSectionRatification && approval.persona && approval.persona !== "sre_ops") ||
+    (isCloudChange && cloudChange?.assignee_is_substitute === true);
+  const standingInFor = approval.persona ? personaLabel(approval.persona).toLowerCase() : "assigned";
+
+  // Small parts reused by several bodies below.
+  const blockBox = "rounded-md border border-border bg-surface-sunken px-4 py-3";
+  const plainList = "m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg";
+
   return (
-    <Card id={`run-${approval.run_id}`} className="approval-card">
-      <div className="approval-card-header">
-        <span className="approval-icon">{icon}</span>
-        <strong>{title}</strong>
-      </div>
-      <p className="approval-card-meta">
-        {approval.persona && <>For {personaLabel(approval.persona)} · </>}
-        {assignee ? <>{assignee} · </> : null}
-        {/* unit U2 (ADR 0134 VD7): every persona but SRE / Ops has no org-wide slot, so its
-            sign-off lands on the earliest admin as a stand-in — said plainly, never silently. */}
-        {isSectionRatification && approval.persona && approval.persona !== "sre_ops" && (
-          <>
-            {SECTION_RATIFICATION.substituteFor} {personaLabel(approval.persona)} ·{" "}
-          </>
-        )}
-        asked {relativeTime(approval.created_at)}
-        {!approval.resolved_at && (
-          <>
-            {" · "}
-            <Chip className={band.className}>{band.label}</Chip>
-          </>
-        )}
-        {/* An approval whose subject is a row rather than a run has `run_id` NULL —
-            every `profile_ratification` and `section_ratification`
-            (db_sqlite.py::create_profile_ratification_approval: "a baseline Section row
-            — not a run — is the subject"). Reading `.slice` off that null threw out of
-            ApprovalCard and blanked the whole Inbox, not just the card. Found while
-            wiring unit U2's *Sign the profile*, which lands on exactly those rows. */}
-        {approval.run_id && (
-          <>
-            {" · "}
-            <Link
-              className="run-ref"
-              to={`/orgs/${identity.org_id}/runs/${approval.run_id}`}
-              title={approval.run_id}
-            >
-              Run {approval.run_id.slice(0, 8)}
-            </Link>
-          </>
-        )}
-      </p>
+    <article
+      id={`run-${approval.run_id}`}
+      className="approval-card mb-4 rounded-lg border border-border bg-surface shadow-1"
+    >
+      <header className="flex flex-wrap items-start gap-3 px-5 pb-3 pt-4">
+        <span className="hidden size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent-fg sm:grid" aria-hidden>
+          {icon}
+        </span>
+        <div className="min-w-0 flex-1 basis-56">
+          <h3 className="m-0 flex items-center gap-1.5 text-md font-semibold leading-tight text-fg">
+            {title}
+            {isFeatureSpecBuild && (
+              <Tooltip content={PLAN_READY.explainer}>
+                <span tabIndex={0} className="inline-flex cursor-help text-faint" aria-label={PLAN_READY.explainer}>
+                  <Info className="size-3.5" aria-hidden />
+                </span>
+              </Tooltip>
+            )}
+          </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+            {approval.persona && <span>For {personaLabel(approval.persona)}</span>}
+            {assignee ? (
+              <>
+                <span aria-hidden>·</span>
+                <span>
+                  {assignee}
+                  {standingIn && (
+                    <Tooltip
+                      content={`Nobody holds the ${standingInFor} role yet, so an admin signs in their place.`}
+                    >
+                      <span tabIndex={0} className="ml-1 cursor-help underline decoration-dotted underline-offset-2">
+                        standing in
+                      </span>
+                    </Tooltip>
+                  )}
+                </span>
+              </>
+            ) : (
+              !approval.resolved_at && (
+                <>
+                  <span aria-hidden>·</span>
+                  <Tooltip content="Nobody is assigned yet, so an org admin can decide instead.">
+                    <span tabIndex={0} className="cursor-help underline decoration-dotted underline-offset-2">
+                      unassigned
+                    </span>
+                  </Tooltip>
+                </>
+              )
+            )}
+            <span aria-hidden>·</span>
+            <span>{relativeTime(approval.created_at)}</span>
+            {/* An approval whose subject is a row rather than a run has `run_id` NULL —
+                every `profile_ratification` and `section_ratification`. Reading `.slice`
+                off that null once threw out of the card and blanked the whole Inbox. */}
+            {approval.run_id && (
+              <>
+                <span aria-hidden>·</span>
+                <Link className="font-mono text-[11.5px] text-faint hover:text-accent-fg" to={`/orgs/${identity.org_id}/runs/${approval.run_id}`} title={approval.run_id}>
+                  View run
+                </Link>
+              </>
+            )}
+            {approval.pr_url && (
+              <>
+                <span aria-hidden>·</span>
+                <a href={approval.pr_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5">
+                  View pull request
+                  <ExternalLink className="size-3" aria-hidden />
+                </a>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {approval.urgency_raised_by && (
+            <Badge tone="danger">
+              <Flame aria-hidden />
+              Urgent
+            </Badge>
+          )}
+          {isPlanningQuestion && pqRound > 1 && <Badge tone="neutral">Round {pqRound}</Badge>}
+          {!approval.resolved_at && approval.decision === "hold" && (
+            <Badge tone="neutral">On hold</Badge>
+          )}
+          {!approval.resolved_at && <Badge tone={band.tone}>{band.label}</Badge>}
+          {resolved && <Badge tone={resolved.tone}>{resolved.label}</Badge>}
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-4 px-5 pb-4">
+      {approval.urgency_raised_by && (
+        <p className="m-0 flex items-start gap-2 rounded-sm bg-danger-soft px-3 py-2 text-sm text-fg">
+          <Flame className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
+          <span>
+            {approval.urgency_reason}
+            <span className="text-muted">
+              {" "}— {approval.urgency_raised_by}
+              {approval.urgency_raised_at ? `, ${formatDateTime(approval.urgency_raised_at)}` : ""}
+            </span>
+          </span>
+        </p>
+      )}
 
       {approval.stale ? (
-        <div className="urgency-banner">
-          <strong>Out of date</strong> — this was signed off on version{" "}
-          {approval.section_snapshot_version ?? "?"}, and it has since changed to version{" "}
-          {approval.stale_against_version ?? "?"}. Nothing was undone: this stays as a
-          record, and a fresh sign-off has been opened.
-        </div>
+        <p className="m-0 flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-sm text-fg">
+          <History className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
+          <span>
+            <strong>Out of date:</strong> the section changed after this was signed, and a fresh
+            sign-off is open.
+          </span>
+        </p>
       ) : null}
 
       {isTestCoverage && buildEvidence && (
-        <div className="section-delta">
-          {/* gap G4b (ADR 0136 §2/§3): the Feature Build run behind this sign-off. */}
-          <p className="hint">
-            Feature Build evidence for this PR — run {buildEvidence.run_id ?? "?"} (
-            {buildEvidence.status ?? "?"}), PR #{buildEvidence.pr_number ?? "?"}. Background
-            for your sign-off.
-          </p>
+        // gap G4b (ADR 0136 §2/§3): the Feature Build run behind this sign-off — evidence
+        // beside what is signed, never merged into it (ADR 0073).
+        <Reveal label={`Build report — PR #${buildEvidence.pr_number ?? "?"}, ${buildEvidence.status ?? "unknown"}`}>
           {buildEvidence.report ? (
-            <Disclosure open={false} summary="Read the build report">
-              <Markdown>{buildEvidence.report}</Markdown>
-            </Disclosure>
+            <Markdown>{buildEvidence.report}</Markdown>
           ) : (
-            <p className="hint">The build run recorded no report text.</p>
+            <span className="text-muted">The build run recorded no report text.</span>
+          )}
+        </Reveal>
+      )}
+
+      {/* unit S7 (ADR 0113 §5/VD8): the artifact this card asks a person to sign, shown
+          first. It is rendered even when the section has moved on since the request was
+          opened — the reader still sees what the section says now; only the approve verbs
+          are withdrawn (below), because the server would refuse them. */}
+      {isSectionRatification && sectionTextError && (
+        <p className="m-0 text-sm text-muted">{SECTION_RATIFICATION.loadFailed}</p>
+      )}
+      {isSectionRatification && !sectionTextError && sectionDetail && (
+        <section className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <h4 className="m-0 text-sm font-semibold text-fg">{sectionName}</h4>
+            <span className="text-xs text-faint">updated {relativeTime(sectionDetail.updated_at)}</span>
+          </div>
+          <div className={blockBox}>
+            <Clamped>
+              <Markdown>{sectionDetail.text}</Markdown>
+            </Clamped>
+          </div>
+        </section>
+      )}
+
+      {isSectionRatification && (
+        <div className="flex flex-col gap-2">
+          <UiButton variant="ghost" size="sm" className="self-start" aria-expanded={deltaOpen} onClick={toggleDelta}>
+            <ChevronDown className={`size-3.5 transition-transform ${deltaOpen ? "" : "-rotate-90"}`} aria-hidden />
+            What changed since it was last signed
+          </UiButton>
+          {deltaOpen && delta && (
+            <div className="flex flex-col gap-2">
+              <UnifiedDiff diff={delta.prose_diff || "(no textual difference)"} />
+              {delta.current_artifacts.length > 0 && (
+                <Reveal label={`Based on ${delta.current_artifacts.length} ${delta.current_artifacts.length === 1 ? "file" : "files"}`}>
+                  <ul className="m-0 pl-4 text-xs text-muted">
+                    {delta.current_artifacts.map((a) => (
+                      <li key={`${a.artifact_path}:${a.source}`}>
+                        <code>{a.artifact_path}</code> ({a.source})
+                      </li>
+                    ))}
+                  </ul>
+                </Reveal>
+              )}
+            </div>
           )}
         </div>
       )}
 
       {isSectionRatification && attachedReliabilityNarrative && (
-        <div className="section-delta">
-          {/* unit D4 (ADR 0073): evidence attaches, it never merges into the section text. */}
-          <p className="hint">
-            Reliability summary from the ops team — background for your sign-off. It is not
-            part of the text you are signing.
-          </p>
-          <Disclosure open={false} summary="Read the summary">
-            <Markdown>{attachedReliabilityNarrative}</Markdown>
-          </Disclosure>
-        </div>
+        // unit D4 (ADR 0073): evidence attaches, it never merges into the section text.
+        <Reveal label="Reliability summary from the ops team (not part of what you sign)">
+          <Markdown>{attachedReliabilityNarrative}</Markdown>
+        </Reveal>
       )}
 
-      {/* unit S7 (ADR 0113 §5/VD8): the artifact this card asks a person to sign. Fail
-          modes (a load failure, a version that has moved since the gate opened) are said
-          plainly and never hide the delta toggle or the decision verbs below (ADR 0113
-          §1, the fail-open-on-display rule of ADR 0110 §3). */}
-      {isSectionRatification && sectionTextError && (
-        <p className="hint">{SECTION_RATIFICATION.loadFailed}</p>
-      )}
-      {isSectionRatification && !sectionTextError && ratificationVersionMismatch && (
-        <p className="hint">{SECTION_RATIFICATION.versionMismatch}</p>
-      )}
-      {isSectionRatification &&
-        !sectionTextError &&
-        !ratificationVersionMismatch &&
-        sectionDetail &&
-        !ratificationSupersedes && (
-          <div className="section-delta">
-            <h3>
-              {SECTION_RATIFICATION.textHeading} (v{sectionDetail.version})
-            </h3>
-            <Markdown>{sectionDetail.text}</Markdown>
-          </div>
-        )}
-
-      {isSectionRatification && (
-        <p>
-          <button className="link-button" onClick={toggleDelta}>
-            {deltaOpen ? "Hide delta" : "View delta"}
-          </button>
-          {deltaOpen && delta && (
-            <div className="section-delta">
-              <p className="hint">
-                signed v{delta.signed_version} → current v{delta.current_version}
-              </p>
-              <UnifiedDiff diff={delta.prose_diff || "(no textual difference)"} />
-              {delta.current_artifacts.length > 0 && (
-                <ul className="hint">
-                  {delta.current_artifacts.map((a) => (
-                    <li key={`${a.artifact_path}:${a.source}`}>
-                      {a.artifact_path} <em>({a.source})</em>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-        </p>
-      )}
-
-      {isSectionRatification &&
-        !sectionTextError &&
-        !ratificationVersionMismatch &&
-        sectionDetail &&
-        ratificationSupersedes && (
-          <Disclosure open={false} summary={SECTION_RATIFICATION.textDisclosureSummary}>
-            <Markdown>{sectionDetail.text}</Markdown>
-          </Disclosure>
-        )}
-
-      {approval.urgency_raised_by && (
-        <div className="urgency-banner">
-          <strong>Urgent</strong> — {approval.urgency_reason}
-          <span className="hint">
-            {" "}raised by {approval.urgency_raised_by}
-            {approval.urgency_raised_at ? ` · ${formatDateTime(approval.urgency_raised_at)}` : ""}
-          </span>
-        </div>
-      )}
-
-      {approval.pr_url && (
-        <p>
-          <a href={approval.pr_url} target="_blank" rel="noreferrer">
-            {approval.pr_url}
-          </a>
-        </p>
-      )}
-
-      {explanation && <p>{explanation}</p>}
+      {explanation && <p className="m-0 text-sm leading-relaxed text-fg">{explanation}</p>}
       {patch && <UnifiedDiff diff={patch} />}
 
       {isFeatureSpecBuild && (
-        <div className="feature-spec-build">
-          <p className="hint">{PLAN_READY.explainer}</p>
-          {/* unit A7 (ADR 0114 §1/§2/§3, VD1/VD6/VD7): the summary leads, above the
-              existing "The plan" disclosure — nothing else about this card moves. */}
-          <div>
-            <h3>{PACKET_CONTENTS.plainSummaryLabel}</h3>
-            {plainSummary ? (
+        <div className="flex flex-col gap-3">
+          {/* unit A7 (ADR 0114 §1/§2/§3, VD1/VD6/VD7): the summary leads. */}
+          {plainSummary ? (
+            <div className="text-sm leading-relaxed text-fg [&_p]:my-1.5 [&>*:first-child]:mt-0">
               <Markdown>{plainSummary}</Markdown>
-            ) : (
-              <p className="hint">{PACKET_CONTENTS.noSummaryProduced}</p>
-            )}
-          </div>
-          {requestSummary && <p>{requestSummary}</p>}
-          {repoRoot && <p className="hint">repo: {repoRoot}</p>}
-          {specMarkdown && (
-            <Disclosure open summary="The plan">
-              <Markdown>{specMarkdown}</Markdown>
-            </Disclosure>
+            </div>
+          ) : (
+            <p className="m-0 text-sm text-muted">{PACKET_CONTENTS.noSummaryProduced}</p>
           )}
-          {taskFileContent && (
-            <Disclosure open={false} summary="Step-by-step build notes (technical detail)">
-              <Markdown>{taskFileContent}</Markdown>
-            </Disclosure>
+          {requestSummary && (
+            <p className="m-0 text-sm text-muted">
+              <span className="font-medium text-fg">Asked for:</span> {requestSummary}
+            </p>
+          )}
+          {specMarkdown && (
+            <section className="flex flex-col gap-2">
+              <SubHeading>The plan</SubHeading>
+              <div className={blockBox}>
+                <Clamped>
+                  <Markdown>{specMarkdown}</Markdown>
+                </Clamped>
+              </div>
+            </section>
+          )}
+          {(taskFileContent || repoRoot) && (
+            <Reveal label="Build notes">
+              {repoRoot && <p className="m-0 mb-2 text-xs text-muted">Repository: <code>{repoRoot}</code></p>}
+              {taskFileContent && <Markdown>{taskFileContent}</Markdown>}
+            </Reveal>
           )}
         </div>
       )}
 
       {isCloudChange && cloudChange && (
-        <div className="feature-spec-build">
-          <p>{cloudChange.proposal.summary}</p>
-          {cloudChange.proposal.risk_level && (
-            <p>
-              <Chip className={`risk-${cloudChange.proposal.risk_level}`}>
-                {cloudChange.proposal.risk_level}
-              </Chip>{" "}
-              {cloudChange.proposal.risk}
-            </p>
-          )}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <p className="m-0 text-sm font-medium text-fg">{cloudChange.proposal.summary}</p>
+            {cloudChange.proposal.risk_level && (
+              <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <Badge tone={RISK_TONE[cloudChange.proposal.risk_level] ?? "neutral"}>
+                  {cloudChange.proposal.risk_level === "high" && <AlertTriangle aria-hidden />}
+                  {humaniseKey(cloudChange.proposal.risk_level)} risk
+                </Badge>
+                {cloudChange.proposal.risk}
+              </p>
+            )}
+          </div>
           {cloudChange.proposal.rationale && (
-            <>
-              <h3>{CLOUD_CHANGE.rationaleHeading}</h3>
-              <Markdown>{cloudChange.proposal.rationale}</Markdown>
-            </>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{CLOUD_CHANGE.rationaleHeading}</SubHeading>
+              <div className="text-sm leading-relaxed text-fg [&_p]:my-1 [&>*:first-child]:mt-0">
+                <Markdown>{cloudChange.proposal.rationale}</Markdown>
+              </div>
+            </section>
           )}
           {cloudChange.proposal.commands.length > 0 && (
-            <>
-              <h3>{CLOUD_CHANGE.commandsHeading}</h3>
-              <p className="hint">{CLOUD_CHANGE.neverRun}</p>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>
+                {CLOUD_CHANGE.commandsHeading}
+                <Tooltip content={CLOUD_CHANGE.neverRun}>
+                  <span tabIndex={0} className="inline-flex cursor-help normal-case" aria-label={CLOUD_CHANGE.neverRun}>
+                    <Info className="size-3.5" aria-hidden />
+                  </span>
+                </Tooltip>
+              </SubHeading>
               {cloudChange.proposal.commands.map((c, i) => (
-                <div key={i}>
-                  {c.purpose && <p className="hint">{c.purpose}</p>}
+                <div key={i} className="flex flex-col gap-1">
+                  {c.purpose && <span className="text-xs text-muted">{c.purpose}</span>}
                   <CopyBlock text={c.argv.join(" ")} />
                 </div>
               ))}
-            </>
+            </section>
           )}
           {cloudChange.proposal.expected_check.length > 0 && (
-            <>
-              <h3>{CLOUD_CHANGE.checksHeading}</h3>
-              <ul className="hint">
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{CLOUD_CHANGE.checksHeading}</SubHeading>
+              <ul className={plainList}>
                 {cloudChange.proposal.expected_check.map((e, i) => (
                   <li key={i}>
                     <code>{e.argv.join(" ")}</code> → {e.expect}
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
           {cloudChange.proposal.iac_patch && (
-            <>
-              <h3>{CLOUD_CHANGE.iacHeading}</h3>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{CLOUD_CHANGE.iacHeading}</SubHeading>
               <UnifiedDiff diff={cloudChange.proposal.iac_patch} />
-            </>
+            </section>
           )}
           {cloudChange.proposal.rollback && (
-            <>
-              <h3>{CLOUD_CHANGE.rollbackHeading}</h3>
-              <Markdown>{cloudChange.proposal.rollback}</Markdown>
-            </>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{CLOUD_CHANGE.rollbackHeading}</SubHeading>
+              <div className="text-sm leading-relaxed text-fg [&_p]:my-1 [&>*:first-child]:mt-0">
+                <Markdown>{cloudChange.proposal.rollback}</Markdown>
+              </div>
+            </section>
           )}
           {cloudChange.verification && (
-            <>
-              <h3>{CLOUD_CHANGE.verificationHeading}</h3>
-              <p>
-                <Chip className={cloudChange.verification.ok ? "verification-pass" : "verification-fail"}>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>
+                {CLOUD_CHANGE.verificationHeading}
+                <Badge tone={cloudChange.verification.ok ? "success" : "danger"} className="normal-case tracking-normal">
+                  {cloudChange.verification.ok ? <CheckCircle2 aria-hidden /> : <XCircle aria-hidden />}
                   {cloudChange.verification.ok ? CLOUD_CHANGE.verificationOk : CLOUD_CHANGE.verificationFailed}
-                </Chip>
-              </p>
-              <ul className="hint">
+                </Badge>
+              </SubHeading>
+              <ul className={plainList}>
                 {cloudChange.verification.checks.map((c, i) => (
                   <li key={i}>
                     <code>{c.argv.join(" ")}</code> —{" "}
@@ -586,137 +692,128 @@ function ApprovalCard({
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
-          {cloudChange.assignee_is_substitute && (
-            <p className="approval-card-meta">
-              Nobody is assigned yet — an org admin can sign off instead.
-            </p>
-          )}
-          <Disclosure open={false} summary={CLOUD_CHANGE.rawProposalSummary}>
-            <pre className="report">{JSON.stringify(cloudChange.proposal, null, 2)}</pre>
-          </Disclosure>
+          <Reveal label={CLOUD_CHANGE.rawProposalSummary}>
+            <RawJson value={cloudChange.proposal} />
+          </Reveal>
         </div>
       )}
 
       {isSeamChange && seamChange && (
-        <div className="seam-change">
-          {/* A `seam_change` gate (unit D8, ADR 0094 §4). The whole vocabulary of this
-              payload is wire-shaped — `seam_key`, `consumer_block_key`, `evidence`,
-              `breaks_existing_callers` — and part 1 of the legibility pass deliberately
-              left it alone rather than half-rewrite it. Rewritten here for a reader who
-              does not know what a seam is: what the change touches, what depends on it,
-              how sure we are about that list. The raw payload stays one click away. */}
-          <p>
-            This change alters something other parts of the product depend on
-            {seamChange.seam_key ? <> — <strong>{humaniseKey(seamChange.seam_key)}</strong></> : null}.
-            {approval.persona ? ` It is owned by the ${personaLabel(approval.persona).toLowerCase()}.` : ""}
-          </p>
-          <p>
-            {seamChange.breaks_existing_callers
-              ? "The person proposing it says it will break what currently depends on it."
-              : "The person proposing it says it will not break what currently depends on it."}
-            {approval.resolved_at ? "" : " Nothing has changed yet — this is waiting on your decision."}
+        // A `seam_change` gate (unit D8, ADR 0094 §4), written for a reader who does not
+        // know what a seam is: what the change touches, what depends on it, how sure we
+        // are about that list. The raw payload stays one click away.
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-sm leading-relaxed text-fg">
+            Changes <strong>{seamChange.seam_key ? humaniseKey(seamChange.seam_key) : "a shared part"}</strong>,
+            which other parts rely on. The proposer says it{" "}
+            <strong>{seamChange.breaks_existing_callers ? "will break" : "will not break"}</strong> them.
           </p>
           {seamChange.consumers_state === "unknown" && (
-            <div className="error-banner">
-              This list may be incomplete. We could not confirm every part of the product
-              that depends on this, so something not shown below could still be affected.
-            </div>
+            <p className="m-0 flex items-start gap-2 text-sm text-warning">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              This list may be incomplete: we could not confirm everything that depends on it.
+            </p>
           )}
           {seamChange.consumers && seamChange.consumers.length > 0 && (
-            <>
-              <h3>What depends on it</h3>
-              <ul className="hint">
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>
+                What depends on it
+                {seamChange.notified_connections && seamChange.notified_connections.length > 0 && (
+                  <Tooltip
+                    content={`We told ${seamChange.notified_connections.length} other connected ${
+                      seamChange.notified_connections.length === 1 ? "repository" : "repositories"
+                    } about this${seamChange.landed ? ". The change has since gone in." : "."}`}
+                  >
+                    <span tabIndex={0} className="inline-flex cursor-help" aria-label="Who was told">
+                      <Info className="size-3.5" aria-hidden />
+                    </span>
+                  </Tooltip>
+                )}
+              </SubHeading>
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {seamChange.consumers.map((c) => (
-                  <li key={c.consumer_block_key}>
-                    {humaniseKey(c.consumer_block_key)}{" "}
-                    <em>({DEPENDENCY_EVIDENCE_LABEL[c.evidence] ?? c.evidence})</em>
+                  <li key={c.consumer_block_key} className="flex flex-wrap items-center gap-2 text-sm text-fg">
+                    {humaniseKey(c.consumer_block_key)}
+                    <Badge tone={c.evidence === "unknown" ? "warning" : "neutral"}>
+                      {DEPENDENCY_EVIDENCE_LABEL[c.evidence] ?? humaniseKey(c.evidence)}
+                    </Badge>
                   </li>
                 ))}
               </ul>
-            </>
+            </section>
           )}
           {seamChange.proposed_change != null && (
-            <>
-              <Disclosure open={false} summary="Exactly what is being changed (technical detail)">
-                <pre className="report">{JSON.stringify(seamChange.proposed_change, null, 2)}</pre>
-              </Disclosure>
-            </>
-          )}
-          {seamChange.notified_connections && seamChange.notified_connections.length > 0 && (
-            <p className="hint">
-              We have told {seamChange.notified_connections.length} other connected
-              {seamChange.notified_connections.length === 1 ? " repository" : " repositories"} about this
-              {seamChange.notification_incomplete ? ", though the list above may be incomplete" : ""}
-              {seamChange.landed ? ". The change has since gone in." : "."}
-            </p>
+            <Reveal label="Raw data">
+              <RawJson value={seamChange.proposed_change} />
+            </Reveal>
           )}
         </div>
       )}
 
       {isDriftCheck && driftCheck && (
-        <div className="seam-change">
-          <p>
-            What the change actually touched differs from what we predicted. The
-            documentation already matches reality — you are only saying whether the
-            difference matters.
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-sm leading-relaxed text-fg">
+            What the change touched differs from what we predicted. Does the difference matter?
           </p>
-          <p className="hint">predicted: {(driftCheck.predicted ?? []).map((t) => `${t.target_type}:${t.target_key}`).join(", ") || "(none)"}</p>
-          <p className="hint">actual: {(driftCheck.actual ?? []).map((t) => `${t.target_type}:${t.target_key}`).join(", ") || "(none)"}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([
+              ["Predicted", driftCheck.predicted ?? []],
+              ["Actually touched", driftCheck.actual ?? []],
+            ] as const).map(([label, targets]) => (
+              <section key={label} className={`${blockBox} flex flex-col gap-1.5 py-2.5`}>
+                <SubHeading>{label}</SubHeading>
+                {targets.length === 0 ? (
+                  <span className="text-sm text-faint">Nothing</span>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+                    {targets.map((t) => (
+                      <li key={`${t.target_type}:${t.target_key}`} className="text-sm text-fg">
+                        {humaniseKey(t.target_key)}{" "}
+                        <span className="text-xs text-faint">{humaniseKey(t.target_type).toLowerCase()}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
           {driftCheck.classification && (
-            <p className="hint">classified: {driftCheck.classification}</p>
+            <p className="m-0 flex items-center gap-2 text-xs text-muted">
+              Our read: <Badge tone="neutral">{humaniseKey(driftCheck.classification)}</Badge>
+            </p>
           )}
         </div>
       )}
 
       {isPlanningQuestion && (
-        <div className="feature-spec-build">
-          {/* `round n` is context only — no governor, no threshold (ADR 0108). */}
-          <p className="approval-card-meta">
-            Round {pqRound}
-            {approval.assigned_to ? null : " · nobody is assigned yet — an org admin can answer instead"}
-          </p>
-          <p className="hint">
-            Planning stopped to ask before it could finish. Answer every question below, then{" "}
-            <strong>{DECISION.approve.label}</strong> to continue with your answers.{" "}
-            <strong>{DECISION.reject.label}</strong> also continues planning — the reason you
-            give is used as the answer. <strong>{DECISION.kill.label}</strong> stops the work
-            entirely.
-          </p>
+        // `round n` is context only — no governor, no threshold (ADR 0108). The verbs'
+        // meanings live on the buttons and the disabled-approve tooltip, not a paragraph.
+        <div className="flex flex-col gap-3">
           {pqQuestions.length === 0 ? (
-            <p className="hint">(No question text on this approval — check the run log.)</p>
+            <p className="m-0 text-sm text-muted">This request carries no question text. The run log has the detail.</p>
           ) : (
             pqQuestions.map((q, i) => (
-              <div key={i} className="planning-question">
-                <p>
-                  <strong>Q{pqQuestions.length > 1 ? ` ${i + 1}` : ""}.</strong> {q.question}
-                </p>
+              <section key={i} className={`${blockBox} flex flex-col gap-2`}>
+                <label htmlFor={`pq-${approval.id}-${i}`} className="text-sm font-medium text-fg">
+                  {pqQuestions.length > 1 && <span className="mr-1 text-muted">{i + 1}.</span>}
+                  {q.question}
+                </label>
                 {approval.resolved_at ? (
-                  <p className="report">{pqAnswers[i] ?? "(no answer recorded)"}</p>
+                  <p className="m-0 text-sm text-fg">{pqAnswers[i] ?? <span className="text-faint">No answer recorded</span>}</p>
                 ) : (
                   <>
-                    <textarea
-                      className="input"
-                      rows={2}
-                      placeholder="Your answer (required)"
-                      value={answerDraft[i] ?? ""}
-                      onChange={(e) => {
-                        const next = [...answerDraft];
-                        next[i] = e.target.value;
-                        setAnswerDraft(next);
-                      }}
-                    />
                     {/* unit A7 (ADR 0114 §4, VD9, Review Note 8): options only FILL the
-                        answer box above — they never preselect it (the box starts empty
-                        and stays that way until the reviewer or a click sets it), and
-                        `approveBlocked` below is unaffected by a marked recommendation. */}
+                        answer box — they never preselect it, and `approveBlocked` below is
+                        unaffected by a marked recommendation. */}
                     {q.options && q.options.length > 0 && (
-                      <div className="planning-question-options">
+                      <div className="flex flex-wrap gap-1.5">
                         {q.options.map((opt, j) => (
-                          <Button
+                          <UiButton
                             key={j}
                             size="sm"
+                            variant="secondary"
                             onClick={() => {
                               const next = [...answerDraft];
                               next[i] = opt.text;
@@ -724,14 +821,30 @@ function ApprovalCard({
                             }}
                           >
                             {opt.text}
-                            {opt.recommended ? ` (${AGENT_OPTIONS.recommendedTag})` : ""}
-                          </Button>
+                            {opt.recommended && (
+                              <Badge tone="accent" className="ml-0.5">
+                                {humaniseKey(AGENT_OPTIONS.recommendedTag)}
+                              </Badge>
+                            )}
+                          </UiButton>
                         ))}
                       </div>
                     )}
+                    <textarea
+                      id={`pq-${approval.id}-${i}`}
+                      rows={2}
+                      placeholder="Your answer"
+                      className="w-full resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 font-sans text-sm leading-normal text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"
+                      value={answerDraft[i] ?? ""}
+                      onChange={(e) => {
+                        const next = [...answerDraft];
+                        next[i] = e.target.value;
+                        setAnswerDraft(next);
+                      }}
+                    />
                   </>
                 )}
-              </div>
+              </section>
             ))
           )}
         </div>
@@ -741,56 +854,44 @@ function ApprovalCard({
           Opened on level-1 approval when security_compliance is in the ratified set;
           flips no arc42 section — consultation on 02/07/08 is a named deferral. */}
       {isSecurityReview && (
-        <p className="hint">
-          You are confirming that this feature respects the security and compliance rules it
-          must not break. Approving does not change any document — it records your sign-off.
+        <p className="m-0 text-sm leading-relaxed text-fg">
+          Confirm this feature keeps the security and compliance rules it must not break.
         </p>
       )}
 
       {isUiReview && (
-        <div className="feature-spec-build">
-          {/* Approving is the only thing that creates the `feature_build_pr` merge gate;
-              rejecting posts the reason to the PR as a blocker (ADR 0013). Distinct from
-              `ux_intent`, which signed the intent before the build ran. */}
-          {approval.assigned_to ? null : (
-            <p className="approval-card-meta">
-              Nobody is assigned yet — an org admin can sign off instead.
+        // Approving is the only thing that creates the `feature_build_pr` merge gate;
+        // rejecting posts the reason to the PR as a blocker (ADR 0013). The screens and
+        // wording lead; the file paths sit behind a reveal whose `open` is never derived
+        // from the viewer (ADR 0018/0037).
+        <div className="flex flex-col gap-3">
+          {uiEvidence?.capture_failed && (
+            <p className="m-0 flex items-start gap-2 text-sm text-warning">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {UI_REVIEW.captureFailed}
             </p>
           )}
-          <p className="hint">
-            The change is built and waiting in a draft. It touches parts of the product people
-            see, listed below. <strong>{DECISION.approve.label}</strong> and it becomes ready to
-            merge. <strong>{DECISION.reject.label}</strong> keeps it as a draft and posts your
-            reason on it, so nothing ships until it is addressed.
-          </p>
-          {/* unit D17 Stage A (ADR 0110 §4). The reviewer leads with the screens this
-              affects and the wording it changes; the file paths — which is all this card
-              used to show — are demoted behind a disclosure whose `open` is a CONSTANT,
-              so the card renders identically for every viewer (ADR 0018/0037). */}
-          {uiEvidence?.capture_failed && (
-            <p className="approval-card-meta">{UI_REVIEW.captureFailed}</p>
-          )}
-
-          <h3>{UI_REVIEW.screensHeading}</h3>
-          {uiScreens.length > 0 ? (
-            <ul className="hint">
-              {uiScreens.map((g) => (
-                <li key={g.screen}>
-                  {g.screen}{" "}
-                  <em>
-                    ({g.paths.length} {g.paths.length === 1 ? "file" : "files"})
-                  </em>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="hint">{UI_REVIEW.screensNone}</p>
-          )}
-
-          <h3>{UI_REVIEW.wordingHeading}</h3>
-          {uiTextChanges.length > 0 ? (
-            <>
-              <ul className="hint">
+          <section className="flex flex-col gap-1.5">
+            <SubHeading>{UI_REVIEW.screensHeading}</SubHeading>
+            {uiScreens.length > 0 ? (
+              <ul className={plainList}>
+                {uiScreens.map((g) => (
+                  <li key={g.screen}>
+                    {g.screen}{" "}
+                    <span className="text-xs text-faint">
+                      {g.paths.length} {g.paths.length === 1 ? "file" : "files"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="m-0 text-sm text-muted">{UI_REVIEW.screensNone}</p>
+            )}
+          </section>
+          <section className="flex flex-col gap-1.5">
+            <SubHeading>{UI_REVIEW.wordingHeading}</SubHeading>
+            {uiTextChanges.length > 0 ? (
+              <ul className={plainList}>
                 {uiTextChanges.map((c, i) => (
                   <li key={`${c.before ?? ""}->${c.after ?? ""}-${i}`}>
                     {c.before && c.after ? (
@@ -808,114 +909,111 @@ function ApprovalCard({
                     )}
                   </li>
                 ))}
+                {uiEvidence?.text_changes_truncated && (
+                  <li className="list-none text-xs text-faint">{UI_REVIEW.wordingTruncated}</li>
+                )}
               </ul>
-              {uiEvidence?.text_changes_truncated && (
-                <p className="hint">{UI_REVIEW.wordingTruncated}</p>
-              )}
-            </>
-          ) : (
-            <p className="hint">{UI_REVIEW.wordingNone}</p>
-          )}
-
+            ) : (
+              <p className="m-0 text-sm text-muted">{UI_REVIEW.wordingNone}</p>
+            )}
+          </section>
           {uiReviewPaths.length > 0 && (
-            <Disclosure open={false} summary={UI_REVIEW.pathsSummary}>
-              <ul className="hint">
+            <Reveal label={UI_REVIEW.pathsSummary}>
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-xs">
                 {uiReviewPaths.map((p) => (
                   <li key={p}><code>{p}</code></li>
                 ))}
               </ul>
-            </Disclosure>
+            </Reveal>
           )}
         </div>
       )}
 
       {approval.resolved_at && (
-        <p className="hint">
+        <p className="m-0 text-xs text-muted">
           Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
-          {approval.decision ? ` · ${approval.decision}` : ""}
         </p>
-      )}
-      {!approval.resolved_at && approval.decision === "hold" && (
-        <p className="hint">On hold — still in the queue, still ageing.</p>
       )}
 
       <RecommendationsBlock approval={approval} membersById={members} onAction={onResolved} />
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && (
+        <p role="alert" className="m-0 text-sm text-danger">
+          {error}
+        </p>
+      )}
+      </div>
 
+      {/* The decision bar sticks to the bottom of the viewport while the card is on screen,
+          so a long plan or diff never pushes the verbs out of reach. */}
       {!approval.resolved_at && (
-        <DecisionActions
-          approval={approval}
-          onResolved={onResolved}
-          approveLabel={
-            isPatch
-              ? "Approve & apply"
-              : isFeatureSpecBuild
-                ? PLAN_READY.approveLabel
-                : isSeamChange
-                  ? DECISION.approve.label
-                  : isDriftCheck
-                    ? "That's fine"
-                    : isPlanningQuestion
-                      ? "Send answers & continue"
-                      : isSecurityReview
-                        ? "Approve — the rules hold"
-                        : isUiReview
-                          ? "Approve — this looks right"
-                          : isCloudChange
-                            ? CLOUD_CHANGE.approveLabel
-                            : "Approve & merge"
-          }
-          rejectLabel={isDriftCheck ? "Something's wrong" : DECISION.reject.label}
-          reasonPlaceholder={
-            isDriftCheck
-              ? "Required if something's wrong — say what."
-              : isPlanningQuestion
-                ? "Required to send back or stop. If you send back, this is used as the answer."
-                : isUiReview
-                  ? "Required to send back or stop. If you send back, this is posted on the draft."
-                  : isCloudChange
-                    ? CLOUD_CHANGE.reasonHint
-                    : undefined
-          }
-          hideRecycle={isPlanningQuestion || isUiReview}
-          answers={isPlanningQuestion ? answerDraft : undefined}
-          approveBlocked={
-            isPlanningQuestion &&
-            (pqQuestions.length === 0 || answerDraft.some((a) => !a.trim()))
-          }
-          suggestedReasons={
-            isFeatureSpecBuild && alternativesConsidered.length > 0
-              ? alternativesConsidered.map((a) => ({
-                  label: a.alternative,
-                  hint: a.why_not,
-                  reason: a.alternative,
-                }))
-              : undefined
-          }
-        />
-      )}
-
-      {!approval.resolved_at && !approval.urgency_raised_by && (
-        <div className="approval-actions urgency-row">
-          <label className="sr-only" htmlFor={`urgency-${approval.id}`}>
-            Why is this urgent?
-          </label>
-          <input
-            id={`urgency-${approval.id}`}
-            className="input"
-            type="text"
-            placeholder="Why is this urgent? (required)"
-            value={urgencyReason}
-            onChange={(e) => setUrgencyReason(e.target.value)}
+        <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
+          <DecisionActions
+            approval={approval}
+            onResolved={onResolved}
+            approveLabel={APPROVE_LABEL[approval.type] ?? DECISION.approve.label}
+            rejectLabel={isDriftCheck ? "Something's wrong" : DECISION.reject.label}
+            reasonPlaceholder={
+              isDriftCheck
+                ? "Say what's wrong."
+                : isPlanningQuestion
+                  ? "Your reason is used as the answer, and planning continues."
+                  : isUiReview
+                    ? "Your reason is posted on the draft, which stays unmerged."
+                    : isCloudChange
+                      ? CLOUD_CHANGE.reasonHint
+                      : undefined
+            }
+            hideRecycle={isPlanningQuestion || isUiReview}
+            answers={isPlanningQuestion ? answerDraft : undefined}
+            approveBlocked={
+              isPlanningQuestion &&
+              (pqQuestions.length === 0 || answerDraft.some((a) => !a.trim()))
+            }
+            approveBlockedHint={isPlanningQuestion ? "Answer every question first." : undefined}
+            approveUnavailable={
+              ratificationVersionMismatch
+                ? {
+                    reason: SECTION_RATIFICATION.versionMismatch,
+                    action: (
+                      <UiButton asChild variant="secondary" size="sm">
+                        <Link to={`/orgs/${identity.org_id}/product?tab=setup&step=signoff`} className="no-underline hover:no-underline">
+                          Ask again on Product
+                          <ArrowRight className="size-3.5" aria-hidden />
+                        </Link>
+                      </UiButton>
+                    ),
+                  }
+                : undefined
+            }
+            suggestedReasons={
+              isFeatureSpecBuild && alternativesConsidered.length > 0
+                ? alternativesConsidered.map((a) => ({
+                    label: a.alternative,
+                    hint: a.why_not,
+                    reason: a.alternative,
+                  }))
+                : undefined
+            }
+            onRaiseUrgency={handleRaiseUrgency}
           />
-          <Button disabled={busy} onClick={handleRaiseUrgency}>
-            Raise urgency
-          </Button>
-        </div>
+        </footer>
       )}
-    </Card>
+    </article>
   );
+}
+
+// The Inbox's own summary (ADR 0162 principle 6): counts from the list already loaded,
+// never a second request. Shown on the views that contain waiting requests.
+function InboxSummary({ approvals, userId }: { approvals: Approval[]; userId: string | null | undefined }) {
+  const waiting = approvals.filter((a) => !a.resolved_at);
+  const tiles = [
+    { label: "Waiting", value: waiting.length, icon: InboxIcon, tone: "text-accent-fg" },
+    { label: "Urgent", value: waiting.filter((a) => a.urgency_raised_by).length, icon: Flame, tone: "text-danger" },
+    { label: "Waiting 7+ days", value: waiting.filter((a) => (a.age_days ?? 0) >= 7).length, icon: Clock, tone: "text-warning" },
+    { label: "Assigned to you", value: userId ? waiting.filter((a) => a.assigned_to === userId).length : 0, icon: UserRound, tone: "text-info" },
+  ];
+  return <SummaryTiles tiles={tiles} className="mb-5" />;
 }
 
 export default function Approvals() {
@@ -945,6 +1043,12 @@ export default function Approvals() {
   useEffect(load, [status]);
 
   const shown = typeFilter ? approvals.filter((a) => a.type === typeFilter) : approvals;
+  const typeName = typeFilter ? (APPROVAL_TYPE_NAME[typeFilter] ?? humaniseKey(typeFilter).toLowerCase()) : "";
+
+  function clearTypeFilter() {
+    searchParams.delete("type");
+    setSearchParams(searchParams, { replace: true });
+  }
 
   // Names for the people a gate is waiting on. Deliberately not part of `load()`: a
   // failure here must degrade to showing the raw user id, never block the inbox.
@@ -965,52 +1069,69 @@ export default function Approvals() {
 
   return (
     <div>
-      <PageHeader
-        title="Inbox"
-        description="Decisions waiting on a person. Nothing moves forward until these are answered."
-        actions={
-          <div className="segmented">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.value}
-                className={status === tab.value ? "active" : ""}
-                onClick={() => setStatus(tab.value)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        }
-      />
+      <div className="mb-4 flex max-w-[960px] flex-wrap items-center justify-between gap-3">
+        <h1 className="m-0 text-2xl font-semibold tracking-tight text-fg">Inbox</h1>
+        <div role="group" aria-label="Show" className="inline-flex rounded-sm border border-border bg-surface-sunken p-0.5">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              aria-pressed={status === tab.value}
+              onClick={() => setStatus(tab.value)}
+              className={`cursor-pointer rounded-[6px] border-0 px-3 py-1 font-sans text-sm font-medium transition-colors ${
+                status === tab.value ? "bg-surface text-fg shadow-1" : "bg-transparent text-muted hover:text-fg"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {error ? <ErrorState error={error} /> : null}
 
+      {!loading && (status === "pending" || status === "") && (
+        <InboxSummary approvals={shown} userId={identity.user_id} />
+      )}
+
       {typeFilter && (
-        <p className="hint">
-          Showing {humaniseKey(typeFilter).toLowerCase()} only.{" "}
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={() => {
-              searchParams.delete("type");
-              setSearchParams(searchParams, { replace: true });
-            }}
-          >
+        <div className="mb-4 flex items-center gap-2 text-sm text-muted">
+          <Badge tone="accent" className="py-0.5 text-sm">
+            Showing {typeName} only
+          </Badge>
+          <UiButton variant="ghost" size="sm" onClick={clearTypeFilter}>
+            <X className="size-3.5" aria-hidden />
             Show everything
-          </button>
-        </p>
+          </UiButton>
+        </div>
       )}
 
       {loading ? (
         <Loading />
       ) : shown.length === 0 ? (
-        <EmptyState
-          title="All clear"
-          message="No approvals in this view. When agents need a human decision, requests appear here."
-        />
+        <div className="flex max-w-[960px] flex-col items-center gap-1.5 rounded-lg border border-dashed border-border-strong px-6 py-10 text-center">
+          <CheckCircle2 className="size-6 text-success" aria-hidden />
+          <h2 className="m-0 text-md font-semibold text-fg">All clear</h2>
+          <p className="m-0 text-sm text-muted">
+            {typeFilter
+              ? `No ${typeName} requests here.`
+              : status === "pending"
+                ? "Nothing is waiting for a decision."
+                : "Nothing here yet."}
+          </p>
+          {typeFilter && (
+            <UiButton variant="secondary" size="sm" className="mt-2" onClick={clearTypeFilter}>
+              Show everything
+            </UiButton>
+          )}
+        </div>
       ) : (
-        shown.map((a) => (
-          <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} />
-        ))
+        // Capped so agent prose stays at a readable line length on a wide screen.
+        <div className="max-w-[960px]">
+          {shown.map((a) => (
+            <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} />
+          ))}
+        </div>
       )}
     </div>
   );

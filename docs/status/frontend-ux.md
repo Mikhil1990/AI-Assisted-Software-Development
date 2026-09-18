@@ -5,53 +5,61 @@
 
 ### Entry index — newest first
 
-43 entries, 2439 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+51 entries, 3072 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | ["Import your product" button removed from Product (`/tech-change`)](#2026-09-18-import-your-product-button-removed-from-product-tech-change) | 2456–2495 |
-| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2378–2455 |
-| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2313–2377 |
-| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2212–2312 |
-| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2141–2211 |
-| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2110–2140 |
-| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2079–2109 |
-| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2049–2078 |
-| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1991–2048 |
-| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1944–1990 |
-| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1913–1943 |
-| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1868–1912 |
-| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1839–1867 |
-| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1770–1838 |
-| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1684–1769 |
-| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1590–1683 |
-| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1552–1589 |
-| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1472–1551 |
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1458–1471 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1439–1457 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1408–1438 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1368–1407 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1328–1367 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1238–1327 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1195–1237 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1150–1194 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1076–1149 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1050–1075 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1025–1049 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1015–1024 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 970–1014 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 933–969 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 896–932 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 746–895 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 579–745 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 477–578 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 357–476 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 217–356 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 132–216 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 125–131 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 83–124 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 76–82 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 72–75 |
+| 2026-09-19 | [UI redesign session 6b: real-backend walk, snapshots rebaselined, pytest paid, plan closed (ADRs](#2026-09-19-ui-redesign-session-6b-real-backend-walk-snapshots-rebaselined-pytest-paid-plan-closed-adrs-0162-0166-tech-change) | 3106–3136 |
+| 2026-09-19 | [UI redesign session 6a: legacy CSS removed, preflight on, Radix overlays, phone shell, a11y pass](#2026-09-19-ui-redesign-session-6a-legacy-css-removed-preflight-on-radix-overlays-phone-shell-a11y-pass-adrs-0162-0166-tech-change) | 3064–3105 |
+| 2026-09-19 | [UI redesign session 5: Settings, Connect cloud, Agents, Sessions, Help, and repositories move to](#2026-09-19-ui-redesign-session-5-settings-connect-cloud-agents-sessions-help-and-repositories-move-to-product-adrs-0165-0162-tech-change) | 2977–3063 |
+| 2026-09-18 | [UI redesign session 4: the Product page as four views (ADRs 0164 + 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-4-the-product-page-as-four-views-adrs-0164-0162-tech-change) | 2824–2976 |
+| 2026-09-18 | [UI redesign session 3: Home, Activity at `/activity`, the run page (ADRs 0163 + 0162, `/tech-cha](#2026-09-18-ui-redesign-session-3-home-activity-at-activity-the-run-page-adrs-0163-0162-tech-change) | 2706–2823 |
+| 2026-09-18 | [UI redesign session 2: the Inbox list, every approval body, the Feature page (ADR 0162, `/tech-c](#2026-09-18-ui-redesign-session-2-the-inbox-list-every-approval-body-the-feature-page-adr-0162-tech-change) | 2632–2705 |
+| 2026-09-18 | [UI redesign session 1: foundation, new shell, the Inbox card (ADR 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-1-foundation-new-shell-the-inbox-card-adr-0162-tech-change) | 2551–2631 |
+| 2026-09-18 | [the UI redesign is decided: the UI explains itself (ADRs 0162–0164, docs only, session 0 of 7)](#2026-09-18-the-ui-redesign-is-decided-the-ui-explains-itself-adrs-0162-0164-docs-only-session-0-of-7) | 2505–2550 |
+| 2026-09-18 | ["Import your product" button removed from Product (`/tech-change`)](#2026-09-18-import-your-product-button-removed-from-product-tech-change) | 2464–2504 |
+| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2386–2463 |
+| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2321–2385 |
+| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2220–2320 |
+| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2149–2219 |
+| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2118–2148 |
+| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2087–2117 |
+| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2057–2086 |
+| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1999–2056 |
+| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1952–1998 |
+| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1921–1951 |
+| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1876–1920 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1847–1875 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1778–1846 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1692–1777 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1598–1691 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1560–1597 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1480–1559 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1466–1479 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1447–1465 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1416–1446 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1376–1415 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1336–1375 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1246–1335 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1203–1245 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1158–1202 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1084–1157 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1058–1083 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1033–1057 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1023–1032 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 978–1022 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 941–977 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 904–940 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 754–903 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 587–753 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 485–586 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 365–484 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 225–364 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 140–224 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 133–139 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 91–132 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 84–90 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 80–83 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2493,3 +2501,636 @@ this session). `uv run pytest` unaffected (no backend file touched).
 `docs/help/connect-your-repo-and-cloud.md`, `agent_monitoring/frontend/src/helpContent.generated.ts`.
 No migration, no new route, no ADR (not a seam per the K1 list — a UI panel, not one of the frozen
 contracts). Uncommitted, on `main` (N18/K8).
+
+### 2026-09-18 — the UI redesign is decided: the UI explains itself (ADRs 0162–0164, docs only, session 0 of 7)
+
+Stream `frontend-ux`. The user reviewed the SPA after the same day's "visual system upgrade" and
+rejected it as a reskin: the approval card and the Product page need training to use, too much
+text does the layout's job, and nothing looks or feels like an agentic product. A three-part
+review of every page (Inbox and Feature pages; Product, Activity, runs, sessions and agents; the
+shell, Settings and styling) backed the complaint with file:line evidence. The ADRs carry the
+reasoning. The plan is `~/.claude/plans/i-had-asked-for-swift-sonnet.md`.
+
+**Why the previous upgrade changed almost nothing.** Its plan froze layout and wording as "UX",
+it forbade new dependencies, and only session 1 of 6 (tokens) was built. `ui-ux-review` was
+barred from judging presentation, so every fix it prompted added text. The card in the user's
+screenshot carried about sixteen explanatory lines.
+
+**Two real bugs found, not yet fixed (session 1 fixes them):**
+- `pages/Approvals.tsx:867`: a `section_ratification` card falls through to **"Approve & merge"**,
+  and nothing merges.
+- `approveBlocked` (`:883`) covers planning questions only. A stale section sign-off still offers
+  Approve after saying approving "will be refused", and in that state the section text is not
+  rendered at all (`:418`).
+
+**Decided with the user, recorded in ADRs:**
+- [ADR 0162](../decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md):
+  six presentation principles; Tailwind v4 + shadcn/ui (new deps, K2); wording and placement fully
+  free within the substance rules. It also supersedes the "leave DecisionActions' split exactly as
+  it is" hand-off.
+- [ADR 0163](../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md):
+  a Home landing location, amending 0018.
+- [ADR 0164](../decisions/0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md):
+  unpins Product's vertical list, amending 0145 §1 (layout only).
+
+`.claude/skills/ui-ux-review/SKILL.md` gained check **G** (the screen explains itself, ADR 0162).
+Its rule now says a fix may never add always-visible text. This fixes the cause, not just today's
+screens.
+
+**Files touched:** the three ADRs, `.claude/skills/ui-ux-review/SKILL.md`,
+`docs/constitution/product/map/05-surface-map.md` (a "direction changed, not built yet" paragraph
+under § design system), and this entry. No code. No tests run: nothing executable changed.
+
+**Next session (1): foundation + pilot.**
+- Install Tailwind/shadcn and map the tokens into Tailwind's theme.
+- Build the new shell.
+- Redesign the Inbox card and fix both bugs.
+- Take Playwright screenshots at 1440px and 390px in both themes, and **stop for the user's
+  approval** before sweeping any other screen.
+
+### 2026-09-18 — UI redesign session 1: foundation, new shell, the Inbox card (ADR 0162, `/tech-change`)
+
+Stream `frontend-ux`. Session 1 of the plan
+`~/.claude/plans/i-had-asked-for-swift-sonnet.md`. The whole of what was built is recorded in
+`map/05-surface-map.md` § design system ("Session 1 built"). This entry holds only the signals and
+what is left.
+
+**Built:**
+- Tailwind v4 + shadcn/Radix: the layered `styles.css`, tokens mapped, colliding namespaces pinned
+  to legacy values, and no reset.
+- Five `components/ui/` components; `ui.tsx` renamed to `legacy-ui.tsx`.
+- The new sidebar.
+- The Inbox card's frame and decision bar, `RecommendationsBlock` as a comment button, and
+  `ErrorState`'s Reload.
+
+The other session's Reload button was kept, extended to the CSRF state, and moved off its inline
+style. **Both bugs from the review are fixed:**
+- A section sign-off says **Sign off**, not *Approve & merge*.
+- A section that moved on shows its text, **no approve verb**, and *Ask again on Product*.
+
+**New packages (K2, recorded in ADR 0162 §3):** `tailwindcss`, `@tailwindcss/vite`, `clsx`,
+`tailwind-merge`, `class-variance-authority`, and `@radix-ui/react-{slot,dropdown-menu,tooltip,
+avatar}`. The main JS bundle went from **228 KB to 348 KB** (112 KB gzip). `sonner` was not added,
+because the existing toast was kept.
+
+**Signals:**
+- `npm run build` (`tsc -b && vite build`) is clean.
+- `npx vitest run` gives **60 passed (8 files)**. Two existing tests in `Approvals.test.tsx` were
+  updated to the new send-back flow. They keep their assertions (a blank reason makes no API call;
+  a reason reaches `resolveDecision`). No new tests (K7).
+- A checked build output shows `--text-sm: 13px`, `--radius-sm: 8px` and `--leading-normal: 1.55`.
+  Tailwind did not override the legacy scale, and the Inter font URLs resolve.
+
+**Browser-verified** through the Playwright story harness. It gained a `?view=shell` mode that
+renders the real `Nav` around the Inbox, and two `section_ratification` fixtures (current, and
+moved on). Checked:
+- the shell at 1440px in light and dark, with the ⋯ menu open;
+- the send-back composer filled in;
+- the shell at 390px.
+
+No page errors were thrown. One real defect was found and fixed along the way: on narrow screens
+`.page-header` squeezed its title into a column, so it now stacks under 640px (applies to every
+page).
+
+**Criteria (ADR 0162), counted on the section sign-off card:**
+- Always-visible explanatory sentences: **0** on the normal card (down from ~16) and **1** on the
+  moved-on card (the reason line).
+- Primary buttons: **exactly 1** on the normal card and **0** on the moved-on card.
+- No approve button renders on the moved-on card.
+- The card's new strings contain none of `gate|delta|packet|dossier|arc42|seam`. The old
+  `versionMismatch` copy said "gate" and was rewritten.
+
+**Not verified, and why:**
+- The **other approval types' bodies** (feature plan, cloud change, UI review, planning
+  questions, …) sit inside the new frame unchanged and still carry their old explanatory text.
+  That is session 2's scope, not a regression.
+- **`Dossier.tsx`** gets the new `DecisionActions` inside its old layout. That screen was not
+  opened in a browser.
+- The app was **not run against a real backend**. The harness only uses fixed data.
+- **`npm run test:visual` will fail.** The committed snapshot images are of the old UI. The plan
+  rebaselines them once, in session 6.
+- **`uv run pytest` was not run.** No Python changed, and it is owed at close-out.
+
+**Files:**
+- `agent_monitoring/frontend/`: `package.json`, `package-lock.json`, `vite.config.ts`,
+  `vitest.config.ts`, `tsconfig.json`, `src/styles.css`, `src/main.tsx`, `src/index.css`,
+  `src/lib/utils.ts`;
+- `src/components/`: `ui/*`, `legacy-ui.tsx` (renamed), `Nav.tsx`, `DecisionActions.tsx`,
+  `RecommendationsBlock.tsx`, `ErrorState.tsx`;
+- `src/pages/Approvals.tsx`, `src/pages/Approvals.test.tsx`, `src/copy.ts`,
+  `src/test/visual/story.tsx`, and 16 files whose `legacy-ui` import was repointed;
+- `docs/constitution/product/map/05-surface-map.md`.
+
+Uncommitted, on `main`.
+
+**Next session (2):**
+- Only after the user approves this look.
+- The Inbox list: a summary strip, and every approval type's body on the new card with its
+  explanatory text cut to at most one sentence.
+- The Feature (Dossier) page.
+
+### 2026-09-18 — UI redesign session 2: the Inbox list, every approval body, the Feature page (ADR 0162, `/tech-change`)
+
+Stream `frontend-ux`. Session 2 of `~/.claude/plans/i-had-asked-for-swift-sonnet.md`, following
+the session plan `~/.claude/plans/please-do-test-after-lively-zebra.md`. The full record of what
+was built is in `map/05-surface-map.md` § design system ("Session 2 built"). This entry holds only
+the signals and what is left. At the user's request, tests ran after the work, not before: the
+baseline is the session-1 figure, 60 passed / 8 files.
+
+**Built:**
+- The Inbox list: a summary strip, new tabs, a type-filter badge, and a one-line empty state.
+- Every approval type's body on the new card.
+- The Feature page, rebuilt top to bottom: stepper, *Your turn*, scope card, five section cards,
+  other sign-offs, and collapsed *Evidence*.
+- `StageStrip`, with the stage-link rule fixed: a failed stage no longer links to the Inbox, and a
+  run waiting on a person links to its decision.
+- The shared `card-parts.tsx`.
+
+Frontend only, same API calls and payloads. **No new packages.**
+
+**Signals:**
+- `npm run build` (`tsc -b && vite build`) is clean.
+- `npx vitest run` gives **60 passed (8 files)**, the same as the baseline. One assertion in
+  `Dossier.test.tsx` changed its wording (`/Assigned: Bob Builder/` → `"Bob Builder"`); it still
+  checks that there is no combobox and that the name is visible. No new tests (K7).
+- Browser, through the Playwright story harness (`?view=shell`, new `?view=dossier`), at 1440px
+  light and dark and at 390px, with the ⋯ menu open, the send-back composer filled, *Evidence*
+  open, and the scope send-back open: **no page errors, no console errors.**
+- Phone width found three defects, all fixed and re-shot: the card header squeezed its title
+  beside the badges, the moved-on line was squeezed, and the stepper's rules broke the wrapping.
+- The first full-page Inbox capture looked broken, because Playwright's fullPage mode draws the
+  sticky decision bars over other cards. A tall viewport renders it correctly. Not a defect.
+
+**Counted per card (rendered DOM plus a code read):**
+- **Primary buttons:** exactly one per unresolved card on all 12 fixture types. There are zero on
+  the moved-on section card (which shows its one reason line and *Ask again*) and zero on resolved
+  cards. On the Feature page there is one per section card that the viewer can act on, and one on
+  the scope card.
+- **Always-visible explanatory sentences:**
+  - 0: code fix, plan, planning question, UI review, test coverage, current section sign-off;
+  - 1: shared-interface change (the incomplete-list warning), drift check, security review,
+    moved-on or out-of-date section sign-off, cloud change (the risk line is its data);
+  - lead lines that *are* the content (an explanation, a summary) are not counted.
+- **`gate|delta|packet|dossier|arc42|seam|Level-1`** over the touched pages and copy keys: no hit
+  in any rendered string. What is left is identifiers, wire keys, export names and comments
+  (`isSeamChange`, `deltaOpen`, `fetchPackets("dossier", …)`, `REQUIRED_PERSONA_GATE`,
+  `PACKET_CONTENTS`), none of which is shown.
+
+**Not verified, and why:**
+- **Not run against a real backend.** Only the story harness's fixed data was used. The Feature
+  page's live calls (assign, auto, approve scope, sign, declare absent, upload) are unchanged
+  handlers, but were not clicked through.
+- **`npm run test:visual` fails, as expected.** Its snapshots are of the old UI; they are
+  rebaselined in session 6.
+- **`uv run pytest` was not run.** No Python changed; it is owed at close-out.
+
+**Files:**
+- `agent_monitoring/frontend/src/`: `pages/Approvals.tsx`, `pages/Dossier.tsx`,
+  `pages/Dossier.test.tsx`, `pages/RunDetail.tsx`;
+- `components/`: `card-parts.tsx` (new), `PipelineStages.tsx`, `PacketContents.tsx`,
+  `DecisionActions.tsx`;
+- `copy.ts`, `index.css`, `test/visual/story.tsx`;
+- docs: `map/05-surface-map.md` (session-2 paragraph, two superseded notes) and
+  `map/03-runtime-flows.md` R11 step 7 (auto-decision wording).
+
+Uncommitted, on `main`.
+
+**Next session (3): Home + Activity + RunDetail (ADR 0163).** Settle first:
+- Home's *Working now* has no live "current step" from the server. It shows reached stages plus
+  elapsed time, and must not invent a step.
+- The Activity route moves to `/orgs/:org/activity`. Every link and nav entry that assumes the
+  org index is Activity must be found.
+- Whether `StageStrip` becomes Home's running-agent strip. It already takes a
+  `waitingOnDecision` link.
+
+### 2026-09-18 — UI redesign session 3: Home, Activity at `/activity`, the run page (ADRs 0163 + 0162, `/tech-change`)
+
+Stream `frontend-ux`. Session 3 of `~/.claude/plans/i-had-asked-for-swift-sonnet.md`, following
+the session plan `~/.claude/plans/session-ui-redesign-iridescent-seal.md`. The full record of what
+was built is in `map/05-surface-map.md` § design system ("Session 3 built"). This entry holds only
+the signals and what is left. **The test baseline was taken from the session-2 entry (60 passed /
+8 files), not measured before the work**, at the user's request.
+
+**Built (all four planned parts, A–D):**
+- The agent identity map, `src/agentIdentity.tsx`.
+- **Home**, now the org index. It shows a setup card while no repository is connected, then
+  *Needs you*, *Working now* and *Recently finished*.
+- **Activity**, moved to `/orgs/:org/activity`: summary tiles, a collapsible filter bar with
+  removable badges, and the shared `WorkRow` list.
+- The **run page**, which now leads with *What this change affects*.
+- The shared `WorkRow`/`JobControls`, `useActivityFeed`/`useNow`/`useRunContexts`, the compact
+  `StageStrip`, and `SummaryTiles`.
+
+**Decided in the session** (the three questions session 2 handed over were settled in the
+request, and are recorded in map/05):
+- *Working now* shows reached stages and elapsed time, never a current step.
+- Stage reads are capped at the 5 newest in-flight runs, with *+n more running* after that.
+- `StageStrip` is reused, not duplicated.
+- Home has no pause/resume/cancel buttons; they stay on Activity.
+
+**Found and fixed along the way:**
+- **`Agents.tsx` *Recent work →*** linked to `/orgs/:org/?agent=…`. Once Home took the index, that
+  link would have lost its filter. It now opens `/activity?agent=…`. The handover's list missed it.
+- **Unreached stages.** The server marks every stage a run hasn't reached as `skipped`
+  (`derive_pipeline_stages`), so a running run's strip would have said *Not run*. While a run is
+  in progress those stages now read *Not yet*.
+- **Missing agent names.** Runs carry `agent-cli` command names (`impact`, `correct`, `plan`,
+  `build`, …), and most had no entry in `AGENT_LABEL`. They were added.
+- **Two old faults in Activity's live feed.** The polling fallback kept the first render's filters,
+  and every poll flashed the loading skeleton. Both are fixed in the extracted hook.
+- **Help page.** `docs/help/roles-and-reviews.md` said "Seven places" and had no Product row. It
+  now lists Home and Product without a count, and the button is called *New request*, as in the
+  sidebar. `helpContent.generated.ts` was regenerated with `render_help_docs.py --write`.
+
+**Signals:**
+- `npm run build` (`tsc -b && vite build`) is clean. The main bundle is 370 KB (118 KB gzip), up
+  from 348 KB, because Home is now eager and Activity lazy.
+- `npx vitest run` gives **60 passed (8 files)**, equal to the baseline. **No test was changed.**
+  `App.test.tsx`'s org-mismatch tests never render the index, so Home needed no extra mocks.
+- Browser, through the Playwright story harness: 13 screenshots, with **no page errors and no
+  console errors**. They cover Home, Activity and the run page at 1440 light and dark and at 390;
+  the setup state at 1440 light and 390 dark; Activity with the filters open; and Activity
+  filtered. At 390 the *Needs you* titles were squeezed to one letter by their badges; the badges
+  now wrap under the title (re-shot).
+- `window.EventSource` is stubbed as a no-op class in the story. The stream never connects and
+  never errors, so the badge reads *Checking* and no polling runs.
+- Rendered hrefs: nav *Home* → `/orgs/org-1/` (current on Home), *Activity* →
+  `/orgs/org-1/activity`. The palette's repo entry was checked in code, not in the browser (the
+  story does not mount `CommandPalette`): `navigate('/orgs/${org}/activity?repo=…')`.
+
+**Counted from the rendered DOM (`main` only):**
+- **Filled primary buttons:**
+  - Home: 1, *Open the Inbox*. *Working now* and *Recently finished* have no filled button; their
+    rows are links, and *Open the decision* is secondary.
+  - Setup state: 1, *Connect a repository*.
+  - Activity and the run page: 0 on a finished run. The run page shows 1, *Open the decision*,
+    only when the run is waiting on a decision (not in the fixture).
+- **Always-visible explanatory sentences per section:**
+  - 0 on every Home section. The one sentence under *Recently finished* is the run's result, which
+    is content.
+  - 1 on the setup card.
+  - 0 on Activity.
+  - 0 on the run page. Its sentences are the impact report.
+- **Raw values:** none of `waiting_on_human|succeeded|pending_approval|cancelled`, no 12+ character
+  hex, and no run id appears on any of the 13 screens.
+- **Internal words:** a grep of the six new or rewritten files for
+  `gate|delta|packet|dossier|arc42|seam|level-1` has no hit outside comments.
+
+**Not verified, and why:**
+- **Real backend.** Only the story harness's fixed data was used. The live SSE stream, the polling
+  fallback, the 30 s stage re-reads and pause/resume/cancel against real jobs were not run.
+- **Server-side filters.** The harness's fake server ignores query strings, so
+  `?view=activity&filtered=1` shows the badges and selects but not a narrowed list.
+- **The ⋯ menu** on a queued or paused row (*Cancel run*) was rendered but not opened in a
+  screenshot.
+- **`npm run test:visual` fails, as expected.** Its snapshots are of the old UI; they are
+  rebaselined in session 6.
+- **`uv run pytest` was not run.** No Python changed.
+
+**Known gaps, recorded rather than faked:**
+- The server exposes no live "current step". A running row shows elapsed time and reached stages.
+- Only `impact`/`correct` runs have stages at all.
+- An activity row has no finish time, so *Recently finished* shows when a run *started*.
+- A run's result line costs one context read per run, so only the newest 3 finished runs show
+  one. The other 5 show their outcome only.
+- *n failed today* counts failed rows that **started** today.
+- `FileSessionHistory` on the run page is unchanged; it is session 5 material (Sessions).
+
+**Files:**
+- `agent_monitoring/frontend/src/`:
+  - new: `agentIdentity.tsx`, `hooks/useActivityFeed.ts`, `components/WorkRow.tsx`, `pages/Home.tsx`;
+  - changed: `App.tsx`, `components/Nav.tsx`, `components/CommandPalette.tsx`,
+    `components/PipelineStages.tsx`, `components/card-parts.tsx`, `pages/Activity.tsx`,
+    `pages/RunDetail.tsx`, `pages/Approvals.tsx` (uses `SummaryTiles`), `pages/Agents.tsx`
+    (link), `copy.ts`, `index.css`, `helpContent.generated.ts` (regenerated),
+    `test/visual/story.tsx`.
+- Docs: `map/05-surface-map.md` (routing paragraph, "Session 3 built", two superseded notes),
+  `map/01-feature-map.md` F10 (superseded note), `docs/help/roles-and-reviews.md`.
+
+Uncommitted, on `main`. No new packages.
+
+**Next session (4): the Product page (ADR 0164).** Settle first:
+- **What "Overview" reads from.** It needs the drafted sections (`GET /api/products/{id}/baseline`)
+  and the step state (`understanding.ts::deriveUnderstandingStage`). Decide whether it reuses the
+  reads `Product.tsx` already makes, so it adds no new ones.
+- **Tabs vs. steps.** ADR 0164 unpins the vertical list. Settle whether the five-step stepper
+  sits above the tabs (Overview · Setup · Full write-up · Connections), and which tab each step's
+  body lives in. `manualOpen` must still be able to open any step that isn't blocked.
+- **Where the *Full write-up* tab gets its 12 sections.** It replaces the buried link.
+  `VisionSections.tsx` is its own route, so decide whether the tab embeds it or links to it.
+- **"We found X — right?"** It needs to know which questions come from an inferred answer. Check
+  what `product_questions` rows carry before designing it; the redesign stays frontend-only.
+
+### 2026-09-18 — UI redesign session 4: the Product page as four views (ADRs 0164 + 0162, `/tech-change`)
+
+Stream `frontend-ux`. Session 4 of `~/.claude/plans/i-had-asked-for-swift-sonnet.md`, following
+the session plan `~/.claude/plans/session-ui-redesign-serialized-falcon.md`. The full record of
+what was built is in `map/05-surface-map.md` § design system ("Session 4 built"), and the routing
+paragraph there now has the tab/step deep links. This entry holds the signals, the decisions as
+applied, and what is left. **The test baseline was taken from the session-3 entry (60 passed /
+8 files), not measured before the work**, at the user's request.
+
+**Built (all six planned tasks):**
+- **The split.** Step 0 was a pure move: `Product.tsx` → `src/pages/product/*` along its existing
+  components. It was checked by comparing the sorted non-import lines of the old and new files,
+  which were identical, and `tsc -b` was clean before any restyling. `BenchmarkPanel` moved there
+  from `Settings/` (`git mv`, so the rename is staged; nothing is committed).
+- **Tabs and URL.** Overview · Setup · Full write-up · Connections, plus the zero-repo state.
+- **Overview, Setup, Full write-up, Connections** as recorded in map/05.
+- **Inbound links:**
+  - Inbox *Ask again on Product* → `/orgs/:org/product?tab=setup&step=signoff`;
+  - Settings *Go to Product to answer questions* → `?tab=setup&step=answer`.
+  - Nav stays plain. Home and the command palette have no Product link.
+
+**The four handed-over questions, as applied** (decided in the request, not re-asked):
+1. **Overview reads only what Product already reads.** The journey is `understanding.ts`'s one
+   derivation, computed once and passed to Overview and Setup. It fetches section text for at
+   most 3 drafted sections (01/03/12 first) through the existing `fetchProductBaselineSection`.
+   No new route or request type.
+2. **Tabs**, on `@radix-ui/react-tabs` (the one new package, `^1.1.21`, via
+   `components/ui/tabs.tsx`).
+   - The stepper is inside Setup.
+   - `manualOpen` is read from `?step=` and written back when a step is clicked. A blocked step in
+     the URL falls back to `journey.openStep`.
+   - One deviation from the request: the ADR 0155 critical warning is a single line **above the
+     tabs**, not inside Overview only. ADR 0155 §5 makes it a standing Product-page notice, so it
+     must show on every tab.
+3. **The Full write-up embeds rather than links.** `WriteUp.tsx` is one component. The standalone
+   `/repos/:repoId/vision-sections` route renders it too, with its own fetch.
+   - On Product it is given Product's `baseline` rows. The repo-scoped route returns the same
+     product-wide rows: `_app.py::api_get_repo_baseline` resolves the org's product, and
+     `api_get_product_baseline` reads the same `get_baseline_sections(org, product)`.
+4. **"We found X — right?" needs no new field.**
+   - It is `ProposalCard` (the `auto` answers, ADR 0157).
+   - A question's `evidence` shows as a clipped "Based on …" line, never as the question.
+   - The critical vs good-to-have split uses the ontology field's `critical` flag, which is
+     already on the wire (ADR 0155 §1).
+
+**Found and fixed along the way:**
+- **Options printed as raw values.** `QuestionCard` showed values like `app_insights` because it
+  never passed the field's `option_labels`. It now does, from the ontology the page already reads.
+- **Sign-off loading state.** `SectionSignoffList` said "Nothing drafted yet" while the baseline was
+  still loading or had failed. It now shows loading and the error.
+- **"Signed by the X" on unsigned rows** read as if they were signed. It now says "Signer: X".
+- **Connections.** An `unknown` consumer was listed as a part called *Unknown*. It is now only the
+  warning badge (ADR 0093 §5).
+- **Rework tracker wording.** The server's `joint_reading` strings say "callbacks" and "drift", so
+  the four known ones map to sentences.
+- **A dead button.** In the zero-repo state, the warning's *Clarify* pointed at a tab that doesn't
+  render. It is hidden there.
+- **A console error.** A `Badge` was used directly as a tooltip trigger, which can't take a ref;
+  it is now wrapped in a span.
+
+**Signals:**
+- `npm run build` (`tsc -b && vite build`) is clean. The main bundle is unchanged at 370 KB; the
+  lazy Product chunk is 184 KB (51 KB gzip).
+- `npx vitest run` gives **60 passed (8 files)**, equal to the baseline. **No test was changed.**
+  There is still no Product test file (K7).
+- Browser, through the story harness (`?view=product&stage=empty|mid|done`, `?view=writeup-route`;
+  fixtures in `src/test/visual/productFixtures.ts`): 21 screenshots, with **no page errors and no
+  console errors**. The two React Router "future flag" warnings come from the harness's
+  `MemoryRouter` and are not errors. The shots cover:
+  - every tab at 1440 in light and dark;
+  - Overview and Setup at 390;
+  - the parts tree expanded;
+  - a *Suggest a change* box open;
+  - the proposal card;
+  - the clarification box open;
+  - the empty state in light and dark (390).
+- The skip link was driven in the browser: focus lands on `#skip-parts-tree-target`, the Read step
+  card's footer.
+- Rendered hrefs: the write-up route's back link is `/orgs/org-1/product?tab=writeup`. The Inbox and
+  Settings hrefs above were checked in code and by `grep`, not rendered: their cards are not in the
+  Product story.
+
+**Counted from the rendered DOM (`main` only):**
+- **Filled primary buttons, per card:**
+  - next-step card: 1 (*Open this step*);
+  - a section card the viewer can sign: 1 (*Review and sign*); the others have none;
+  - the step 5 row with an open sign-off: 1 (*Sign it off*);
+  - each proposal and question card: 1 (*Yes, that's right* / *Save answer*);
+  - the Read step: 1 (the parts tree's per-node *Confirm*);
+  - empty state: 1 (*Connect a repository*);
+  - Full write-up and Connections: 0 filled. The write-up cards' one action (*Write it* / *Edit*)
+    is secondary.
+- **Always-visible explanatory sentences:**
+  - ≤1 per card and section: the step card's derived `detail`, the parts tree's one line, the
+    write-up's one header line, the connect card's one line;
+  - the ~50 `hint` paragraphs are gone, except the 3 inside the tree's virtualised rows (message,
+    folder count, ⓘ), which were left alone to keep the 30 px rows stable.
+- **Internal words** (`arc42|baseline|observed|ratif…|derivation|packet|dossier|seam|callback|unknown
+  consumer|persona|vN`) in rendered text: one hit on all tabs, `POST /v1/invoices`. That is a
+  connection's own name, i.e. content.
+- **Five steps:** each renders "Step n | label | word" with a lucide icon in both fixtures.
+- **Inline styles:** 0 `style={{…}}` objects left in Product's files, and `#8a6d00` is gone.
+- **Same component, two routes:** the write-up tab and the standalone route both render
+  `WriteUp.tsx`.
+
+**Not verified, and why:**
+- **A real backend.** The seeded-backend recipe (scratch SQLite, dummy OIDC,
+  `auth.create_session_token`) was not stood up this session. Every browser claim above is from the
+  story's fixed data. The real reads, the job poll, the note/sign-off/rename writes, and a member's
+  403 were not run.
+- **Only admin views were rendered.** The story identity is an admin, so the member lines (*An admin
+  can re-run understanding*, the step hints) were checked in code only.
+- **Tabs by keyboard** (Radix's arrow keys) were not driven.
+- **`npm run test:visual` fails, as expected.** Its snapshots are the old UI; they are rebaselined
+  in session 6.
+- **`uv run pytest` was not run.** No Python changed.
+
+**Known gaps, recorded rather than faked:**
+- Step 3's derived `detail` can say "n unanswered" for a required field that no card on the page
+  answers. This comes from `answerWork`, which counts a required field with no `auto` answer. It is
+  a derivation question, left alone because the derivation is fixed for this redesign.
+- `Clamped`'s fade uses `from-surface-sunken`, which shows as a grey band on a white card
+  (Overview/write-up). It is shared with the Inbox; fix it in session 6 with the other shared parts.
+- The tab bar scrolls sideways inside itself at 390 px (the *Connections* tab is partly hidden until
+  you scroll); the page itself does not scroll sideways.
+
+**Files:**
+- `agent_monitoring/frontend/src/`:
+  - new: `components/ui/tabs.tsx`, `pages/product/{Overview,WriteUp,sections,repos,PartsTree,
+    questions,steps,connections}.tsx`, `pages/product/{sectionOwnership,ui}.ts`,
+    `test/visual/productFixtures.ts`;
+  - moved: `pages/Settings/BenchmarkPanel.tsx` → `pages/product/`;
+  - changed: `pages/Product.tsx`, `pages/VisionSections.tsx`, `pages/Approvals.tsx` (link),
+    `pages/Settings/ReposSection.tsx` (link), `pages/Dossier.tsx` (`INPUT` import),
+    `components/card-parts.tsx` (`INPUT`), `index.css`, `test/visual/story.tsx`,
+    `helpContent.generated.ts` (regenerated);
+  - `package.json` / `package-lock.json` (`@radix-ui/react-tabs`).
+- Docs: `map/05-surface-map.md` (routing paragraph, "Session 4 built", two superseded notes, two
+  pointers), `docs/help/onboarding.md`, `docs/help/connect-your-repo-and-cloud.md`.
+
+Uncommitted, on `main`.
+
+**Next session (5): Settings, Agents, Sessions, Help.** Settle first:
+- **Settings' repo panel and Product's Setup overlap.** Settings' "Reached and read" rows and
+  Product's step 1–2 now show the same repo facts in two places. Decide which one owns *Set up* /
+  *Re-scan* / *Finish installing*: today both call the same functions.
+- **Agents gets `agentIdentity`.** Deferred from session 3. Check that `AGENT_LABEL` covers every
+  agent key the Agents page lists before switching.
+- **Sessions' "preview of what was learned".** The plan asks for it. Check which fields a session
+  row already carries before designing it; the redesign stays frontend-only.
+- **`FileSessionHistory` on the run page** is still the old layout (from session 3). Decide whether
+  it moves with Sessions.
+
+### 2026-09-19 — UI redesign session 5: Settings, Connect cloud, Agents, Sessions, Help, and repositories move to Product (ADRs 0165 + 0162, `/tech-change`)
+
+Stream `frontend-ux`. Session 5 of `~/.claude/plans/i-had-asked-for-swift-sonnet.md`. What was built
+is recorded in `map/05-surface-map.md` § design system ("Session 5 built") and the routing paragraph.
+This entry holds the signals, the decisions as applied, and what is left. **The test baseline was
+taken from the session-4 diary entry (60 passed / 8 files), not measured before the work**, as asked.
+
+**Decision 1 (repo actions), asked and answered.** The recommended split (one shared component in
+both places; Product shows one action per step) was not chosen. The user chose instead: *"keep repo
+related things in the product page, remove it from settings."* That overrides the **placement** in
+ADR 0139 §1/§3/§4 and 0129 §4, so it is recorded as **ADR 0165** (everything else in 0139/0129 stands).
+Product → Repositories now owns declare-count, connect, set up / re-read, finish installing, the
+onboarding checklist, project notes and remove; Settings has no repositories page.
+
+**Built (all of A–G):**
+- **A** Settings as four sub-pages with a sub-nav; `/settings` redirects (Team, or Product → Repositories
+  for an org with no repository); the GitHub install callback's query is forwarded to Product.
+- **B** the repo move (above): `pages/product/{Repositories,onboarding,ConnectRepoForm}.tsx`, moved with
+  `git mv`; a fifth Product tab `?tab=repos`; the zero-repo Product page is the same panel; every inbound
+  link (Home, steps, parts tree, questions, `YourRepos`) points at it.
+- **C** Connect cloud restyled as status cards; the verification report is behind a reveal (open while
+  the grant is not `active`); the "Runtime routing config above" reference now links to Settings → Advanced.
+- **D** Agents: identity, one-line description, running / last-result line, switch; details behind a reveal.
+- **E** Sessions list + detail (preview, *Checked by*, editor, avatars, related runs).
+- **F** Help reader restyled; `docs/help/*.md` corrected and `helpContent.generated.ts` regenerated.
+- **G** `FileSessionHistory` restyled in place as a reveal on the run page.
+
+**Decisions 2–4 as applied.**
+- *Agents' names:* the registry (`agent_core/agents/registry.py`) lists 15 agents; all 15 already had a
+  label and an icon. Added a one-line `does` to each, in the same `LOOK` map, and `canonicalAgent()`.
+  **Gap recorded:** activity actions `infra_propose`, `pipeline_audit|author|rerun_proposal`, `reindex*`,
+  `onboard`-variants beyond the sure ones have no sure registry agent, so no line is shown for them.
+- *Sessions' preview:* first ~2 lines of `digest_markdown`, plain text, clipped; open = "Still open"; no extra request.
+- *FileSessionHistory:* stays on the run page as a reveal; Sessions got *Related runs* from the `runs` it already has.
+
+**Signals.**
+- `npm run build` (`tsc -b && vite build`) is clean. Main bundle 372 KB (was 370).
+- `npx vitest run` gives **60 passed (8 files)**, equal to the baseline. **No test was changed**; K7 respected.
+  (`Help.test`, `Nav.test`, `CloudGrantCard.test` and `App.test` all pass unedited.)
+- Browser, story harness (34 screenshots, light and dark at 1440, several at 390, member views): **no page or
+  console errors** on any view except one harness artefact (below). Screens: Settings ×4 sections (+ member,
+  + 390), Cloud with grants in every state (Connected, Not verified, Check failed, Awaiting setup ×2, Not
+  connected), Product → Repositories (a repo mid-read with a failed step and one with an unfinished install; zero repos;
+  member; remove confirm; connect form), Agents (running / waiting / failed / queued / stopped / off), agent
+  detail, Sessions (open, closed, checked), session detail + editor, Help.
+- **Filled primary buttons per panel (rendered DOM):** Team — Rename (1), Invite a teammate (1), Roles (0, selects only);
+  Cloud — one per card (*Connect X* or *Verify connection*; *Re-check now* is secondary); Advanced — Save settings (1),
+  Create a token (1), Schedules (0); Repositories — *Connect a repository* (1) plus one *Finish installing* on a card with
+  an unfinished install; Agents cards 0; Sessions list 0; open session 1 (*Finish and summarise*); editor 1 (*Save*).
+  A member view has none of the admin controls filled or shown, and the same layout.
+- **Internal-word grep over rendered text:** one real hit, "It is not a gate" in the cloud readiness copy —
+  reworded ("It does not block anything"). Help text hit *Reached and read*, fixed in `docs/help`.
+- **Inbound links (rendered hrefs):** Settings sub-nav → `/settings/team|cloud|notifications|advanced`; repo links
+  → `/orgs/:org/product?tab=repos`; Dossier *Invite a teammate* → `/settings/team`. The Nav *Settings* link is bare
+  `/settings` (the redirect). The GitHub-callback forward was driven in the browser (it landed on Product).
+- **Inline styles:** 0 `style={{}}` in every file touched (OnboardingPanel had ~20, ValidationReport ~14).
+- **Deleted from `index.css`:** 91 dead rules (1,773 lines left of 2,363).
+
+**Not verified, and why.**
+- **A real backend.** Every browser claim is from the story's fixed data; no live read, write, install callback
+  round-trip or a real member 403.
+- The forward test rendered Product with the *Settings* fixtures (the harness serves one fixture set per view),
+  so it threw a fixture error (`allQuestions` not iterable) — the redirect itself worked.
+- Keyboard use of the new switch, sub-nav and reveals; the sticky Help nav on a real long scroll.
+- `npm run test:visual` was not run; it fails until the session-6 rebaseline.
+- `uv run pytest` was not run (no Python changed).
+
+**Known gaps, recorded not faked.**
+- At 390 px the Settings tab bar scrolls sideways inside itself (*Advanced* is partly hidden); same as Product's (session 6).
+- Agents' switch is not admin-gated (as before; the route only checks membership). Gating it is a product call.
+- The Agents "running now" count and the per-agent line come from the activity feed's newest rows only; an agent
+  whose runs fall outside that window reads "No recent runs".
+- `RuntimeConfigSection`'s own copy about Observability in `docs/help/onboarding.md` ("Settings → Runtime
+  Configuration → Observability") pre-dates this session and names a panel that never existed; left alone.
+
+**Files.** `agent_monitoring/frontend/src/`: new `pages/product/{Repositories,onboarding,ConnectRepoForm}.tsx` (moved),
+`pages/Settings/parts.tsx`, `components/ui/switch.tsx`, `components/ConnectCloud/ui.tsx`, `test/visual/settingsFixtures.ts`;
+rewritten `pages/{Agents,Sessions,SessionDetail,Help}.tsx`, `pages/Settings/*`, `components/ConnectCloud/*`,
+`components/FileSessionHistory.tsx`; changed `App.tsx`, `agentIdentity.tsx`, `components/WorkRow.tsx`, `pages/Product.tsx`,
+`pages/Home.tsx`, `pages/Dossier.tsx`, `pages/understanding.ts`, `pages/product/{Overview,steps,questions,PartsTree,repos}.tsx`,
+`index.css`, `test/visual/story.tsx`, `helpContent.generated.ts`. Docs: ADR 0165, `map/05-surface-map.md`,
+`docs/help/{connect-your-repo-and-cloud,roles-and-reviews,onboarding}.md`. Uncommitted, on `main`.
+
+**Next session (6) must settle first:** phone layout to 390 px (incl. the Settings and Product tab bars), turning
+preflight on and deleting `index.css` and `legacy-ui.tsx`, the accessibility pass (keyboard on the switch, sub-nav and
+reveals), rebaselining the Playwright snapshots, the grey *Show all* fade band, and whether the Agents switch should be admin-only.
+
+### 2026-09-19 — UI redesign session 6a: legacy CSS removed, preflight on, Radix overlays, phone shell, a11y pass (ADRs 0162 + 0166, `/tech-change`)
+
+Stream `frontend-ux`. Session 6 of `~/.claude/plans/i-had-asked-for-swift-sonnet.md`, **first half of a split the user chose**
+(6a = build; 6b = real-backend walk, snapshot rebaseline, full pytest, close-out). What was built is in
+`map/05-surface-map.md` § design system ("Session 6a built"). **The vitest baseline (60 passed / 8 files) came from the session-5
+diary, not from a run before the work**, as asked.
+
+**Decisions.** The Agents on/off switch is **admin-only** (asked, answered yes): [ADR 0166](../decisions/0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md)
+amends ADR 0045 §2; members see the state in words; the server check (`PATCH /api/orgs/{org_id}/agents/{name}` still checks
+membership only) is queued in `backlog.md`. A UI-only gate is cosmetic until that lands. New dependency, named: **`@radix-ui/react-dialog`**
+(ADR 0162 §3 per-component rule) — nothing else added.
+
+**Built.** `src/tokens.css` (fonts, scale, both palettes, selection, scrollbar, reduced-motion) + `styles.css` with preflight in `base`,
+a small `@layer base` element block and `.prose-agent`; `index.css` and `legacy-ui.tsx` deleted (its unused `Button`/`Card`/`Chip`/`Field`/`PageHeader`
+had no importers and were dropped, `BrandMark`/`SkeletonRows`/`Disclosure` moved to `components/ui/`); Radix Dialog for `ConfirmDialog`,
+`RaiseRequestModal`, `CommandPalette` and the phone drawer; `AppShell` (skip link, `<main id="main">`, overlays) shared with the story harness;
+phone top bar under 768 px, icon rail 768–860 px; Product/Settings tab bars wrap; *Show all* fade as a CSS mask; `aria-live="polite"` on toasts, Home
+sections and Activity sections; `aria-expanded` on *Show all*; agentIdentity aliases `infra_propose→infrastructure`, `pipeline_author` and
+`pipeline_rerun_proposal→devops`; Settings members rows wrap at 390 px (found by screenshot). Help text (`roles-and-reviews.md`) regenerated.
+
+**Signals (real output).**
+- `npm run build`: clean (`tsc -b && vite build`, ✓ built). Built CSS still has `--text-sm:13px`, `--radius-sm:8px`, `--leading-normal:1.55`, and contains none
+  of `.badge/.toast/.modal/.btn/.page-header/.empty-state/.command-palette*/.sign-in*/.app-shell/.parts-*/.tech-detail/.skip-link`.
+- `npx vitest run`: **60 passed, 8 files — baseline 60/8, no change.** One test edited, assertion kept: `Approvals.test.tsx` read the toast text via `.toast-message`, now via `[role=status]`.
+- `grep -rn "index.css\|legacy-ui\|@layer legacy" src` → nothing. `style={{` count: **0** (the story harness's and `App.tsx`'s are gone too).
+- Story-harness screenshots at 1440 and 390 of shell, Home, Activity, run, Product, Settings, Agents, Dossier, Help: **no page or console errors**; the preflight
+  fallout I saw (brand mark's gradient, members rows at 390 px) was fixed.
+- Keyboard/behaviour walk in Chromium against the story harness: first Tab lands on *Skip to content*; the phone menu opens a `role=dialog` with 8 links, Escape closes it and
+  returns focus to *Open menu*, following a link closes it; ⌘/Ctrl-K opens the palette (`aria-modal=true`, input focused), ArrowDown/ArrowUp move between the input and results,
+  Escape closes; *New request* opens the dialog and 12 Tabs keep focus inside it. Parts-tree rows: **30 px** (`rowHeight` constant, measured 12/12 rows).
+- Contrast (WCAG formula, soft fills composited): light `text-faint` on `surface-sunken` 4.52, on `surface` 5.14, on `bg` 4.76; `accent-text` on `accent-soft` 6.44; the four status
+  tones were **4.16–4.46 on their soft fills** and were darkened (`--green #096e47`, `--yellow #835a0a`, `--red #b8342c`, `--blue #1862b7`) to **5.22–5.41**; dark theme all ≥ 4.52 (min `text-faint`/`surface-sunken` 5.75).
+
+**Not verified (goes to 6b).** Full `uv run pytest` was not run this half (no Python changed; last recorded 673). No real-backend walk; everything above ran on the story
+harness's fake data, so the member-403 path, the network payloads and the admin/member walk are **not** verified. `npm run test:visual` was not re-run and its snapshots are stale
+(they still bake in the old chrome); `ui.pw.ts` and `playwright.config.ts` comments still name `index.css` / `ui.tsx`. Arrow-key walks of the Inbox ⋯ menu, Product tabs and Settings
+sub-nav were not repeated this session (Radix provides them; unchanged components). The sample-count of explanatory sentences per card after preflight is not redone. The desktop
+shell has no `<header>` landmark (only the phone bar is a `<header>`). Unmapped agents left off on purpose: `pipeline_audit` (DevOps or infra audit — ambiguous) and `reindex` / `reindex_push` (no agent).
+
+**Next session (6b) starts at:** bring up the local backend (memory recipe), walk admin and member, then extend `ui.pw.ts`, rebaseline once, run `npm run test:visual`, full pytest, rewrite `map/05` § design
+system into one description with the session paragraphs kept under "History", and update the memory line.
+
+### 2026-09-19 — UI redesign session 6b: real-backend walk, snapshots rebaselined, pytest paid, plan closed (ADRs 0162 + 0166, `/tech-change`)
+
+Stream `frontend-ux`. Session 6b of `~/.claude/plans/i-had-asked-for-swift-sonnet.md` — **the plan is complete.** `map/05-surface-map.md` § design system now
+opens with one "current description"; the session paragraphs stay under a marked *History* line. Sessions 6a's entry above holds what was built; this one holds the proof.
+
+**Real-backend walk (the part no earlier session did).** Scratch SQLite DB, dummy OIDC env, minted session + csrf cookies (`auth.create_session_token`), `agent-cli serve` on 8000
++ `npx vite`, `AGENT_ORCHESTRATOR_MAX_WORKERS=0`. Seeded: org *Acme* with one repo, 2 users (admin, member), 6 runs (done, running, failed, 3 waiting), 3 approvals
+(`code_correction_pr`, `test_coverage`, `pr_review`), one queued job; org *Empty Co* with no repo. Walked as admin (both themes, 1440 and 390 px), as member (1440, 390), and the empty org:
+Home, Inbox, Activity (+ filter), the palette's repo link, Product's five tabs, Settings' four sub-pages, Agents, Sessions, a run, Help. **No page or console errors** apart from the HTTP errors listed below.
+- **Decisions, payloads match the old UI** (`api.ts` decision/urgency/agent functions are unchanged since HEAD): `POST /api/approvals/{id}/decision {"decision":"reject","reason":…}`; sign-off returned 200 with an "Approved"
+  toast and the card left the list; `POST …/urgency {"reason":…}` → "Marked as urgent" toast, an Urgent chip and the reason on the card; palette repo link → `/activity?repo=acme-api`;
+  `PATCH /api/orgs/org-a/agents/audit {"enabled":false}`. Product tabs move with the arrow keys and update `?tab=`.
+- **Send back rendered its failures honestly, inline:** the `test_coverage` gate answered 404 *"No dossier found for approval …"* (my seed had no dossier) and the `code_correction_pr` gate 502 (it tries GitHub, no credentials here).
+  These are seed/environment limits, not SPA defects; a *successful* reject was therefore **not** exercised end to end.
+- **Member:** sees Settings read-only (no controls at all), Agents with "On · an admin can change this" and no switch, Inbox actions as before. A hand-made `PATCH /api/orgs/org-a` is refused **403 "Admin role required"** by the server.
+- **Defects found and fixed (frontend):** (1) **Agents switch never updated in place** — the PATCH route returns the settings row (`agent_name`, `enabled`), not an agent card, and the merge was keyed on `updated.name`; pre-existing since before this redesign (old `handleToggled` had the same key), the story mock hid it. Fixed in `pages/Agents.tsx`. (2) A 403 from `_require_org_admin` rendered as *"not a member of this organization"*; `ErrorState` now says "Only an admin can do that".
+- **Defects found, backend (not fixed, not this session's lane):** `PATCH /api/orgs/{org_id}/agents/{name}` returned **200 to a member** — confirms the gap queued from ADR 0166 in `backlog.md`; the SPA's admin-only switch is cosmetic until that lands.
+- **Observations, no change:** every product/home load fires an idempotent `POST /api/orgs/{org}/product-profile` (get-or-create, ADR 0077), for members too; Home says "0 need you" while the Inbox has 3 because unassigned gates are not "yours" (ADR 0163 §4); a queued job with empty args reads "Re-index on a repository not chosen yet" (seed artefact).
+
+**Signals (real output).**
+- `npm run build` clean. `npx vitest run`: **60 passed / 8 files** (baseline 60/8, taken from the session-5 diary; no test added).
+- `npm run test:visual`: **21 passed** after one rebaseline (`--update-snapshots`, then `=missing` for the added Settings view) and a second confirming run at zero pixel threshold. Baselines: Inbox and nine views (shell+Inbox, Home, Activity, run, Product Overview / Setup / Repositories, Settings, Agents) in light and dark, plus shell+Inbox at 390 px; `ui.pw.ts` freezes time (`page.clock`) and uses a tall viewport, not `fullPage`. `playwright.config.ts` comments repointed off `index.css`.
+- **Full `uv run pytest`: 672 passed, 1 failed, 12 skipped (416 s) against the last recorded 673.** The one failure, `tests/agent_monitoring/test_connect_cloud_panel.py::test_over_privilege_warning_is_beside_the_badge_and_never_collapsible`, **is related to the redesign** (session 5): it string-matches the SPA source for the old `<div className="urgency-banner cloud-overprivilege">` and `cloud-grant-head`. Updated its markup assertions to the current `<Callout>` / `<header>` / `<OverPrivilegeBanner` (same intent: plain block, beside the badge, not collapsible, not re-rendered by `ValidationReport`); the file then passes 11/11. **The whole suite was not re-run after that edit**, so 673 is inferred (672 + the fixed test), not measured.
+- Sample-count of three screens after preflight (real-backend screenshots): Inbox card — 0 explanatory sentences, one primary (*Approve*); Agents card — one description line, one control; Home *Needs you* — one line, one primary (*Open the Inbox*); Product Overview card — one primary (*Open this step*). Preflight re-opened nothing. Counted by eye from the screenshots, not by a script.
+- Screenshots (admin and member, 1440 and 390 px, light and dark) sent to the user.
+
+**Not verified.** A successful reject/send-back against a real gate (seed limits above); the arrow-key walks of the Inbox ⋯ menu were done (Down moves, Escape returns focus to the trigger) but the Settings sub-nav is plain links and was not separately walked; dark theme was screenshotted, not re-contrasted beyond 6a's measurement; live (non-fixture) cloud, GitHub and Auth0 flows; the desktop shell has no `<header>` landmark. Scratch DB, tokens and scripts lived in the session scratchpad and are not in the repo.
+
+**Files (6b).** `pages/Agents.tsx`, `components/ErrorState.tsx`, `test/visual/ui.pw.ts` (+ 21 snapshots), `playwright.config.ts`, `tests/agent_monitoring/test_connect_cloud_panel.py`, `docs/constitution/product/map/05-surface-map.md`. Uncommitted, on `main`.
+
+**Plan status: complete.** Left outside the plan: the server-side admin check for the agent switch (`backlog.md`), and the phase-b/44 rollup drift (left alone, as asked).

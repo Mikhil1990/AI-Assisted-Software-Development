@@ -60,3 +60,6 @@ data/agent_history.jsonl
 # Never let a GitHub App private key (or any PEM) into the repo — ADR 0127
 *.pem
 *.key
+
+# maintenance-skill reports (local analysis output)
+.audit-reports/

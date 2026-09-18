@@ -13,6 +13,7 @@
 
 import { useState } from "react";
 import { matchKnownError } from "./knownErrors";
+import { CODE_BLOCK, Disclosure } from "./ui";
 
 /**
  * The one-line outcome for a compact status row, and whether anything was left over.
@@ -58,16 +59,15 @@ export function RawProviderResponse({
   const text = raw ?? "";
   if (!text.trim()) return null;
   return (
-    <div className="cloud-raw">
-      {headline && <p className="cloud-raw-headline">{headline}</p>}
-      <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-        <summary>{open ? "Hide provider response" : label}</summary>
-        {/* `user-select: text` and a monospace face are the whole point: this is the
-            string a customer pastes into a support ticket or a cloud console search. */}
-        <pre className="cloud-raw-block">
+    <div className="flex flex-col gap-2">
+      {headline && <p className="m-0 text-sm text-fg">{headline}</p>}
+      <Disclosure summary={open ? "Hide provider response" : label} open={open} onToggle={setOpen}>
+        {/* Selectable monospace is the whole point: this is the string a customer pastes into
+            a support ticket or a cloud console search. */}
+        <pre className={`${CODE_BLOCK} select-text`}>
           <code>{text}</code>
         </pre>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -93,8 +93,8 @@ export function ProviderFailure({
   if (!raw || !raw.trim()) return null;
   const match = matchKnownError(raw);
   return (
-    <div className="cloud-provider-failure">
-      {!match && <p className="cloud-raw-headline">{unrecognisedCopy}</p>}
+    <div className="flex flex-col gap-2">
+      {!match && <p className="m-0 text-sm text-fg">{unrecognisedCopy}</p>}
       <RawProviderResponse raw={raw} headline={match?.headline ?? null} label={label} />
     </div>
   );

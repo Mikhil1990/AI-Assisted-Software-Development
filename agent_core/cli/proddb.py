@@ -39,8 +39,10 @@ _TABLE_PRODUCERS = {
     "wiki_pages": "`compile-skills` (unit D18)",
     "sessions": "an agent run (change-impact / code-correction / …)",
     "runs": "an agent run",
-    "product_blocks": "`import-product` (unit D8)",
-    "product_seams": "`import-product` (unit D8)",
+    "product_blocks": "`understand-product` (writes the roster per ADR 0159; the ordered "
+    "`import-product` is the per-repo-grain alternative)",
+    "product_seams": "`import-product` only — ADR 0159 §3: the understand-product path writes no "
+    "seams by design (no codebase map is stored hosted-side, ADR 0015)",
     "baseline_sections": "onboarding / understand-product's deriver",
     "doc_mirror_files": "onboarding",
     "product_profiles": "onboarding / understand-product",
@@ -195,26 +197,60 @@ def _digest(con: Any) -> List[Dict[str, Any]]:
             if count == 0:
                 findings.append({"table": table, "check": "empty_table", "value": 0})
 
-    # 4. Answered questions whose answer was never persisted — an interview/store defect.
-    if "product_questions" in tables and has("product_questions", "status"):
+    # 4. A real loss: a fact question answered — including "I don't know", which is BY
+    #    DESIGN `answered` with both answer fields NULL (ADR 0140 §2/VD8) — whose
+    #    write-through to `product_profile_answers` (unknown=True) never landed. The
+    #    profile row, not the NULL answer fields, is what proves the answer was stored.
+    if "product_questions" in tables and has("product_questions", "fact_key") \
+            and "product_profiles" in tables:
         lost = _scalar(
             con,
-            "SELECT count(*) FROM product_questions WHERE status = 'answered' "
-            "AND (answer_option IS NULL OR answer_option = '') "
-            "AND (answer_text IS NULL OR answer_text = '')",
+            "SELECT count(*) FROM product_questions q "
+            "JOIN product_profiles p ON p.id = q.product_id "
+            "WHERE q.status = 'answered' AND q.fact_key IS NOT NULL "
+            "AND (q.answer_option IS NULL OR q.answer_option = '') "
+            "AND (q.answer_text IS NULL OR q.answer_text = '') "
+            "AND NOT EXISTS (SELECT 1 FROM product_profile_answers a "
+            "                WHERE a.product_profile_id = p.id AND a.field_key = q.fact_key)",
         )
         if lost:
             findings.append({"table": "product_questions",
-                             "check": "answered_without_answer", "value": lost})
+                             "check": "answered_fact_without_profile_row", "value": lost})
+    # 4b. Mirror freshness, surfaced the way the design says staleness is surfaced (ADR 0075:
+    #     the mirror is a durable copy updated on push events, never re-probed against GitHub;
+    #     ADR 0039 — surfaced, never enforced): rows where a push was seen after the last reindex.
+    if "repo_connections" in tables and has("repo_connections", "last_reindexed_at") \
+            and has("repo_connections", "last_push_seen_at"):
+        behind = _scalar(
+            con,
+            "SELECT count(*) FROM repo_connections WHERE last_push_seen_at IS NOT NULL "
+            "AND (last_reindexed_at IS NULL OR last_reindexed_at < last_push_seen_at)",
+        )
+        if behind:
+            findings.append({"table": "repo_connections",
+                             "check": "mirror_behind_last_push", "value": behind})
+
+    # 4c. The digest's own data-as-of: the newest row write anywhere, so a reader knows
+    #     how fresh the snapshot's picture is.
+    newest = max(
+        (row[0] for table in tables if has(table, "updated_at")
+         for row in [con.execute(f'SELECT max(updated_at) FROM "{table}"').fetchone()] if row and row[0]),
+        default=None,
+    )
+    if newest:
+        findings.append({"table": "_meta", "check": "data_as_of", "value": newest})
     return findings
 
 
 def _write_markdown(path: Path, findings: List[Dict[str, Any]], db_path: Path) -> None:
     counts = {f["table"]: f["value"] for f in findings if f["check"] == "row_count"}
-    problems = [f for f in findings if f["check"] == "empty_table"
-                or (f["check"] == "default_branch_missing" and f["value"])
-                or f["check"] == "answered_without_answer"]
+    problems = [f for f in findings if f["check"] in ("empty_table", "mirror_behind_last_push",
+                                                      "answered_fact_without_profile_row")
+                or (f["check"] == "default_branch_missing" and f["value"])]
+    as_of = next((f["value"] for f in findings if f["check"] == "data_as_of"), None)
     lines = [f"# Prod DB digest — {db_path.name}", ""]
+    lines += [f"**Snapshot fetched:** {datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}"
+              f" · **newest row write in the data:** {as_of or 'unknown'}", ""]
     lines += [f"**Tables:** {len(counts)} · **Rows:** {sum(counts.values())}", ""]
     if problems:
         lines.append("## Problems")
@@ -223,9 +259,13 @@ def _write_markdown(path: Path, findings: List[Dict[str, Any]], db_path: Path) -
                 producer = _TABLE_PRODUCERS.get(f["table"])
                 suffix = f" — its producer, {producer}, has not run yet" if producer else ""
                 lines.append(f"- `{f['table']}` is empty{suffix}")
-            elif f["check"] == "answered_without_answer":
-                lines.append(f"- `{f['table']}`: {f['value']} question(s) marked answered "
-                             "with no answer recorded")
+            elif f["check"] == "answered_fact_without_profile_row":
+                lines.append(f"- `{f['table']}`: {f['value']} answered fact question(s) with no "
+                             "stored profile answer — the write-through didn't land")
+            elif f["check"] == "mirror_behind_last_push":
+                lines.append(f"- `{f['table']}`: {f['value']} connection(s) where the docs mirror "
+                             "was last read before the newest seen push — yellow: it will catch up "
+                             "on the next reindex")
             else:
                 lines.append(f"- `{f['table']}`: {f['value']} connection(s) with no default branch")
         lines.append("")

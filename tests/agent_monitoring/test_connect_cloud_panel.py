@@ -146,14 +146,14 @@ def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(panel_
     # Both signals — the Azure structured field AND the connector-generic stored class.
     assert "grant.write_capable_roles" in banner
     assert 'grant.validation_failure_class === "over_privileged"' in banner
-    # A plain <div>, not a disclosure widget.
-    assert "<details" not in banner
-    assert '<div className="urgency-banner cloud-overprivilege">' in banner
+    # A plain callout block (a <div>), not a disclosure widget.
+    assert "<details" not in banner and "<Disclosure" not in banner
+    assert "<Callout>" in banner
 
     # Rendered beside the badge: after the head, before the editor branch — and for a
     # member too (state, not a mutation).
     card = panel_modules["CloudGrantCard.tsx"]
-    head = card.index('className="cloud-grant-head"')
+    head = card.index("<header")
     mount = card.index("<OverPrivilegeBanner")
     editor = card.index("{!canEdit ? (")
     assert head < mount < editor, "the over-privilege banner is not beside the badge"
@@ -166,7 +166,7 @@ def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(panel_
             "function OverPrivilegeBanner"
         )
     ]
-    assert "cloud-overprivilege" not in report
+    assert "<OverPrivilegeBanner" not in report
     assert "Write access granted" not in report
 
 

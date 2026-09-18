@@ -197,7 +197,7 @@ export const CLOUD_PREFLIGHT_QUESTION: Record<string, string> = {
 export const CLOUD_PREFLIGHT_CANNOT_VERIFY_COPY =
   "We cannot check this for you: we have no access to your cloud yet, by design. Your " +
   "answer only routes the setup — if you cannot do it yourself, the next step lets you " +
-  "hand the cloud part to whoever can. It is not a gate, and you can change it later.";
+  "hand the cloud part to whoever can. It does not block anything, and you can change it later.";
 
 // unit R16 tasks/03, ADR 0087 §2 — the AWS regions this grant reads. There is no default:
 // inventory, pipeline and incident-enrichment reads fan out across exactly this list, and

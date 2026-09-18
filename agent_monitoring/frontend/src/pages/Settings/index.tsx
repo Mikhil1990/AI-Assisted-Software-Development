@@ -1,52 +1,126 @@
+// Settings is four pages behind a sub-nav — Team, Cloud, Notifications, Advanced (ADR 0162
+// principle 6, ADR 0165). Repositories moved to Product. Every page renders the same for every
+// member (ADR 0018/0037): nothing here branches on who is viewing; each panel hides or disables
+// its own admin-only controls, exactly as before.
+import { useEffect, useState } from "react";
+import { NavLink, Navigate, useLocation, useParams } from "react-router-dom";
+import { Bell, Cloud, SlidersHorizontal, Users, type LucideIcon } from "lucide-react";
+import { fetchRepoConnections } from "../../api";
 import ConnectCloudSection from "../../components/ConnectCloud";
-import { PageHeader } from "../../components/ui";
+import Loading from "../../components/Loading";
+import { cn } from "@/lib/utils";
+import { useIdentity } from "../../identity";
 import { MembersSection } from "./MembersSection";
 import { NotificationPreferencesSection } from "./NotificationPreferencesSection";
 import { OrgRolesSection } from "./OrgRolesSection";
 import { OrgSection } from "./OrgSection";
-import { ReposSection } from "./ReposSection";
 import { RuntimeConfigSection } from "./RuntimeConfigSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { TokensSection } from "./TokensSection";
 
-// Eight panels used to render as one unbroken scroll of several thousand lines of markup,
-// with nothing telling a first-time admin which of them they actually needed. Same panels,
-// same order within each group, now grouped by what the reader is trying to do — and the
-// three that only matter to whoever wires up automation are behind one disclosure.
-//
-// The grouping and the collapsed state are identical for every member (ADR 0018/0037):
-// nothing here branches on who is viewing. The panels themselves still hide or disable
-// their own admin-only controls, exactly as before.
-export default function Settings() {
-  return (
-    <div>
-      <PageHeader
-        title="Settings"
-        description="Your team, the repositories you've connected, and how this workspace is set up."
-      />
+export type SettingsSection = "team" | "cloud" | "notifications" | "advanced";
 
-      <h2 className="settings-group">Your team</h2>
-      <OrgSection />
-      <MembersSection />
-      <OrgRolesSection />
+const SECTIONS: { key: SettingsSection; label: string; icon: LucideIcon }[] = [
+  { key: "team", label: "Team", icon: Users },
+  { key: "cloud", label: "Cloud", icon: Cloud },
+  { key: "notifications", label: "Notifications", icon: Bell },
+  { key: "advanced", label: "Advanced", icon: SlidersHorizontal },
+];
 
-      <h2 className="settings-group">Connected work</h2>
-      <ReposSection />
-      <ConnectCloudSection />
-
-      <h2 className="settings-group">Notifications</h2>
-      <NotificationPreferencesSection />
-
-      <details className="settings-advanced">
-        <summary>
-          Advanced — model settings, API tokens and scheduled runs
-        </summary>
-        <div className="settings-advanced-body">
+function SettingsBody({ section }: { section: SettingsSection }) {
+  switch (section) {
+    case "team":
+      return (
+        <>
+          <OrgSection />
+          <MembersSection />
+          <OrgRolesSection />
+        </>
+      );
+    case "cloud":
+      return <ConnectCloudSection />;
+    case "notifications":
+      return <NotificationPreferencesSection />;
+    case "advanced":
+      return (
+        <>
           <RuntimeConfigSection />
           <TokensSection />
           <SchedulesSection />
+        </>
+      );
+  }
+}
+
+// A bare `/settings` lands on Team — or on Product's Repositories when the org has no
+// repository yet (a read that *succeeded* empty), the same rule as Home's setup state. The
+// GitHub install callback still redirects to `/settings?github_install=…&repo=…` (server side,
+// unchanged); the query is forwarded to where the repository now lives.
+function SettingsLanding({ orgId }: { orgId: string }) {
+  const { search } = useLocation();
+  const [target, setTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    if (params.get("github_install")) {
+      params.set("tab", "repos");
+      setTarget(`/orgs/${orgId}/product?${params.toString()}`);
+      return;
+    }
+    let cancelled = false;
+    fetchRepoConnections(orgId)
+      .then((repos) => {
+        if (!cancelled) setTarget(repos.length === 0 ? `/orgs/${orgId}/product?tab=repos` : `/orgs/${orgId}/settings/team`);
+      })
+      .catch(() => {
+        if (!cancelled) setTarget(`/orgs/${orgId}/settings/team`);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId, search]);
+
+  return target ? <Navigate to={target} replace /> : <Loading />;
+}
+
+export default function Settings() {
+  const { section } = useParams<{ section?: string }>();
+  const identity = useIdentity();
+  const orgId = identity.org_id;
+  const active = SECTIONS.find((s) => s.key === section);
+
+  if (!active) {
+    return section ? <Navigate to={`/orgs/${orgId}/settings/team`} replace /> : <SettingsLanding orgId={orgId} />;
+  }
+
+  return (
+    <div className="flex max-w-[1180px] flex-col gap-5">
+      <h1 className="m-0 text-2xl font-semibold text-fg">Settings</h1>
+      <div className="flex flex-col gap-5 md:flex-row md:items-start">
+        <nav
+          aria-label="Settings pages"
+          className="flex flex-wrap gap-1 md:sticky md:top-4 md:w-48 md:shrink-0 md:flex-col md:flex-nowrap"
+        >
+          {SECTIONS.map(({ key, label, icon: Icon }) => (
+            <NavLink
+              key={key}
+              to={`/orgs/${orgId}/settings/${key}`}
+              className={({ isActive }) =>
+                cn(
+                  "inline-flex items-center gap-2 whitespace-nowrap rounded-sm px-3 py-2 text-sm font-medium no-underline hover:no-underline",
+                  isActive ? "bg-accent-soft text-accent-fg" : "text-muted hover:bg-surface-sunken hover:text-fg",
+                )
+              }
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <SettingsBody section={active.key} />
         </div>
-      </details>
+      </div>
     </div>
   );
 }
