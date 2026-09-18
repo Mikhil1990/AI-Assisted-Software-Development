@@ -37,6 +37,16 @@ def _snapshot_version(appr: dict) -> int | None:
         return None
 
 
+def _substitute_flag(appr: dict) -> dict | None:
+    """Carry `assignee_is_substitute` onto the fresh gate — it copies `assigned_to`, so the
+    stand-in answer is the same. A gate opened before the flag existed carries none."""
+    try:
+        flag = json.loads(appr.get("patch_data") or "{}").get("assignee_is_substitute")
+    except (ValueError, TypeError):
+        return None
+    return None if flag is None else {"assignee_is_substitute": flag}
+
+
 def recompute_section_staleness(
     conn,
     org_id: str,
@@ -72,4 +82,5 @@ def recompute_section_staleness(
                 persona=appr.get("persona"),
                 assigned_to=appr.get("assigned_to"),
                 supersedes=appr["id"],
+                extra_patch_data=_substitute_flag(appr),
             )

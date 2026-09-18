@@ -398,10 +398,14 @@ export const VISION_SECTION_SUBMIT = "Send for sign-off";
 export const SECTION_RATIFICATION = {
   versionMismatch: "This section changed after you were asked, so this request can no longer be signed.",
   loadFailed: "We could not load the section text. This does not stop you from deciding.",
-  // unit U2 (ADR 0134 VD7): shown whenever a sign-off's persona has no org-wide slot
-  // (today, every persona but SRE / Ops) — it decides whose queue the request lands in,
-  // never who may sign it.
-  substituteFor: "signing as substitute for",
+  checkingVersion: "Checking the section is still the version you were asked to sign…",
+  // Who a request waits on (2026-09-19): "Waiting for <name> (<Persona>)" for the persona's
+  // slot holder, "Waiting for <name>, standing in for <Persona>" only when the server
+  // recorded `assignee_is_substitute` — the earliest admin, because the slot is empty.
+  waitingFor: "Waiting for",
+  standingInFor: "standing in for",
+  // ADR 0151 §2: an org admin may sign any section, whoever it waits on.
+  adminCanSign: "You can sign this as an org admin",
 } as const;
 
 export const UI_REVIEW = {

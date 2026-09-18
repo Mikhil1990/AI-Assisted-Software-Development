@@ -2672,6 +2672,7 @@ def upsert_baseline_section(
             """,
             (content_hash, text, produced_by, input_digest, _now(), existing["id"]),
         )
+        _withdraw_stale_section_ratifications(conn, org_id, existing["id"], existing["version"] + 1)
         conn.commit()
     elif input_digest is not None and existing["input_digest"] != input_digest:
         conn.execute(
@@ -2687,6 +2688,43 @@ def upsert_baseline_section(
         (product_id, arc42_section, org_id),
     ).fetchone()
     return dict(row)
+
+
+def _withdraw_stale_section_ratifications(
+    conn: sqlite3.Connection, org_id: str, baseline_section_id: str, new_version: int
+) -> None:
+    """ADR 0168: a pending sign-off request asked about a version the section has just left.
+    Withdraw it in the same write as the bump — never signs, never re-opens, never touches
+    an `approved` row (D3's). Idempotent: only still-pending rows below `new_version` match.
+    Runs before `conn.commit()`, so it commits with the bump."""
+    rows = conn.execute(
+        """
+        SELECT id, patch_data FROM approvals
+         WHERE tenant_id = ? AND type = 'section_ratification' AND status = 'pending'
+           AND patch_data LIKE ?
+        """,
+        (org_id, f'%"baseline_section_id": "{baseline_section_id}"%'),
+    ).fetchall()
+    now = _now()
+    for row in rows:
+        try:
+            payload = json.loads(row["patch_data"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        target = payload.get("target_version")
+        if payload.get("baseline_section_id") != baseline_section_id or not isinstance(target, int):
+            continue
+        if target >= new_version:
+            continue
+        conn.execute(
+            "UPDATE approvals SET status = 'withdrawn', decision = 'stale', reason = ?, "
+            "resolved_at = ?, resolved_by = NULL WHERE id = ? AND status = 'pending'",
+            (
+                f"Out of date: section went from v{target} to v{new_version} after it was redrafted",
+                now,
+                row["id"],
+            ),
+        )
 
 
 def get_baseline_sections(

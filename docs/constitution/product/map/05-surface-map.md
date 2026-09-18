@@ -112,7 +112,10 @@ with an API token (ADR 0151 §4)"` — cookie session only.
 | `POST /api/docs-mirror/files` | `db.replace_doc_mirror_files` | cookie or bearer PAT; ingest the **complete** current documentation file set for one repo connection (unit D7, [ADR 0075](../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)). Body is `{repo_connection_id, files: [{path, text}]}` — **`tenant_id` is not a body field**, the server stamps it from the authenticated `Identity`. Reconciles to exactly the listed set: upserts each path by content hash, deletes any stored row whose path is absent (the customer deleted that file). `404` when the connection is not the caller's org's. `201` → `{repo_connection_id, files: [{file_path, version}]}`. No ratification, no `arc42_section`, no version history (ADR 0075 Decision 2/3) — a durable verbatim copy, the named exception to [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md). Written by `agent-cli report-docs-mirror` |
 | `POST /api/cloud-proposals` | `AgentHistoryEngine.record_terminal_run` + `db.create_approval(type="cloud_change")` + `db.update_approval_patch_data` | bearer PAT; the execution runtime posts a Track C `ChangeProposal` (unit R7, spec phase-b/22 VD5 / [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md) §5). Creates one `pending_approval` run + one `cloud_change` approval, `assigned_to` = the org's `org_personas['sre_ops']` user (earliest org admin as substitute). `tenant_id`/`initiated_by` from the `Identity`. `201 {proposal_id, run_id, assigned_to, assignee_is_substitute, status}` |
 | `GET /api/approvals/{id}` | `db.get_approval` | one approval, org-scoped; used by `agent-cli infra-verify`. `404` if not the caller's org's |
-| `GET /api/approvals/{id}/delta` | `db.get_baseline_section_by_id` + `difflib.unified_diff` + `db.list_product_blocks` + `db.list_block_realizations` | cookie auth, org-scoped (unit D3, spec phase-d/12, VD2). For a `section_ratification` row (stale resolved, or a superseding pending gate — uses the superseded row's snapshot): `{signed_version, current_version, prose_diff, current_artifacts}`. A **delta**, never the full current text (product-vision §6.1). `404` for any other approval type or when no signed snapshot exists. `current_artifacts` now reads `block_realizations` (unit D8, ADR 0093 §4) joined through `product_blocks.describing_section == arc42_section` — the product-scoped replacement for the connection-merge unit D8 `tasks/01` used as an interim state |
+| `GET /api/approvals/{id}/delta` | `db.get_baseline_section_by_id` + `difflib.unified_diff` + `db.list_product_blocks` + `db.list_block_realizations` | cookie auth, org-scoped (unit D3, spec phase-d/12, VD2). For a `section_ratification` row (stale resolved, or a superseding pending gate — uses the superseded row's snapshot; since
+2026-09-19 any other pending gate on a section signed before uses that section's latest signed
+snapshot, so a hand-opened *Re-sign* has a delta too; the diff splits without line ends so a text with
+no final newline no longer glues its last removed and added lines): `{signed_version, current_version, prose_diff, current_artifacts}`. A **delta**, never the full current text (product-vision §6.1). `404` for any other approval type or when no signed snapshot exists. `current_artifacts` now reads `block_realizations` (unit D8, ADR 0093 §4) joined through `product_blocks.describing_section == arc42_section` — the product-scoped replacement for the connection-merge unit D8 `tasks/01` used as an interim state |
 | `POST /api/cloud-proposals/{id}/verification` | `db.update_approval_patch_data` (merges `verification`) | cookie or bearer PAT; records a read-only `CheckResult` under `patch_data.verification` (unit R7 tasks/02). Never resolves the gate. `404` if not a `cloud_change` approval in this org |
 | `GET /api/orgs/{org_id}/personas` | `db.list_org_personas` | any member — display is open to all (ADR 0037). `[{persona, user_id, assigned_by, assigned_at}]` |
 | `POST /api/orgs/{org_id}/personas` | `db.set_org_persona` + `db.reassign_pending_cloud_change_approvals` | **admin-only** (unit R7, ADR 0063 §2) — `_require_org_admin`. `{persona, user_id}`; `422` unknown persona or non-member `user_id`. **Allowed personas since [ADR 0151](../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §2 (spec phase-d/30 VD3, 2026-09-17): `sre_ops｜tech_lead｜product_manager｜architect`** — the slot a dossier-less gate resolves its owner through. Upsert (reassignment is an admin act, not `409`); an `sre_ops` assignment re-points every still-pending `cloud_change` gate (the other three re-point nothing). `200` = the slot row. SPA: `Settings/OrgRolesSection.tsx` (admin picker, member read-only) |
@@ -306,8 +309,12 @@ unfiltered read of `fetchProductQuestions(id, null)` alongside the open queue); 
 (opens `review` at that section, `openArc42Section` lifted out of `ArchitectureDescription` into
 `Product()`), and either *Ask for sign-off*/*Re-sign* (no gate open), *Sign it off* + a reason field +
 *Send back* (a gate is open, calling `approveApproval`/`rejectApproval` directly — not
-`resolveDecision`, not `Approvals.tsx`), or "Waiting for sign-off by …" when the gate's persona is
-`sre_ops` and the caller is neither the assignee nor an org admin. `signoff`'s own derived `action`
+`resolveDecision`, not `Approvals.tsx`), or "Waiting for …" when the caller is neither the assignee
+nor an org admin (`waitingOnSomeoneElse`; since 2026-09-19 for every persona, matching the server's
+ADR 0151 §2 owner-or-admin check — it had hidden the buttons for `sre_ops` alone, so a plain member
+was shown buttons that returned `403`). An open gate's row also carries the shared
+`components/SectionDelta.tsx` *What changed since it was last signed* panel, the same one the Inbox
+card uses (ADR 0113). `signoff`'s own derived `action`
 (`StepAction`) no longer renders — `SectionSignoffList` replaced it entirely, same as `answer`/
 `review`. A `409` stale-on-arrival approve ([ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
 shows the server's message and an **Ask again** button (re-opens a fresh gate via
@@ -517,9 +524,14 @@ architecture-description row (`ArchitectureDescription` in `Product.tsx`) carrie
 `openSectionRatification(sectionId, persona)` call, reusing the exported
 `SECTION_OWNERSHIP` persona table (in `pages/product/sectionOwnership.ts` since 2026-09-18) so the section↔persona mapping is never duplicated), or "Waiting for
 <assignee>" once a gate is open — read from `understanding.ts`'s own exported `openSectionGates` map,
-never a second scan of `approvals`. A sign-off whose persona has no org-wide slot (every persona but
-`sre_ops`) adds "signing as substitute for <persona label>", on Product and on the matching Inbox card
-(`SECTION_RATIFICATION.substituteFor` in `copy.ts`) — computed from the persona, no new field. **A new
+never a second scan of `approvals`. Since 2026-09-19 the wording follows the server's own answer,
+`patch_data.assignee_is_substitute` (`map/04`): "Waiting for <name> (<Persona>)" for the persona's
+slot holder, "Waiting for <name>, standing in for <Persona>" only for the admin covering an empty
+slot, plain "Waiting for <name>" on an older row with no flag (`sections.tsx::waitingForText`, strings
+in `copy.ts` `SECTION_RATIFICATION`). An org admin who is not the assignee also sees *You can sign
+this as an org admin*, which opens step 5 (ADR 0151 §2). The Inbox card's *standing in* marker reads
+the same flag. It was once computed as "any persona but `sre_ops`", which called a Product-manager
+slot holder a substitute. **A new
 `ImportPanel`** calls `POST /api/products/{id}/import` (admin-only on the server, 403 otherwise;
 synchronous — no job, no polling) once the `repositories` answer is confirmed; a conflict response
 renders one row per `block_key`/`seam_key` with the server's own `options` in plain words (*Keep
@@ -707,6 +719,14 @@ unpins Product's vertical step list.
 - **The Inbox card (`Approvals.tsx`).** Order: header (title, who it is for, age, badges) →
   the artifact, inline → *What changed since it was last signed* → background reveals →
   comments → a sticky decision bar.
+  - A `section_ratification` card holds its approve verbs back until the version check has settled
+    (section text loaded, or the product id or text failed to load): *Checking the section is still
+    the version you were asked to sign…* in their place, then either the verbs or the version notice
+    with *Ask again on Product*, so Approve never appears and then vanishes (2026-09-19). A failed load
+    still leaves signing open, since the server is the real check.
+  - *What changed since it was last signed* is `components/SectionDelta.tsx`, shared with Product's
+    step 5. It loads on first open. A `404` reads "has not been signed before, so there is nothing to
+    compare"; any other failure is said inline and never blocks deciding.
   - A `section_ratification` card shows the section text **always**, clipped with *Show all*,
     including when the request has moved on and when it supersedes an earlier one. Before, both
     cases hid or demoted the text.
@@ -1104,9 +1124,10 @@ calls (VD1: no new route). Each `section_ratification` `ApprovalCard` then reads
 `patch_data.arc42_section`/`target_version`/`supersedes` (written by
 `create_section_ratification_approval`, `agent_monitoring/db_sqlite.py:478`) and fetches
 that section. Four outcomes, checked in this order — a failed load or a version that has
-moved since the gate opened take priority over the text itself, and neither one hides the
-delta toggle or the decision verbs below (ADR 0113 §1, the fail-open-on-display rule of
-ADR 0110 §3): a failed fetch says so plainly; a section `version` that no longer equals
+moved since the gate opened take priority over the text itself. Neither one hides the delta
+toggle. A failed load leaves every decision verb in place; a moved version withdraws only the
+approve verbs, and *Send back* stays (ADR 0113 §1, the fail-open-on-display rule of ADR 0110 §3; the
+approve hold-back while checking is in the Inbox card list above): a failed fetch says so plainly; a section `version` that no longer equals
 `target_version` says approving will be refused; otherwise, **no `patch_data.supersedes`**
 (a first ratification) leads with the full text through `<Markdown>`, headed with the
 version being signed, ahead of the existing "View delta" toggle; **`supersedes` present**

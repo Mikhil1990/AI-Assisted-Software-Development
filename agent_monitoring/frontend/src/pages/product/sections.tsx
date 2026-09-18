@@ -19,6 +19,7 @@ import { Clamped, INPUT } from "../../components/card-parts";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import Markdown from "../../components/Markdown";
+import SectionDelta from "../../components/SectionDelta";
 import { SECTION_OWNERSHIP } from "./sectionOwnership";
 import { LINE } from "./ui";
 
@@ -38,11 +39,38 @@ export function sectionState(
   return { word: "Drafted", tone: "neutral" };
 }
 
-// unit S7/D4 (ADR 0074): sign-off is self-service for every persona except `sre_ops`
-// (the server's `_require_section_ratification_approver`), so the buttons are hidden only
-// for that persona, and only from someone who is neither the assignee nor an org admin.
+// ADR 0151 §2 narrowed ADR 0074's self-service sign-off: the server (`_require_gate_owner`)
+// lets only the section's persona slot holder — who is the assignee — or an org admin sign.
+// The buttons are hidden from everyone else, who would only get a 403.
 export function waitingOnSomeoneElse(gate: Approval | undefined, isAdmin: boolean, currentUserId: string | null) {
-  return !!gate && gate.persona === "sre_ops" && !!gate.assigned_to && gate.assigned_to !== currentUserId && !isAdmin;
+  return !!gate && !isAdmin && gate.assigned_to !== currentUserId;
+}
+
+// The server's own answer (`patch_data.assignee_is_substitute`, written when the request
+// opened). `null` for a request opened before it was recorded — no stand-in claim then.
+export function gateAssigneeIsSubstitute(gate: Approval): boolean | null {
+  try {
+    const flag = JSON.parse(gate.patch_data ?? "{}").assignee_is_substitute;
+    return typeof flag === "boolean" ? flag : null;
+  } catch {
+    return null;
+  }
+}
+
+// "Waiting for <name> (<Persona>)" for the slot holder, "…, standing in for <Persona>" only
+// for the admin covering an empty slot.
+export function waitingForText(gate: Approval, nameFor: (userId: string) => string): string {
+  const name = gate.assigned_to ? nameFor(gate.assigned_to) : "nobody yet";
+  const base = `${SECTION_RATIFICATION.waitingFor} ${name}`;
+  const substitute = gateAssigneeIsSubstitute(gate);
+  if (!gate.persona || !gate.assigned_to || substitute === null) return base;
+  const persona = personaLabel(gate.persona);
+  return substitute ? `${base}, ${SECTION_RATIFICATION.standingInFor} ${persona}` : `${base} (${persona})`;
+}
+
+// An admin who is not the one the request waits on is told they may sign anyway.
+export function adminMaySign(gate: Approval | undefined, isAdmin: boolean, currentUserId: string | null) {
+  return !!gate && isAdmin && gate.assigned_to !== currentUserId;
 }
 
 // D4 (ADR 0144 §3): a derived section's text is read-only on Product — this only reads it,
@@ -218,6 +246,9 @@ export function ArchitectureDescription({
   onToggleSection,
   notesBySection,
   onNotesChanged,
+  isAdmin,
+  currentUserId,
+  onOpenSignoff,
 }: {
   rows: BaselineSectionRow[] | null;
   error: unknown;
@@ -230,16 +261,28 @@ export function ArchitectureDescription({
   onToggleSection: (section: string | null) => void;
   notesBySection: Map<string, ProductQuestion[]>;
   onNotesChanged: () => Promise<void>;
+  isAdmin: boolean;
+  currentUserId: string | null;
+  onOpenSignoff: () => void;
 }) {
   function sectionAction(row: BaselineSectionRow) {
     const gate = openGates.get(row.id);
     if (gate) {
-      const assigneeName = gate.assigned_to ? nameFor(gate.assigned_to) : "nobody yet";
-      const isSubstitute = !!gate.persona && gate.persona !== "sre_ops";
       return (
         <span className="text-xs text-muted">
-          Waiting for {assigneeName}
-          {isSubstitute && gate.persona ? ` — ${SECTION_RATIFICATION.substituteFor} ${personaLabel(gate.persona)}` : ""}
+          {waitingForText(gate, nameFor)}
+          {adminMaySign(gate, isAdmin, currentUserId) && (
+            <>
+              {" · "}
+              <button
+                type="button"
+                className="cursor-pointer border-0 bg-transparent p-0 text-xs text-accent-fg underline underline-offset-2"
+                onClick={onOpenSignoff}
+              >
+                {SECTION_RATIFICATION.adminCanSign}
+              </button>
+            </>
+          )}
         </span>
       );
     }
@@ -394,11 +437,12 @@ function SectionSignoffRow({
           </Button>
           {gate ? (
             blockedForMe ? (
-              <span className="text-xs text-muted">
-                Waiting for {gate.assigned_to ? nameFor(gate.assigned_to) : "nobody yet"}
-              </span>
+              <span className="text-xs text-muted">{waitingForText(gate, nameFor)}</span>
             ) : (
               <>
+                {adminMaySign(gate, isAdmin, currentUserId) && (
+                  <span className="text-xs text-muted">{SECTION_RATIFICATION.adminCanSign}</span>
+                )}
                 <Button variant="secondary" size="sm" disabled={disabled} onClick={() => setSendingBack((v) => !v)}>
                   Send back
                 </Button>
@@ -414,6 +458,7 @@ function SectionSignoffRow({
           ) : null}
         </span>
       </div>
+      {gate && <SectionDelta approvalId={gate.id} />}
       {gate && sendingBack && !blockedForMe && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor={`send-back-${row.id}`}>

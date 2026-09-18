@@ -1312,6 +1312,11 @@ TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
                  D3's recompute_section_staleness       — all four reused UNMODIFIED (VD4)
 ```
 
+Since 2026-09-19 the version bump inside `upsert_baseline_section` also withdraws any still-pending
+sign-off request for that section opened against an older version (`status='withdrawn'`,
+`decision='stale'`, [ADR 0168](../../../decisions/0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md)),
+in the same write and before D3 runs. This holds for every caller of the upsert, not just this flow.
+
 Section **11 joined this same flow on 2026-09-15** — gap **G4b**, [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1,
 spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/01`+`tasks/02`.
 It is a named second block **inside `derive_product_sections_from_inputs`**, not a second entry point

@@ -2604,11 +2604,13 @@ def create_app(
 
             # phase-b/40 VD7: every persona gets an owner — its org slot (`sre_ops`), else the
             # earliest admin as substitute. Decides whose queue it lands in, not who may sign.
-            assigned_to, _is_substitute = _resolve_org_persona_assignee(
+            assigned_to, is_substitute = _resolve_org_persona_assignee(
                 conn, identity.org_id, body.persona
             )
 
-            extra_patch_data = None
+            # Stored so the SPA can say "standing in" only when it is true — a persona with
+            # an org slot (ADR 0151) is signed by its holder, not a substitute.
+            extra_patch_data = {"assignee_is_substitute": is_substitute}
             if section["arc42_section"] == "11":
                 # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — no
                 # `repo_connection_id` to filter on any more, and none is needed: the
@@ -2620,10 +2622,10 @@ def create_app(
                     tenant_id=identity.org_id,
                 )
                 if report:
-                    extra_patch_data = {
+                    extra_patch_data.update({
                         "audit_report_id": report["report_id"],
                         "audit_report_narrative": report.get("narrative"),
-                    }
+                    })
 
             approval_id = db.create_section_ratification_approval(
                 conn,
@@ -3889,8 +3891,9 @@ def create_app(
         prose diff of the signed snapshot against the section's current text, plus the
         section's current realizing artifacts (unit D8, `block_realizations` — the
         product-scoped replacement for unit D2's dropped per-connection edge table).
-        Works for a stale resolved row (its own snapshot) or a superseding pending gate (its
-        superseded row's snapshot). `404` for any other approval type or when no
+        Works for a stale resolved row (its own snapshot), a superseding pending gate (its
+        superseded row's snapshot), or any other pending gate on a section signed before
+        (that section's latest signed snapshot, 2026-09-19). `404` for any other approval type or when no
         snapshot can be resolved. A **delta**, not a dump — never returns the full
         current text (product-vision §6.1)."""
         conn = db.get_connection(app.state.db_path)
@@ -3912,17 +3915,29 @@ def create_app(
                 if superseded:
                     snap_text = superseded.get("section_text_snapshot")
                     snap_version = superseded.get("section_snapshot_version")
+            if snap_text is None and approval["status"] == "pending":
+                # A request opened by hand (Re-sign) names no superseded row; the section's
+                # latest signature is what "last signed" means (ADR 0113). A section never
+                # signed has none, and stays a `404`.
+                for signed in db.list_resolved_section_ratifications(conn, identity.org_id, section["id"]):
+                    if signed.get("section_text_snapshot") is not None:
+                        snap_text = signed["section_text_snapshot"]
+                        snap_version = signed.get("section_snapshot_version")
+                        break
             if snap_text is None:
                 raise HTTPException(status_code=404, detail="no signed snapshot for this ratification")
 
             current_text = section["text"]
             current_version = section["version"]
-            prose_diff = "".join(
+            # Split without line ends: a text with no final newline would otherwise glue
+            # its last removed and added lines into one.
+            prose_diff = "\n".join(
                 difflib.unified_diff(
-                    snap_text.splitlines(keepends=True),
-                    current_text.splitlines(keepends=True),
+                    snap_text.splitlines(),
+                    current_text.splitlines(),
                     fromfile=f"signed v{snap_version}",
                     tofile=f"current v{current_version}",
+                    lineterm="",
                 )
             )
             # `block_realizations` (unit D8, ADR 0093 §4) is the product-scoped

@@ -1765,6 +1765,39 @@ def update_dossier_sections(conn, org_id: str, dossier_id: str, sections: dict) 
 
 # --- Baseline sections (unit D1, ADR 0047) ---------------------------------
 
+def _withdraw_stale_section_ratifications(cur, org_id: str, baseline_section_id: str, new_version: int) -> None:
+    """See `db_sqlite._withdraw_stale_section_ratifications` — same contract, ADR 0168. Runs on
+    the upsert's cursor, so it commits with the version bump."""
+    cur.execute(
+        """
+        SELECT id, patch_data FROM approvals
+         WHERE tenant_id = %s AND type = 'section_ratification' AND status = 'pending'
+           AND patch_data LIKE %s
+        """,
+        (org_id, f'%"baseline_section_id": "{baseline_section_id}"%'),
+    )
+    now = _now()
+    for row in cur.fetchall():
+        try:
+            payload = json.loads(row["patch_data"] or "{}")
+        except (TypeError, ValueError):
+            continue
+        target = payload.get("target_version")
+        if payload.get("baseline_section_id") != baseline_section_id or not isinstance(target, int):
+            continue
+        if target >= new_version:
+            continue
+        cur.execute(
+            "UPDATE approvals SET status = 'withdrawn', decision = 'stale', reason = %s, "
+            "resolved_at = %s, resolved_by = NULL WHERE id = %s AND status = 'pending'",
+            (
+                f"Out of date: section went from v{target} to v{new_version} after it was redrafted",
+                now,
+                row["id"],
+            ),
+        )
+
+
 def upsert_baseline_section(
     conn,
     org_id: str,
@@ -1825,6 +1858,7 @@ def upsert_baseline_section(
                 """,
                 (content_hash, text, produced_by, input_digest, _now(), existing["id"]),
             )
+            _withdraw_stale_section_ratifications(cur, org_id, existing["id"], existing["version"] + 1)
         elif input_digest is not None and existing["input_digest"] != input_digest:
             cur.execute(
                 "UPDATE baseline_sections SET input_digest = %s, updated_at = %s WHERE id = %s",

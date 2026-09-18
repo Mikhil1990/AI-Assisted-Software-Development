@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ChevronDown,
   Clock,
   ExternalLink,
   Flame,
@@ -20,18 +19,19 @@ import {
 } from "lucide-react";
 import {
   ensureOrgProductProfile,
-  fetchApprovalDelta,
   fetchApprovals,
   fetchOrgMembers,
   fetchProductBaselineSection,
   raiseUrgency,
 } from "../api";
 import type { BaselineSectionDetail } from "../api";
+import { gateAssigneeIsSubstitute } from "./product/sections";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
 import Markdown from "../components/Markdown";
 import UnifiedDiff from "../components/UnifiedDiff";
+import SectionDelta from "../components/SectionDelta";
 import RecommendationsBlock from "../components/RecommendationsBlock";
 import { CopyBlock } from "../components/ConnectCloud/CopyBlock";
 import { Clamped, RawJson, Reveal, SubHeading, SummaryTiles } from "../components/card-parts";
@@ -58,7 +58,7 @@ import {
   UI_REVIEW,
   PLAN_READY,
 } from "../copy";
-import type { Approval, ApprovalDelta, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
+import type { Approval, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
@@ -93,6 +93,8 @@ const RESOLVED_LABEL: Record<string, { label: string; tone: "success" | "danger"
   kill: { label: "Closed", tone: "neutral" },
   recycle: { label: "Re-run", tone: "neutral" },
   hold: { label: "On hold", tone: "neutral" },
+  // ADR 0168: the system withdrew a sign-off request whose section was redrafted.
+  stale: { label: "Out of date", tone: "neutral" },
 };
 // A resolved card never prints the wire enum, whatever the server wrote.
 const RESOLVED_FALLBACK = { label: "Closed", tone: "neutral" as const };
@@ -126,13 +128,14 @@ function ApprovalCard({
   onResolved,
   members,
   productId,
+  productIdFailed,
 }: {
   approval: Approval;
   onResolved: () => void;
   members: Map<string, OrgMember>;
   productId: string | null;
+  productIdFailed: boolean;
 }) {
-  const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
   const age = approval.age_days ?? 0;
@@ -168,23 +171,6 @@ function ApprovalCard({
   // Track C `ChangeProposal`. The card renders `patch_data` exactly as stored — no
   // per-resource inference, that is unit R18.
   const isCloudChange = approval.type === "cloud_change";
-  const [delta, setDelta] = useState<ApprovalDelta | null>(null);
-  const [deltaOpen, setDeltaOpen] = useState(false);
-
-  async function toggleDelta() {
-    if (deltaOpen) {
-      setDeltaOpen(false);
-      return;
-    }
-    setDeltaOpen(true);
-    if (!delta) {
-      try {
-        setDelta(await fetchApprovalDelta(approval.id));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      }
-    }
-  }
   // gap G4b (ADR 0136 §2, spec phase-d/29 tasks/03): a `test_coverage` gate carries its
   // own dossier's Feature Build test-run evidence in `patch_data`, attached when the gate
   // opened. Same shape as the D4 reliability attach below — evidence beside what you are
@@ -241,6 +227,18 @@ function ApprovalCard({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSectionRatification, productId, ratificationArc42Section, approval.id]);
+  // The section could not be read (product id or text). The server is still the real check,
+  // so signing stays open and the card says so (ADR 0110 §3).
+  const sectionLoadFailed = sectionTextError || productIdFailed;
+  // Approve stays hidden until the version check has settled, so it never shows and then
+  // vanishes on a request whose section has moved on.
+  const ratificationCheckPending =
+    isSectionRatification &&
+    !approval.resolved_at &&
+    ratificationTargetVersion != null &&
+    !!ratificationArc42Section &&
+    sectionDetail == null &&
+    !sectionLoadFailed;
   const ratificationVersionMismatch =
     isSectionRatification &&
     sectionDetail != null &&
@@ -376,11 +374,12 @@ function ApprovalCard({
 
   const resolved = approval.resolved_at ? (RESOLVED_LABEL[approval.decision ?? ""] ?? RESOLVED_FALLBACK) : null;
   const sectionName = ARC42_SECTION_LABEL[ratificationArc42Section] ?? humaniseKey(ratificationArc42Section);
-  // unit U2 (ADR 0134 VD7): every persona but SRE / Ops has no org-wide slot, so its
-  // sign-off lands on the earliest admin as a stand-in — said plainly, never silently.
-  // A cloud change says the same through its own `assignee_is_substitute` flag.
+  // unit U2 (ADR 0134 VD7): a sign-off whose persona slot is empty lands on the earliest
+  // admin as a stand-in — said plainly, never silently, and only when the server recorded
+  // it (`assignee_is_substitute`): a slot holder is never called a stand-in. A cloud change
+  // carries the same flag.
   const standingIn =
-    (isSectionRatification && approval.persona && approval.persona !== "sre_ops") ||
+    (isSectionRatification && gateAssigneeIsSubstitute(approval) === true) ||
     (isCloudChange && cloudChange?.assignee_is_substitute === true);
   const standingInFor = approval.persona ? personaLabel(approval.persona).toLowerCase() : "assigned";
 
@@ -479,6 +478,10 @@ function ApprovalCard({
       </header>
 
       <div className="flex flex-col gap-4 px-5 pb-4">
+      {approval.decision === "stale" && approval.reason && (
+        // ADR 0168: say why the system closed it — the reason names both versions.
+        <p className="m-0 text-sm text-muted">{approval.reason}</p>
+      )}
       {approval.urgency_raised_by && (
         <p className="m-0 flex items-start gap-2 rounded-sm bg-danger-soft px-3 py-2 text-sm text-fg">
           <Flame className="mt-0.5 size-3.5 shrink-0 text-danger" aria-hidden />
@@ -518,10 +521,10 @@ function ApprovalCard({
           first. It is rendered even when the section has moved on since the request was
           opened — the reader still sees what the section says now; only the approve verbs
           are withdrawn (below), because the server would refuse them. */}
-      {isSectionRatification && sectionTextError && (
+      {isSectionRatification && sectionLoadFailed && (
         <p className="m-0 text-sm text-muted">{SECTION_RATIFICATION.loadFailed}</p>
       )}
-      {isSectionRatification && !sectionTextError && sectionDetail && (
+      {isSectionRatification && !sectionLoadFailed && sectionDetail && (
         <section className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h4 className="m-0 text-sm font-semibold text-fg">{sectionName}</h4>
@@ -535,30 +538,7 @@ function ApprovalCard({
         </section>
       )}
 
-      {isSectionRatification && (
-        <div className="flex flex-col gap-2">
-          <UiButton variant="ghost" size="sm" className="self-start" aria-expanded={deltaOpen} onClick={toggleDelta}>
-            <ChevronDown className={`size-3.5 transition-transform ${deltaOpen ? "" : "-rotate-90"}`} aria-hidden />
-            What changed since it was last signed
-          </UiButton>
-          {deltaOpen && delta && (
-            <div className="flex flex-col gap-2">
-              <UnifiedDiff diff={delta.prose_diff || "(no textual difference)"} />
-              {delta.current_artifacts.length > 0 && (
-                <Reveal label={`Based on ${delta.current_artifacts.length} ${delta.current_artifacts.length === 1 ? "file" : "files"}`}>
-                  <ul className="m-0 pl-4 text-xs text-muted">
-                    {delta.current_artifacts.map((a) => (
-                      <li key={`${a.artifact_path}:${a.source}`}>
-                        <code>{a.artifact_path}</code> ({a.source})
-                      </li>
-                    ))}
-                  </ul>
-                </Reveal>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {isSectionRatification && <SectionDelta approvalId={approval.id} />}
 
       {isSectionRatification && attachedReliabilityNarrative && (
         // unit D4 (ADR 0073): evidence attaches, it never merges into the section text.
@@ -931,17 +911,19 @@ function ApprovalCard({
 
       {approval.resolved_at && (
         <p className="m-0 text-xs text-muted">
-          Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
+          {approval.decision === "stale" ? (
+            // ADR 0168: nobody decided this — the system withdrew it when the section moved on.
+            <>Closed automatically {relativeTime(approval.resolved_at)}</>
+          ) : (
+            <>
+              Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
+            </>
+          )}
         </p>
       )}
 
       <RecommendationsBlock approval={approval} membersById={members} onAction={onResolved} />
 
-      {error && (
-        <p role="alert" className="m-0 text-sm text-danger">
-          {error}
-        </p>
-      )}
       </div>
 
       {/* The decision bar sticks to the bottom of the viewport while the card is on screen,
@@ -984,7 +966,9 @@ function ApprovalCard({
                       </UiButton>
                     ),
                   }
-                : undefined
+                : ratificationCheckPending
+                  ? { reason: SECTION_RATIFICATION.checkingVersion }
+                  : undefined
             }
             suggestedReasons={
               isFeatureSpecBuild && alternativesConsidered.length > 0
@@ -1031,6 +1015,7 @@ export default function Approvals() {
   // unit S7 (ADR 0113 §5/VD8): resolved once per load, only when a `section_ratification`
   // card is present — not every Inbox load needs the product id.
   const [productId, setProductId] = useState<string | null>(null);
+  const [productIdFailed, setProductIdFailed] = useState(false);
 
   function load() {
     setLoading(true);
@@ -1062,9 +1047,13 @@ export default function Approvals() {
   useEffect(() => {
     if (!identity.org_id) return;
     if (!approvals.some((a) => a.type === "section_ratification")) return;
+    setProductIdFailed(false);
     ensureOrgProductProfile(identity.org_id)
       .then((profile) => setProductId(profile.id))
-      .catch(() => setProductId(null));
+      .catch(() => {
+        setProductId(null);
+        setProductIdFailed(true);
+      });
   }, [identity.org_id, approvals]);
 
   return (
@@ -1129,7 +1118,7 @@ export default function Approvals() {
         // Capped so agent prose stays at a readable line length on a wide screen.
         <div className="max-w-[960px]">
           {shown.map((a) => (
-            <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} />
+            <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} productIdFailed={productIdFailed} />
           ))}
         </div>
       )}

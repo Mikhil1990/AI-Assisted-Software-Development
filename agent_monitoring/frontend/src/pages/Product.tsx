@@ -673,6 +673,9 @@ export default function Product() {
               onToggleSection={setOpenArc42Section}
               notesBySection={notesBySection}
               onNotesChanged={reloadNow}
+              isAdmin={isAdmin}
+              currentUserId={identity.user_id}
+              onOpenSignoff={() => openStep("signoff")}
             />
             {allQuestionsError ? <ErrorState error={allQuestionsError} /> : null}
           </>

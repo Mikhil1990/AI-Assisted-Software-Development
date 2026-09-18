@@ -212,14 +212,22 @@ column; `/approve` and `/reject` are unchanged. `conditions` is a JSON array, se
 `approve_with_conditions` and — when the caller names a `packet_id` — copied onto that packet's
 `payload_json` via `db.attach_conditions_to_packet`; nothing verifies a condition, deliberately.
 `hold` is the one verb that writes `decision` without calling either resolve path: `status` stays
-`pending`, the row stays in the queue and keeps ageing (unit S5), no `expires_at` (ADR 0102 §3))
+`pending`, the row stays in the queue and keeps ageing (unit S5), no `expires_at` (ADR 0102 §3).
+**`stale` (2026-09-19, [ADR 0168](../../../decisions/0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md))
+is the one value no person writes:** `upsert_baseline_section` sets it, always with
+`status='withdrawn'`, `resolved_by=NULL` and a reason naming both versions, on a pending
+`section_ratification` whose section it has just bumped past the request's `target_version`. The
+Inbox labels it *Out of date* and says *Closed automatically*.)
 
 **`type='section_ratification'`** (unit D1 `tasks/02`, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) §5,
 built 2026-08-29) — the gate that ratifies one `baseline_sections` row. **No new column, no new
 migration** (the `approvals.type` set is an app-level constant, not schema-enforced). A `Section`
 row — not a run — is the subject, so `run_id` is `NULL` and `tenant_id` is the org directly;
 `patch_data` carries `{baseline_section_id, arc42_section, target_version}` (the section's `version`
-at gate-open time). `persona` is recorded, **not** permission-checked — the `_require_assigned_or_substitute` check
+at gate-open time), plus `assignee_is_substitute` (2026-09-19) — `true` when `assigned_to` is the
+earliest admin standing in because the persona's org slot is empty, `false` when it is the slot
+holder (`_resolve_org_persona_assignee`); a D3 fresh gate copies it from the gate it supersedes, and a
+row opened before 2026-09-19 has no key (the SPA then makes no stand-in claim). `persona` is recorded, **not** permission-checked — the `_require_assigned_or_substitute` check
 (phase-b/15 unit S3) stays confined to the dossier gate types.
 Opened by `POST /api/baseline/sections/{id}/ratification`; resolved through the existing
 `POST /api/approvals/{id}/approve|reject` — approve calls `db.ratify_baseline_section` (the sole
@@ -1013,7 +1021,12 @@ unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by
 an `org_id`), in-process through `api/_helpers.py::ingest_baseline_section`, the one function that route
 calls (product-id resolution + upsert + staleness recompute; [ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)); a re-derivation bumps
 `version` **iff** `content_hash` changed and never touches `status` (staleness is unit D3 — ADR 0039:
-nothing quietly clears a decision). **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
+nothing quietly clears a decision). **The one exception ([ADR 0168](../../../decisions/0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md), 2026-09-19):**
+the same write that bumps `version` withdraws every still-`pending` `section_ratification` for that
+section whose `target_version` is below the new version (`_withdraw_stale_section_ratifications`, both
+backends, same transaction, `tenant_id`-scoped, idempotent). It never touches an `approved` row, so
+D3's recompute, which runs after it, is unchanged, and D3's fresh gate at the new version survives
+the bump that opened it. **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
 when the stored `input_digest` equals the incoming one (no version bump, any `text`); the runtime
 skips the LLM pass entirely on a `GET /api/baseline/sections/digest` match. A null digest falls
 through to the content-hash rule. `db.upsert_baseline_section` (with a `product_id` kwarg — no
