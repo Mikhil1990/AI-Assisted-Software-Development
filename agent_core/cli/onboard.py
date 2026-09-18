@@ -656,16 +656,29 @@ def _resolve_org_product_profile_id(org_id: str) -> Optional[str]:
 
 def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_url: Optional[str]) -> dict:
     """`run_repo_pass`'s `repo_evidence` shape (unit U3 tasks/03), assembled from the
-    just-materialized clone: `detect_answers`, the top-level `README*` files (the same
-    walk `discover_doc_mirror_files` does for the D7 mirror, filtered to just the
-    README-class rows — the mirror itself is written by a sibling callback that has not
-    necessarily run yet), a small named-config-file presence check, and VD13's folder
-    report."""
+    just-materialized clone: `detect_answers`, the repository's **documentation** (the
+    same walk `discover_doc_mirror_files` does for the D7 mirror — the mirror itself is
+    written by a sibling callback that has not necessarily run yet), a small
+    named-config-file presence check, and VD13's folder report.
+
+    Until ADR 0158 this kept only files whose basename began `readme`, which is why the
+    first pass asked the owner "the repository has no README, so we can't tell from the
+    code alone: what does this do?" about a repository holding a 7,736-character product
+    brief under `docs/`. It now applies the same budgeted selection the product-scoped
+    derivation uses (`product_import.select_doc_corpus`), so the interview and the
+    description can never be looking at different corpora — the asymmetry was the bug.
+
+    No ranking cache here: this runs before the mirror rows exist, so there is no
+    connection-keyed tree to key one to. An over-budget repository falls back to the
+    deterministic order, which is exactly what `select_doc_corpus` does when no ranked
+    order is available."""
+    from agent_core.agents.product_import import select_doc_corpus
+    from agent_core.doc_corpus import fallback_order
     from agent_core.onboarding_interview import detect_answers
 
     detected = detect_answers(clone_dir, map_data)
     doc_files, _stats = discover_doc_mirror_files(clone_dir)
-    readmes = [f for f in doc_files if Path(f["path"]).name.lower().startswith("readme")]
+    docs, _omitted = select_doc_corpus(doc_files, [], order_for=lambda f: fallback_order(f))
     config_names = [
         name for name in (
             "pyproject.toml", "package.json", "Makefile", "Dockerfile",
@@ -681,7 +694,7 @@ def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_u
         "repo_connection_id": connection_id,
         "remote_url": remote_url,
         "detected": detected,
-        "readmes": readmes,
+        "docs": docs,
         "config_file_names": config_names,
         "folders": folders,
         "folders_truncated": folders_truncated,
@@ -707,7 +720,8 @@ def _product_evidence(conn, org_id: str, product_id: str) -> dict:
             {
                 "repo_connection_id": c["repo_connection_id"],
                 "remote_url": c["remote_url"],
-                "readmes": c["readme_files"],
+                "docs": c["doc_files"],
+                "omitted_docs": c["omitted_doc_paths"],
             }
             for c in inputs["connections"]
         ],
@@ -749,7 +763,10 @@ def run_understanding(
     (Review Note 4); the caller's own try/except is what turns that into the command's
     loud, non-zero exit. A `moment="repo"` failure is instead swallowed by
     `RepoOnboarder._finish`'s existing best-effort wrapper around `run_interview`."""
-    from agent_core.agents.product_import import derive_product_sections_from_inputs
+    from agent_core.agents.product_import import (
+        derive_product_sections_from_inputs,
+        sync_roster_from_parts,
+    )
     from agent_core.onboarding_interview import run_repo_pass, run_cross_repo_pass, run_fit_pass
     from agent_core.ontology import load_ontology
     from agent_monitoring.api._helpers import ingest_profile_answer
@@ -800,6 +817,11 @@ def run_understanding(
                 existing_answers=existing_answers, asked_questions=open_questions,
             )
             _store(result)
+            # The parts tree becomes blocks and realizations *before* the description is
+            # drafted (ADR 0159), so §05 and 01/03/12 read the roster this same run rather
+            # than the next one. No model call, no migration — everything it needs is the
+            # parts answer and the connections (`sync_roster_from_parts`).
+            sync_roster_from_parts(conn, org_id, product_id)
             derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
             monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
             return result.stats
@@ -818,8 +840,8 @@ def run_understanding(
             "repo_connection_id": repo_id,
             "remote_url": (repo_row or {}).get("remote_url"),
             "detected": {},
-            "readmes": next(
-                (r["readmes"] for r in product_evidence["repos"] if r["repo_connection_id"] == repo_id), []
+            "docs": next(
+                (r["docs"] for r in product_evidence["repos"] if r["repo_connection_id"] == repo_id), []
             ),
             "config_file_names": [],
             "folders": folders,
@@ -829,6 +851,7 @@ def run_understanding(
             existing_answers=existing_answers, asked_questions=open_questions,
         )
         _store(result)
+        sync_roster_from_parts(conn, org_id, product_id)  # ADR 0159, as in `cross_repo`
         derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
         monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
         return result.stats

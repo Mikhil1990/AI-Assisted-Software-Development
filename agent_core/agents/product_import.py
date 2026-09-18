@@ -105,6 +105,103 @@ def propose_seams(block_key: str, codebase_map: Optional[dict]) -> List[Dict[str
     return seams
 
 
+def propose_part_block(url: str, path: str, role: str) -> Dict[str, Any]:
+    """One block per **part** — a repository, or one folder inside it (ADR 0159).
+
+    The `propose_block` sibling, at the grain the owner actually works in. `propose_block`
+    is one block per repository (ADR 0093 §2) and is still what the ordered
+    `import-product` run writes; this is what `understand-product` derives from the parts
+    tree, where a part carries a `path` and "android" and "backend" inside one repository
+    are two different things rather than one lump.
+
+    `block_key` is the repository slug plus the path slug, so it is stable across runs the
+    way `slugify_repo_url` alone is, and two parts of one repository cannot collide.
+    """
+    repo_slug = slugify_repo_url(url)
+    path = (path or "").strip().strip("/")
+    if not path:
+        return propose_block(url, role)
+    path_slug = re.sub(r"[^a-z0-9]+", "-", path.lower()).strip("-") or "part"
+    return {
+        "block_key": f"{repo_slug}--{path_slug}",
+        "name": path.rsplit("/", 1)[-1] or repo_slug,
+        "purpose": f"Realizes the {role} part at `{path}` of the repository at {url}.",
+        "kind": _ROLE_TO_KIND.get(role, "service"),
+        "owner_persona": None,
+        "describing_section": "05",
+    }
+
+
+def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
+    """Write the product's blocks and realizations from the confirmed parts tree, DB-side
+    and with **no model call** (ADR 0159).
+
+    The gap this closes: onboarding a repository through the Product tab produced no
+    machine-readable model of the product at all. The owner's parts selection was stored
+    as a `product_profile_answers.parts` row and reached §03 as the phrase "two identified
+    parts", while `product_blocks`, `product_seams`, `block_realizations` and
+    `seam_consumers` all stayed empty — because the only writer was `import_repo_proposal`,
+    behind `import-product`, which re-onboards every repository from scratch.
+
+    Everything needed is already stored: the parts answer names each part's repository and
+    path, and `repo_connections` gives the connection to realize it against. Nothing here
+    clones, indexes or drafts.
+
+    **No seams** (ADR 0159). A seam is one HTTP endpoint from that repository's codebase
+    map, and no map is stored hosted-side (ADR 0015) — so seams stay the ordered import's
+    job until that gap closes. Writing an empty seam set is the honest outcome; inventing
+    one from folder names would not be.
+
+    **A human's edit wins.** A stored block whose identity (`kind`/`name`/`owner_persona`)
+    differs from the proposal is left exactly as it is rather than overwritten or raised
+    as a conflict — unlike `import_repo_proposal`, this runs unattended inside an onboard,
+    where there is nobody to resolve a halt. Idempotent: an unchanged parts tree writes
+    nothing.
+    """
+    blocks_written = 0
+    realizations_written = 0
+    by_url = {
+        (c.get("remote_url") or ""): c
+        for c in monitoring_db.list_repo_connections(conn, org_id)
+    }
+
+    for item in _repositories_answer(conn, org_id, product_id):
+        url = item.get("url") or ""
+        connection = by_url.get(url)
+        if connection is None:
+            # A part naming a repository nobody has connected yet: it is a real part of
+            # the product, but there is nothing to realize it against. Skipped rather than
+            # written as a block with no realization, which would read as a part the
+            # platform has looked at.
+            continue
+        proposed = propose_part_block(url, item.get("path") or "", item.get("role") or "other")
+        key = proposed["block_key"]
+        existing = monitoring_db.get_product_block(conn, org_id, product_id, key)
+        if existing is None:
+            monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
+            blocks_written += 1
+        elif not _block_conflict(existing, proposed) and not _block_unchanged(existing, proposed):
+            monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
+            blocks_written += 1
+
+        realization_path = (item.get("path") or "").strip().strip("/") or "."
+        already = any(
+            r["repo_connection_id"] == connection["id"]
+            and r["path"] == realization_path
+            and r["source"] == "structural"
+            for r in monitoring_db.list_block_realizations(conn, org_id, product_id, block_keys=[key])
+        )
+        if not already:
+            monitoring_db.upsert_block_realization(
+                conn, org_id, product_id,
+                repo_connection_id=connection["id"], block_key=key,
+                path=realization_path, source="structural",
+            )
+            realizations_written += 1
+
+    return {"blocks_written": blocks_written, "realizations_written": realizations_written}
+
+
 def _block_conflict(existing: dict, proposed: dict) -> bool:
     return any(existing.get(f) != proposed.get(f) for f in _BLOCK_IDENTITY_FIELDS)
 
@@ -268,7 +365,7 @@ def _default_onboard_repo(conn, org_id: str) -> Callable[[str, str], dict]:
 
 
 def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
-    """The `parts` ontology answer's confirmed items, projected to the `{url, role,
+    """The `parts` ontology answer's confirmed items, projected to the `{url, path, role,
     build_command, test_command}` shape this module's `url`-keyed matching
     (`suggested_urls`/`by_url`/`resolve_seeded_commands`) has always used — mirrors
     `agent_core.ontology.loader.compute_completeness`'s own rule that a `produced_by ==
@@ -279,8 +376,10 @@ def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
     v3 (`repo_url`/`path`/`role`/`build_command`/`test_command` per item, `path` new).
     Migration `0055` moved every stored `repositories` answer to `parts` and every
     profile to `ontology_version=3`, and the AI-led interview (`tasks/03`) writes only
-    `parts` — so `parts` is the one answer key this function reads. `path` is dropped
-    here (this module's per-repo grain has no sub-path concept yet, ADR 0093 §2); a
+    `parts` — so `parts` is the one answer key this function reads. `path` is
+    carried through rather than dropped (ADR 0159 — it is what gives a block its folder
+    grain, and what ranks that part's documents first, ADR 0158 §4); `run_product_import`
+    and `resolve_seeded_commands` ignore it and stay repository-keyed. A
     part with no `repo_url` is skipped, the same as a `repositories` item with no `url`
     always was."""
     for row in monitoring_db.get_profile_answers(conn, org_id, product_id):
@@ -298,6 +397,7 @@ def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
         return [
             {
                 "url": item.get("repo_url"),
+                "path": (item.get("path") or "").strip().strip("/"),
                 "role": item.get("role"),
                 "build_command": item.get("build_command"),
                 "test_command": item.get("test_command"),
@@ -306,6 +406,21 @@ def _repositories_answer(conn, org_id: str, product_id: str) -> List[dict]:
             if isinstance(item, dict) and item.get("repo_url")
         ]
     return []
+
+
+def _part_paths_by_url(conn, org_id: str, product_id: str) -> Dict[str, List[str]]:
+    """`{repo_url: [ticked sub-path, ...]}` from the confirmed `parts` answer.
+
+    The owner's own statement of what their product is made of, used to order that
+    repository's documents (ADR 0158 §4): a document under a part they ticked outranks
+    one that is not. A part covering the whole repository contributes no path — it
+    prefers nothing over anything, which is correct.
+    """
+    out: Dict[str, List[str]] = {}
+    for item in _repositories_answer(conn, org_id, product_id):
+        if item.get("path"):
+            out.setdefault(item["url"], []).append(item["path"])
+    return {url: sorted(set(paths)) for url, paths in out.items()}
 
 
 def run_product_import(
@@ -430,25 +545,131 @@ def _load_roster(conn, org_id: str, product_id: str) -> dict:
     }
 
 
-# `doc_mirror_files.file_path` values that count as a repository's README-class prose
-# for the product-scoped 01/03/12 input document (ADR 0135 §1). Top-level only — the
-# mirror also stores `docs/**`, and pulling all of it in would make the document the
-# whole documentation set rather than each repository's self-description.
-_README_PREFIX = "readme"
+def _doc_ranking_llm_client():
+    """The `LLMClient` the document ranking pass uses, or `None` when none is configured.
+
+    Deliberately **not** `_product_baseline_llm_client`, whose whole point is to hard-fail
+    on a missing credential. Ranking is advisory: it only decides *which* part of an
+    oversized corpus is read, `doc_corpus.fallback_order` covers its absence completely,
+    and `_load_product_inputs` is read by `cli/onboard.py::_product_evidence` on paths
+    that never draft and may legitimately have no credential at all. Raising here would
+    turn a missing key into a failure on a path that needs no model.
+
+    Its own agent key rather than `baseline_deriver`'s, and measurement is why: this is a
+    class-C workload (order a bounded list, return at most 40 paths — closed input,
+    structured output, no research), and at class D's `reasoning_effort: high` the call
+    spent its entire 8,000-token ceiling on reasoning and returned nothing on 3/3 measured
+    runs. That is the ADR 0122 failure on a pass whose only job is to sort (ADR 0158 §2).
+    """
+    from pathlib import Path
+
+    from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
+
+    try:
+        config = load_config(Path.cwd(), agent="doc_ranker")
+        if not config_has_credentials(config):
+            return None
+        return build_llm_client(config)
+    except Exception as exc:  # noqa: BLE001 - advisory pass, never fails its caller
+        logger.warning("doc corpus: no LLM client for ranking (%s); using the deterministic order", exc)
+        return None
 
 
-def _connection_readme_files(conn, org_id: str, repo_connection_id: str) -> List[Dict[str, Any]]:
-    """The top-level `README*` rows the D7 mirror holds for one connection (ADR 0075),
-    sorted by path. Returns `[]` — never a missing entry — for a connection that mirrored
-    no README (spec Review Note 3: omission reads to the model as "this repository does
-    not exist", which is the multi-repo failure this spec exists to fix)."""
-    out = []
-    for row in monitoring_db.get_doc_mirror_files(conn, org_id, repo_connection_id):
-        path = row.get("file_path") or ""
-        if "/" in path or not path.lower().startswith(_README_PREFIX):
-            continue
-        out.append({"path": path, "text": row.get("text") or ""})
-    return sorted(out, key=lambda f: f["path"])
+def _ranked_doc_order(
+    conn, org_id: str, repo_connection_id: str, files: List[dict], part_paths: List[str]
+) -> List[str]:
+    """The order an over-budget connection's documents are read in (ADR 0158 §2).
+
+    Cached against the document tree, and that cache is the whole reason a model is
+    allowed to do the ranking at all. Sections 01/03/12 are gated on an `input_digest`
+    that must be byte-identical for an unchanged product (ADR 0048 §2), and a model asked
+    to rank the same list twice does not answer identically. Keyed by
+    `doc_corpus.compute_tree_hash`, an unchanged tree reuses the stored order verbatim —
+    no call, same digest, no redraft, no re-staled signature.
+    """
+    from agent_core import doc_corpus
+
+    tree_hash = doc_corpus.compute_tree_hash(files)
+    cached = monitoring_db.get_doc_selection_order(conn, org_id, repo_connection_id)
+    if cached is not None and cached.get("tree_hash") == tree_hash:
+        try:
+            stored = json.loads(cached.get("ordered_paths_json") or "[]")
+        except ValueError:
+            stored = None
+        if isinstance(stored, list):
+            return doc_corpus.normalize_order(stored, files, part_paths)
+
+    ranked = doc_corpus.rank_with_model(_doc_ranking_llm_client(), files, part_paths)
+    if ranked is None:
+        return doc_corpus.fallback_order(files, part_paths)
+    order = doc_corpus.normalize_order(ranked, files, part_paths)
+    try:
+        monitoring_db.upsert_doc_selection_order(
+            conn,
+            org_id,
+            repo_connection_id=repo_connection_id,
+            tree_hash=tree_hash,
+            ordered_paths_json=json.dumps(order),
+        )
+    except Exception as exc:  # noqa: BLE001 - an uncached ranking still works, it just re-ranks
+        logger.warning("doc corpus: could not cache the ranking for %s: %s", repo_connection_id, exc)
+    return order
+
+
+def _connection_doc_files(
+    conn, org_id: str, repo_connection_id: str, part_paths: Optional[List[str]] = None
+) -> tuple:
+    """`(files, omitted_paths)` — this connection's mirrored documentation, whole files
+    only, under the per-repo budget (ADR 0158 §1/§2). In rank order, not path order: the
+    product-wide budget needs rank position, and the input document sorts for emission.
+
+    **Every** mirrored row is a candidate, which is the change ADR 0158 records. Until it,
+    this kept only top-level `README*` — so a `CLAUDE.md` (top-level, wrong name) and
+    every `docs/*.md` (has a `/`) were dropped, and a product whose owner had written a
+    7,736-character product brief under `docs/` was described from a profile answer and
+    the sentence "the repository has no README".
+
+    Returns `([], [])` — never a missing entry — for a connection that mirrored nothing
+    (spec phase-d/28 Review Note 3: omission reads to the model as "this repository does
+    not exist", which is the multi-repo failure that spec exists to fix).
+    """
+    from agent_core import doc_corpus
+
+    files = [
+        {
+            "path": row.get("file_path") or "",
+            "text": row.get("text") or "",
+            "content_hash": row.get("content_hash") or "",
+        }
+        for row in monitoring_db.get_doc_mirror_files(conn, org_id, repo_connection_id)
+    ]
+    return select_doc_corpus(files, part_paths or [], order_for=lambda f: _ranked_doc_order(
+        conn, org_id, repo_connection_id, f, part_paths or []
+    ))
+
+
+def select_doc_corpus(files: List[dict], part_paths: List[str], *, order_for) -> tuple:
+    """The per-repo half of the budget, shared by the DB-side loader and the clone-side
+    interview evidence so the two can never feed the model different corpora.
+
+    `order_for` is only called when the corpus is actually over budget — a repository
+    whose documents fit costs no ranking call and no cache lookup at all. That is the
+    common case: the product ADR 0158 was written against mirrors 6 files totalling
+    54,803 characters, comfortably under `DOC_CORPUS_MAX_CHARS_PER_REPO`.
+    """
+    from agent_core import doc_corpus
+
+    if doc_corpus.doc_chars(files) <= doc_corpus.DOC_CORPUS_MAX_CHARS_PER_REPO:
+        order = doc_corpus.fallback_order(files, part_paths)
+        omitted: List[str] = []
+    else:
+        order = order_for(files)
+        files, omitted = doc_corpus.select_under_budget(
+            files, order, doc_corpus.DOC_CORPUS_MAX_CHARS_PER_REPO
+        )
+        order = [f["path"] for f in files]
+    by_path = {f["path"]: f for f in files}
+    return [{"path": p, "text": by_path[p]["text"]} for p in order if p in by_path], omitted
 
 
 # The `doc_mirror_files.file_path` prefix that counts as a repository's incident
@@ -466,13 +687,15 @@ _INCIDENTS_PREFIX = "incidents/"
 
 def _connection_incident_files(conn, org_id: str, repo_connection_id: str) -> List[Dict[str, Any]]:
     """The `incidents/**` rows the D7 mirror holds for one connection (ADR 0075), sorted
-    by path — the `_connection_readme_files` sibling, one level down.
+    by path — the `_connection_doc_files` sibling, one level down.
 
     Deliberately a second small explicit loader rather than a parameterized one shared
-    with `_connection_readme_files` (`tasks/01` ⚠️): the filters differ (top-level
-    `README*` vs. everything under `incidents/`) and the two digests must be able to move
-    independently — a changed README must not redraft §11, and a new postmortem must not
-    redraft 01/03/12.
+    with `_connection_doc_files` (`tasks/01` ⚠️): the scopes differ (everything under
+    `incidents/` vs. the whole mirrored corpus under a budget) and the two digests must be
+    able to move independently — a changed document must not redraft §11, and a new
+    postmortem must not redraft 01/03/12. ADR 0158 widened the 01/03/12 side and
+    deliberately left this one exactly as it was: §11 reads its whole incident corpus,
+    uncapped and unranked, because a postmortem set is bounded by nature.
 
     Returns `[]` — never a missing entry — for a connection that mirrored no incidents
     (spec Review Note 2: omission reads to the model as "this repository does not exist").
@@ -493,9 +716,9 @@ def _load_product_incident_inputs(conn, org_id: str, product_id: str) -> dict:
     One product-scoped source, and it is not a working tree: every repo connection in the
     org paired with the `incidents/**` files D7 has mirrored for it — **the whole corpus,
     never filtered to one PR's modified files** (VD2). The roster, the profile answers and
-    the README-class prose 01/03/12 read are deliberately absent: §11 is a standing risk
+    the documentation 01/03/12 read are deliberately absent: §11 is a standing risk
     and technical-debt list drawn from postmortems, and folding the product description
-    into it would make an unrelated README change bump §11's version.
+    into it would make an unrelated documentation change bump §11's version.
 
     The reliability digest is **not** here and must not be added however product-scoped it
     now looks (VD3, ADR 0073 stands): it attaches to the §11 ratification gate. Two
@@ -532,8 +755,9 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
     `assemble_input_document` expects (ADR 0135 §1) — the `_load_roster` sibling.
 
     Four product-scoped sources, none of them a working tree (ADR 0135 §1/§2): the
-    roster (`_load_roster`), every repo connection in the org with its mirrored
-    README-class files, the org's product profile answers, and (unit U3, ADR 0140 §2/§4)
+    roster (`_load_roster`), every repo connection in the org with its **mirrored
+    documentation** under the ADR 0158 budget (widened from top-level `README*` alone —
+    see `_connection_doc_files`), the org's product profile answers, and (unit U3, ADR 0140 §2/§4)
     every answered non-fact `product_questions` row — the AI-led interview's
     "Clarifications". Nothing here reads a clone, and nothing here reads a codebase
     map — the map is deliberately not stored hosted-side (ADR 0015; migration
@@ -553,18 +777,37 @@ def _load_product_inputs(conn, org_id: str, product_id: str) -> dict:
     # client stack, and this loader runs on paths that never draft.
     from agent_core.baseline_deriver import _repo_identity
 
+    from agent_core import doc_corpus
+
+    part_paths = _part_paths_by_url(conn, org_id, product_id)
     connections = []
     for c in monitoring_db.list_repo_connections(conn, org_id):
         connection_id = c.get("id")
+        files, omitted = _connection_doc_files(
+            conn, org_id, connection_id, part_paths.get(c.get("remote_url") or "", [])
+        )
         connections.append(
             {
                 "repo_connection_id": connection_id,
                 "remote_url": c.get("remote_url"),
                 "scan_root": c.get("scan_root"),
-                "readme_files": _connection_readme_files(conn, org_id, connection_id),
+                "doc_files": files,
+                "omitted_doc_paths": omitted,
             }
         )
-    connections.sort(key=lambda c: _repo_identity(c, "readme_files"))
+
+    # The product-wide half of the budget (ADR 0158 §2). Round-robin by rank position, so
+    # one repository's forty-third design note can never push out another repository's
+    # README — which is exactly what a straight concatenation under one cap would do.
+    trimmed = doc_corpus.apply_product_budget(
+        [(c["repo_connection_id"], c["doc_files"]) for c in connections]
+    )
+    for c in connections:
+        kept, dropped = trimmed[c["repo_connection_id"]]
+        c["doc_files"] = kept
+        c["omitted_doc_paths"] = sorted(set(c["omitted_doc_paths"]) | set(dropped))
+
+    connections.sort(key=lambda c: _repo_identity(c, "doc_files"))
 
     profile = monitoring_db.get_product_profile(conn, org_id, product_id)
     from agent_core.ontology import load_ontology

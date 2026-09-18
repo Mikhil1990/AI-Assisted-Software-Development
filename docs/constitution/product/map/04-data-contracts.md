@@ -1044,8 +1044,11 @@ one clone — `{section, product_profile, repositories, blocks, seams, realizati
 `baseline_deriver.assemble_input_document(section, roster=…, connections=…, profile_answers=…)` from
 `product_import._load_product_inputs(conn, org_id, product_id)`: the roster (projected by calling
 `_roster_input_document`, so §05's projection is the single implementation), every
-`repo_connections` row in the org with its top-level `README*` rows from `doc_mirror_files`
-(unit D7), and `product_profile_answers` (unit D6). **Every collection is sorted by a stable key**
+`repo_connections` row in the org with **every** `doc_mirror_files` row it holds, whole files
+under a character budget (unit D7; [ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
+widened this from top-level `README*` alone — that filter dropped `CLAUDE.md` and every `docs/*.md`,
+and is why a product with 54,803 characters of its owner's documentation mirrored described itself as
+having none), and `product_profile_answers` (unit D6). **Every collection is sorted by a stable key**
 (`(remote_url, scan_root)` via `baseline_deriver._repo_identity`, `file_path`,
 `block_key`/`seam_key`) — row order out of the database must not move the `input_digest`, or the
 gate never holds, and **neither may a re-minted `repo_connection_id`**: it was the repository key
@@ -1056,12 +1059,29 @@ re-add — the only supported reset ([ADR 0139](../../../decisions/0139-settings
 — used to redraft 01/03/05/11/12 and reopen every `section_ratification` for an unchanged repo.
 `remote_url` alone is not unique (no `UNIQUE(org_id, remote_url)`; the same remote under two
 `scan_root`s is a legitimate monorepo split), so the key carries `scan_root`, then the entry's own
-mirrored files as a total tiebreak. **A connection that mirrored no README is a named
-entry with an empty `readme_files`, never an omitted one.** The old keys — `product_rules`, `readme`,
+mirrored files as a total tiebreak. **A connection that mirrored nothing is a named
+entry with an empty `doc_files`, never an omitted one.** The old keys — `product_rules`, `readme`,
 the `codebase_map` summary and §03's map-derived `dependencies` — are **gone**: no codebase map is
 stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
-instead (ADR 0135 §4). `prompt_version` for `01`/`03`/`12` is **4** (§05 is **2**, §11 is **4**) — bumped by
-ADR 0143 because each prompt now names `remote_url`/`scan_root` where it named the UUID. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
+instead (ADR 0135 §4).
+
+**The corpus and its budget (ADR 0158, 2026-09-18).** `readme_files` is now `doc_files`, and each
+repository entry also carries `omitted_doc_paths` — what the budget cut, named rather than silently
+gone, so the prompt can forbid the model asserting an absence it cannot know. Selection is
+`agent_core/doc_corpus.py` (pure; no DB, no clone), shared with the clone-side interview evidence via
+`product_import.select_doc_corpus` so the two can never see different corpora:
+`DOC_CORPUS_MAX_CHARS_PER_REPO` 120,000 (fairness — one 9.2 MB tree must not starve a sibling repo)
+and `DOC_CORPUS_MAX_CHARS_PRODUCT` 200,000 (safety — ~50k tokens, ~40% of the drafting window), the
+product cap filled **round-robin by rank position**. **Whole files only** — a file that does not fit
+is skipped and the next tried, never truncated. Under the per-repo cap nothing else happens: no
+ranking call, no cache read. Over it, `doc_selection_orders` supplies the order (below).
+Documents under a **ticked part's `path`** (ADR 0142) sort first.
+`scan_root` is **no longer emitted** (ADR 0158 §5): it filters nothing, defaults to `"src"` for every
+connection, and made §03 report "(note the scan root `src`)" about a repo with no `src/`; it stays
+inside `_repo_identity`, which still sorts on it. `prompt_version` for `01`/`03` is **5** and `12` is
+**4** (§05 is **2**, §11 is **4**) — bumped by ADR 0158 for the key rename, the dropped `scan_root`
+and the copy-identifiers-verbatim rule (ADR 0158 §6, after a derived §03 shipped
+`github.com/Mikhel1990/...` for a stored `Mikhil1990`). Each bump redraws 01/03/12 once, per product. The gate, the version rule and D3's recompute are **unmodified** (ADR 0135 §3).
 `structural_artifacts` still takes the old kwargs and is unchanged, but **no production caller
 reaches it any more**: no 01/03/12 call did after G4's `tasks/02` (§05's template writes no
 `structural_paths`, and with no stored map there are none to write), and gap G4b `tasks/02` deleted
@@ -1403,9 +1423,13 @@ bump `version`). `parts` exists from ontology v3 on (unit U3 `tasks/02`, built 2
 yet, `tasks/03`'s gap) this is a no-op. `product_questions`' own cascade (`source_repo_ids_json`) is `tasks/03`'s — the one
 named call site is the comment inside `delete_repo_connection` itself, no stub table access.
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
-— walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + top-level README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE*
-(the last two added unit D9, ADR 0096 §3, spec phase-d/18 `tasks/02`; the repo-profile folder itself,
-`.sdlc-agent*`, is excluded from the walk explicitly so our own materialized `AGENTS.md` is never
+— walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a
+doc extension ([ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
+§3 retired the README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE* name allowlist — it made a root
+document under its own name invisible, and the evidence repo's 26,014-char build brief was one;
+`agents`/`claude` survive as `DOC_MIRROR_AGENT_FILE_PREFIXES`, a **statistic** for unit D9's
+`stats["agents_claude_files"]`, no longer a filter. The repo-profile folder itself,
+`.sdlc-agent*`, is still excluded from the walk explicitly so our own materialized `AGENTS.md` is never
 mirrored back as customer documentation),
 extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIRROR_MAX_FILE_BYTES`); wired into
 `cmd_onboard_repo` via `RepoOnboarder.run/_finish(report_docs_mirror=…)` → `cli._discover_and_report_docs_mirror`
@@ -1416,6 +1440,23 @@ extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIR
 `--org-id`/`--connection-id` skips it, same as the baseline step). Read via
 `GET /api/orgs/{id}/repos/{repo_id}/docs-mirror` (list, no `text`) and
 `GET …/docs-mirror/{file_path:path}` (one file, with `text`).
+
+**`doc_selection_orders`** (added by revision `0058`, [ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
+§2) — the cached ranking of one connection's mirrored documents. `id` PK · `tenant_id` (`NOT NULL`,
+index) · `repo_connection_id` (`NOT NULL`, `UNIQUE` — one row per connection) · `tree_hash`
+(`agent_core/doc_corpus.py::compute_tree_hash` — sha256 over each mirrored file's `file_path` and
+`content_hash`) · `ordered_paths_json` · `created_at` / `updated_at`.
+**A cache, not a record:** no version history, no `produced_by`, no ratification; a missing or stale
+row costs one ranking call, never correctness, because `doc_corpus.fallback_order` is a complete
+deterministic order on its own. It exists so a *model* may choose which documents an over-budget
+repository contributes without breaking the `input_digest` gate: same tree → same stored order → same
+input document → no redraft and no re-staled signature (the loop ADR 0135 and ADR 0143 each fixed
+once). Written only by `product_import._ranked_doc_order`, and **only** when a connection is over
+`DOC_CORPUS_MAX_CHARS_PER_REPO` — an under-budget repo never reads or writes it. No route, no SPA
+surface. `db.get_doc_selection_order` / `upsert_doc_selection_order` (`org_id` a required positional);
+`db.delete_repo_connection` **cascades** to it beside `doc_mirror_files`. The ranking call itself is
+the `doc_ranker` agent key (class C, `reasoning_effort: low`) — at class D's `high` it spent its whole
+8,000-token ceiling on reasoning and returned nothing on 3/3 measured runs.
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`

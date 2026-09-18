@@ -1,4 +1,4 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # Data & compliance
 
 ## What is worth knowing
@@ -18,7 +18,7 @@ migration touching a particular table without a human review).
 - Schema/migration files naming clearly sensitive columns (`ssn`, `date_of_birth`,
   `card_number`, `health_record`) without any such doc — a signal worth asking about
   even with no named regime.
-- A README or architecture doc explicitly stating "this handles PII" or similar.
+- Any mirrored document explicitly stating "this handles PII" or similar.
 
 ## Propose without asking when
 

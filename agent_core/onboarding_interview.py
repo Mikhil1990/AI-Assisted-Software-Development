@@ -444,7 +444,9 @@ def run_repo_pass(
 ) -> InterviewResult:
     """After one repository's first read (ADR 0140 §2, moment `repo`). `repo_evidence`:
     `{"repo_connection_id", "remote_url", "detected" (`detect_answers` output),
-    "readmes": [{"path","text"}], "config_file_names": [...], "folders": [{"path",
+    "docs": [{"path","text"}] (the repository's mirrored documentation under the ADR 0158
+    budget — top-level `README*` alone until then, which is why the first pass used to ask
+    for facts the mirror already held), "config_file_names": [...], "folders": [{"path",
     "depth"}] (VD13)}`. `existing_answers` is `{field_key: value}` for every fact
     already answered (non-`auto`) on this product's profile — the resumability contract
     unit D6 established, kept here."""

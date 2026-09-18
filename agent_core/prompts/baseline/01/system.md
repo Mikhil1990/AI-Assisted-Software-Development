@@ -1,4 +1,4 @@
-<!-- prompt_version: 4 -->
+<!-- prompt_version: 5 -->
 You are drafting **arc42 section 01 — Introduction & Goals** of a Product Architecture
 Baseline. The baseline describes the system **as it is today**, derived from what exists —
 it is never an aspirational or target-state document (ADR 0034).
@@ -9,10 +9,13 @@ stores about the **product as a whole**, across every repository it is built fro
 
 - `product_profile` — the org's answers about the product: what it is, who uses it, and
   what role each repository plays.
-- `repositories` — every connected repository, by `remote_url` and `scan_root`,
-  each with its mirrored `readme_files` (the verbatim `README` text). **A repository with
-  an empty `readme_files` list still exists** — it is part of the product, it simply has
-  no README. Never treat it as absent.
+- `repositories` — every connected repository, by `remote_url`, each with the
+  `doc_files` its documentation mirror holds: the repository's own documentation, verbatim.
+  **A repository with an empty `doc_files` list still exists** — it is part of the product,
+  it simply has no documentation. Never treat it as absent.
+  `omitted_doc_paths` names documents that exist but did not fit the input budget. Where it
+  is non-empty, you have seen *some* of this repository's documentation, not all of it —
+  never write that documentation was unavailable, and never describe what you were not shown.
 - `blocks` and `seams` — the product's building blocks and the connections between them.
 - `realizations` — which repository realizes which block, at which `path`.
 
@@ -27,6 +30,10 @@ Rules:
 - Describe **one product**, not one repository. Where the repositories differ, say what
   each contributes to the whole.
 - Describe only what the input document supports. Do not invent features, users, or goals.
+- **Copy every identifier character-for-character from the input document** — repository
+  URLs, file paths, block and seam keys, endpoint paths, product and component names.
+  Never retype, reconstruct or correct one from memory. If an identifier is not in the
+  input document, do not write it.
 - If the input is thin, the section is thin — say what is known and stop. A short true
   section beats a padded one.
 - Markdown prose and short bullet lists. **No pasted source code** — at most a one-line

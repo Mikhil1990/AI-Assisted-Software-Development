@@ -47,10 +47,19 @@ logger = logging.getLogger(__name__)
 DOC_CORPUS_MAX_CHARS_PER_REPO = 120_000
 DOC_CORPUS_MAX_CHARS_PRODUCT = 200_000
 
-# How much of each document the ranking pass sees. Enough for a title and an opening
-# paragraph — which is what tells a product brief from a changelog — and no more, because
-# the whole point of ranking is to avoid sending the corpus twice.
-RANK_SNIPPET_CHARS = 300
+# The ranking pass is bounded on both legs, and measurement is why. Ranking this
+# repository's 644 mirrored documents unbounded meant ~200k characters of snippets in and
+# ~26k characters of path list out; the first live run burned its whole 8,000-token
+# ceiling on reasoning and returned nothing at all — the ADR 0122 failure, on a pass whose
+# only job is to order a list.
+#
+# Neither bound loses anything. Only the *head* of the order is ever used — enough files
+# to overfill `DOC_CORPUS_MAX_CHARS_PER_REPO` — and `normalize_order` appends every
+# candidate the model did not mention in deterministic order, so a short reply is a
+# partial ranking, never a partial corpus.
+RANK_SNIPPET_CHARS = 200
+RANK_MAX_CANDIDATES = 120
+RANK_MAX_RETURNED = 40
 
 # Top-level names that describe the repository itself rather than one corner of it. Only
 # a tie-break inside the deterministic fallback order, never a filter (that filter was the
@@ -205,33 +214,36 @@ def apply_product_budget(
     return {key: (kept[key], dropped[key]) for key, _ in per_connection}
 
 
-_RANK_SYSTEM = """You are ordering a repository's documentation by how much it would help
-someone write an accurate description of the product: what it is, who it is for, how it is
-built, and what it talks to.
+_RANK_SYSTEM = """You order a repository's documentation by how much each document would
+help someone write an accurate description of the product: what it is, who it is for, how
+it is built, and what it talks to.
 
-You are given a JSON list of documents, each with its `path` and the opening of its text.
-Return the same paths, most useful first.
+You are given a JSON list of documents, each with its `path`, its size and the opening of
+its text. Return the **{max_returned} most useful paths, best first**. Fewer is fine.
 
 Rank higher: a product brief, an overview, an architecture or design document, a README
 that actually describes the product, a specification of what it does.
 Rank lower: changelogs, release notes, meeting or session logs, dated diaries, templates,
-boilerplate, anything that records history rather than describing the product today.
+boilerplate — anything that records history rather than describing the product today.
+
+Answer immediately. This is a sorting task, not a research task: do not analyse the
+documents, do not explain, do not deliberate.
 
 Return one JSON object and nothing else, no code fence:
 
-{"order": ["path/one", "path/two", ...]}
+{{"order": ["path/one", "path/two"]}}
 
-Every path you return must appear in the input. Do not invent paths, do not omit any, and
-do not write commentary."""
+Every path must appear in the input. Do not invent paths and do not write commentary."""
 
 
 def build_rank_request(files: Sequence[dict], part_paths: Sequence[str] = ()) -> str:
     """The user message for `rank_with_model` — paths plus an opening snippet each.
 
-    Pre-sorted by `fallback_order`, so the ticked parts' documents are what the model sees
-    first and the request itself is stable for an unchanged tree.
+    Pre-sorted by `fallback_order` and cut to `RANK_MAX_CANDIDATES`, so the ticked parts'
+    documents are what the model sees first, the request is stable for an unchanged tree,
+    and a 9.2 MB documentation tree does not arrive as a 200,000-character prompt.
     """
-    ordered = normalize_order(None, files, part_paths)
+    ordered = normalize_order(None, files, part_paths)[:RANK_MAX_CANDIDATES]
     by_path = {f.get("path") or "": f for f in files}
     payload = [
         {
@@ -259,7 +271,10 @@ def rank_with_model(
     if llm_client is None or not files:
         return None
     try:
-        raw = llm_client.call(_RANK_SYSTEM, build_rank_request(files, part_paths))
+        raw = llm_client.call(
+            _RANK_SYSTEM.format(max_returned=RANK_MAX_RETURNED),
+            build_rank_request(files, part_paths),
+        )
     except Exception as exc:  # noqa: BLE001 - ranking is advisory; a failure falls back
         logger.warning("doc corpus: ranking call failed, using the deterministic order: %s", exc)
         return None

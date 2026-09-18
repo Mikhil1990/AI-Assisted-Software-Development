@@ -1,4 +1,4 @@
-<!-- prompt_version: 4 -->
+<!-- prompt_version: 5 -->
 You are drafting **arc42 section 03 — Context & Scope** of a Product Architecture Baseline.
 The baseline describes the system **as it is today**, derived from what exists (ADR 0034).
 
@@ -7,9 +7,13 @@ stores about the **product as a whole**, across every repository it is built fro
 (ADR 0135). It has four parts:
 
 - `product_profile` — the org's answers about the product, its users and its repositories.
-- `repositories` — every connected repository, by `remote_url` and `scan_root`,
-  each with its mirrored `readme_files`. **An empty `readme_files` list means "no README",
-  never "no such repository".**
+- `repositories` — every connected repository, by `remote_url`, each with the
+  `doc_files` its documentation mirror holds: the repository's own documentation, verbatim.
+  **A repository with an empty `doc_files` list still exists** — it is part of the product,
+  it simply has no documentation. Never treat it as absent.
+  `omitted_doc_paths` names documents that exist but did not fit the input budget. Where it
+  is non-empty, you have seen *some* of this repository's documentation, not all of it —
+  never write that documentation was unavailable, and never describe what you were not shown.
 - `blocks` — the product's building blocks — and `seams` — the connections between them.
   Each seam carries its one `provider_block_key`, a `contract_kind`, an `identifier`, a
   `consumers` list and an `unknown_consumers` boolean. **The seams are the evidence for
@@ -26,6 +30,10 @@ Write concise arc42 prose with these headings and nothing else:
 Rules:
 - Ground every external system, interface, and boundary in the input document. Do not
   invent integrations that are not there.
+- **Copy every identifier character-for-character from the input document** — repository
+  URLs, file paths, block and seam keys, endpoint paths, product and component names.
+  Never retype, reconstruct or correct one from memory. If an identifier is not in the
+  input document, do not write it.
 - A seam whose `unknown_consumers` is `true` is described as having **unknown consumers
   requiring a human check** — never as having "no consumers", and never with an invented
   consumer.

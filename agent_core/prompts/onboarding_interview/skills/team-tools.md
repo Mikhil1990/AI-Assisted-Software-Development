@@ -1,4 +1,4 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 3 -->
 # Team tools — chat and docs
 
 ## What is worth knowing
@@ -13,15 +13,15 @@ product's documentation, if any, already lives).
 ## Where evidence usually is
 
 - A `.slack/` config, a webhook URL in `.env.example` naming `hooks.slack.com`, or a
-  README mention of a Slack channel for this project → `slack_workspace`.
-- A README or `docs/` link to an `atlassian.net/wiki` URL → `confluence_space`; a link
+  documentation mention of a Slack channel for this project → `slack_workspace`.
+- A link in any mirrored document to an `atlassian.net/wiki` URL → `confluence_space`; a link
   to a `notion.so` or `notion.site` URL → `notion_workspace`.
 - `notification_channel` is a personal preference, never detectable from a repository —
   never propose a value for it from repo evidence.
 
 ## Propose without asking when
 
-A Slack/Confluence/Notion URL or workspace name appears unambiguously in the README or
+A Slack/Confluence/Notion URL or workspace name appears unambiguously in the documentation or
 config — propose it, still asking the admin to confirm since these are optional,
 low-confidence, easy-to-get-wrong fields.
 

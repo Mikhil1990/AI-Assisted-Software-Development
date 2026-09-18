@@ -1,4 +1,4 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # Repositories & parts
 
 ## What is worth knowing
@@ -22,7 +22,7 @@ a part is something that is built and deployed on its own.
   `[tool.*]` section usually names the build and test commands directly.
 - A monorepo shows itself as multiple independent `package.json`/`pyproject.toml`
   files at different depths in the folder list, each with its own name.
-- The README's first paragraph or an "Architecture" heading often states the role in
+- A document's first paragraph or an "Architecture" heading often states the role in
   plain words ("this is the API server", "this is the admin dashboard").
 
 ## Propose without asking when

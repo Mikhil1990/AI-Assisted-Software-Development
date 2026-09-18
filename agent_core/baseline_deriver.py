@@ -208,10 +208,10 @@ def _product_input_document(
 
     Three sources, none of them a working tree: the roster (projected exactly as §05
     projects it — this calls `_roster_input_document` rather than re-deriving it, so the
-    two can never drift), each repo connection's mirrored `README`-class prose (unit D7,
+    two can never drift), each repo connection's **mirrored documentation** (unit D7,
     ADR 0075), and the org's product profile answers (unit D6, ADR 0077).
 
-    Two rules this shape exists to hold:
+    Three rules this shape exists to hold:
 
     - **Everything is sorted by a stable key, and a repository's key is what identifies
       the repository** — `(remote_url, scan_root)` via `_repo_identity`, never
@@ -219,9 +219,23 @@ def _product_input_document(
       input digest, and neither may a new primary key for the same repository, or every
       run is a redraft — the bug ADR 0135 fixes, arriving by two more routes (spec
       phase-d/28 Review Note 2, then a delete + re-add).
-    - **A connection with no README is a named entry with an empty `readme_files`, never
+    - **A connection with no documents is a named entry with an empty `doc_files`, never
       an omitted one** (Review Note 3) — an absent entry reads as "this repository does
       not exist".
+    - **A skipped document is named, never silently gone** (ADR 0158 §1). `doc_files` is
+      whole files under a character budget; `omitted_doc_paths` is what the budget cut, so
+      the drafted section can say what it was allowed to see instead of asserting an
+      absence it cannot know.
+
+    `doc_files` was `readme_files` until ADR 0158, and it held only each repository's
+    top-level `README*`. That filter is what made a product with 54,803 characters of its
+    owner's own documentation mirrored describe itself as having no documentation at all.
+
+    `scan_root` is deliberately **not** emitted (ADR 0158 §5). It filters nothing —
+    indexing always covers the whole checkout (`agents/onboarding.py`) — it defaults to
+    `"src"` for every connection, and naming it in the document made §03 report "(note the
+    scan root `src`)" about a repository with no `src/` directory. It stays in
+    `_repo_identity`, where it does real work: `remote_url` alone is not unique.
 
     The per-repository codebase-map summary (`entities`, endpoints, `file_count`) and
     §03's map-derived `dependencies` are deliberately **not** here: no map is stored
@@ -236,23 +250,23 @@ def _product_input_document(
     every other collection this document assembles.
     """
     projected = _roster_input_document(roster)
-    repositories = sorted(
-        (
-            {
-                "remote_url": c.get("remote_url"),
-                "scan_root": c.get("scan_root"),
-                "readme_files": sorted(
-                    (
-                        {"path": f.get("path"), "text": f.get("text") or ""}
-                        for f in (c.get("readme_files") or [])
-                    ),
-                    key=lambda f: f["path"] or "",
+    repositories = [
+        {
+            "remote_url": c.get("remote_url"),
+            "doc_files": sorted(
+                (
+                    {"path": f.get("path"), "text": f.get("text") or ""}
+                    for f in (c.get("doc_files") or [])
                 ),
-            }
-            for c in (connections or [])
-        ),
-        key=lambda c: _repo_identity(c, "readme_files"),
-    )
+                key=lambda f: f["path"] or "",
+            ),
+            "omitted_doc_paths": sorted(c.get("omitted_doc_paths") or []),
+        }
+        # Sorted on the *loader* entry, which still carries `scan_root`, then projected
+        # without it — the emitted document drops it, the identity that orders the
+        # document does not (ADR 0158 §5, ADR 0143 unchanged).
+        for c in sorted((connections or []), key=lambda c: _repo_identity(c, "doc_files"))
+    ]
     clarifications_sorted = sorted(
         (
             {"question": c.get("question"), "answer": c.get("answer")}

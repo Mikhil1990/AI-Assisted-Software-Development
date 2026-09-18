@@ -1,4 +1,4 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 2 -->
 # How repos connect
 
 ## What is worth knowing
@@ -16,7 +16,8 @@ together.
 - Each repo's own detected endpoints (already read, from the codebase map) — a repo
   with HTTP routes is probably called by another with none.
 - Config or `.env.example` files naming another repo's URL, hostname, or service name.
-- README mentions of "talks to", "calls the API at", "depends on service X".
+- Documentation mentions of "talks to", "calls the API at", "depends on service X" —
+  in any mirrored document, not only the README.
 - The parts list already proposed for each repo (role: backend/frontend/database)
   strongly constrains who calls whom.
 

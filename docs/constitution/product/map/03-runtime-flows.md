@@ -1399,16 +1399,28 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
   run_understanding("cross_repo")  → run_cross_repo_pass(product_evidence) — `_product_evidence()`
                                       reshapes _load_product_inputs (roster/connections/profile
                                       answers) + each drafted 01/03/12 baseline_sections row
-                                    → store → derive_product_sections_from_inputs (R21) →
+                                    → store → sync_roster_from_parts (ADR 0159) →
+                                      derive_product_sections_from_inputs (R21) →
                                       set_product_last_understood_at
   run_understanding("new_repo")    → run_fit_pass(new_repo_evidence, product_evidence) — the new
                                       repo's evidence is read back from STORAGE (clone_dir is
-                                      gone by post-persist): D7 mirror README rows (already
-                                      populated — report_docs_mirror ran earlier in `_finish`) +
-                                      the folder report persisted on this connection's
-                                      onboarding_state.steps.map_built.folders
-                                    → store → derive_product_sections_from_inputs → set_product_
-                                      last_understood_at
+                                      gone by post-persist): its D7 mirror rows under the ADR 0158
+                                      budget (already populated — report_docs_mirror ran earlier
+                                      in `_finish`) + the folder report persisted on this
+                                      connection's onboarding_state.steps.map_built.folders
+                                    → store → sync_roster_from_parts → derive_product_sections_
+                                      from_inputs → set_product_last_understood_at
+
+  sync_roster_from_parts(conn, org_id, product_id) — DB-side, NO model call, NO migration
+  (ADR 0159). One product_blocks row per *ticked part* (repo_url + path, folder grain — not
+  one per repository, which is import_repo_proposal's grain and stays its own) plus one
+  block_realizations row each, resolved by matching repo_connections.remote_url to the part's
+  repo_url. Writes NO seams: a seam is an endpoint off that repo's codebase map and no map is
+  stored hosted-side (ADR 0015), so import-product stays the only seam writer. A stored block
+  whose identity a human changed is left alone — this runs unattended, so it never halts on a
+  conflict the way import_repo_proposal does. Idempotent: an unchanged parts tree writes nothing.
+  It runs BEFORE the derivation so §05 and 01/03/12 read the roster in the same run.
+  Closes the gap where onboarding through the Product tab wrote no roster row at all.
 
   Either branch's credential hard-fail (moved off the clone with R21's, ADR 0135 §2 consequences)
   raises inside run_understanding; cmd_onboard_repo's try/except turns that into the command's

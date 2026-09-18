@@ -33,25 +33,33 @@ _PRODUCT_INPUTS = {
         {
             "repo_connection_id": "rc1",
             "remote_url": "https://example.test/acme/api",
-            "readme_files": [{"path": "README.md", "text": "readme"}],
+            "doc_files": [{"path": "README.md", "text": "readme"}],
+            "omitted_doc_paths": [],
         },
-        {"repo_connection_id": "rc2", "remote_url": "https://example.test/acme/web", "readme_files": []},
+        {
+            "repo_connection_id": "rc2",
+            "remote_url": "https://example.test/acme/web",
+            "doc_files": [],
+            "omitted_doc_paths": [],
+        },
     ],
     "profile_answers": {"product_name": "Acme", "users": ["ops"]},
 }
 
 
 def _changed_readme(text: str) -> dict:
-    """The same product inputs with one mirrored README rewritten."""
-    connections = [dict(c, readme_files=list(c["readme_files"])) for c in _PRODUCT_INPUTS["connections"]]
-    connections[0]["readme_files"] = [{"path": "README.md", "text": text}]
+    """The same product inputs with one mirrored document rewritten. `readme_files`
+    became `doc_files` — the whole mirrored corpus under a budget rather than the
+    top-level README alone (ADR 0158 §1)."""
+    connections = [dict(c, doc_files=list(c["doc_files"])) for c in _PRODUCT_INPUTS["connections"]]
+    connections[0]["doc_files"] = [{"path": "README.md", "text": text}]
     return {**_PRODUCT_INPUTS, "connections": connections}
 
 
 def test_input_document_is_deterministic():
     # 01/03/12 are product-scoped since unit G4 (ADR 0135 §1): the input is the stored
-    # connections + their mirrored READMEs + the profile answers + the roster, never a
-    # clone. Row order out of the database must not move the digest (spec phase-d/28
+    # connections + their mirrored documentation + the profile answers + the roster, never
+    # a clone. Row order out of the database must not move the digest (spec phase-d/28
     # Review Note 2).
     a = bd.assemble_input_document("03", **_PRODUCT_INPUTS)
     b = bd.assemble_input_document(

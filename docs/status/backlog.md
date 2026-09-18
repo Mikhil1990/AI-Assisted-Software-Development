@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 204 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 227 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 220–221 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 180–219 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 168–179 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–167 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 243–244 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 203–242 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 191–202 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–190 |
 
 <!-- END GENERATED: log-index -->
 
@@ -156,6 +156,29 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
       so there is nothing finer than job status to show. Needs decisions on what a checkpoint is, whether
       the four sections run concurrently, and what a part-finished run leaves behind on failure. Not
       urgent until re-runs are common.
+- [ ] (agent-context) **Nothing checks whether a derived baseline is worth ratifying (gap G6).** A
+      product decision, not a code fix — raised 2026-09-18 by the ADR 0158 session and deliberately
+      not built there. Evidence: `personalAgent`'s sections 01, 03 and 12 were all `ratified` at
+      `v6` while their own text said three separate times *"requires a human check"*, *"cannot be
+      evidenced"* and *"no quality requirements can be inferred"*, and §12 was 415 characters of
+      glossary restating one profile sentence. ADR 0158 fixes the *cause* of that thinness (the
+      deriver was reading one README instead of the whole corpus) but nothing stops a genuinely
+      thin section being signed. Needs a decision on what, if anything, a ratification gate should
+      refuse, and who it answers to — [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
+      says only a human ratifies, so an automatic block is a real change of posture, not a lint.
+- [ ] (agent-context) **Seams stay empty on the `understand-product` path ([ADR 0159](../decisions/0159-a-block-is-a-ticked-part-at-folder-grain-and-understand-product-writes-the-roster.md) §3).**
+      `sync_roster_from_parts` writes blocks and realizations with no model call, but a seam is an
+      HTTP endpoint off that repository's codebase map and no map is stored hosted-side
+      ([ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)) — so
+      `import-product` remains the only seam writer, and §03 has no interface evidence on the path
+      customers actually take. Also leaves two block grains coexisting (per-repository from the
+      import, per-part from understanding). Converging them is the same piece of work.
+- [ ] (agent-context) **`repo_profile_deriver` passes its whole mirror set with no budget.**
+      Noted in [ADR 0158](../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
+      § Consequences rather than fixed there: `assemble_input_document(codebase_map=…, mirror_files=…)`
+      sends every mirrored document verbatim, which on this repo's own tree is 9.2 MB. It is a
+      different pass with a different contract (the mirror is its *exclusion* list, not its source),
+      so it was left alone deliberately — but it is the one remaining unbounded mirror read.
 - [x] (frontend-ux) ~~**One product-vision link (ADR 0138, `/tech-change`).**~~ — **done 2026-09-16**
       as part of unit U3 `tasks/05` (Step 7). `Product.tsx::ProductVisionLinks` renders exactly one
       link, with no repo URL beside it, at any repo count — verified in a browser against a

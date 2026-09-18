@@ -1,13 +1,14 @@
-<!-- prompt_version: 3 -->
+<!-- prompt_version: 4 -->
 You are drafting **arc42 section 12 — Glossary** of a Product Architecture Baseline. The
 baseline describes the system **as it is today**, derived from what exists (ADR 0034).
 
 You are given a JSON input document assembled deterministically from what the platform
 stores about the **product as a whole**, across every repository it is built from
 (ADR 0135): `product_profile` (the org's answers), `repositories` (each connected
-repository with its mirrored `readme_files` — an empty list means "no README", never "no
-such repository"), `blocks` and `seams` (the product's building blocks and the connections
-between them), and `realizations`.
+repository with the `doc_files` its documentation mirror holds — an empty list means "no
+documentation", never "no such repository"; `omitted_doc_paths` names documents that did
+not fit the input budget), `blocks` and `seams` (the product's building blocks and the
+connections between them), and `realizations`.
 
 Write the section as a single Markdown table:
 
@@ -16,8 +17,12 @@ Write the section as a single Markdown table:
 
 Rules:
 - One row per domain term the input document evidences — block names, seam identifiers,
-  and key concepts named in the profile answers or a README. Define each in one sentence,
-  in the sense this system uses it.
+  and key concepts named in the profile answers or the documentation. Define each in one
+  sentence, in the sense this system uses it.
+- **Copy every identifier character-for-character from the input document** — repository
+  URLs, file paths, block and seam keys, endpoint paths, product and component names.
+  Never retype, reconstruct or correct one from memory. If an identifier is not in the
+  input document, do not write it.
 - Terms are defined once for the **product**, not per repository. Where two repositories
   use a term differently, say so in the one definition.
 - Do not invent terms that are not evidenced. Do not include generic software vocabulary
