@@ -83,6 +83,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U3** | [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md) | ✅ Built |
 | **U4** | [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md) | ✅ Built |
 | **U5** | [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md) | ✅ Built |
+| **U6** | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -99,6 +100,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U2** | The understanding journey on Product — four stages, one next action each, and entry points for profile answers, architecture sign-off requests and import conflicts. **Spec [phase-b/40](../constitution/specs/phase-b/40-the-understanding-journey/spec-plan.md), decisions closed 2026-09-15 ([ADR 0134](../decisions/0134-the-product-location-shows-four-understanding-stages-each-with-one-next-action-and-a-human-review-entry-point.md))** — six task files in three named sessions (A server, B strip + answers, C sign-offs + import + docs). | Mode B | `frontend-ux` |
 | **U3** | Repos in Settings, AI-led understanding on Product — Settings is declare/connect/read (how many repos, reached, read); Product is a parts tree the AI pre-labels + AI-written clarifying questions with options from per-topic skill files over a 7-fact v3; understanding runs on first read / all read / new repo / a click, never on a push. **Spec [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md), decisions closed 2026-09-15 ([ADRs 0139](../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)/[0140](../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)/[0141](../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md))** — five task files, five sessions A–E, three migrations. | Mode B | `deployment` → `agent-context` → `frontend-ux` |
 | **U5** | The guided Product flow — the Product page becomes one five-step list (connect → read → answer → review the draft → sign off) with a tick per step; a derived §01/§03/§12 is corrected by a note the model reads, redrafted by the existing re-run, and signed or sent back inline. **Spec [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md), decisions closed 2026-09-17 ([ADR 0145](../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md))** — also a skip link past the parts tree and an admin product rename ([ADR 0146](../decisions/0146-the-product-name-is-its-own-fact-seeded-from-the-org-name-once-renamed-by-an-admin.md)) — three task files, three sessions A–C, no migration, tests deferred by the user. | Mode B | `frontend-ux` |
+| **U6** | Corpus fact proposals — after `understand-product` reads the mirrored docs, a field the owner marked "I don't know" that the docs plainly answer (e.g. `primary_language`) becomes an open question card citing the file; a person confirms or ignores it, nothing is written otherwise. Rides the run the admin already clicks. **Spec [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md), decisions closed 2026-09-18 ([ADR 0167](../decisions/0167-a-field-the-owner-marked-i-dont-know-gets-a-cited-proposal-from-the-mirrored-docs-on-the-understanding-run.md))** — two task files, two sessions, no migration. | Mode B | `agent-context` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
@@ -476,6 +478,57 @@ verified before the next starts. **Tests deferred by the user** — no session r
 | **Sessions** | A `tasks/01` server (notes + rename) → B `tasks/02` steps + page + skip link + rename control → C `tasks/03` notes UI + inline sign-off + close. All stream `frontend-ux` |
 | **Out of scope in all three** | anything under `agent_core/`, `Approvals.tsx`, `VisionSections.tsx` note controls, any migration, `OrgSection.tsx` / `update_org_name`, arrow-key-only tree navigation (P7's larger fix — only the skip link is in, VD13) |
 
+### U6 — Corpus fact proposals · `agent-context` — **decisions closed 2026-09-18, spec [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md)**
+
+Mode A closed 2026-09-18, then simplified the same day. [ADR 0167](../decisions/0167-a-field-the-owner-marked-i-dont-know-gets-a-cited-proposal-from-the-mirrored-docs-on-the-understanding-run.md); VD1–VD6. **A small change to `cli/onboard.py`, not a new subsystem.** The interview pass already reads the docs but never sees a field with any stored answer — "I don't know" included. So for `cross_repo`/`new_repo`, "I don't know" rows are left out of `existing_answers`, and a proposal for such a field is stored as an open question card (one option, `evidence` naming the doc) instead of an `auto` row (ADR 0157's guard would drop it). Kept only if the value fits the field, the field isn't `parts`/`secret_ref`, and the evidence names a real corpus path. No migration, module, prompt or config.
+
+**Done when:** on a product whose docs state a field the owner had marked "I don't know", the next `understand-product` yields one card citing the doc; a human Confirm makes `agent-cli proddb` show the field no longer `"__unknown__"`; a second run adds no card; §01/03/12/11 `input_digest`s are unchanged; `git diff` touches only `cli/onboard.py` (plus SPA if the one-option card fails).
+
+| | |
+|---|---|
+| **Spec** | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) · `decisions-closed` 2026-09-18 · VD1–VD6 · 8 Review Notes |
+| **Migrations** | **none** |
+| **Session** | one grouped session: `tasks/01` (`agent-context`) → `tasks/02` (`frontend-ux`), criteria of 01 verified before 02 |
+| **Out of scope** | `detect_answers` widening (owed chore), `_run_loop`, prompts, completeness, derivation, any route/table |
+| **Needs first** | uncommitted prompt-pack edits in `cli/onboard.py` committed or accounted for; prod redeployed with ADR 0158/0159 for the acceptance run |
+
+### Session prompt — unit U6 `phase-b/45` (both tasks, one session)
+
+```
+Unit U6 — corpus fact proposals. Spec: docs/constitution/specs/phase-b/45-corpus-fact-proposals/.
+This is a Mode B session (the spec is decision-complete). Stream: agent-context.
+
+Follow CLAUDE.md §2.3 exactly. Do, in order:
+1. Open by telling me: what the implementation log says is done for phase-b/45 (expected: nothing),
+   what tasks/01's Before-you-start block asks you to settle, and whether `git status` shows the
+   uncommitted prompt-pack edits in agent_core/cli/onboard.py — if it does, STOP and ask me to commit
+   them or confirm they are the diff baseline, before any edit.
+2. Read the spec-plan (Verified Decisions, Review Notes, Start here), ADR 0167, then tasks/01.
+3. Record the baseline: `uv sync --extra dev --extra monitoring && uv run pytest`. Say if it differs
+   from 673 passed, 12 skipped.
+4. Do tasks/01 (edit only agent_core/cli/onboard.py). Verify every Evaluation Criterion with a scratch
+   fake-LLM script in the session scratchpad — real output, not belief. Do NOT add tests (K7). Log
+   the step in docs/status/phase-b-implementation-log.md (append, never rewrite).
+5. Only when every tasks/01 criterion is met, do tasks/02 (render check, confirm click, acceptance on
+   prod if deployed, else say it is not verified). Edit the SPA only if the one-option card fails.
+6. Close the loop (§9): docs_sync sections, map/ rows, one diary entry (implementation log, not also
+   the stream ledger), spec Status line last.
+
+Hard rules: closed decisions are not choices (a question card, never an `auto` row for an
+"I don't know" field; cross_repo/new_repo only). No edits outside the spec's Touches list. No
+migration. No commit, push or branch (K8, N18). Do not touch detect_answers, _run_loop, the prompts,
+completeness or the derivation. If a criterion cannot be verified, say which and why — to me and in
+the log. If anything needs a decision the spec has not closed, stop and ask; do not guess.
+```
+
+---|---|
+| **Spec** | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) · Status `decisions closed 2026-09-18; ready to schedule` · VD1–VD7 · 8 Review Notes |
+| **ADR** | [0167](../decisions/0167-a-field-the-owner-marked-i-dont-know-gets-a-cited-proposal-from-the-mirrored-docs-on-the-understanding-run.md) — extends 0158/0155/0157 |
+| **Migrations** | **none**, in either session |
+| **Sessions** | A `tasks/01` the pass + one call site (`agent-context`) → B `tasks/02` see it on the Product page, prove it, close (`frontend-ux`; SPA only if the one-option card fails) |
+| **Out of scope** | `detect_answers` widening (owed chore below), never-answered fields (the existing pass), completeness, derivation, any route or table |
+| **Needs first** | the uncommitted prompt-pack edits in `cli/onboard.py` / `onboarding_interview.py` committed or accounted for; prod redeployed with ADR 0158/0159 for the acceptance run |
+
 ---
 
 ## Spec mapping — unbuilt specs only
@@ -550,6 +603,16 @@ restarting anything.
   ([ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)).
 
 ### Owed chores (not units — do them wherever they are cheap)
+
+- **Widen `detect_answers` one folder deep and recognise `build.gradle` → Kotlin.** Today it checks only
+  `clone_dir/pyproject.toml` and `clone_dir/package.json`, so a repository that keeps its manifest one
+  level down (`personalAgent`: `backend/pyproject.toml`; Kotlin under `android/`) detects nothing. It
+  helps only fields with **no** answer yet — `_auto_detect_proposals` skips any field in
+  `existing_answers`, so it cannot repair a field already answered "I don't know" (that is unit U6).
+  A `/tech-change`, `agent-context` stream; split from U6 by the user 2026-09-18 so U6 cannot disturb
+  onboarding-time detection. Done when `detect_answers` on a checkout with `backend/pyproject.toml` returns
+  `primary_language: "Python"` and on one with `android/app/build.gradle.kts` returns `"Kotlin"`, with the
+  root-level cases unchanged.
 
 - **Reclaim orphaned `tmp-onboard-sandbox-*` projects from the cbm store.** Onboarding's throwaway
   clone deletes exactly its own project, but `_delete_project` is best-effort and swallows every

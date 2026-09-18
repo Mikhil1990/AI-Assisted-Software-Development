@@ -6484,3 +6484,70 @@ committed or pushed (K8, N18).
 `docs/decisions/0158-…-not-the-readme-alone.md` (amendment appended), `docs/architecture/09-architecture-decisions.md`
 (regenerated), `docs/constitution/product/map/02-module-graph.md`, `docs/constitution/product/map/04-data-contracts.md`,
 this entry, `docs/status/backlog.md`.
+
+## 2026-09-18 — Unit U6 (phase-b/45) decisions closed — Mode A, no code, stream `agent-context`
+
+**What was decided** ([ADR 0167](../decisions/0167-a-field-the-owner-marked-i-dont-know-gets-a-cited-proposal-from-the-mirrored-docs-on-the-understanding-run.md),
+spec [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md), VD1–VD7).
+Reading the code first changed the brief's premise: the corpus-reading proposal loop **already exists**
+(`run_cross_repo_pass` → `_run_loop`, ADR 0158 corpus, stored `auto`), but `remaining = askable −
+existing_answers` and `existing_answers` includes a human's "I don't know" — so an IDK'd field is
+never shown to the model again. Writing the proposal as an `auto` row is a trap: ADR 0157 §1 makes it
+a no-op over a non-`auto` row, and if the guard were loosened `compute_completeness` skips `auto` rows,
+which would put the field back in `missing_required` and re-block step 3. So U6 is one small extra step
+at the **end** of `run_understanding` (`cross_repo`, `new_repo`; after the derivation and the stamp;
+exceptions swallowed) that proposes **only for IDK'd fields** as an open `product_questions` row
+(`fact_key`, one option, `evidence = path — "quote"`), confirmed through the existing
+`answer_product_question`. A deterministic check drops any proposal whose path or quote is not in the
+corpus. No-thrash rides the question's `prompt_version` (`<version>:<corpus digest>`). No migration.
+Never-answered fields stay with the existing pass.
+
+**Decided from repo evidence, without asking:** trigger (the user's own description: rides the
+understanding run), question row not `auto` row, IDK-only eligibility, both critical and good-to-have,
+`parts` and `secret_ref` excluded, evidence check, digest-in-`prompt_version`, failure posture.
+**Asked the user (one question):** does the `detect_answers` widening share the unit? **Answer: no,
+separate small fix** — logged as an owed chore in the unit catalog. It could not have repaired
+`personalAgent` anyway (it skips any field already in `existing_answers`).
+
+**Files written (docs only, nothing under `agent_core/`, `agent_monitoring/`, `frontend/`, `scripts/`):**
+ADR 0167; `docs/constitution/specs/phase-b/45-corpus-fact-proposals/` (`spec-plan.md`, `tasks/01`, `tasks/02`);
+`docs/roadmap/unit-catalog.md` (U6 row, U6 detail, owed chore). The Status line is
+`decisions closed 2026-09-18; ready to schedule`; the generated tables (specs/README, CLAUDE.md §8, the
+catalog's status block) are left for the Stop hook to regenerate.
+
+**Needs the user:** (1) commit or account for the uncommitted prompt-pack edits in `cli/onboard.py` /
+`onboarding_interview.py` before Session A — the one new call site sits in `cli/onboard.py`; (2) redeploy
+prod with ADR 0158/0159 before the acceptance run (tasks/02 Step 3); (3) tests are K7-deferred — Session A
+verifies with a scratch fake-LLM script, adds none.
+
+**Not verified:** whether prod's image carries ADR 0158/0159 (the IDK rows likely predate the corpus fix);
+that a one-option question card renders and confirms in the SPA (tasks/02 Step 1 checks it; the code
+suggests it does — `QuestionCard` prints `Based on {evidence}` and maps `options_json`); real proposal
+quality (no live LLM run); whether `alerting_channel`'s `"__unknown__"` came from an IDK or a
+clarify note (only `primary_language` and `notification_channel` are documented IDK questions). Session
+date: the brief said 2026-09-18; the system date was 2026-09-19 — the Status line uses the brief's date.
+
+**Mode B starts:** Session A, `phase-b/45` `tasks/01`. Read ADR 0167, the spec's Review Notes, then
+`critical_field_clarification.py` (the shape to copy). Record `uv sync --extra dev --extra monitoring &&
+uv run pytest` first (last recorded 673 passed, 12 skipped).
+
+## 2026-09-18 — (later, same session) U6 simplified to a ~20-line change in `cli/onboard.py`; ADR 0167, spec phase-b/45 and its tasks rewritten (docs only)
+
+The user asked whether handling "I don't know" fields was not a simple code change. Re-reading
+`run_understanding` and `_store`, it is: the earlier entry above specified a new module, a second
+model call, a prompt directory and a corpus-digest rule; none is needed. **Supersedes that entry's
+design, not its diagnosis.** The unit is now: for `cross_repo`/`new_repo`, drop `UNKNOWN_ANSWER` rows
+from the `existing_answers` handed to the interview pass, and store a proposal for such a field as an
+open `product_questions` row (an `auto` row would be silently dropped by ADR 0157's guard). Kept only if
+the value fits the field, the field is not `parts`/`secret_ref`, and the evidence names a real corpus
+path; no-thrash is the templated question text. One file, no migration.
+
+Rewritten in place (all uncommitted, same day): ADR 0167 §Decision, `phase-b/45` spec-plan (VD1–VD6, one
+grouped session), both task files (now `01-unhide-idk-fields-and-store-cards.md`, `02-see-it-and-close.md`),
+the catalog's U6 detail plus a copy-paste **session prompt** for both tasks. The "IDK logic" is inside
+tasks/01 Steps 1–4 so Mode B carries it.
+
+**Weakened, stated:** the quote-must-be-verbatim check became "evidence names a corpus path" (no prompt or
+output change); a reworded question could slip past text-equality dedupe (it is templated, so it should
+not). **Unverified:** no code run — how the interview prompts behave once "I don't know" fields reappear in
+`remaining` is untested; that is tasks/01 criteria 2–8. Mode B starts at `phase-b/45` `tasks/01`.
