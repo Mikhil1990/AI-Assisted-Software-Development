@@ -751,7 +751,8 @@ def run_understanding(
     `last_understood_at` stamp — VD12's "all_read for the first time"/new-repo detection
     both key off `last_understood_at`, which a bare repo pass must therefore leave
     alone); `"cross_repo"` (every declared repo has been read, or an admin's on-demand
-    re-run — `run_cross_repo_pass`, then the derivation, then the stamp); `"new_repo"` (a
+    re-run — `run_cross_repo_pass`, then the derivation of §05 **and** 01/03/12/11 in
+    that order, then the stamp); `"new_repo"` (a
     repository connected after the product was already understood once — `run_fit_pass`
     alone; `moment="repo"` already ran for this connection's own evidence during
     onboarding, so this is the fit pass on top of it, then the derivation, then the
@@ -764,6 +765,7 @@ def run_understanding(
     loud, non-zero exit. A `moment="repo"` failure is instead swallowed by
     `RepoOnboarder._finish`'s existing best-effort wrapper around `run_interview`."""
     from agent_core.agents.product_import import (
+        _maybe_derive_section_05,
         derive_product_sections_from_inputs,
         sync_roster_from_parts,
     )
@@ -790,7 +792,10 @@ def run_understanding(
             a["field_key"]: json.loads(a["value_json"]) if a["value_json"] is not None else None
             for a in monitoring_db.get_profile_answers(conn, org_id, product_id)
         }
-        open_questions = monitoring_db.list_product_questions(conn, org_id, product_id, status="open")
+        # Every status, not just `open` (`{{ASKED_SO_FAR}}`): an answered or withdrawn
+        # question is exactly the one a re-run must not ask again. A fact-bearing answer
+        # is already covered by `existing_answers`; a free-form one lives only here.
+        asked_questions = monitoring_db.list_product_questions(conn, org_id, product_id)
 
         def _store(result) -> None:
             for p in result.proposals:
@@ -810,16 +815,22 @@ def run_understanding(
             evidence = _repo_evidence(clone_dir, map_data or {}, repo_id, connection_remote_url, part_paths)
             result = run_repo_pass(
                 llm_client, ontology, evidence,
-                existing_answers=existing_answers, asked_questions=open_questions,
+                existing_answers=existing_answers, asked_questions=asked_questions,
             )
             _store(result)
             return result.stats
 
         if moment == "cross_repo":
+            # Project the parts answer into blocks/realizations *before* the evidence is
+            # assembled, so an on-demand re-run reads this run's roster rather than the
+            # one the previous run left behind. (On a product's very first cross-repo
+            # pass the roster is still pre-pass — the `parts` answer this pass may be the
+            # one to propose — and the second `sync` below is what catches that.)
+            sync_roster_from_parts(conn, org_id, product_id)
             product_evidence = _product_evidence(conn, org_id, product_id)
             result = run_cross_repo_pass(
                 llm_client, ontology, product_evidence,
-                existing_answers=existing_answers, asked_questions=open_questions,
+                existing_answers=existing_answers, asked_questions=asked_questions,
             )
             _store(result)
             # The parts tree becomes blocks and realizations *before* the description is
@@ -827,6 +838,13 @@ def run_understanding(
             # than the next one. No model call, no migration — everything it needs is the
             # parts answer and the connections (`sync_roster_from_parts`).
             sync_roster_from_parts(conn, org_id, product_id)
+            # §05 is drafted from the roster, and 01/03/12 embed §05's projection — so it
+            # goes first. Best-effort exactly as on the import path (`_maybe_derive_section_05`
+            # swallows a credential or transport failure); 01/03/12's own failure is the
+            # hard one. Without this the understand-product path left §05 undrafted
+            # forever: its only other callers are the ordered import and the seam-change
+            # route.
+            _maybe_derive_section_05(conn, org_id, product_id)
             derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
             monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
             return result.stats
@@ -840,6 +858,7 @@ def run_understanding(
         repo_row = monitoring_db.get_repo_connection(conn, org_id, repo_id) if repo_id else None
         state = json.loads((repo_row or {}).get("onboarding_state") or "{}")
         folders = ((state.get("steps") or {}).get("map_built") or {}).get("folders") or []
+        sync_roster_from_parts(conn, org_id, product_id)  # as in `cross_repo`: evidence reads this run's roster
         product_evidence = _product_evidence(conn, org_id, product_id)
         new_repo_evidence = {
             "repo_connection_id": repo_id,
@@ -853,10 +872,11 @@ def run_understanding(
         }
         result = run_fit_pass(
             llm_client, ontology, new_repo_evidence, product_evidence,
-            existing_answers=existing_answers, asked_questions=open_questions,
+            existing_answers=existing_answers, asked_questions=asked_questions,
         )
         _store(result)
         sync_roster_from_parts(conn, org_id, product_id)  # ADR 0159, as in `cross_repo`
+        _maybe_derive_section_05(conn, org_id, product_id)  # §05 before 01/03/12, as in `cross_repo`
         derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
         monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
         return result.stats

@@ -1,41 +1,34 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 4 -->
 # Data & compliance
 
-## What is worth knowing
+No must-know field of its own — there is no `compliance_*` fact in the ontology. This
+topic exists purely to surface a genuine doubt: whether the product handles data under a
+named regulatory regime, and whether that should change how an agent treats this
+repository (never log a particular field, never propose a migration touching a
+particular table without human review).
 
-This topic has no must-know field of its own (there is no `compliance_*` fact in the
-v3 ontology) — it exists purely to surface a genuine doubt, never to fill a field.
-Worth asking about only when the evidence itself raises a real question: whether the
-product handles data under a named regulatory regime (health data, payment data,
-personal data subject to GDPR/CCPA), and whether that changes anything about how an
-agent should treat this repository (e.g. never log a particular field, never propose a
-migration touching a particular table without a human review).
+**It never proposes.** There is no key to propose into, and a wrong guess here has real
+consequences.
 
-## Where evidence usually is
+## Signals, and what each is worth
 
-- A `COMPLIANCE.md`, `SECURITY.md`, or `docs/compliance/` file stating an explicit
-  regime (HIPAA, PCI-DSS, GDPR, SOC 2).
-- Schema/migration files naming clearly sensitive columns (`ssn`, `date_of_birth`,
-  `card_number`, `health_record`) without any such doc — a signal worth asking about
-  even with no named regime.
-- Any mirrored document explicitly stating "this handles PII" or similar.
+Only `docs` — which does include a root `COMPLIANCE.md` or `SECURITY.md` and everything
+under `docs/compliance/`:
 
-## Propose without asking when
+- a document naming an explicit regime (HIPAA, PCI-DSS, GDPR, SOC 2)
+- a data-model, privacy or architecture document describing clearly sensitive data
+  (patient records, card numbers, national identifiers) without naming a regime — worth
+  raising even so
+- any document stating "this handles PII" or similar
 
-Never propose a compliance-related value automatically — there is no fact_key to
-propose it into, and a wrong guess here has real consequences. This topic only ever
-asks, never proposes.
+You cannot see schema or migration files, so column names are invisible — never write
+that the schema does or does not contain a sensitive column.
 
 ## Ask when
 
-Sensitive-looking schema or an explicit compliance document exists and it is not
-already clear from prior answers or the product description that this has been
-accounted for. If nothing in the evidence raises a compliance question, ask nothing —
-this topic should stay silent far more often than it speaks.
+Sensitive-looking data or an explicit compliance document appears, and prior answers or
+the product description do not already account for it. If nothing raises a compliance
+question, say nothing — this topic should stay silent far more often than it speaks.
 
-## Good options look like
-
-A question with concrete options grounded in what was found, e.g.: "We handle payment
-data (PCI-DSS)", "We handle health data (HIPAA)", "We handle personal data under
-GDPR/CCPA", "None of these apply" — always paired with "I don't know" (an admin may
-genuinely not know this) rather than forcing a guess.
+Options are grounded in what was found: "We handle payment data (PCI-DSS)", "We handle
+health data (HIPAA)", "We handle personal data under GDPR/CCPA", "None of these apply".

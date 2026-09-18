@@ -95,7 +95,7 @@ For each changed function:
 | Step | Report home | If no report for this `BASE` |
 |---|---|---|
 | step 1 code-simplify (→ low sev) | `.audit-reports/code-simplify/` | absent → run its §1 ladder mechanically over today's diff only, never §3/§4; mark PLAUSIBLE; say which BASE the missing report would have needed |
-| step 3 code-docs-align (→ medium sev) | `.audit-reports/code-docs-align/` | absent → run only its §1 mechanical signals (repo_audit surface refs mirror, bridge), never §2; mark PLAUSIBLE |
+| step 4 code-docs-align (→ medium sev) | `.audit-reports/code-docs-align/` | absent → run only its §1 mechanical signals (repo_audit surface refs mirror, bridge), never §2; mark PLAUSIBLE |
 
 Either way, then confirm A3 yourself: each session today wrote exactly one diary entry, in an
 implementation log or a stream ledger but not both. And `map/` changed wherever a surface, contract

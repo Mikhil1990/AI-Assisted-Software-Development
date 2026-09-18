@@ -1,46 +1,25 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 4 -->
 # Observability
 
-## What is worth knowing
+`observability_provider` — where this product's logs, errors and alerts go today. Also
+`alerting_channel` (free text: where an alert should be delivered), worth raising only
+on real doubt, never as a routine follow-up.
 
-Where this product's logs, errors and alerts go today (`observability_provider`, a
-must-know fact): `app_insights`, `cloudwatch`, `gcp_error_reporting`, `supabase`,
-`sentry`, `datadog`, `pagerduty`, `opsgenie`, `new_relic`, or `none`. (The field also
-carries an `"other"` member — the platform's own "Other" path uses it; never list it as
-an option yourself.) Also worth asking,
-optionally: `alerting_channel` — where an incident alert should actually be delivered
-(a Slack channel name, an email address, or similar) — but only when there is real doubt
-about it, never as a routine follow-up.
+## Signals, and what each is worth
 
-## Where evidence usually is
+- **`docs`** — an operations, runbook, monitoring or deployment document naming a
+  provider ("errors go to Sentry", a link to a `sentry.io` / `datadoghq.com` dashboard).
+  The only signal that can carry a proposal.
+- **`cloud_provider`**, if known — Azure pairs with App Insights, AWS with CloudWatch,
+  GCP with its own Error Reporting. Enough to order the options, never to propose.
 
-- Dependency manifests: `@azure/monitor-*`/`applicationinsights` → App Insights;
-  `boto3`/`aws-sdk` CloudWatch clients → CloudWatch; `@google-cloud/error-reporting` →
-  GCP Error Reporting; `@supabase/supabase-js` with logging usage → Supabase;
-  `@sentry/*`/`sentry-sdk` → Sentry; `dd-trace`/`datadog` → Datadog.
-- `.env.example` variables naming a DSN, API key, or workspace for any of the above.
-- Cloud provider signal (cloud.md) narrows the likely default: Azure often pairs with
-  App Insights, AWS with CloudWatch, GCP with its own Error Reporting — a hint, never a
-  substitute for direct evidence.
+You cannot read dependency manifests or lockfiles, so an `applicationinsights` /
+`@sentry/*` / `dd-trace` dependency is invisible; do not reason about a DSN or an SDK
+import.
 
-## Propose without asking when
+## Propose vs ask
 
-A dependency or config file names exactly one observability provider unambiguously.
-
-## Ask when
-
-No dependency or config signal exists at all, or more than one provider's SDK is
-present (e.g. both Sentry and Datadog) and it is unclear which one is actually in use
-versus vestigial.
-
-## Good options look like
-
-`observability_provider` is an enum — `options` must be the literal `enum_values`
-given to you (`"app_insights"`, `"cloudwatch"`, `"gcp_error_reporting"`, `"supabase"`,
-`"sentry"`, `"datadog"`, `"pagerduty"`, `"opsgenie"`, `"new_relic"`, `"none"`), never a
-product-name label — the platform displays each with its own name, and never
-`"other"` (the platform adds the Other path itself). Always include the
-detected provider's code as one option when evidence pointed at it, even if not certain
-enough to propose outright. `alerting_channel` is a free-text field, not an enum — its
-options (when asked at all) are natural answers like "A Slack channel" / "An email
-address" / "Both", never a code.
+Propose only when a document names one provider in use today. Otherwise ask — thin
+evidence here is the norm, not a failure. Where the cloud is known, offer its native
+provider plus the two or three most common alternatives rather than every member.
+`alerting_channel`'s options are natural answers ("A Slack channel", "An email address").

@@ -1036,7 +1036,11 @@ re-minted on every delete + re-add and no longer reaches the document or the dig
 `prompt_version` for `05` is **2**.
 `agent_core.agents.product_import.derive_section_05_from_roster(conn, org_id,
 product_id)` is the DB-direct orchestrator — the ordered import calls it once at the end,
-`tasks/08`'s `seam_change` resolve will call it again; it re-runs D3's **unmodified**
+the `seam_change` resolve calls it again, and since 2026-09-19 `cli/onboard.py::run_understanding`
+calls it (through the same best-effort `_maybe_derive_section_05` wrapper) on both the `cross_repo`
+and `new_repo` moments, after `sync_roster_from_parts` and **before**
+`derive_product_sections_from_inputs`, because §01/03/12 embed §05's projection. Until then the
+Product-tab understand path drafted 01/03/12/11 and left §05 undrafted forever; it re-runs D3's **unmodified**
 `recompute_section_staleness` after a version bump (no second staleness path — ADR 0092 §3).
 **§01/03/12's input document (gap G4, [ADR 0135](../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1/§4; spec [phase-d/28](../../specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md) `tasks/01`, 2026-09-15):**
 the three sections a product's description is drafted from are **product-scoped stored inputs**, not
@@ -1131,10 +1135,11 @@ A Feature Build's test-run evidence **attaches** to the `test_coverage` gate's `
 org_id, product_id)` is the DB-direct orchestrator, `derive_section_05_from_roster`'s sibling in the
 same shape. `cli/onboard.py::_derive_onboarding_baseline_sections` and the `derive_baseline`
 onboarding callback are **deleted** — nothing derives these three from a clone any more. **One
-derivation path, always, including a single-repository org** (VD3), reached from exactly two call
-sites: the end of `run_product_import` (beside `_maybe_derive_section_05`) and the end of
-`cmd_onboard_repo`'s DB-direct `org_id`+`connection_id` branch, which covers a lone onboard *and* a
-re-index (the same `onboard-repo` invocation with `--reindex`). The D11 credential **hard-fail moved
+derivation path, always, including a single-repository org** (VD3), reached from the end of
+`run_product_import` (beside `_maybe_derive_section_05`) and from `cli/onboard.py::run_understanding`
+(unit U3 `tasks/04`), which is what `cmd_onboard_repo`'s DB-direct `org_id`+`connection_id` branch
+and the Product tab's *Re-run understanding* both reach — covering a lone onboard, a re-index (the
+same `onboard-repo` invocation with `--reindex`) and an on-demand re-run. The D11 credential **hard-fail moved
 with it** — `_product_baseline_llm_client` raises, and `onboard-repo` exits 1 while the onboard itself
 is still recorded `succeeded`, because onboarding no longer needs a model.
 **Persona validation on `POST /api/baseline/sections/{id}/ratification` (unit D8, ADR 0092 §5):**

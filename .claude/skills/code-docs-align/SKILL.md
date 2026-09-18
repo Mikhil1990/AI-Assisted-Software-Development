@@ -1,6 +1,6 @@
 ---
 name: code-docs-align
-description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits code or docs. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 3 of the maintenance loop.
+description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits code or docs. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 4 of the maintenance loop.
 ---
 
 # Code ↔ docs alignment — code decides what is wired, docs decide what is intended

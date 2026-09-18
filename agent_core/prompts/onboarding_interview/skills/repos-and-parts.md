@@ -1,51 +1,46 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 4 -->
 # Repositories & parts
 
-## What is worth knowing
+`parts` — one entry per repository, or per sub-path inside a monorepo, each with its
+role and its build and test commands. The import order, the repo profile and every
+"which repo owns X" question depend on it, so get it right before anything else. Also
+`primary_language`, optional and free text.
 
-The `parts` list this product is made of: one entry per repository (or per sub-path
-inside a monorepo), each with its role (`backend`, `frontend`, `database`, `deploy`,
-`docs`, `tests`, `config`, `other`), and the commands that build and test it. This is
-the single required field the import order, the repo profile, and every "which repo
-owns X" question depend on — get it right before anything else.
+A part's `path` is its sub-directory (`""` = the whole repository is one part). A
+directory that is deployment tooling, documentation, a test suite or shared config is
+still a real part — label it `deploy`, `docs`, `tests` or `config` rather than skipping
+it or folding it into `other`.
 
-A monorepo part uses `path` for the sub-directory (`""` means the whole repository is
-one part). A directory that is deployment tooling (Terraform, k8s manifests, CI/CD
-pipeline definitions), documentation, a test suite, or shared configuration is still a
-real part — label it `deploy`, `docs`, `tests`, or `config` rather than skipping it or
-folding it into `other`.
+## Signals, and what each is worth
 
-## Where evidence usually is
+- **`detected`** — the platform's own read of the repository root. Where
+  `package_manager`, `build_command`, `test_command` or `primary_language` are present,
+  they are your best evidence; where absent, nothing was detectable.
+- **`config_file_names`** — which root manifests exist. One manifest alone names the
+  language (`pyproject.toml` → Python, `package.json` → JavaScript/TypeScript, `go.mod`
+  → Go, `Cargo.toml` → Rust).
+- **`folders`** — the monorepo signal: siblings under `services/`, `packages/`, `apps/`,
+  or several clearly-named top-level directories (`api/`, `web/`, `worker/`), each a
+  candidate part with its own `path`.
+- **`docs`** — a first paragraph or an "Architecture" heading usually states the role in
+  plain words, and often the language and commands too.
 
-- The repository's own name and remote URL (already known — never ask for it).
-- Top-level `pyproject.toml` / `package.json` / `go.mod` / `Cargo.toml` say what kind of
-  thing this is and often its build tooling.
-- A top-level `Makefile`, `package.json` `scripts` block, or `pyproject.toml`
-  `[tool.*]` section usually names the build and test commands directly.
-- A monorepo shows itself as multiple independent `package.json`/`pyproject.toml`
-  files at different depths in the folder list, each with its own name.
-- A document's first paragraph or an "Architecture" heading often states the role in
-  plain words ("this is the API server", "this is the admin dashboard").
+The folder list contains **no files**, and you cannot read any manifest's contents — so
+a nested `package.json` is invisible and a `scripts` block unreadable. A monorepo shows
+itself through directory shape and documentation, never a file listing.
 
-## Propose without asking when
+## Propose vs ask
 
-The folder list and a manifest file together already answer role, build command and
-test command with reasonable confidence (e.g. one `package.json` at the root with
-`scripts.build`/`scripts.test`, no sub-project manifests elsewhere) — propose the whole
-repository as one part.
+Propose a detected build or test command outright — that is what `detected` is for — and
+propose the language when detection, a single root manifest, or the documentation names
+it. Propose the whole repository as one part when there is one root manifest and no
+service-shaped subdirectories.
 
-## Ask when
+Ask when the folder shape suggests several parts and nothing says whether they are one
+product's; when no command is detected or documented; when the role is ambiguous; or
+when two languages' manifests both appear.
 
-- Two or more manifest files exist at different top-level paths and it is not obvious
-  whether they are one product's parts or unrelated tooling.
-- The build or test command cannot be read from any manifest or Makefile (ask, with the
-  detected command types as options where plausible, plus "Other").
-- The role (backend / frontend / database / deploy / docs / tests / config / other) is
-  ambiguous from the evidence.
-
-## Good options look like
-
-Concrete, evidence-grounded guesses, not generic categories: "`npm run build` (from
-`package.json`)", "`make build`", "no build step needed" — never a bare "Yes/No". For
-role, the eight allowed values read as plain words: "Backend service", "Frontend app",
-"Database", "Deployment/infra", "Documentation", "Tests", "Config", "Something else".
+Options are concrete and evidence-grounded — "`npm run build` (detected)", "`make
+build`", "no build step needed" — never a bare yes/no. Role options read as plain words:
+"Backend service", "Frontend app", "Database", "Deployment/infra", "Documentation",
+"Tests", "Config", "Something else".

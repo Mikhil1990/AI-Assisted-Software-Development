@@ -73,7 +73,16 @@ def detect_answers(clone_dir: Path, codebase_map: Optional[dict] = None) -> dict
     top-level field today; the rest (`package_manager`, `build_command`, `test_command`,
     `ci_provider`, `pipeline_config_path`) have no v3 home — `parts`' item fields cover
     build/test per-part instead — so `run_repo_pass` silently drops what v3 has no field
-    for, the same way it drops any other key `load_ontology` doesn't recognize."""
+    for, the same way it drops any other key `load_ontology` doesn't recognize.
+
+    The `codebase_map` language branch below is inert today: the projector
+    (`context/codebase_map_project.py`) emits entities as `{name, file, type, fields}`
+    with no `language` key, so `primary_language` only ever reaches here from the
+    root-manifest branch — which misses a repository whose manifest is not at the root.
+    The branch is kept because it costs nothing and becomes live the moment the
+    projection carries a language, but it is why `primary_language` is also mapped to a
+    skill topic in `_TOPIC_FACT_KEYS`: the field must be proposable and askable by the
+    model, not detection-only."""
     cmap = codebase_map or {}
     out: dict[str, Any] = {}
 
@@ -146,7 +155,7 @@ class InterviewResult:
 # raise a genuine doubt (ADR 0140 §3) — and is offered only at the moment(s)
 # `_FREEFORM_TOPICS_BY_MOMENT` names for it.
 _TOPIC_FACT_KEYS: dict[str, tuple[str, ...]] = {
-    "repos-and-parts": ("parts",),
+    "repos-and-parts": ("parts", "primary_language"),
     "how-repos-connect": (),
     "delivery": (),
     "cloud": ("cloud_provider",),

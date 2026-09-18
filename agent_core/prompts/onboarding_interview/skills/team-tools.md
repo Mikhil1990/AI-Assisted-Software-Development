@@ -1,43 +1,28 @@
-<!-- prompt_version: 3 -->
+<!-- prompt_version: 5 -->
 # Team tools — chat and docs
 
-## What is worth knowing
+Four optional facts, none needed to reach *Confirmed*: `slack_workspace`,
+`confluence_space`, `notion_workspace` (where this product's chat and docs already
+live), and `notification_channel` (how the admin personally wants to hear about
+approvals waiting on them).
 
-Four optional facts, none required to reach *Confirmed*, each proposed only when
-evidence exists and asked only when there's a real doubt worth raising:
-`slack_workspace` (where notifications should post, if anywhere), `notification_channel`
-(email / Slack / in-app only — how the admin personally wants to be told about
-approvals waiting on them), `confluence_space`, and `notion_workspace` (where this
-product's documentation, if any, already lives).
+## Signals, and what each is worth
 
-## Where evidence usually is
+Only `docs`, the mirrored documentation:
 
-- A `.slack/` config, a webhook URL in `.env.example` naming `hooks.slack.com`, or a
-  documentation mention of a Slack channel for this project → `slack_workspace`.
-- A link in any mirrored document to an `atlassian.net/wiki` URL → `confluence_space`; a link
-  to a `notion.so` or `notion.site` URL → `notion_workspace`.
-- `notification_channel` is a personal preference, never detectable from a repository —
-  never propose a value for it from repo evidence.
+- an `atlassian.net/wiki` link → `confluence_space`; a `notion.so` / `notion.site` link
+  → `notion_workspace`
+- a named workspace or project channel ("ask in #platform-help", "acme.slack.com") →
+  `slack_workspace`
+- `notification_channel` is a personal preference — **never** propose it from a
+  repository
 
-## Propose without asking when
+You cannot see a `.slack/` directory or any config file, so a webhook URL in an
+environment file is invisible.
 
-A Slack/Confluence/Notion URL or workspace name appears unambiguously in the documentation or
-config — propose it, still asking the admin to confirm since these are optional,
-low-confidence, easy-to-get-wrong fields.
+## Propose vs ask
 
-## Ask when
-
-There is a real doubt: e.g. more than one Confluence/Notion link appears and it's
-unclear which is authoritative for this product. Otherwise, leave these four
-unanswered rather than asking a low-value question — they are optional for a reason
-(ADR 0140 §1), and a per-repo pass should not pepper the admin with fields nobody is
-missing.
-
-## Good options look like
-
-`slack_workspace`/`confluence_space`/`notion_workspace` are free text — options (when
-asked at all) are the candidate names actually found in evidence. `notification_channel`
-is an enum: `options` must be its literal `enum_values` (`"email"`, `"slack"`,
-`"in_app_only"`), never a label — the platform displays each with its own name — and
-never `"other"` (the field carries one for the platform's own Other path; do not list
-it).
+Propose a workspace or space that appears unambiguously in the documentation. Ask only
+on real doubt — e.g. two Confluence links and no way to tell which is authoritative.
+Otherwise leave these unanswered: they are optional for a reason, and a per-repo pass
+should not pepper the admin with fields nobody is missing.

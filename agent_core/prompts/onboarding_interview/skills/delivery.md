@@ -1,39 +1,32 @@
-<!-- prompt_version: 1 -->
+<!-- prompt_version: 3 -->
 # Delivery — CI/CD and environments
 
-## What is worth knowing
+No must-know field of its own. It exists to sharpen the `parts` proposal — a part's
+`build_command`/`test_command` — and to flag when a repository's real build path only
+runs inside a pipeline, so a locally-guessed command would be wrong.
 
-How this repository builds, tests, and ships — mainly useful to fill in a part's
-`build_command`/`test_command` (repos-and-parts) with more confidence, and to flag when
-a repo's real build/test path only runs inside a pipeline (so a locally-guessed command
-would be wrong). This topic has no must-know field of its own; it exists to sharpen the
-`parts` proposal and to raise a genuine doubt, never to fill a field nobody reads.
+## Signals, and what each is worth
 
-## Where evidence usually is
+- **`detected`** — `ci_provider` and `pipeline_config_path` name the CI system;
+  `build_command` and `test_command` are its best guess from the root manifest.
+- **`config_file_names`** — whether a CI file, `Dockerfile` or compose file exists.
+  Existence only.
+- **`docs`** — a contributing guide or development-setup section is usually the only
+  place that says what a developer actually runs locally.
 
-- `.github/workflows/*.yml` — GitHub Actions; job names and `run:` steps are usually
-  the real build/test commands, more reliable than a guess from `package.json` alone.
-- `azure-pipelines.yml` at the repo root — Azure DevOps Pipelines.
-- `.gitlab-ci.yml` at the repo root — GitLab CI.
-- A `Dockerfile` or `docker-compose.yml` — env vars and `CMD`/`ENTRYPOINT` lines often
-  reveal the real run command and required environment.
+You cannot read the body of any CI file, Dockerfile or compose file — no job names, no
+`run:` steps, no `CMD`. So you can never report that a pipeline's commands disagree with
+the manifest's: you have seen neither. Do not describe a pipeline's steps.
 
-## Propose without asking when
+## Propose vs ask
 
-A CI config file names the build/test commands explicitly and they agree with (or
-refine) what repos-and-parts already proposed — fold them in as the part's commands
-without a separate question.
+Fold a detected command into the part it belongs to without a separate question.
 
-## Ask when
+Ask when the documentation describes a build path detection did not find, or says
+building needs secrets, a container or a pipeline — ask what a developer runs locally,
+if anything. Also ask when a Dockerfile or compose file exists and nothing documents how
+the thing is run, since a container-only workflow makes a manifest-derived command
+misleading.
 
-The CI config's build/test steps disagree with what the manifest file suggested, or the
-pipeline clearly depends on secrets/environment that make the command meaningless
-outside CI (ask what a developer actually runs locally, if anything, rather than
-proposing the CI-only command as if it were a local one).
-
-## Good options look like
-
-Name the actual command found in the CI file plus the manifest-derived alternative:
-"`npm run build` (from `package.json`)", "`npm run build:ci` (from
-`.github/workflows/deploy.yml`)", "There is no local build step" — never a yes/no about
-"does this have CI".
+Options name the real alternatives: "`npm run build` (detected)", "`docker compose up
+--build`", "There is no local build step — it only builds in CI".

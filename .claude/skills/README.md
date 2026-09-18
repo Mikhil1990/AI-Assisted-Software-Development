@@ -214,16 +214,16 @@ Judge a run by **no new findings in scope**, not by zero.
 When a loop agent runs the maintenance skills in sequence, use this order:
 
 ```
-0 architecture-review ──► 1 code-simplify ──► 2 test-review ──► 3 code-docs-align ──► 4 docs-truth-check ──► 5 docs-simplify ──► 6 eod-review
-  (is the shape right,     (code settles)     (what is         (docs follow code)    (docs say it once,      (compress what is    (read-only gate
-   in code and in how                          untested, and                         and it's true)           now correct)          over all of it)
+0 architecture-review ──► 1 code-simplify ──► 2 test-review ──► 3 ui-ux-review ──► 4 code-docs-align ──► 5 docs-truth-check ──► 6 docs-simplify ──► 7 eod-review
+  (is the shape right,     (code settles)     (what is         (screens, as a     (docs follow code)    (docs say it once,      (compress what is    (read-only gate
+   in code and in how                          untested, and    user meets them)                         and it's true)           now correct)          over all of it)
    the work was split)                         which tests
                                                earn their keep)
 ```
 
-`prompt-budget-review` and `ui-ux-review` sit outside this loop — periodic, not diff-driven
-(cadence table below): a day's diff is the wrong trigger; both go wrong by accumulation, not by the
-edit in front of you.
+`prompt-budget-review` sits outside this loop — periodic, not diff-driven (cadence table below): a
+day's diff is the wrong trigger; it goes wrong by accumulation, not by the edit in front of you.
+`ui-ux-review` is step 3 but runs only when the frontend moved (or weekly): one screen per run.
 
 Why this order — even though **no step edits anything**, each step's analysis assumes the state the
 earlier steps would have produced, so read them as if applied in this order before writing findings
@@ -243,6 +243,10 @@ that build on one another:
   row and the code drifted apart in the first place. It is `code-simplify`'s counterpart over
   `tests/`: the same two questions, *what is missing* and *what does not earn its keep*, asked of the
   suite rather than the source.
+- **UI review after the code settles, before the docs.** `ui-ux-review` reads SPA code as it would
+  stand once code-simplify's findings are applied, and its findings are about screens, not docs — so
+  it precedes code-docs-align, which then sees any screen-level wiring it flags. It skips a screen
+  code-simplify or test-review already marked for deletion.
 - **Align before truth-check.** Alignment findings describe what the docs would say about wiring;
   truth-check then reasons about duplicate copies and stale status on top of that.
 - **Simplify docs last among the doc steps.** No point proposing token cuts to text that truth-check
@@ -252,7 +256,7 @@ that build on one another:
 
 **One `BASE` for the whole chain.** The chain's first step resolves `BASE` once — step 0 in a full
 loop, step 1 in a daily one — and every later step uses that same commit verbatim, passed down in
-the hand-off block next to the report path. Otherwise step 6 gates a different diff from the one
+the hand-off block next to the report path. Otherwise step 7 gates a different diff from the one
 step 1 reported on and the hand-offs stop lining up. `architecture-review`'s `since-last-review`
 default (its §0) is the default for a **standalone** run of that skill; in a chained run it only
 decides the chain's starting commit, and no later step re-resolves its own.
@@ -271,11 +275,10 @@ file carry everything the next step needs.
 
 | When | Steps |
 |---|---|
-| **Daily, end of day** | 1 (scope `today`) → 2 → 3 → 4 → 6. **No step 0, deliberately:** the architecture walk's backward half re-reads the same neighbouring areas at a one-day interval and only pays for itself over a longer one. Step 5 (`docs-simplify`) is weekly for the same reason — a day's prose does not grow enough to be worth trimming. Running step 0 only after a refactor loses the backward half's value. |
-| **Weekly** | **0** (scope `since-last-review`) → 1 (scope `path:<one package>`) → 2 → 3 → 4 → 5 (tier 1 + two big docs) → 6 |
-| **After a big merge or refactor** | **0** (`since:<ref>`) → 3 (`since:<ref>`) → 4 → 6 |
+| **Daily, end of day** | 1 (scope `today`) → 2 → 3 (only if `agent_monitoring/frontend/src/` changed) → 4 → 5 → 7. **No step 0, deliberately:** the architecture walk's backward half re-reads the same neighbouring areas at a one-day interval and only pays for itself over a longer one. Step 6 (`docs-simplify`) is weekly for the same reason — a day's prose does not grow enough to be worth trimming. Running step 0 only after a refactor loses the backward half's value. |
+| **Weekly** | **0** (scope `since-last-review`) → 1 (scope `path:<one package>`) → 2 → 3 (scope `since-last-review`) → 4 → 5 → 6 (tier 1 + two big docs) → 7 |
+| **After a big merge or refactor** | **0** (`since:<ref>`) → 4 (`since:<ref>`) → 5 → 7 |
 | **Periodic, off the loop** | `prompt-budget-review` — weekly, or after any change under `agent_core/agents/`, `agent_core/prompts/`, `agent_core/models/` or `config/` |
-| **Periodic, off the loop** | `ui-ux-review` — weekly, after any change under `agent_monitoring/frontend/src/`, or when a user reports a UX gap (its §0 defaults to `since-last-review`) |
 
 Every run in every cadence is analysis-only. Applying any of it — editing code, editing docs,
 appending a diary entry — is a separate, later `/tech-change` or `/product-change` session that
@@ -292,7 +295,7 @@ These are plain markdown. Any harness that can read a file and run shell command
   BASE=$(tail -1 .audit-reports/architecture-review/ledger.md | awk -F'|' '{gsub(/ /,"",$3); print $3}')
   BASE=${BASE:-$(git rev-list -1 --before=midnight HEAD)}
   claude -p "/architecture-review since:$BASE" || exit 1
-  for s in code-simplify test-review code-docs-align docs-truth-check docs-simplify eod-review; do
+  for s in code-simplify test-review ui-ux-review code-docs-align docs-truth-check docs-simplify eod-review; do
     claude -p "/$s since:$BASE" || break
   done
   ```

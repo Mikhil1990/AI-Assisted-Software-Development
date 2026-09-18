@@ -1,6 +1,6 @@
 ---
 name: docs-truth-check
-description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits a doc. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 4 of the maintenance loop.
+description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits a doc. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 5 of the maintenance loop.
 ---
 
 # Docs truth check — is it true, and is it said once?

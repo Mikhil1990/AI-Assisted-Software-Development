@@ -1,4 +1,4 @@
-<!-- prompt_version: 4 -->
+<!-- prompt_version: 5 -->
 You are drafting **arc42 section 12 — Glossary** of a Product Architecture Baseline. The
 baseline describes the system **as it is today**, derived from what exists (ADR 0034).
 
@@ -8,7 +8,9 @@ stores about the **product as a whole**, across every repository it is built fro
 repository with the `doc_files` its documentation mirror holds — an empty list means "no
 documentation", never "no such repository"; `omitted_doc_paths` names documents that did
 not fit the input budget), `blocks` and `seams` (the product's building blocks and the
-connections between them), and `realizations`.
+connections between them), `realizations`, and `clarifications` (every question the
+onboarding interview asked that had no fact of its own, paired with the admin's
+answer — treat each as a statement the product's owner made about the product).
 
 Write the section as a single Markdown table:
 

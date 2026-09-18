@@ -1,32 +1,26 @@
-<!-- prompt_version: 2 -->
+<!-- prompt_version: 4 -->
 # Cloud
 
-## What is worth knowing
+`cloud_provider` — where this product is hosted. It writes straight through to this
+org's runtime routing config.
 
-One must-know fact: `cloud_provider` — which of `azure`, `aws`, `gcp`, `other`, or `none`
-hosts this product. It writes straight through to this org's runtime routing config.
+## Signals, and what each is worth
 
-## Where evidence usually is
+- **`docs`** — a deployment, infrastructure or architecture document naming the
+  provider, or a link to `portal.azure.com` / `console.aws.amazon.com` /
+  `console.cloud.google.com`. The only signal strong enough to propose on.
+- **`folders`** — `terraform/`, `infra/`, `deploy/`, `bicep/`, `k8s/`, `charts/` show
+  infrastructure-as-code exists and name the *tool*. **A tool is not a cloud** —
+  Terraform and Kubernetes run on all three.
+- **`config_file_names`** — `azure-pipelines.yml` leans Azure; the others lean nowhere.
+  Where a pipeline runs is not where the product is hosted.
 
-- Infra-as-code: `*.bicep`, `terraform/*.tf`, `cloudformation/*.yaml`,
-  `*.tfvars` — the provider named there is close to certain.
-- `azure-pipelines.yml` strongly suggests Azure; a `buildspec.yml` or `.ebextensions/`
-  suggests AWS; a `cloudbuild.yaml` or `app.yaml` suggests GCP.
-- `.env.example` variable names (`AZURE_*`, `AWS_*`, `GOOGLE_*`/`GCP_*`) are a strong
-  signal even with no infra-as-code present.
+You cannot read any `.tf`, `.bicep` or environment file, so provider-shaped variable
+names are invisible — never conclude from their absence.
 
-## Propose without asking when
+## Propose vs ask
 
-Infra-as-code or CI config names exactly one cloud provider unambiguously.
-
-## Ask when
-
-No infra-as-code and no unambiguous env-var signal exists, or two clouds' signals both appear
-(e.g. Azure Pipelines deploying to AWS).
-
-## Good options look like
-
-`cloud_provider` is an enum — `options` must be the literal `enum_values` given to you, not a
-label (system prompt rule): `"azure"`, `"aws"`, `"gcp"`, `"other"`, `"none"`. The platform
-renders each code with its own plain-language label when it displays the question — write the
-`question` sentence itself in plain language, but the `options` array stays codes.
+Propose only when a document names one provider as where this runs today. Otherwise ask
+— including when IaC folders exist but nothing names the target, which is the common
+case. Lead the options with whatever the folders or CI name lean towards, and say why in
+`evidence`.

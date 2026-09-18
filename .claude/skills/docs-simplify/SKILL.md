@@ -1,6 +1,6 @@
 ---
 name: docs-simplify
-description: Propose cuts to the token cost of live docs without losing information — replace restated facts with links, delete superseded tables and history narration from current-truth pages, drop stale ungenerated numbers, tighten verbose prose; files loaded every session first. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits a doc. Never proposes trimming ledger entries, ADRs, the core constitution, generated blocks or parsed formats. Use for "simplify docs", "docs too verbose", "reduce token usage", "trim CLAUDE.md", or as step 5 of the maintenance loop.
+description: Propose cuts to the token cost of live docs without losing information — replace restated facts with links, delete superseded tables and history narration from current-truth pages, drop stale ungenerated numbers, tighten verbose prose; files loaded every session first. Analysis only — writes a report and a ledger line per area to .audit-reports/, never edits a doc. Never proposes trimming ledger entries, ADRs, the core constitution, generated blocks or parsed formats. Use for "simplify docs", "docs too verbose", "reduce token usage", "trim CLAUDE.md", or as step 6 of the maintenance loop.
 ---
 
 # Docs simplify — same information, fewer tokens

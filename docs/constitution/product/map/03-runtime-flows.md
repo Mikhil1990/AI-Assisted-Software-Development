@@ -1379,9 +1379,11 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
                      run_understanding(org_id, product_profile_id, "repo", repo_id=connection_id,
                                         clone_dir=, map_data=)
                        → onboarding_interview.run_repo_pass(evidence) — evidence built by
-                         `_repo_evidence()`: detect_answers + top-level README* files (from the
-                         clone, not the not-yet-populated D7 mirror) + a small config-file-name
-                         presence check + build_folder_report(clone_dir) (VD13)
+                         `_repo_evidence()`: detect_answers + the repository's mirrored doc
+                         corpus under the ADR 0161 per-repo budget (walked from the clone, not
+                         the not-yet-populated D7 mirror) + a config-file-NAME presence check
+                         (names only, never contents) + build_folder_report_with_totals
+                         (directories only, dot-directories excluded — VD13/ADR 0142)
                        → proposals stored via ingest_profile_answer(produced_by="auto"),
                          questions via create_product_questions — NO derivation, NO
                          last_understood_at stamp (that would break the new_repo check above —
@@ -1397,10 +1399,17 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
                         else → nothing further this run
   new_repo:            → run_understanding(..., "new_repo", repo_id=connection_id)   [always]
 
-  run_understanding("cross_repo")  → run_cross_repo_pass(product_evidence) — `_product_evidence()`
+  run_understanding("cross_repo")  → sync_roster_from_parts FIRST, so the pass reads THIS run's
+                                      roster on a re-run rather than the previous run's
+                                    → run_cross_repo_pass(product_evidence) — `_product_evidence()`
                                       reshapes _load_product_inputs (roster/connections/profile
                                       answers) + each drafted 01/03/12 baseline_sections row
                                     → store → sync_roster_from_parts (ADR 0159) →
+                                      _maybe_derive_section_05 (best-effort; §05 is drafted from
+                                      the roster and 01/03/12 embed §05's projection, so it goes
+                                      first — without it the understand path left §05 undrafted
+                                      forever, its only other callers being import-product and
+                                      the seam-change resolve) →
                                       derive_product_sections_from_inputs (R21) →
                                       set_product_last_understood_at
   run_understanding("new_repo")    → run_fit_pass(new_repo_evidence, product_evidence) — the new
@@ -1409,8 +1418,10 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
                                       budget (already populated — report_docs_mirror ran earlier
                                       in `_finish`) + the folder report persisted on this
                                       connection's onboarding_state.steps.map_built.folders
-                                    → store → sync_roster_from_parts → derive_product_sections_
-                                      from_inputs → set_product_last_understood_at
+                                      (preceded by the same pre-pass sync_roster_from_parts)
+                                    → store → sync_roster_from_parts → _maybe_derive_section_05
+                                      → derive_product_sections_from_inputs →
+                                      set_product_last_understood_at
 
   sync_roster_from_parts(conn, org_id, product_id) — DB-side, NO model call, NO migration
   (ADR 0159). One product_blocks row per *ticked part* (repo_url + path, folder grain — not
