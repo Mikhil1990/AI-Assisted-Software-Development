@@ -5,52 +5,53 @@
 
 ### Entry index — newest first
 
-42 entries, 2398 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+43 entries, 2439 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2377–2453 |
-| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2312–2376 |
-| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2211–2311 |
-| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2140–2210 |
-| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2109–2139 |
-| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2078–2108 |
-| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2048–2077 |
-| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1990–2047 |
-| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1943–1989 |
-| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1912–1942 |
-| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1867–1911 |
-| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1838–1866 |
-| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1769–1837 |
-| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1683–1768 |
-| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1589–1682 |
-| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1551–1588 |
-| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1471–1550 |
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1457–1470 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1438–1456 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1407–1437 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1367–1406 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1327–1366 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1237–1326 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1194–1236 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1149–1193 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1075–1148 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1049–1074 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1024–1048 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1014–1023 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 969–1013 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 932–968 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 895–931 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 745–894 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 578–744 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 476–577 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 356–475 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 216–355 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 131–215 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 124–130 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 82–123 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 75–81 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 71–74 |
+| 2026-09-18 | ["Import your product" button removed from Product (`/tech-change`)](#2026-09-18-import-your-product-button-removed-from-product-tech-change) | 2456–2495 |
+| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2378–2455 |
+| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2313–2377 |
+| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2212–2312 |
+| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2141–2211 |
+| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2110–2140 |
+| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2079–2109 |
+| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2049–2078 |
+| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 1991–2048 |
+| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1944–1990 |
+| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1913–1943 |
+| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1868–1912 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1839–1867 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1770–1838 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1684–1769 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1590–1683 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1552–1589 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1472–1551 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1458–1471 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1439–1457 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1408–1438 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1368–1407 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1328–1367 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1238–1327 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1195–1237 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1150–1194 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1076–1149 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1050–1075 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1025–1049 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1015–1024 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 970–1014 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 933–969 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 896–932 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 746–895 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 579–745 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 477–578 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 357–476 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 217–356 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 132–216 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 125–131 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 83–124 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 76–82 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 72–75 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2451,3 +2452,44 @@ dependency. Uncommitted, on `main` (N18/K8).
 **One thing to note, not caused deliberately:** the untracked `agent_monitoring/frontend/undefined/`
 directory present at session start is gone. It was untracked, so nothing in git history is affected,
 and it was not deleted on purpose — most likely swept by the `npx vite` dev-server run.
+
+### 2026-09-18 — "Import your product" button removed from Product (`/tech-change`)
+
+User request: remove the "Import your product" panel/button entirely — no redesign, no copy
+tweak. It sat inside Product's collapsed "More about your product" section (unit U5, VD4) and
+called `api_import_product` (VD8, spec phase-b/40), which re-clones and re-indexes every connected
+repository from scratch to (re)write the parts/seams roster.
+
+The user was told, before asking for removal, that this button was currently the *only* source of
+**seams** ("Connections between parts") — ADR 0159 (written earlier today) moved parts/blocks
+roster-writing into the normal `understand-product` flow, but explicitly left seam derivation
+(which needs a real codebase-map clone) to this button alone, deferring convergence as follow-on
+work. The user asked for removal anyway, aware `ConnectionsBetweenParts` will now always render
+empty until something else derives seams.
+
+**Removed:** the `ImportPanel` component, its render call, `RESOLUTION_LABEL`, `conflictRowKey`,
+`conflictRowLabel`, `keyFromName` (all only used by it), and the now-dead `blocks`/`setBlocks`
+state, `fetchProductBlocks` read (dropped from `reloadRoster`, which still fetches seams), and
+`repositoriesAnswered` derivation — all in `agent_monitoring/frontend/src/pages/Product.tsx`.
+`ConnectionsBetweenParts` itself is untouched (VD14 already decided the seams list stays; that
+decision isn't reopened here).
+
+**Left alone, deliberately:** the backend route (`api_import_product`), the CLI command
+(`agent-cli import-product` / `import_repo_proposal`), and the `importProduct`/`ImportConflictRow`
+exports in `api.ts`. The user's ask was the Product-tab button; the underlying import capability
+is a separate surface (also reachable from the CLI) that nothing here asked to remove.
+
+**Docs:** `docs/help/connect-your-repo-and-cloud.md` had a customer-facing "Can an admin bring in
+the rest of the product automatically?" Q&A describing this exact button — removed, and
+`helpContent.generated.ts` re-rendered via `scripts/render_help_docs.py --write`. Spec phase-b/40's
+own VD8 (a *Verified Decision* record of what was built at the time) is left as history, not
+rewritten — this session's removal is recorded here, not by editing that record.
+
+**Verified:** `npx tsc --noEmit` exits 0. `npx vitest run` — 60 passed (8 files), matching the
+existing baseline (one unrelated, pre-existing jsdom error in `Approvals.test.tsx`, not touched
+this session). `uv run pytest` unaffected (no backend file touched).
+
+**Files:** `agent_monitoring/frontend/src/pages/Product.tsx`,
+`docs/help/connect-your-repo-and-cloud.md`, `agent_monitoring/frontend/src/helpContent.generated.ts`.
+No migration, no new route, no ADR (not a seam per the K1 list — a UI panel, not one of the frozen
+contracts). Uncommitted, on `main` (N18/K8).

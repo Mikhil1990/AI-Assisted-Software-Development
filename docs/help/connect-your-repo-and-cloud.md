@@ -244,13 +244,6 @@ If the underlying code changes enough that a signed part no longer matches, it's
 re-signing**. Nothing is undone or blocked — it's a signal that someone should look again and click
 **Re-sign**, using the same request-and-approve flow.
 
-### Can an admin bring in the rest of the product automatically?
-
-Once your repository list is confirmed, an admin can click **Import your product** on the Product
-page to build a first list of its parts and how they connect. If a part already exists under a
-different description, you'll be asked to choose what to do with it — in plain words, not code —
-before it continues.
-
 ### Can I change any of this later?
 
 Yes. Answers, sign-offs, and the imported list all stay open to change over time. **Re-scan** on the

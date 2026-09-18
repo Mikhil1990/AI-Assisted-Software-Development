@@ -29,13 +29,27 @@ from typing import Any, Dict, List, Optional
 _HTTP_TIMEOUT_S = 180
 _SQLITE_HEADER = b"SQLite format 3\x00"
 
-# Tables whose quality the digest reports in detail. Anything else still gets a row
-# count in the per-table section — this only controls the named checks.
-_BRAIN_TABLES = (
-    "baseline_sections", "dossiers", "doc_mirror_files", "jobs", "org_members", "orgs",
-    "packets", "product_profile_answers", "product_profiles", "repo_connections",
-    "wiki_pages",
-)
+# Tables the digest warns about when empty, each with the flow that produces its rows —
+# an empty row here means that flow has not run yet, NOT that Product Understanding
+# failed: understanding's own outputs (product_profiles, answers, baseline_sections,
+# doc_mirror_files) populate while the downstream work-object layers stay empty.
+_TABLE_PRODUCERS = {
+    "dossiers": "`open-dossier` (the Feature Dossier flow)",
+    "packets": "a packet producer (`infra-audit --cloud`, a plan submission)",
+    "wiki_pages": "`compile-skills` (unit D18)",
+    "sessions": "an agent run (change-impact / code-correction / …)",
+    "runs": "an agent run",
+    "product_blocks": "`import-product` (unit D8)",
+    "product_seams": "`import-product` (unit D8)",
+    "baseline_sections": "onboarding / understand-product's deriver",
+    "doc_mirror_files": "onboarding",
+    "product_profiles": "onboarding / understand-product",
+    "product_profile_answers": "the interview / understand-product",
+    "product_questions": "understand-product's interview",
+    "repo_connections": "Settings → Repos",
+    "jobs": "any job submission",
+    "org_members": "an org admin",
+}
 
 
 def _scm_credentials(resource_group: str, app_name: str) -> tuple:
@@ -175,30 +189,48 @@ def _digest(con: Any) -> List[Dict[str, Any]]:
                 findings.append({"table": "jobs", "check": "last_failed_job",
                                  "value": {"id": row[0], "error_tail": (row[1] or "")[:300]}})
 
-    for table in tables:  # 3. Empty-brain warnings: a table with rows is only good if it has rows
-        if table in _BRAIN_TABLES:
+    for table in tables:  # 3. Empty-table warnings: named with the flow that would fill them
+        if table in _TABLE_PRODUCERS:
             count = _scalar(con, f'SELECT count(*) FROM "{table}"')
             if count == 0:
-                findings.append({"table": table, "check": "empty_brain_table", "value": 0})
+                findings.append({"table": table, "check": "empty_table", "value": 0})
+
+    # 4. Answered questions whose answer was never persisted — an interview/store defect.
+    if "product_questions" in tables and has("product_questions", "status"):
+        lost = _scalar(
+            con,
+            "SELECT count(*) FROM product_questions WHERE status = 'answered' "
+            "AND (answer_option IS NULL OR answer_option = '') "
+            "AND (answer_text IS NULL OR answer_text = '')",
+        )
+        if lost:
+            findings.append({"table": "product_questions",
+                             "check": "answered_without_answer", "value": lost})
     return findings
 
 
 def _write_markdown(path: Path, findings: List[Dict[str, Any]], db_path: Path) -> None:
     counts = {f["table"]: f["value"] for f in findings if f["check"] == "row_count"}
-    problems = [f for f in findings if f["check"] == "empty_brain_table"
-                or (f["check"] == "default_branch_missing" and f["value"])]
+    problems = [f for f in findings if f["check"] == "empty_table"
+                or (f["check"] == "default_branch_missing" and f["value"])
+                or f["check"] == "answered_without_answer"]
     lines = [f"# Prod DB digest — {db_path.name}", ""]
     lines += [f"**Tables:** {len(counts)} · **Rows:** {sum(counts.values())}", ""]
     if problems:
         lines.append("## Problems")
         for f in problems:
-            if f["check"] == "empty_brain_table":
-                lines.append(f"- `{f['table']}` is empty — the brain never stored anything there")
+            if f["check"] == "empty_table":
+                producer = _TABLE_PRODUCERS.get(f["table"])
+                suffix = f" — its producer, {producer}, has not run yet" if producer else ""
+                lines.append(f"- `{f['table']}` is empty{suffix}")
+            elif f["check"] == "answered_without_answer":
+                lines.append(f"- `{f['table']}`: {f['value']} question(s) marked answered "
+                             "with no answer recorded")
             else:
                 lines.append(f"- `{f['table']}`: {f['value']} connection(s) with no default branch")
         lines.append("")
     else:
-        lines += ["No empty brain tables, no missing default branches.", ""]
+        lines += ["No empty tables, missing default branches, or lost answers.", ""]
     lines.append("## Row counts")
     for table in sorted(counts, key=lambda t: -counts[t]):
         detail = [f for f in findings if f["table"] == table and f["check"] != "row_count"]

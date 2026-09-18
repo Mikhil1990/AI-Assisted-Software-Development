@@ -31,14 +31,12 @@ import {
   fetchOrgMembers,
   fetchProductBaseline,
   fetchProductBaselineSection,
-  fetchProductBlocks,
   fetchProductProfile,
   fetchProductQuestions,
   fetchProductSeams,
   fetchProfileCompleteness,
   fetchRepoConnections,
   fetchRuntimeConfig,
-  importProduct,
   openSectionRatification,
   postProfileAnswer,
   reindexRepo,
@@ -50,8 +48,6 @@ import {
   withdrawProductNote,
   type BaselineSectionDetail,
   type BaselineSectionRow,
-  type ImportConflictRow,
-  type ProductBlock,
   type ProductSeam,
 } from "../api";
 import { ARC42_SECTION_LABEL, optionLabel, personaLabel, SECTION_RATIFICATION } from "../copy";
@@ -1937,190 +1933,6 @@ function StepList({
 // unit U2 (`tasks/06` Step 3, ADR 0134 §3/VD8): plain words for the server's own
 // resolution actions — never a re-derived list, so a new action the server starts
 // returning shows up as its raw wire value rather than silently vanishing.
-const RESOLUTION_LABEL: Record<string, string> = {
-  keep_existing: "Keep what's there",
-  take_proposed: "Use the new one",
-  merge: "Combine them",
-  new_block: "Keep both as separate parts",
-};
-
-function conflictRowKey(row: ImportConflictRow): string {
-  return row.block_key ?? row.seam_key ?? "";
-}
-
-function conflictRowLabel(row: ImportConflictRow): JSX.Element {
-  const existingName = typeof row.existing.name === "string" ? row.existing.name : conflictRowKey(row);
-  const proposedName = typeof row.proposed.name === "string" ? row.proposed.name : conflictRowKey(row);
-  const noun = row.kind === "seam" ? "connection" : "part";
-  return (
-    <>
-      A {noun} called <strong>{existingName}</strong> already exists. The new scan found{" "}
-      <strong>{proposedName}</strong>.
-    </>
-  );
-}
-
-// `new_block` takes a name; the server stores it as a block key, so the key is derived
-// from the name rather than asking a person to invent one.
-function keyFromName(name: string): string {
-  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-
-// unit U2 (`tasks/06` Step 3, ADR 0134 §3, VD8): the product import, admin-only on the
-// server (403 otherwise) and synchronous — no job, no polling (Review Note 8). Renders
-// once the `repositories` answer exists, until this admin's own visit has finished one
-// import — see the `justImported` note below for why that is not simply "no blocks".
-function ImportPanel({
-  productId,
-  isAdmin,
-  repositoriesAnswered,
-  blocks,
-  onImported,
-}: {
-  productId: string;
-  isAdmin: boolean;
-  repositoriesAnswered: boolean;
-  blocks: ProductBlock[];
-  onImported: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [conflicts, setConflicts] = useState<ImportConflictRow[] | null>(null);
-  const [choices, setChoices] = useState<Record<string, { action: string; target_block_key: string }>>({});
-  // The parts a merge can land on: the import's own list when it returns one, else the
-  // roster the page already read.
-  const [mergeTargets, setMergeTargets] = useState<ProductBlock[]>([]);
-  // The import is idempotent and re-runnable (it re-derives everything fresh on every
-  // call, ADR 0095 §2) — gating on the server's `hasBlocks` alone would hide the panel
-  // the moment a conflict's *other*, non-conflicting repos write their blocks, stranding
-  // the conflict rows mid-resolution (Evaluation Criterion 4: a block can already exist
-  // before the first import even runs). Hidden once *this* admin, in *this* visit, has
-  // actually finished one (Step 3's "no blocks exist" precondition, read as "nothing
-  // imported this visit yet") — never re-derived from `hasBlocks` once that has happened.
-  const [justImported, setJustImported] = useState(false);
-
-  if (!isAdmin || !repositoriesAnswered || justImported) return null;
-
-  async function runImport(resolutions?: Record<string, { action: string; target_block_key?: string }>) {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await importProduct(productId, resolutions ? { resolutions } : {});
-      if (result.conflicts.length > 0) {
-        setConflicts(result.conflicts);
-        setMergeTargets(result.existing_blocks ?? blocks);
-        const next: Record<string, { action: string; target_block_key: string }> = {};
-        for (const row of result.conflicts) next[conflictRowKey(row)] = { action: row.options[0], target_block_key: "" };
-        setChoices(next);
-      } else {
-        setConflicts(null);
-        setJustImported(true);
-        onImported();
-      }
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleContinue() {
-    const resolutions: Record<string, { action: string; target_block_key?: string }> = {};
-    for (const row of conflicts ?? []) {
-      const key = conflictRowKey(row);
-      const choice = choices[key];
-      if (!choice) continue;
-      resolutions[key] = { action: choice.action };
-      if (choice.action === "merge") resolutions[key].target_block_key = choice.target_block_key;
-      if (choice.action === "new_block") resolutions[key].target_block_key = keyFromName(choice.target_block_key);
-    }
-    runImport(resolutions);
-  }
-
-  return (
-    <section className="card">
-      <h2>Import your product</h2>
-      {error ? <ErrorState error={error} /> : null}
-      {!conflicts ? (
-        <>
-          <p className="hint">
-            Reads the repositories you confirmed and builds the first parts-and-connections list from
-            them.
-          </p>
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => runImport()}>
-            {busy ? "Importing…" : "Import your product"}
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="hint">
-            One part already exists under a name that doesn't match what was just found. Choose what to
-            do with each one, then continue.
-          </p>
-          <ul className="onboarding-checklist">
-            {conflicts.map((row) => {
-              const key = conflictRowKey(row);
-              const choice = choices[key] ?? { action: row.options[0], target_block_key: "" };
-              const needsTarget = choice.action === "merge" || choice.action === "new_block";
-              return (
-                <li key={key}>
-                  <p>{conflictRowLabel(row)}</p>
-                  {row.error && <p className="hint">{row.error}</p>}
-                  <div className="settings-row">
-                    <select
-                      className="select"
-                      value={choice.action}
-                      onChange={(e) =>
-                        setChoices((prev) => ({ ...prev, [key]: { ...choice, action: e.target.value } }))
-                      }
-                    >
-                      {row.options.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {RESOLUTION_LABEL[opt] ?? opt}
-                        </option>
-                      ))}
-                    </select>
-                    {needsTarget && choice.action === "merge" && (
-                      <select
-                        className="select"
-                        aria-label="Combine into"
-                        value={choice.target_block_key}
-                        onChange={(e) =>
-                          setChoices((prev) => ({ ...prev, [key]: { ...choice, target_block_key: e.target.value } }))
-                        }
-                      >
-                        <option value="">Combine into…</option>
-                        {mergeTargets.map((b) => (
-                          <option key={b.block_key} value={b.block_key}>
-                            {b.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                    {needsTarget && choice.action === "new_block" && (
-                      <input
-                        className="input"
-                        placeholder="Name for the new part"
-                        value={choice.target_block_key}
-                        onChange={(e) =>
-                          setChoices((prev) => ({ ...prev, [key]: { ...choice, target_block_key: e.target.value } }))
-                        }
-                      />
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={handleContinue}>
-            {busy ? "Continuing…" : "Continue"}
-          </button>
-        </>
-      )}
-    </section>
-  );
-}
-
 // unit U2 (`tasks/06` Step 4, ADR 0134 §5, VD10): the roster, read-only, hidden entirely
 // when there is nothing in it yet — no edit control here, that stays wherever the roster
 // is authored.
@@ -2205,7 +2017,6 @@ export default function Product() {
   // not be read fell into none of its four buckets and the strip stalled with no action.
   const [onboardingErrors, setOnboardingErrors] = useState<Record<string, unknown>>({});
   const [members, setMembers] = useState<Map<string, OrgMember>>(new Map());
-  const [blocks, setBlocks] = useState<ProductBlock[]>([]);
   const [seams, setSeams] = useState<ProductSeam[]>([]);
   // unit U3 (VD9): the open-question queue. `null` = not read yet, so the card can say
   // "loading" rather than claiming there are none.
@@ -2254,9 +2065,6 @@ export default function Product() {
   // block-realization read with the block list it was the only reader of (VD14).
   const reloadRoster = useCallback(async (pid: string) => {
     await Promise.all([
-      // A failed block read only shrinks ImportPanel's merge-target list, which falls
-      // back to this same state — it never becomes a sentence a person reads as a fact.
-      fetchProductBlocks(pid).then(setBlocks).catch(() => undefined),
       fetchProductSeams(pid)
         .then((rows) => {
           setSeams(rows);
@@ -2625,12 +2433,7 @@ export default function Product() {
   // unit U2 (`tasks/06` Step 3, VD8): the import's own precondition — a confirmed
   // (non-`auto`) answer. Mirrors the server's own check
   // (`product_import.py::_repositories_answer`), never re-derives it differently.
-  //
-  // unit U3 (ADR 0140 §1, VD5): that field is `parts` now, not `repositories` — the
-  // server's check moved with migration `0055` and this one has to move with it, or the
-  // Import panel never appears again for a v3 profile.
   const partsAnswer = answers.find((a) => a.field_key === "parts");
-  const repositoriesAnswered = !!partsAnswer && partsAnswer.produced_by !== "auto";
 
   // unit U3 (`tasks/05` Step 4): one label change is one `parts` answer, posted with
   // `produced_by: "interview"` by `postProfileAnswer`. **No job is enqueued** — labels
@@ -3027,15 +2830,6 @@ export default function Product() {
           by default. */}
       <details className="card">
         <summary>More about your product</summary>
-        {productId && (
-          <ImportPanel
-            productId={productId}
-            isAdmin={isAdmin}
-            repositoriesAnswered={repositoriesAnswered}
-            blocks={blocks}
-            onImported={() => reloadRoster(productId)}
-          />
-        )}
         <ConnectionsBetweenParts seams={seams} error={seamsError} />
         <BenchmarkPanel orgId={orgId} />
         <ProductVisionLinks orgId={orgId} repos={repos} error={reposError} />
