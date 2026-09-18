@@ -545,83 +545,11 @@ def _load_roster(conn, org_id: str, product_id: str) -> dict:
     }
 
 
-def _doc_ranking_llm_client():
-    """The `LLMClient` the document ranking pass uses, or `None` when none is configured.
-
-    Deliberately **not** `_product_baseline_llm_client`, whose whole point is to hard-fail
-    on a missing credential. Ranking is advisory: it only decides *which* part of an
-    oversized corpus is read, `doc_corpus.fallback_order` covers its absence completely,
-    and `_load_product_inputs` is read by `cli/onboard.py::_product_evidence` on paths
-    that never draft and may legitimately have no credential at all. Raising here would
-    turn a missing key into a failure on a path that needs no model.
-
-    Its own agent key rather than `baseline_deriver`'s, and measurement is why: this is a
-    class-C workload (order a bounded list, return at most 40 paths — closed input,
-    structured output, no research), and at class D's `reasoning_effort: high` the call
-    spent its entire 8,000-token ceiling on reasoning and returned nothing on 3/3 measured
-    runs. That is the ADR 0122 failure on a pass whose only job is to sort (ADR 0158 §2).
-    """
-    from pathlib import Path
-
-    from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
-
-    try:
-        config = load_config(Path.cwd(), agent="doc_ranker")
-        if not config_has_credentials(config):
-            return None
-        return build_llm_client(config)
-    except Exception as exc:  # noqa: BLE001 - advisory pass, never fails its caller
-        logger.warning("doc corpus: no LLM client for ranking (%s); using the deterministic order", exc)
-        return None
-
-
-def _ranked_doc_order(
-    conn, org_id: str, repo_connection_id: str, files: List[dict], part_paths: List[str]
-) -> List[str]:
-    """The order an over-budget connection's documents are read in (ADR 0158 §2).
-
-    Cached against the document tree, and that cache is the whole reason a model is
-    allowed to do the ranking at all. Sections 01/03/12 are gated on an `input_digest`
-    that must be byte-identical for an unchanged product (ADR 0048 §2), and a model asked
-    to rank the same list twice does not answer identically. Keyed by
-    `doc_corpus.compute_tree_hash`, an unchanged tree reuses the stored order verbatim —
-    no call, same digest, no redraft, no re-staled signature.
-    """
-    from agent_core import doc_corpus
-
-    tree_hash = doc_corpus.compute_tree_hash(files)
-    cached = monitoring_db.get_doc_selection_order(conn, org_id, repo_connection_id)
-    if cached is not None and cached.get("tree_hash") == tree_hash:
-        try:
-            stored = json.loads(cached.get("ordered_paths_json") or "[]")
-        except ValueError:
-            stored = None
-        if isinstance(stored, list):
-            return doc_corpus.normalize_order(stored, files, part_paths)
-
-    ranked = doc_corpus.rank_with_model(_doc_ranking_llm_client(), files, part_paths)
-    if ranked is None:
-        return doc_corpus.fallback_order(files, part_paths)
-    order = doc_corpus.normalize_order(ranked, files, part_paths)
-    try:
-        monitoring_db.upsert_doc_selection_order(
-            conn,
-            org_id,
-            repo_connection_id=repo_connection_id,
-            tree_hash=tree_hash,
-            ordered_paths_json=json.dumps(order),
-        )
-    except Exception as exc:  # noqa: BLE001 - an uncached ranking still works, it just re-ranks
-        logger.warning("doc corpus: could not cache the ranking for %s: %s", repo_connection_id, exc)
-    return order
-
-
 def _connection_doc_files(
     conn, org_id: str, repo_connection_id: str, part_paths: Optional[List[str]] = None
 ) -> tuple:
     """`(files, omitted_paths)` — this connection's mirrored documentation, whole files
-    only, under the per-repo budget (ADR 0158 §1/§2). In rank order, not path order: the
-    product-wide budget needs rank position, and the input document sorts for emission.
+    only, under the per-repo budget (ADR 0158 §1/§2), in the fixed order (ADR 0161 §2).
 
     **Every** mirrored row is a candidate, which is the change ADR 0158 records. Until it,
     this kept only top-level `README*` — so a `CLAUDE.md` (top-level, wrong name) and
@@ -633,37 +561,32 @@ def _connection_doc_files(
     (spec phase-d/28 Review Note 3: omission reads to the model as "this repository does
     not exist", which is the multi-repo failure that spec exists to fix).
     """
-    from agent_core import doc_corpus
-
     files = [
         {
             "path": row.get("file_path") or "",
             "text": row.get("text") or "",
-            "content_hash": row.get("content_hash") or "",
         }
         for row in monitoring_db.get_doc_mirror_files(conn, org_id, repo_connection_id)
     ]
-    return select_doc_corpus(files, part_paths or [], order_for=lambda f: _ranked_doc_order(
-        conn, org_id, repo_connection_id, f, part_paths or []
-    ))
+    return select_doc_corpus(files, part_paths or [])
 
 
-def select_doc_corpus(files: List[dict], part_paths: List[str], *, order_for) -> tuple:
+def select_doc_corpus(files: List[dict], part_paths: List[str]) -> tuple:
     """The per-repo half of the budget, shared by the DB-side loader and the clone-side
-    interview evidence so the two can never feed the model different corpora.
+    interview evidence so the two can never feed the model different corpora (ADR 0161 §5
+    — with one accepted asymmetry: only the DB-side product-wide pass then applies
+    `apply_product_budget`; this per-repo half is all a single-repository caller ever
+    needs).
 
-    `order_for` is only called when the corpus is actually over budget — a repository
-    whose documents fit costs no ranking call and no cache lookup at all. That is the
-    common case: the product ADR 0158 was written against mirrors 6 files totalling
-    54,803 characters, comfortably under `DOC_CORPUS_MAX_CHARS_PER_REPO`.
+    The order is always `doc_corpus.selection_order` — a pure function of path strings
+    and ticked parts, so a repository whose documents fit under budget costs nothing
+    beyond a sort, and one that doesn't costs nothing more than trimming the same order.
     """
     from agent_core import doc_corpus
 
-    if doc_corpus.doc_chars(files) <= doc_corpus.DOC_CORPUS_MAX_CHARS_PER_REPO:
-        order = doc_corpus.fallback_order(files, part_paths)
-        omitted: List[str] = []
-    else:
-        order = order_for(files)
+    order = doc_corpus.selection_order(files, part_paths)
+    omitted: List[str] = []
+    if doc_corpus.doc_chars(files) > doc_corpus.DOC_CORPUS_MAX_CHARS_PER_REPO:
         files, omitted = doc_corpus.select_under_budget(
             files, order, doc_corpus.DOC_CORPUS_MAX_CHARS_PER_REPO
         )

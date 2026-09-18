@@ -1065,16 +1065,25 @@ the `codebase_map` summary and §03's map-derived `dependencies` — are **gone*
 stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
 instead (ADR 0135 §4).
 
-**The corpus and its budget (ADR 0158, 2026-09-18).** `readme_files` is now `doc_files`, and each
-repository entry also carries `omitted_doc_paths` — what the budget cut, named rather than silently
-gone, so the prompt can forbid the model asserting an absence it cannot know. Selection is
-`agent_core/doc_corpus.py` (pure; no DB, no clone), shared with the clone-side interview evidence via
-`product_import.select_doc_corpus` so the two can never see different corpora:
-`DOC_CORPUS_MAX_CHARS_PER_REPO` 120,000 (fairness — one 9.2 MB tree must not starve a sibling repo)
-and `DOC_CORPUS_MAX_CHARS_PRODUCT` 200,000 (a bound on the total — ~50k tokens, ~5% of GLM-5.3-flash's 1,040k window, so a focus/latency/cost choice, not a window limit), the
-product cap filled **round-robin by rank position**. **Whole files only** — a file that does not fit
-is skipped and the next tried, never truncated. Under the per-repo cap nothing else happens: no
-ranking call, no cache read. Over it, `doc_selection_orders` supplies the order (below).
+**The corpus and its budget (ADR 0158, 2026-09-18; order fixed by ADR 0161, 2026-09-18).**
+`readme_files` is now `doc_files`, and each repository entry also carries `omitted_doc_paths` — what
+the budget cut, named rather than silently gone, so the prompt can forbid the model asserting an
+absence it cannot know. Selection is `agent_core/doc_corpus.py` (pure; no DB, no clone, no model call),
+shared with the clone-side interview evidence via `product_import.select_doc_corpus` — **with one
+accepted asymmetry**: the clone-side `_repo_evidence` evaluates one repository in isolation, so it
+applies the per-repo cap only, never the product-wide one (only the DB-side `_load_product_inputs`
+does, via `apply_product_budget`); both apply the same fixed order and the same `incidents/**`
+exclusion, so the two can never disagree on *which* documents a given repository offers, only on how
+much of the product-wide total survives. `DOC_CORPUS_MAX_CHARS_PER_REPO` 120,000 (fairness — one
+9.2 MB tree must not starve a sibling repo) and `DOC_CORPUS_MAX_CHARS_PRODUCT` 200,000 (a bound on the
+total — ~50k tokens, ~5% of GLM-5.3-flash's 1,040k window, so a focus/latency/cost choice, not a
+window limit), the product cap filled **round-robin by rank position**. **Whole files only** — a file
+that does not fit is skipped and the next tried, never truncated. The order is always
+`doc_corpus.selection_order` — a fixed, deterministic rule (ADR 0161 §2: ticked parts first, then
+root `README`/`AGENTS`/`CLAUDE`/`CONTRIBUTING`/`CHANGELOG` in that priority, then `docs/**`
+shallowest-first, then everything else), with `incidents/**` excluded entirely. No model call, no
+cache, no `doc_selection_orders` table — it was dropped by migration `0059` (below): a ranked order
+needed a cache to stay stable across runs, a pure function of path strings does not.
 Documents under a **ticked part's `path`** (ADR 0142) sort first.
 `scan_root` is **no longer emitted** (ADR 0158 §5): it filters nothing, defaults to `"src"` for every
 connection, and made §03 report "(note the scan root `src`)" about a repo with no `src/`; it stays
@@ -1441,22 +1450,15 @@ extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIR
 `GET /api/orgs/{id}/repos/{repo_id}/docs-mirror` (list, no `text`) and
 `GET …/docs-mirror/{file_path:path}` (one file, with `text`).
 
-**`doc_selection_orders`** (added by revision `0058`, [ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
-§2) — the cached ranking of one connection's mirrored documents. `id` PK · `tenant_id` (`NOT NULL`,
-index) · `repo_connection_id` (`NOT NULL`, `UNIQUE` — one row per connection) · `tree_hash`
-(`agent_core/doc_corpus.py::compute_tree_hash` — sha256 over each mirrored file's `file_path` and
-`content_hash`) · `ordered_paths_json` · `created_at` / `updated_at`.
-**A cache, not a record:** no version history, no `produced_by`, no ratification; a missing or stale
-row costs one ranking call, never correctness, because `doc_corpus.fallback_order` is a complete
-deterministic order on its own. It exists so a *model* may choose which documents an over-budget
-repository contributes without breaking the `input_digest` gate: same tree → same stored order → same
-input document → no redraft and no re-staled signature (the loop ADR 0135 and ADR 0143 each fixed
-once). Written only by `product_import._ranked_doc_order`, and **only** when a connection is over
-`DOC_CORPUS_MAX_CHARS_PER_REPO` — an under-budget repo never reads or writes it. No route, no SPA
-surface. `db.get_doc_selection_order` / `upsert_doc_selection_order` (`org_id` a required positional);
-`db.delete_repo_connection` **cascades** to it beside `doc_mirror_files`. The ranking call itself is
-the `doc_ranker` agent key (class C, `reasoning_effort: low`) — at class D's `high` it spent its whole
-8,000-token ceiling on reasoning and returned nothing on 3/3 measured runs.
+**`doc_selection_orders`** — **dropped** by revision `0059` ([ADR 0161](../../../decisions/0161-document-selection-order-is-a-fixed-rule-not-a-model-ranking.md)
+§6), 2026-09-18. Added by revision `0058` ([ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)
+§2) as the cached ranking of one connection's mirrored documents (`id` PK, `tenant_id`,
+`repo_connection_id` `UNIQUE`, `tree_hash`, `ordered_paths_json`, `created_at`/`updated_at`) — it
+existed so a *model* could choose which documents an over-budget repository contributes without
+breaking the `input_digest` gate. ADR 0161 replaced the model-ranked order with
+`doc_corpus.selection_order`, a fixed, deterministic rule that needs no cache to stay stable, and
+retired the `doc_ranker` agent key with it — the table is kept in this record for history, not
+because anything still reads or writes it.
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`

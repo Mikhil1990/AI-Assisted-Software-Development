@@ -217,3 +217,16 @@ postmortem set is bounded by nature in a way a documentation tree is not.
   model, and produces confident statements about content it never saw.
 - **Merge the two mirror loaders into one parameterized helper.** Explicitly refused by the
   `_connection_incident_files` docstring and by ADR 0136 §1: the digests must move independently.
+
+## Amendment (2026-09-18) — §2's model ranking and cache are retired; the order is a fixed rule
+
+[ADR 0161](0161-document-selection-order-is-a-fixed-rule-not-a-model-ranking.md) replaces this
+section's "the order is model-ranked but cached" with a fixed, deterministic tiering rule and drops
+`doc_selection_orders` (migration `0059`). A 2026-09-18 review found the cache did not actually close
+the redraft loop this ADR built it to close — a delete-and-re-add of the same connection still
+cascade-deleted the cache row and re-ranked, and the cache key covered the document tree but not
+ticked parts, so ticking a part after a ranking was cached had no effect. It also found `incidents/**`
+rows leaking into the 01/03/12 corpus and the wrong tier-1 (root-file) ordering, both fixed by ADR
+0161's rule rather than by this section's mechanism. Everything else here — whole files only,
+skip-and-continue, the two budget constants, ticked parts first, `scan_root` out of the document,
+verbatim identifiers, §11's independent loader — stands unchanged.

@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 227 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 237 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 243–244 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 203–242 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 191–202 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–190 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 253–254 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 213–252 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 201–212 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 61–200 |
 
 <!-- END GENERATED: log-index -->
 
@@ -179,6 +179,16 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
       sends every mirrored document verbatim, which on this repo's own tree is 9.2 MB. It is a
       different pass with a different contract (the mirror is its *exclusion* list, not its source),
       so it was left alone deliberately — but it is the one remaining unbounded mirror read.
+- [ ] (agent-context) **`omitted_doc_paths` is unbudgeted.** On this repo it adds 56,916 characters
+      on top of the 200k product cap — the field names what the budget cut, but nothing bounds the
+      name list itself. Noted during the ADR 0161 review; needs a count + short sample to size the
+      exposure, not decided here.
+- [ ] (agent-context) **`sync_roster_from_parts` never removes blocks/realizations for un-ticked
+      parts, and its `by_url` dict collapses two connections sharing a `remote_url`** (the ADR 0143
+      scan-root split). Noted during the ADR 0161 review; not fixed there.
+- [ ] (agent-context) **`spec_status_rollup.py --check` exits 1 on phase-b/44** ("Status line is not
+      in the machine-readable form") — pre-existing, from a different session's work in commit
+      `3d93b07`. Noted during the ADR 0161 review; not this session's to fix.
 - [x] (frontend-ux) ~~**One product-vision link (ADR 0138, `/tech-change`).**~~ — **done 2026-09-16**
       as part of unit U3 `tasks/05` (Step 7). `Product.tsx::ProductVisionLinks` renders exactly one
       link, with no repo URL beside it, at any repo count — verified in a browser against a

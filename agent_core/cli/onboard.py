@@ -8,7 +8,7 @@ import tempfile
 import threading
 import uuid
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report_with_totals, discover_doc_mirror_files
 from agent_core import git_credentials
@@ -654,7 +654,9 @@ def _resolve_org_product_profile_id(org_id: str) -> Optional[str]:
         return None
 
 
-def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_url: Optional[str]) -> dict:
+def _repo_evidence(
+    clone_dir: Path, map_data: dict, connection_id: str, remote_url: Optional[str], part_paths: List[str]
+) -> dict:
     """`run_repo_pass`'s `repo_evidence` shape (unit U3 tasks/03), assembled from the
     just-materialized clone: `detect_answers`, the repository's **documentation** (the
     same walk `discover_doc_mirror_files` does for the D7 mirror — the mirror itself is
@@ -664,21 +666,19 @@ def _repo_evidence(clone_dir: Path, map_data: dict, connection_id: str, remote_u
     Until ADR 0158 this kept only files whose basename began `readme`, which is why the
     first pass asked the owner "the repository has no README, so we can't tell from the
     code alone: what does this do?" about a repository holding a 7,736-character product
-    brief under `docs/`. It now applies the same budgeted selection the product-scoped
-    derivation uses (`product_import.select_doc_corpus`), so the interview and the
-    description can never be looking at different corpora — the asymmetry was the bug.
-
-    No ranking cache here: this runs before the mirror rows exist, so there is no
-    connection-keyed tree to key one to. An over-budget repository falls back to the
-    deterministic order, which is exactly what `select_doc_corpus` does when no ranked
-    order is available."""
+    brief under `docs/`. It now applies the same fixed selection the product-scoped
+    derivation uses (`product_import.select_doc_corpus`, ADR 0161), with the same
+    `part_paths` the owner has ticked so the interview and the description can never be
+    looking at different corpora (the one accepted asymmetry: this evaluates one
+    repository in isolation, so only the per-repo cap applies, never the product-wide
+    one — ADR 0161 §5).
+    """
     from agent_core.agents.product_import import select_doc_corpus
-    from agent_core.doc_corpus import fallback_order
     from agent_core.onboarding_interview import detect_answers
 
     detected = detect_answers(clone_dir, map_data)
     doc_files, _stats = discover_doc_mirror_files(clone_dir)
-    docs, _omitted = select_doc_corpus(doc_files, [], order_for=lambda f: fallback_order(f))
+    docs, _omitted = select_doc_corpus(doc_files, part_paths)
     config_names = [
         name for name in (
             "pyproject.toml", "package.json", "Makefile", "Dockerfile",
@@ -802,7 +802,12 @@ def run_understanding(
                 monitoring_db.create_product_questions(conn, org_id, product_id, questions=result.questions)
 
         if moment == "repo":
-            evidence = _repo_evidence(clone_dir, map_data or {}, repo_id, None)
+            from agent_core.agents.product_import import _part_paths_by_url
+
+            connection = monitoring_db.get_repo_connection(conn, org_id, repo_id) or {}
+            connection_remote_url = connection.get("remote_url")
+            part_paths = _part_paths_by_url(conn, org_id, product_id).get(connection_remote_url or "", [])
+            evidence = _repo_evidence(clone_dir, map_data or {}, repo_id, connection_remote_url, part_paths)
             result = run_repo_pass(
                 llm_client, ontology, evidence,
                 existing_answers=existing_answers, asked_questions=open_questions,
