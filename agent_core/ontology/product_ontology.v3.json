@@ -52,9 +52,9 @@
             {
               "key": "role",
               "label": "Role",
-              "question": "Is this part a backend, frontend, database, or other?",
+              "question": "Is this part a backend, frontend, database, deploy/infra, docs, tests, config, or other?",
               "type": "enum",
-              "enum_values": ["backend", "frontend", "database", "other"],
+              "enum_values": ["backend", "frontend", "database", "deploy", "docs", "tests", "config", "other"],
               "required": true
             },
             {

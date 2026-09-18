@@ -18,8 +18,10 @@ Also binding: [0035](../../../../decisions/0035-only-human-decisions-ratify-each
 [0135](../../../../decisions/0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md),
 [0138](../../../../decisions/0138-the-product-page-shows-one-product-vision-link-not-one-per-repo.md) (one vision link — may land in session E).
 
-**Status:** `built` · 2026-09-16 · unit U3 · built 2026-09-16 (sessions A–E, all five task files) ·
-[ADRs 0139](../../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)/[0140](../../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)/[0141](../../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md), VD1–VD14 · five task files in five named sessions, three migrations (A, B, C).
+**Status:** `built` · 2026-09-18 · unit U3 · sessions A–E built 2026-09-16, session F (tasks/06) built
+2026-09-18 — ADR 0141 amended 2026-09-18 to widen the parts-tree label vocabulary from four to eight
+roles (`backend｜frontend｜database｜deploy｜docs｜tests｜config｜other`), no migration ·
+[ADRs 0139](../../../../decisions/0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md)/[0140](../../../../decisions/0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)/[0141](../../../../decisions/0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md), VD1–VD14 · six task files across six named sessions, three migrations (A, B, C).
 
 ---
 

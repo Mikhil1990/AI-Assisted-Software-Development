@@ -65,7 +65,7 @@ to run yourself.
 | Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it |
 | Who runs the analysis | VyomGrid's servers |
 | What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form; on GitLab, Azure DevOps or Bitbucket, a read-only access token in your org's own secret store (Step 2) |
-| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (exact file list in the Data Custody Matrix, §1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
+| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (exact file list in the Data Custody Matrix, Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
 
 A developer writing code still works from their own checkout with Claude Code (or another coding
 tool) — that path is unaffected; this section is about how a repository is *read* for onboarding,
@@ -217,8 +217,9 @@ repositories — so the onboarding interview asks about all of them up front, be
 of them:
 
 1. **List every repository first.** The interview asks, for each repository: its URL, its role
-   (backend, frontend, database, or other), the command that builds it from a clean checkout,
-   and the command that runs its tests. A single-repo product answers this as a one-item list.
+   (backend, frontend, database, deploy/infra, docs, tests, config, or other), the command that
+   builds it from a clean checkout, and the command that runs its tests. A single-repo product
+   answers this as a one-item list.
 2. **Run the import.** `agent-cli import-product --org-id <your org id>` (or `POST
    /api/products/{product_id}/import` from the hosted app) walks the repositories you just listed —
    backends first, then the database, then the frontend, then anything else — **shown as a suggested

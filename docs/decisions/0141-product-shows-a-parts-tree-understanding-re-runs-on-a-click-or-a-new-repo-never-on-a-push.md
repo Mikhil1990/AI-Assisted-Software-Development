@@ -80,3 +80,30 @@ extra click is the cost gate.
   backs the Re-run button. That is a surface change, so `map/05` and `map/03` get rows.
 - The *Parts of your product* block list and the raw `block_key` rows on Product are replaced by the
   tree. Seams keep their read-only list until a later change.
+
+## Amendment (2026-09-18) — the label set widens from four to eight
+
+§1's four roles (`backend｜frontend｜database｜other`) become eight:
+`backend｜frontend｜database｜deploy｜docs｜tests｜config｜other`. Prompted by the owner noticing a
+`deploy/` folder had no real identity beyond "other" in the architecture roster; researched against
+`part-label-vocabulary-brief.md` before deciding.
+
+Each label still maps to a `kind` written on the roster block it produces (`_ROLE_TO_KIND`, same
+mechanism ADR 0159 established) — only the mapping table grows:
+
+| label | kind |
+|---|---|
+| `deploy` | `infra` |
+| `docs` | `docs` |
+| `tests` | `test` |
+| `config` | `config` |
+
+All labels remain uniform: ticking a connected part always writes one `product_block` +
+`block_realization` row (ADR 0159's rule is unchanged) and always sorts its folder into doc-priority
+tier 0 (ADR 0161's `selection_order` is unchanged, and was already label-agnostic — this amendment
+does not touch it). No "doc-priority only, skip the roster write" carve-out is introduced.
+`PRODUCT_BLOCK_KINDS` (the SPA's manual block-edit enum, `agent_monitoring/api/_helpers.py`) gains the
+four new `kind` values so roster-imported blocks with the new kinds stay editable through the SPA's
+own edit route. No migration: `product_blocks.kind` is free-text with no DB-level enum. Implementation
+is [phase-b/41](../constitution/specs/phase-b/41-repos-in-settings-ai-led-understanding-on-product/spec-plan.md)
+tasks/06.

@@ -38,6 +38,10 @@ _ROLE_TO_KIND = {
     "backend": "service",
     "database": "datastore",
     "frontend": "app",
+    "deploy": "infra",
+    "docs": "docs",
+    "tests": "test",
+    "config": "config",
     "other": "service",
 }
 

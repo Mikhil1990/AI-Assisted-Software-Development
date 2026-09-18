@@ -684,7 +684,18 @@ class SectionRatificationOpenRequest(BaseModel):
     persona: Optional[str] = None
 
 
-PRODUCT_BLOCK_KINDS = ("service", "app", "library", "datastore", "job", "external")
+PRODUCT_BLOCK_KINDS = (
+    "service",
+    "app",
+    "library",
+    "datastore",
+    "job",
+    "external",
+    "infra",
+    "docs",
+    "test",
+    "config",
+)
 SEAM_CONSUMER_EVIDENCE_VALUES = ("derived", "declared", "unknown")
 
 

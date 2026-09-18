@@ -724,10 +724,19 @@ function RerunUnderstanding({
   );
 }
 
-// ADR 0141 §1's four roles, plus the absence of one. "no label" is stored as the item
-// simply not being there — there is no fifth role, and an unlabelled node is not an
-// answer about that node.
-const PART_ROLES = ["backend", "frontend", "database", "other"] as const;
+// ADR 0141 §1's eight roles (widened from four by the 2026-09-18 amendment), plus the
+// absence of one. "no label" is stored as the item simply not being there — there is no
+// ninth role, and an unlabelled node is not an answer about that node.
+const PART_ROLES = [
+  "backend",
+  "frontend",
+  "database",
+  "deploy",
+  "docs",
+  "tests",
+  "config",
+  "other",
+] as const;
 
 function nodeKey(repoUrl: string, path: string): string {
   return `${repoLabel(repoUrl)}::${path}`;

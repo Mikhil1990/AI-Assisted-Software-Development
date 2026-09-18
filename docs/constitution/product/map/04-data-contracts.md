@@ -1163,7 +1163,8 @@ spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/spec-pla
 a roster row stales §05 through the **unmodified** D3 path once `tasks/05` lands.
 
 - **`product_blocks`** — `id` PK · `tenant_id` · `product_id` · `block_key` · `name` · `purpose` ·
-  `kind` (`service｜app｜library｜datastore｜job｜external`) · `owner_persona` · `describing_section` ·
+  `kind` (`service｜app｜library｜datastore｜job｜external｜infra｜docs｜test｜config` — widened from six to
+  ten by ADR 0141's 2026-09-18 amendment, alongside the parts-tree label set) · `owner_persona` · `describing_section` ·
   `created_at`/`updated_at`. `UNIQUE(product_id, block_key)`. Grain ("one deployable thing, or one
   datastore, or one external system") is a module-docstring rule of thumb, **never enforced** — no
   cap, no warning (ADR 0093 §2, ADR 0039).

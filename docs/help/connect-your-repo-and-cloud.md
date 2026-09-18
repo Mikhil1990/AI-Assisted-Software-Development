@@ -195,8 +195,9 @@ hasn't happened yet, not that you're doing anything wrong. The open step is the 
 ### What are the parts of my product?
 
 Product shows a tree: your product, each repository under it, and the folders inside each
-repository, three levels deep. Each one can be labelled **backend**, **frontend**, **database** or
-**other**. Where we could work a label out from your code we suggest one, marked *suggested*, and it
+repository, three levels deep. Each one can be labelled **backend**, **frontend**, **database**,
+**deploy/infra**, **docs**, **tests**, **config**, or **other**. Where we could work a label out from
+your code we suggest one, marked *suggested*, and it
 stays a suggestion until a person confirms it — each suggested row has its own **Confirm**, or change
 any one from its dropdown. Use **Expand all** / **Collapse all** and the filter box to find your way
 around a large repository, and the header above each repository's folders says how many there are and
