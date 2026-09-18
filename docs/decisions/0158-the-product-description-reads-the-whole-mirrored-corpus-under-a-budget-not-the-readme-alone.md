@@ -54,7 +54,8 @@ and the question generator read one slice.
 
 - `personalAgent`: 6 documents, 54,803 characters — everything fits.
 - This repository: **744 tracked `.md` files, 9.9 MB**; 644 of them qualify for the mirror, totalling
-  9,204,254 characters. Roughly 2.3 million tokens into a 128k-token window.
+  9,204,254 characters. Roughly 2.3 million tokens — past even the model's 1,040k-token window,
+  and far past what is worth re-sending for three sections on every redraft.
 
 So the corpus has to be bounded, and *which* documents survive the bound has to be decided.
 
@@ -86,14 +87,19 @@ DOC_CORPUS_MAX_CHARS_PER_REPO = 120_000    # ~30k tokens
 DOC_CORPUS_MAX_CHARS_PRODUCT  = 200_000    # ~50k tokens
 ```
 
-`baseline_deriver` drafts with GLM-5.3-flash at `max_tokens` 8000 for output (ADR 0119, ADR 0156).
-200,000 characters is roughly 50k tokens — about 40% of a 128k window — leaving the roster, the
-profile answers, the clarifications, the prompt and the reasoning trace comfortable room.
+**These are not a context-window limit.** GLM-5.3-flash takes a 1,040k-token context (Fireworks
+model page); 200,000 characters is roughly 50k tokens, about 5% of it. *An earlier draft of this
+ADR, written the same day, said "about 40% of a 128k window". The window figure was wrong — it was
+never checked against the provider — and is corrected here before the ADR was committed.* The caps
+are a choice about focus, latency and per-run cost: the corpus is re-sent for each of 01/03/12 on
+every redraft, and a description drawn from a product's best 50k tokens of documentation reads
+better than one drawn from all of it. They may be raised on evidence that the cut drops documents
+that matter; nothing structural prevents it.
 
 **Two numbers rather than one, because they answer different questions.** The per-repo cap is
 fairness: without it a single 9.9 MB documentation tree takes the whole allowance and a small sibling
 repository's README is never read. The product cap is safety: a per-repo cap alone has no ceiling,
-and N repositories × the cap overflows the window. The product cap is filled **round-robin by rank
+and grows without limit as repositories are added. The product cap is filled **round-robin by rank
 position** — every repository's first-ranked document, then every repository's second — so one
 repository's forty-third design note can never displace another repository's README.
 

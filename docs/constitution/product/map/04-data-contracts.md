@@ -1071,7 +1071,7 @@ gone, so the prompt can forbid the model asserting an absence it cannot know. Se
 `agent_core/doc_corpus.py` (pure; no DB, no clone), shared with the clone-side interview evidence via
 `product_import.select_doc_corpus` so the two can never see different corpora:
 `DOC_CORPUS_MAX_CHARS_PER_REPO` 120,000 (fairness — one 9.2 MB tree must not starve a sibling repo)
-and `DOC_CORPUS_MAX_CHARS_PRODUCT` 200,000 (safety — ~50k tokens, ~40% of the drafting window), the
+and `DOC_CORPUS_MAX_CHARS_PRODUCT` 200,000 (a bound on the total — ~50k tokens, ~5% of GLM-5.3-flash's 1,040k window, so a focus/latency/cost choice, not a window limit), the
 product cap filled **round-robin by rank position**. **Whole files only** — a file that does not fit
 is skipped and the next tried, never truncated. Under the per-repo cap nothing else happens: no
 ranking call, no cache read. Over it, `doc_selection_orders` supplies the order (below).

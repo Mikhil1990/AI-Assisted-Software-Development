@@ -35,15 +35,18 @@ logger = logging.getLogger(__name__)
 
 # The budget, in characters of document text (ADR 0158 §2).
 #
-# `baseline_deriver` drafts with a model configured at `max_tokens` 8000 for output
-# (`config/local.json`, ADR 0119). 200k characters is roughly 50k tokens — about 40% of a
-# 128k context window — which leaves the roster, the profile answers, the clarifications,
-# the prompt itself and the reasoning trace comfortable room alongside the corpus.
+# **Not a context-window limit.** GLM-5.3-flash takes 1,040k tokens of context (Fireworks
+# model page), so 200k characters (~50k tokens) is about 5% of it. The caps are a choice
+# about focus, latency and per-run cost: all of this is re-sent for each of 01/03/12 on
+# every redraft, and a product described from its best 50k tokens of documentation reads
+# better than one described from 2.3 million. ADR 0158 first said "40% of a 128k window";
+# that window figure was wrong and is corrected there. Raise the numbers on evidence that
+# the cut is dropping documents that matter — nothing structural stops it.
 #
 # Two numbers rather than one because they answer different questions. The per-repo cap is
 # fairness: without it a single 9.9 MB documentation tree takes the whole allowance and a
-# small sibling repository's README never gets read. The product cap is safety: a per-repo
-# cap alone has no ceiling, and N repositories x the cap overflows the window.
+# small sibling repository's README never gets read. The product cap bounds the total: a
+# per-repo cap alone grows without limit as repositories are added.
 DOC_CORPUS_MAX_CHARS_PER_REPO = 120_000
 DOC_CORPUS_MAX_CHARS_PRODUCT = 200_000
 

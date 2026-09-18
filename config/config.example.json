@@ -9,28 +9,31 @@
     "top_p": 1,
     "top_k": 40,
     "agents": {
-      "_comment": "Per-agent overrides keyed by the agent name passed to cli_config.load_config(repo_root, agent=...). This block IS the workload-class table of ADR 0116 (which supersedes ADR 0069), now with a reasoning_effort column added by ADR 0156 \u2014 edit the ADR's table and this block together; do not accumulate per-agent opinions here. Any field left out falls back to the top-level llm.* default above (glm-5p3-flash). That default is a deliberate middle, NOT an alias for a class: an agent with no entry here does not inherit any class's model, even when a class happens to use the same slug. ADR 0118 sec 3, upheld by ADR 0119. Env var equivalents: AGENT_LLM_PROVIDER_<AGENT> / AGENT_LLM_MODEL_<AGENT> / AGENT_LLM_REASONING_EFFORT_<AGENT> (agent name upper-cased) and they win over this block. shape_review and skill_compile are class C but pin their model in code (reasoning_effort not applicable to them here for the same reason). onboarding_interview joined class D 2026-09-16 (unit U3, ADR 0140 \u00a74, spec phase-b/41 tasks/03) at max_tokens 12000 \u2014 deliberately above class D's usual 8000: this is the AI-led interview, generous on purpose, no per-org spend cap (ADR 0140 \u00a74 \u2014 tightening is a later decision from telemetry, not guessed now). doc_ranker joined class C 2026-09-18 (ADR 0158 \u00a72): it orders a bounded list of document paths and returns at most 40 of them \u2014 closed-input, structured output, no research. At class D's reasoning_effort high it burned all 8000 tokens on reasoning and returned nothing on 3/3 measured calls (the ADR 0122 failure), which is why it is not simply reusing baseline_deriver's key. ADR 0069 (superseded by 0116, extended by 0156) is append-only and is not edited for this \u2014 see the phase-b implementation log's 2026-09-16 U3 session C entry and 2026-09-18 phase-b/44 entries.",
-      "_class_A_long_context_repo_reasoning": "accounts/fireworks/models/deepseek-v4p1-flash at reasoning_effort high, EXCEPT change_impact -> accounts/fireworks/models/glm-5p3-flash at reasoning_effort max: its prompt is 99.7% diff-derived (measured), so DeepSeek's cheaper cached-input price can never pay for its dearer cold-input and output price. ADR 0117. max_tokens 12000 (ADR 0122): at the inherited 4000 this key returned an empty report on 3/3 measured runs \u2014 GLM spent the whole budget on reasoning. It is a ceiling, not spend (measured 6311-6669 completion tokens). reasoning_effort high (product_understanding, pr_review, feature_planning) / max (change_impact, unchanged \u2014 the one call ADR 0122 already found reasoning-hungry) per ADR 0156.",
+      "_comment": "Per-agent overrides keyed by the agent name passed to cli_config.load_config(repo_root, agent=...). This block IS the workload-class table of ADR 0116 (which supersedes ADR 0069), now with a reasoning_effort column added by ADR 0156 \u2014 edit the ADR's table and this block together; do not accumulate per-agent opinions here. Any field left out falls back to the top-level llm.* default above (glm-5p3-flash). That default is a deliberate middle, NOT an alias for a class: an agent with no entry here does not inherit any class's model, even when a class happens to use the same slug. ADR 0118 sec 3, upheld by ADR 0119. Env var equivalents: AGENT_LLM_PROVIDER_<AGENT> / AGENT_LLM_MODEL_<AGENT> / AGENT_LLM_REASONING_EFFORT_<AGENT> (agent name upper-cased) and they win over this block. shape_review and skill_compile are class C but pin their model in code (reasoning_effort not applicable to them here for the same reason). onboarding_interview joined class D 2026-09-16 (unit U3, ADR 0140 \u00a74, spec phase-b/41 tasks/03) at max_tokens 12000 \u2014 deliberately above class D's usual 8000: this is the AI-led interview, generous on purpose, no per-org spend cap (ADR 0140 \u00a74 \u2014 tightening is a later decision from telemetry, not guessed now). doc_ranker joined class C 2026-09-18 (ADR 0158 \u00a72): it orders a bounded list of document paths and returns at most 40 of them \u2014 closed-input, structured output, no research. At class D's reasoning_effort high it burned all 8000 tokens on reasoning and returned nothing on 3/3 measured calls (the ADR 0122 failure), which is why it is not simply reusing baseline_deriver's key. ADR 0160 (2026-09-18): every reasoning_effort high/max key carries max_tokens 32000 -- at or above the >=25,000-token reasoning+output reserve the reasoning-model guidance recommends, far under both models' 131,072 output cap (1,040k context). A ceiling, not spend. Seven high/max keys had been inheriting the 4000 default -- the setup that returned nothing for doc_ranker on 3/3 calls. Low-effort keys are unchanged. ADR 0069 (superseded by 0116, extended by 0156) is append-only and is not edited for this \u2014 see the phase-b implementation log's 2026-09-16 U3 session C entry and 2026-09-18 phase-b/44 entries.",
+      "_class_A_long_context_repo_reasoning": "accounts/fireworks/models/deepseek-v4p1-flash at reasoning_effort high, EXCEPT change_impact -> accounts/fireworks/models/glm-5p3-flash at reasoning_effort high (was max; ADR 0160): its prompt is 99.7% diff-derived (measured), so DeepSeek's cheaper cached-input price can never pay for its dearer cold-input and output price. ADR 0117. max_tokens 12000 (ADR 0122): at the inherited 4000 this key returned an empty report on 3/3 measured runs \u2014 GLM spent the whole budget on reasoning. It is a ceiling, not spend (measured 6311-6669 completion tokens). reasoning_effort high (product_understanding, pr_review, feature_planning) per ADR 0156 (change_impact was max until 2026-09-18 \u2014 lowered to high by the user's call, ADR 0160).",
       "change_impact": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "max_tokens": 12000,
-        "reasoning_effort": "max"
+        "max_tokens": 32000,
+        "reasoning_effort": "high"
       },
       "product_understanding": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/deepseek-v4p1-flash",
-        "reasoning_effort": "high"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
       "pr_review": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/deepseek-v4p1-flash",
-        "reasoning_effort": "high"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
       "feature_planning": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/deepseek-v4p1-flash",
-        "reasoning_effort": "high"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
       "_class_B_narrating_bounded_deterministic_findings": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort low (ADR 0156) \u2014 narrates already-computed deterministic findings, no interpretation happens in the call.",
       "audit": {
@@ -86,40 +89,43 @@
         "model": "accounts/fireworks/models/glm-5p3-flash",
         "reasoning_effort": "low"
       },
-      "_class_C_prime_cloud_mutation_proposal": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort max (ADR 0156) \u2014 split from class C: this call in infrastructure.py (:341, agents/infrastructure.py:157) produces literal az/gcloud/aws commands a human runs against real customer infrastructure, the highest-consequence call in the table, so it no longer shares a config entry with the read-only narration call three tiers cheaper in stakes.",
+      "_class_C_prime_cloud_mutation_proposal": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort high (ADR 0156; max -> high by the user's call 2026-09-18, ADR 0160) \u2014 split from class C: this call in infrastructure.py (:341, agents/infrastructure.py:157) produces literal az/gcloud/aws commands a human runs against real customer infrastructure, the highest-consequence call in the table, so it no longer shares a config entry with the read-only narration call three tiers cheaper in stakes.",
       "infrastructure_propose": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "reasoning_effort": "max"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
-      "_class_D_document_drafting_for_human_ratification": "accounts/fireworks/models/glm-5p3-flash at max_tokens 8000 (ADR 0119 supersedes ADR 0118 and restores ADR 0116's class-D model): Nemotron Lightning's ~2.4x saving came from the input leg alone and cost ~2x the output tokens, so the quality trade was not worth it. The max_tokens 8000 ceiling STAYS -- it is a ceiling, not spend (GLM measured 1020-1644 output tokens, never truncated), and it guards baseline_deriver._parse_derived's silent fallback. ADR 0119 sec 1-2. reasoning_effort high (ADR 0156) \u2014 drafts prose or guidance a human ratifies, corrects, or follows later; closes ADR 0116 sec 3's deferred classification for baseline_deriver/session_digest/onboarding_interview and newly joins repo_profile_deriver and connector_remediation.",
+      "_class_D_document_drafting_for_human_ratification": "accounts/fireworks/models/glm-5p3-flash at max_tokens 8000 (ADR 0119 supersedes ADR 0118 and restores ADR 0116's class-D model): Nemotron Lightning's ~2.4x saving came from the input leg alone and cost ~2x the output tokens, so the quality trade was not worth it. The ceiling is a ceiling, not spend (raised 8000 -> 32000 by ADR 0160) (GLM measured 1020-1644 output tokens, never truncated), and it guards baseline_deriver._parse_derived's silent fallback. ADR 0119 sec 1-2. reasoning_effort high (ADR 0156) \u2014 drafts prose or guidance a human ratifies, corrects, or follows later; closes ADR 0116 sec 3's deferred classification for baseline_deriver/session_digest/onboarding_interview and newly joins repo_profile_deriver and connector_remediation.",
       "baseline_deriver": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "max_tokens": 8000,
+        "max_tokens": 32000,
         "reasoning_effort": "high"
       },
       "session_digest": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "max_tokens": 8000,
+        "max_tokens": 32000,
         "reasoning_effort": "high"
       },
       "onboarding_interview": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "max_tokens": 12000,
+        "max_tokens": 32000,
         "reasoning_effort": "high"
       },
       "repo_profile_deriver": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "reasoning_effort": "high"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
       "connector_remediation": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
-        "reasoning_effort": "high"
+        "reasoning_effort": "high",
+        "max_tokens": 32000
       },
       "_class_E_code_generation": "claude-agent-sdk; model null = the claude CLI's own default. reasoning_effort not applicable (ADR 0156) \u2014 runs on the Claude Agent SDK engine, not the Fireworks chat-completions path this field belongs to.",
       "feature_build": {

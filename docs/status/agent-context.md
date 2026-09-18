@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-97 entries, 6242 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+97 entries, 6260 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-18 | [the product brain read one README out of a whole mirrored corpus; ADR 0158 + ADR 0159 (code lane](#2026-09-18-the-product-brain-read-one-readme-out-of-a-whole-mirrored-corpus-adr-0158-adr-0159-code-lane-tech-change) | 6222–6352 |
+| 2026-09-18 | [the product brain read one README out of a whole mirrored corpus; ADR 0158 + ADR 0159 (code lane](#2026-09-18-the-product-brain-read-one-readme-out-of-a-whole-mirrored-corpus-adr-0158-adr-0159-code-lane-tech-change) | 6222–6370 |
 | 2026-09-18 | [docs-simplify apply verified item-by-item and closed out: eod-review §-gap fixed, all checks pas](#2026-09-18-docs-simplify-apply-verified-item-by-item-and-closed-out-eod-review--gap-fixed-all-checks-pass-pytest-skipped-on-the-users-call-docs-lane-docs-simplify-execution) | 6184–6221 |
 | 2026-09-17 | [docs-simplify guide applied in full: eight batches, ~60 KB cut, nothing critical lost (docs lane](#2026-09-17-docs-simplify-guide-applied-in-full-eight-batches-60-kb-cut-nothing-critical-lost-docs-lane-analysisexecution) | 6141–6183 |
 | 2026-09-16 | [Delete + re-add of a repo stopped redrafting the baseline and re-opening its ratifications (code](#delete-re-add-of-a-repo-stopped-redrafting-the-baseline-and-re-opening-its-ratifications-code-lane-tech-change-2026-09-16) | 6043–6140 |
@@ -6350,3 +6350,21 @@ uncommitted on top of it. Do not read `3d93b07` as "ADR 0158 landed".
 
 Queued from this: G6 (a product decision), seams on the `understand-product` path, and
 `repo_profile_deriver`'s still-unbounded mirror read.
+
+**Follow-on, same session, at the user's request — model ceilings checked against the providers
+([ADR 0160](../decisions/0160-every-high-or-max-reasoning-effort-agent-gets-a-32000-token-ceiling.md)).**
+Both models in use take a **1,040k-token context** and up to **131,072 output tokens** on Fireworks;
+OpenAI's reasoning guide recommends reserving **≥25,000 tokens** for reasoning plus output. Seven
+`high`/`max` keys were inheriting the 4000 default. **All ten `high`/`max` keys now carry
+`max_tokens: 32000`** in both config files; low-effort keys unchanged (`doc_ranker`, `audit` still
+4000). Verified through the real loader: `repo_profile_deriver`, `connector_remediation`,
+`infrastructure_propose`, `baseline_deriver`, `product_understanding` → 32000; `doc_ranker`,
+`audit` → 4000.
+
+**A correction to ADR 0158, made before it was committed:** its budget rationale said 200k chars was
+"about 40% of a 128k window". The window is 1,040k, so it is about **5%**; the 128k figure was never
+checked against the provider. The caps stand as a focus/latency/cost choice rather than a window
+limit, and the ADR, `doc_corpus.py` and `map/04` now say so. **The numbers themselves were not
+changed** — whether to raise them now the window is known to be 8× larger is the user's call.
+**Then, at the user's call, no agent runs at `max`:** `change_impact` and `infrastructure_propose` moved `max` → `high` (both configs; loader confirms `high`/32000; recorded in ADR 0160). Not re-run: the full suite after the config change (config only; no test pins these values — grep
+of `tests/` for the old ceilings is empty).
