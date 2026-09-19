@@ -41,7 +41,12 @@ def run_scheduler_pass(conn, now: datetime, db_path: Optional[Path] = None) -> i
     """One tick: enqueue a job for every enabled schedule whose next cron slot is due,
     applying its overlap policy against the job `last_job_id` points at. Returns the
     number of jobs enqueued. Called directly by tests (no real clock wait) and by
-    `SchedulerLoop`'s periodic thread."""
+    `SchedulerLoop`'s periodic thread.
+
+    Disabled 2026-09-20 (product decision): scheduled execution is off. No schedule —
+    existing or added later via `agent-cli schedules add` or the API — may enqueue a
+    job. Returns 0 unconditionally without reading the schedules table."""
+    return 0
     from agent_core.orchestrator import enqueue_job
     from agent_monitoring import db as monitoring_db
 
@@ -92,14 +97,10 @@ class SchedulerLoop:
         self._thread: Optional[threading.Thread] = None
 
     def start(self) -> None:
-        if self._thread and self._thread.is_alive():
-            return
-        self._stop_event.clear()
-        self._thread = threading.Thread(
-            target=self._loop, daemon=True, name="agent-platform-scheduler"
-        )
-        self._thread.start()
-        logger.info("Scheduler loop started (poll_interval=%.0f)", self.poll_interval)
+        # Disabled 2026-09-20 (product decision) — run_scheduler_pass is a no-op, so the
+        # polling thread is never started. stop() stays safe to call for existing callers.
+        logger.info("Scheduler loop disabled — scheduled execution is off")
+        return
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -109,8 +110,9 @@ class SchedulerLoop:
     def run_forever(self) -> None:
         """Blocking variant of start() — used by `agent-cli worker` (headless, no HTTP
         API) instead of a fire-and-forget background thread."""
-        self._stop_event.clear()
-        self._loop()
+        # Disabled 2026-09-20 (product decision) — see start(); returns immediately.
+        logger.info("Scheduler loop disabled — scheduled execution is off")
+        return
 
     def _loop(self) -> None:
         from agent_monitoring import db as monitoring_db

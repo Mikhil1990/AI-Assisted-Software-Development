@@ -2804,3 +2804,22 @@ else "not merged yet" — branch fallback via an additive `PipelineRun.branch`, 
 the pipeline's newest run (VD6); button eligibility is one server-side helper (VD7). Two tasks, no
 migration; the owner's Mode B prompt was delivered in chat, not stored. Test baseline re-verified:
 `691 passed, 12 skipped`. Next: run the Mode B session (tasks/01 → tasks/02).
+
+## 2026-09-20 — Infrastructure audit GitHub-pipeline read 403s: ADR 0153 §3's owner action still open
+
+The hosted `infra_audit` run against `Mikhil1990/agentWhatsAppInterface` and `Mikhil1990/personalAgent` failed its GitHub-pipelines read with `403 Resource not accessible by integration` on `GET /repos/…/actions/workflows`. Diagnosis: the token path is working (an installation token reached GitHub), but the `vyomgrid-sdlc` App's **Actions: read** permission — decided in [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §1 alongside Pull requests: write — was **never accepted on installation `161611809`**. The docs already carried this as pending (architecture/07 "accepted on GitHub: no"; phase-d/30 session B hand-off). The 403 is the loud-failure path by design: ADR 0153 §3/VD9 forbids a fallback credential.
+
+Resolution is a website-only owner action, no code change: (1) add **Actions: Read-only** and **Pull requests: Write** under https://github.com/settings/apps/vyomgrid-sdlc/permissions if not already saved; (2) accept the pending permission request on the installation (the banner on the App's settings page, or Installed GitHub Apps → vyomgrid-sdlc → Configure → Review request → Accept). Then re-run the audit. After accepting, flip architecture/07's "accepted on GitHub: no" marker to yes — that reconcile is the only repo edit owed.
+
+## 2026-09-20 (later) — owner action completed and live-verified; architecture/07 marker flipped
+
+The owner accepted the widened permissions on installation `161611809`. Verified with external
+signal, not self-report: pulled `github-app-private-key` / `github-app-id` (`4939544`) from
+`vyomgriddashboardkv` through the developer's `az login`, minted repo-scoped installation tokens
+via `agent_core/integrations/github_app.get_installation_token`, and replayed the exact call the
+audit failed on — `/repos/Mikhil1990/agentWhatsAppInterface/actions/workflows` → `200` and
+`/repos/Mikhil1990/personalAgent/actions/workflows` → `200` (yesterday: `403 Resource not
+accessible by integration`). `docs/architecture/07`'s App row now reads "accepted on GitHub: yes"
+with the verification recorded. No code changed; new installs inherit the full four permissions at
+install-confirmation time (GitHub shows the App's current permission set on the consent screen),
+so no per-install follow-up exists for future customers.
