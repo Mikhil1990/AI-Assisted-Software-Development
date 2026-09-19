@@ -68,7 +68,11 @@ export default function RaiseRequestModal() {
   }, [identity.org_id]);
 
   async function handleSubmit() {
-    if (!requestText.trim() || !workKind || !repoId) return;
+    if (!requestText.trim() || !workKind) return;
+    if (!repoId) {
+      setError("No repo is connected yet — connect one under Product before raising a request.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -172,7 +176,7 @@ export default function RaiseRequestModal() {
           <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button size="sm" disabled={busy || !requestText.trim() || !workKind || !repoId} onClick={handleSubmit}>
+          <Button size="sm" disabled={busy || !requestText.trim() || !workKind} onClick={handleSubmit}>
             {busy ? "Submitting…" : "Submit request"}
           </Button>
         </div>
