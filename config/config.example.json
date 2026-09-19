@@ -84,6 +84,13 @@
         "model": "accounts/fireworks/models/glm-5p3-flash",
         "reasoning_effort": "low"
       },
+      "_baseline_ops_repair": "Class C, joined 2026-09-19 by ADR 0169 §3 — the one shape-repair call a malformed §12 change list gets. It reshapes JSON and writes no prose, and every op it returns is checked against the planner's raw reply, so ADR 0119's reason for keeping Nemotron out of class D (prose a human ratifies) does not apply. Its own model on purpose; reasoning_effort left unset.",
+      "baseline_ops_repair": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b",
+        "temperature": 0.2,
+        "max_tokens": 8000
+      },
       "_class_C_prime_cloud_mutation_proposal": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort high (ADR 0156; max -> high by the user's call 2026-09-18, ADR 0160) \u2014 split from class C: this call in infrastructure.py (:341, agents/infrastructure.py:157) produces literal az/gcloud/aws commands a human runs against real customer infrastructure, the highest-consequence call in the table, so it no longer shares a config entry with the read-only narration call three tiers cheaper in stakes.",
       "infrastructure_propose": {
         "provider": "fireworks",

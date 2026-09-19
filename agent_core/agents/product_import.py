@@ -900,12 +900,28 @@ def _product_baseline_llm_client():
     return build_llm_client(config)
 
 
+def _baseline_ops_repair_client():
+    """The class-C `baseline_ops_repair` client (ADR 0169 §3), or `None` when no
+    credential resolves for it — the repair tier is then skipped, never fatal."""
+    from pathlib import Path
+
+    from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
+
+    try:
+        config = load_config(Path.cwd(), agent="baseline_ops_repair")
+        return build_llm_client(config) if config_has_credentials(config) else None
+    except Exception as exc:  # noqa: BLE001 - an optional tier; its absence is logged
+        logger.warning("§12 repair client unavailable, repair tier skipped: %s", exc)
+        return None
+
+
 def derive_product_sections_from_inputs(
     conn,
     org_id: str,
     product_id: str,
     *,
     llm_client=None,
+    repair_client=None,
 ) -> dict:
     """Draft arc42 §01, §03, §12 **and §11** from the product's **stored** inputs,
     DB-direct (unit G4, ADR 0135 §1/§2/§3; unit G4b, ADR 0136 §1) — the
@@ -970,7 +986,10 @@ def derive_product_sections_from_inputs(
     )
 
     inputs = _load_product_inputs(conn, org_id, product_id)
-    deriver = BaselineDeriver(llm_client or _product_baseline_llm_client())
+    deriver = BaselineDeriver(
+        llm_client or _product_baseline_llm_client(),
+        repair_client=repair_client or _baseline_ops_repair_client(),
+    )
 
     def _derive_one(section: str, doc: dict) -> dict:
         """Steps 2-4 for one section — the shared tail (ADR 0136 §1: §11 reuses these
@@ -987,7 +1006,26 @@ def derive_product_sections_from_inputs(
                 "reason": "digest_matched",
             }
 
-        derived = deriver.derive(section, doc)
+        # §12 plans a change list against the stored text (ADR 0169). The stored text is
+        # an applier input only — the digest above is still computed from `doc` alone.
+        derived = deriver.derive(section, doc, prior_text=existing["text"] if existing else None)
+        for receipt in derived.passes:
+            try:
+                monitoring_db.record_model_pass_telemetry(conn, tenant_id=org_id, **receipt)
+            except Exception as exc:  # noqa: BLE001 - telemetry never breaks a derivation
+                logger.warning("§%s pass telemetry not recorded: %s", section, exc)
+                try:
+                    conn.rollback()  # Postgres: an aborted insert would poison the upsert below
+                except Exception:  # noqa: BLE001
+                    pass
+        if derived.text is None:
+            # ADR 0169 §4: nothing is written — not even the digest, so the next run retries.
+            return {
+                "arc42_section": section,
+                "input_digest": digest,
+                "skipped": True,
+                "reason": "draft_unusable",
+            }
         prior_version = existing["version"] if existing else 0
         row = monitoring_db.upsert_baseline_section(
             conn,

@@ -184,3 +184,123 @@ def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
         "03", doc2, llm_client=client, repo_connection_id="rc1"
     )
     assert r3.get("skipped") is False and client.calls == 2
+
+
+# --- ADR 0169: §12 is an anchored change list that code applies (spec phase-d/31) -------
+
+import json as _json
+
+_PRIOR_12 = (
+    "| Term | Definition |\n"
+    "|---|---|\n"
+    "| `Follow-up` | A question the interview asks again. |\n"
+    "| Block | A building block of the product. |\n"
+    "| Seam | A connection between blocks. |"
+)
+_DOC_12 = {"blocks": [{"key": "Follow-up"}, {"key": "billing-api"}]}
+
+
+class _Scripted:
+    """Returns its replies in order and counts the calls."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.calls = 0
+
+    def call(self, s, u):
+        self.calls += 1
+        return self.replies.pop(0)
+
+
+def _ops(*ops):
+    return _json.dumps({"ops": list(ops), "realized_by": []})
+
+
+def _derive_12(planner, prior=_PRIOR_12, repair=None):
+    return bd.BaselineDeriver(planner, repair_client=repair).derive("12", _DOC_12, prior_text=prior)
+
+
+def test_anchored_empty_change_list_returns_the_stored_text_byte_for_byte():
+    for reply in (_ops(), _ops({"op": "keep", "term": "Block"})):
+        d = _derive_12(_Scripted(reply))
+        assert d.text == _PRIOR_12
+        assert d.passes[0]["pass_kind"] == "baseline_draft:12"
+        assert d.passes[0]["disposition"] == "applied"
+
+
+def test_anchored_ops_are_applied_mechanically_and_untouched_rows_keep_their_bytes():
+    d = _derive_12(_Scripted(_ops(
+        {"op": "amend", "term": "seam", "definition": "A typed connection between two blocks."},
+        {"op": "drop", "term": "Block", "evidence": "The roster no longer has blocks."},
+        {"op": "add", "term": "`billing-api`", "definition": "The billing service."},
+    )))
+    assert d.text.split("\n") == [
+        "| Term | Definition |",
+        "|---|---|",
+        "| `Follow-up` | A question the interview asks again. |",
+        "| Seam | A typed connection between two blocks. |",
+        "| `billing-api` | The billing service. |",
+    ]
+
+
+def test_anchored_rejects_an_evidence_free_drop_and_an_unevidenced_identifier():
+    d = _derive_12(_Scripted(_ops(
+        {"op": "drop", "term": "`Follow-up`"},
+        {"op": "add", "term": "`made-up-service`", "definition": "Not in the input."},
+    )))
+    assert d.text == _PRIOR_12
+
+
+def test_anchored_first_draft_builds_the_table_from_adds():
+    d = _derive_12(_Scripted(_ops({"op": "add", "term": "Block", "definition": "A part."})), prior=None)
+    assert d.text == "| Term | Definition |\n|---|---|\n| Block | A part. |"
+
+
+def test_anchored_well_formed_plan_never_calls_the_repair_client():
+    repair = _Scripted()
+    _derive_12(_Scripted(_ops({"op": "keep", "term": "Block"})), repair=repair)
+    assert repair.calls == 0
+
+
+def test_anchored_malformed_plan_is_repaired_once_and_the_grounded_ops_apply():
+    broken = 'Here you go: {"ops": [{"op": "add", "term": "Tenant", "definition": "One org."}'
+    repair = _Scripted(_ops({"op": "add", "term": "Tenant", "definition": "One org."}))
+    d = _derive_12(_Scripted(broken), repair=repair)
+    assert repair.calls == 1
+    assert d.text.endswith("| Tenant | One org. |")
+    assert [p["disposition"] for p in d.passes] == ["repaired", "repaired"]
+    assert d.passes[1]["pass_kind"] == "baseline_ops_repair:12"
+
+
+def test_anchored_repair_that_invents_an_op_is_unusable():
+    broken = '{"ops": [{"op": "add", "term": "Tenant", "definition": "One org."}'
+    repair = _Scripted(_ops({"op": "add", "term": "Invented", "definition": "Not in the reply."}))
+    d = _derive_12(_Scripted(broken), repair=repair)
+    assert d.text is None
+    assert [p["disposition"] for p in d.passes] == ["unusable", "rejected"]
+
+
+def test_unusable_section_12_writes_nothing_but_telemetry(tmp_path, monkeypatch):
+    from agent_core.agents import product_import
+    from agent_monitoring import db
+
+    monkeypatch.setattr(product_import, "PRODUCT_DESCRIPTION_SECTIONS", ("12",))
+    conn = db.get_connection(tmp_path / "m.db")
+    db.init_db(conn)
+    try:
+        product = db.get_or_create_org_product_profile(conn, "local", name="local", ontology_version=1)
+        db.upsert_baseline_section(
+            conn, "local", id="bs-12", product_id=product["id"], arc42_section="12",
+            text=_PRIOR_12, input_digest="old-digest",
+        )
+        result = product_import.derive_product_sections_from_inputs(
+            conn, "local", product["id"],
+            llm_client=_Scripted("not json"), repair_client=_Scripted("still not json"),
+        )
+        assert result["sections"][0]["reason"] == "draft_unusable"
+        row = db.get_baseline_section(conn, "local", product["id"], "12")
+        assert (row["text"], row["input_digest"], row["version"]) == (_PRIOR_12, "old-digest", 1)
+        kinds = {(r["pass_kind"], r["disposition"]) for r in db.list_model_pass_telemetry(conn, "local")}
+        assert kinds == {("baseline_draft:12", "unusable"), ("baseline_ops_repair:12", "rejected")}
+    finally:
+        conn.close()
