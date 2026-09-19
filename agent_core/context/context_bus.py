@@ -90,6 +90,9 @@ class IncidentRecord(BaseModel):
     matched_files: List[str] = Field(default_factory=list)
     match_basis: Dict[str, str] = Field(default_factory=dict)
     enrichment: Optional[dict] = None
+    # `known_unfixed` (phase-b/48 VD9): a remembered, unfixed log signal, not a past incident.
+    kind: str = "past_incident"
+    marked_by: str = ""
 
 
 class CodeCorrectionResult(BaseModel):

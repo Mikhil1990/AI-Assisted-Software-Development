@@ -1479,6 +1479,23 @@ breaking the `input_digest` gate. ADR 0161 replaced the model-ranked order with
 retired the `doc_ranker` agent key with it — the table is kept in this record for history, not
 because anything still reads or writes it.
 
+**`incident_records` + `signal_records`** — added by revision `0060` ([ADR 0174](../../../decisions/0174-known-log-noise-is-remembered-per-product-and-only-a-new-or-returned-signal-becomes-an-incident-candidate.md)
+§10, spec phase-b/48 `tasks/01`), one migration, both tables, both backends (`db.upsert_signal_shown` / `list_signal_records` /
+`list_incident_records`; `db_sqlite` + `db_postgres`). Both `tenant_id` (`org_id ≡ tenant_id`, ADR 0067) and `product_id`
+scoped. **`incident_records`** — a plain log, **never machine-written** (only tasks/02's "Record incident" POST will write it):
+`id` PK · `tenant_id` · `product_id` · `title` · `incident_date` · `severity` · `files_json` · `summary` · `root_cause` ·
+`fix_reference` · `source` (`app｜mirror`) · `body_md` (incidents frontmatter shape) · `created_by` · `created_at`; index on
+`(tenant_id, product_id)`. **`signal_records`** — the digest's only cross-run memory, one row per (product, signature):
+`id` PK · `tenant_id` · `product_id` · `signature_hash` (sha256 of masked template + service + exception type + top frame,
+`agent_core/logs/signature.py`) · `masked_template` · `service` · `exception_type` · `top_frame` · `state`
+(`shown｜known｜fixed`, default `shown`) · `first_seen` · `last_seen` · `last_shown_at` · `marked_by` · `fixed_reference` ·
+`created_at`/`updated_at`; `UNIQUE (tenant_id, product_id, signature_hash)`. `upsert_signal_shown` (the digest run) inserts
+`shown`, bumps `last_seen`/`last_shown_at` on conflict and **never writes `known`/`fixed`** — those move only through the
+marking route (tasks/02). The product's log profile is not a table: a `wiki_pages` row, `scope="log-profile"`,
+`page_key = product_id`, body = JSON (`watch_terms`, `line_start_regex`, `json_keys`, `severity_map`); read-only in tasks/01.
+One loader for every reader: `agent_core/logs/store.py` (`load_signals`, `upsert_shown`, `load_incidents` — mirror
+`incidents/**` + app rows, deduped on title+date).
+
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
 argument) · `action` · `args_json` · `status` · `priority` · `timeout_seconds` · `run_id` → `runs` ·

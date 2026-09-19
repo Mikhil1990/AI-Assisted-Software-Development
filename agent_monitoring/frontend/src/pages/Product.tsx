@@ -61,6 +61,7 @@ import { INPUT } from "../components/card-parts";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import { BenchmarkPanel } from "./product/BenchmarkPanel";
+import { LogsPanel } from "./product/LogsPanel";
 import { ConnectionsBetweenParts } from "./product/connections";
 import { Overview, type ProductTab } from "./product/Overview";
 import { parseAnswerValue, ProductPartsTree } from "./product/PartsTree";
@@ -901,6 +902,7 @@ export default function Product() {
           <TabsContent value="connections" className="flex flex-col gap-4">
             <ConnectionsBetweenParts seams={seams} error={seamsError} />
             <BenchmarkPanel orgId={orgId} />
+            {productId && <LogsPanel productId={productId} />}
           </TabsContent>
         </Tabs>
       )}

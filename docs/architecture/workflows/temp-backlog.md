@@ -235,6 +235,15 @@ platform created and re-ran nothing.
 
 ## 4. Incident log written to a server-maintained table
 
+> **✅ Mode A closed 2026-09-19, widened in the session** — spec
+> [phase-b/48](../../constitution/specs/phase-b/48-incidents-versus-known-noise/spec-plan.md)
+> (decisions closed; two grouped sessions, one migration — two tables, `incident_records` +
+> `signal_records`) and [ADR 0174](../../decisions/0174-known-log-noise-is-remembered-per-product-and-only-a-new-or-returned-signal-becomes-an-incident-candidate.md).
+> The widening (owner): what is worth showing at all — per-product signature store, never-seen-only
+> candidates, a collapsed count line for known noise, an LLM-drafted log profile, and raw-log window
+> reads for all three clouds via the developer's own sign-in. The brief below is kept as written for
+> the record; ADR 0174 §10 carries the table's final columns.
+
 **Goal.** When Workflow D solves a bug, the incident is written down once, in a place **our server
 keeps**, and every agent that needs past incidents reads it from there. (Decided 2026-09-19.)
 

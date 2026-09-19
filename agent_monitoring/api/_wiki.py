@@ -30,6 +30,9 @@ from agent_monitoring.api._helpers import (
 )
 
 
+_INTERNAL_SCOPES = ("audit", "log-profile")
+
+
 class WikiPageUpdateRequest(BaseModel):
     body_md: str
     version: Optional[int] = None
@@ -57,9 +60,9 @@ def register_wiki_routes(app) -> None:
                 ]
             else:
                 pages = db.list_wiki_pages(conn, identity.org_id, scope=scope, origin=origin)
-            # `scope="audit"` is the critical-promise audit's extraction cache (phase-b/46
-            # VD10) — internal, never a wiki page.
-            return [p for p in pages if p["scope"] != "audit"]
+            # `scope="audit"` (phase-b/46 VD10) and `scope="log-profile"` (phase-b/48, ADR 0174
+            # §5) are internal stores, never wiki pages.
+            return [p for p in pages if p["scope"] not in _INTERNAL_SCOPES]
         finally:
             conn.close()
 
@@ -73,7 +76,7 @@ def register_wiki_routes(app) -> None:
             page = db.get_wiki_page(conn, identity.org_id, scope, page_key)
         finally:
             conn.close()
-        if page is None or scope == "audit":
+        if page is None or scope in _INTERNAL_SCOPES:
             raise HTTPException(status_code=404, detail="wiki page not found")
         return page
 

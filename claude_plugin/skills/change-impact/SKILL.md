@@ -79,6 +79,7 @@ text the subprocess path (`agent-cli impact`) composes into its system prompt. T
 - Flag breaking changes to DTOs, domain aggregates, schemas, API contracts, and integration events.
 - Assign severity: 🔴 High (breaking API/contract/events/database schemas), 🟡 Medium (behavior change, non-breaking API), 🟢 Low (cosmetic/docs/refactoring).
 - If past incidents are provided, and any of their files overlap the diff or blast radius, cite them by title/date in Recommended Actions (e.g. "Last time this changed, it caused ... — recommend ...") and raise severity if the diff touches an incident's root-cause files without addressing its recommended safeguard.
+- A past-incidents entry with kind "known_unfixed" is not an incident: it is an error already known and left unfixed. Say "known unfixed error here (marked by <marked_by>, <date>)" for it, never "last time this caused" or a title-and-date citation, and do not raise severity for it alone.
 - Be concise; prefer bullet lists over prose.
 
 <!-- END GENERATED: agent-rules -->

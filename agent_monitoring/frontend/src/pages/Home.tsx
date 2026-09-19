@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import FoundBlock from "../components/FoundBlock";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CircleX, Flame, GitBranch, Hand, History, Inbox, LoaderCircle } from "lucide-react";
 import { ensureOrgProductProfile, fetchApprovals, fetchAuditReports, fetchRepoConnections, fetchStats, type AuditReport } from "../api";
@@ -283,6 +284,7 @@ export default function Home() {
           </Button>
         }
       >
+        <FoundBlock orgId={orgId} />
         {audit.state === "ok" && audit.data && (
           <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg">
             <span>A new audit found {audit.data.findings.length} promise{audit.data.findings.length === 1 ? "" : "s"} the code does not keep.</span>

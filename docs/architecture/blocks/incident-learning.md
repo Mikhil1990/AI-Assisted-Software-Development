@@ -51,7 +51,14 @@ A list of `IncidentRecord`: `title`, `date`, `severity`, `summary`, `files`, `co
    kept apart from the human-authored `summary`. A missing/invalid provider or ref, or an
    unreachable adapter/credential, degrades to a blind-spot line instead of raising — the same
    mechanism as an unresolvable `files`/`commit`.
-5. Emit records; Change Impact Analysis cites them and reports blind spots for files with no
+5. **Store-backed history (unit U8, ADR 0174 §8).** When `AGENT_PRODUCT_ID` (and `AGENT_ORG_ID`,
+   default `local`) name a product and the monitoring store opens, incidents come from
+   `agent_core.logs.store.load_agent_view` — the one loader: mirrored `incidents/**` plus
+   app-recorded rows, deduped — instead of the folder, and every `known` (unfixed) log signal
+   whose stack frame or message names a changed file is emitted as an `IncidentRecord` with
+   `kind="known_unfixed"` and `marked_by`. Change Impact words it "known unfixed error here
+   (marked by X, date)" — never as a past incident. No store → the folder read above, unchanged.
+6. Emit records; Change Impact Analysis cites them and reports blind spots for files with no
    incident data.
 
 ## HITL

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import RecordIncidentButton from "../components/RecordIncidentButton";
 import type { FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -1392,6 +1393,7 @@ export default function DossierPage() {
               </a>
             </>
           )}
+          {dossier.product_id && <RecordIncidentButton productId={dossier.product_id} />}
         </div>
       </header>
 

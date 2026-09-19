@@ -1178,10 +1178,16 @@ def main() -> int:
         help="Cloud query window ending at --until/now when --since is absent, e.g. 30m, 2h (default: 30m); never filters files",
     )
     logdigest_parser.add_argument(
-        "--provider", help="Observability provider for the cloud half (v1 queries azure only); omit for a file-only digest"
+        "--provider", help="Cloud half: azure (App Insights, or --platform-logs), aws (--log-group) or gcp; runs on your own cloud sign-in; omit for a file-only digest"
     )
     logdigest_parser.add_argument("--workspace-id", help="Log Analytics workspace id (App Insights) for --provider azure")
     logdigest_parser.add_argument("--correlation-id", help="Keep only App Insights rows whose OperationId contains this")
+    logdigest_parser.add_argument("--platform-logs", action="store_true", help="With --provider azure: read the workspace's platform log tables instead of App Insights")
+    logdigest_parser.add_argument("--log-group", help="CloudWatch Logs log group for --provider aws")
+    logdigest_parser.add_argument("--region", help="AWS region for --provider aws (default: your AWS configuration)")
+    logdigest_parser.add_argument("--project", help="Google Cloud project for --provider gcp (default: your gcloud default)")
+    logdigest_parser.add_argument("--org-id", default="local", help="Org owning the product's signal memory (with --product-id)")
+    logdigest_parser.add_argument("--product-id", help="Product whose known-noise memory and log profile this digest reads and updates; omit for the plain digest")
     logdigest_parser.add_argument("--max-rows", type=int, default=200, help="App Insights row cap (default: 200, max 1000)")
     logdigest_parser.add_argument("--out", help="Output JSONL path (default: ./logdigest-<UTCtimestamp>.jsonl)")
     logdigest_parser.add_argument(

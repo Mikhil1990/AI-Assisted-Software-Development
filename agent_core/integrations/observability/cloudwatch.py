@@ -28,7 +28,7 @@ from agent_core.secrets import SecretResolver, default_resolver
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["query_cloudwatch"]
+__all__ = ["query_cloudwatch", "query_cloudwatch_window"]
 
 _SEVERITY_KEYWORDS = (
     ("critical", "critical"),
@@ -185,3 +185,42 @@ def query_cloudwatch(
     response = client.filter_log_events(logGroupName=alert_ref, limit=100)
     raw = {"events": response.get("events", [])}
     return _map_response(raw)
+
+
+def query_cloudwatch_window(
+    log_group: str,
+    since: datetime,
+    until: datetime,
+    region: Optional[str] = None,
+    max_rows: int = 200,
+    problems_only: bool = True,
+) -> List[Dict[str, Any]]:
+    """One bounded `filter_log_events` read of `log_group` between `since` and `until` for
+    `agent-cli logdigest` (spec phase-b/48 VD7, ADR 0174 §7). Runs on the developer's own AWS
+    sign-in — boto3's default credential chain, no `SecretResolver` and no stored secret. One
+    page, never a sweep or a poll (ADR 0068). Returns flat digest records, oldest first."""
+    if not log_group:
+        raise ValueError("--log-group (the CloudWatch Logs log group name) is required for --provider aws")
+    try:
+        import boto3
+    except ImportError as exc:
+        raise ImportError("boto3 isn't installed — run `uv sync --extra aws-observability`") from exc
+    from agent_core.integrations.observability.base import PROBLEM_WORDS, level_from_text, window_record
+
+    client = boto3.client("logs", region_name=region) if region else boto3.client("logs")
+    kwargs: Dict[str, Any] = {
+        "logGroupName": log_group, "startTime": int(since.timestamp() * 1000),
+        "endTime": int(until.timestamp() * 1000), "limit": max(1, min(int(max_rows), 1000)),
+    }
+    if problems_only:
+        kwargs["filterPattern"] = " ".join(f"?{w}" for w in PROBLEM_WORDS)
+    # Read-only: filter_log_events is the Logs SDK's read call; no write method is referenced.
+    events = client.filter_log_events(**kwargs).get("events", [])
+    return [
+        window_record(
+            _iso_from_millis(e.get("timestamp")) or None, f"cloudwatch:{log_group}",
+            level_from_text(e.get("message", ""), "unknown"), str(e.get("message", "")).rstrip(),
+            attrs={"log_stream": e.get("logStreamName")},
+        )
+        for e in events
+    ]

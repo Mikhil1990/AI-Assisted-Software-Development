@@ -42,6 +42,12 @@
         "reasoning_effort": "low",
         "max_tokens": 8000
       },
+      "log_profile": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "reasoning_effort": "low",
+        "max_tokens": 6000
+      },
       "audit_promises": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",

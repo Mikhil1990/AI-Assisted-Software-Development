@@ -149,6 +149,18 @@ def _architecture_audit_signal() -> SubSignal:
 
 
 def _incident_signal(repo_root: Path) -> SubSignal:
+    from agent_core.logs.store import load_agent_view
+
+    view = load_agent_view()  # the one loader: mirror + app-recorded incidents, deduped
+    if view is not None:
+        records = [
+            {"title": str(i.get("title", "")), "date": str(i.get("date") or i.get("incident_date") or ""),
+             "severity": str(i.get("severity") or "")}
+            for i in view[0]
+        ]
+        if records:
+            return SubSignal("incidents", True, data=records)
+        return SubSignal("incidents", False, note="no incidents recorded for this product")
     incidents_dir = repo_root / "incidents"
     if not incidents_dir.is_dir():
         return SubSignal("incidents", False, note="no <repo>/incidents/ directory")

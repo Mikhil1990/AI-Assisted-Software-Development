@@ -98,3 +98,36 @@ def query_observability(
     raise ValueError(
         f"provider must be one of {'|'.join(_PROVIDERS)} for an observability query (got {provider!r})"
     )
+
+
+# spec phase-b/48 (ADR 0174 §7): the three raw-log window reads (CloudWatch Logs, Cloud Logging,
+# Log Analytics platform tables) all return the flat digest record `agent-cli logdigest` sorts on.
+_LEVEL_WORDS = (
+    ("critical", "critical"), ("fatal", "critical"), ("error", "error"), ("exception", "error"),
+    ("warn", "warning"), ("debug", "verbose"), ("info", "information"),
+)
+# One case-insensitive CloudWatch/Log Analytics-friendly problem filter word list.
+PROBLEM_WORDS = ("ERROR", "WARN", "EXCEPTION", "FATAL", "CRITICAL")
+
+
+def level_from_text(text: str, default: str = "unknown") -> str:
+    lowered = (text or "").lower()
+    for word, level in _LEVEL_WORDS:
+        if word in lowered:
+            return level
+    return default
+
+
+def window_record(
+    ts: Optional[str], source: str, level: str, message: str,
+    service: Optional[str] = None, correlation_id: Optional[str] = None,
+    attrs: Optional[Dict[str, Any]] = None, stack: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """The flat digest record (same keys as `logdigest.parse_log_lines`)."""
+    attrs = dict(attrs or {})
+    if stack:
+        attrs["stack"] = stack
+    return {
+        "ts": ts, "source": source, "level": level, "message": message,
+        "correlation_id": correlation_id, "service": service, "exception_signature": None, "attrs": attrs,
+    }

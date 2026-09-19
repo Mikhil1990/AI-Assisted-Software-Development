@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 from pathlib import Path
@@ -83,11 +84,34 @@ class IncidentLearningAgent(BaseAgent):
         super().__init__(llm_client=None)
         self.incidents_dir = incidents_dir
 
+    @staticmethod
+    def _known_unfixed(signals: List[dict], candidate_files: set) -> List[IncidentRecord]:
+        """A `known` signal whose stack frame or message names a changed file. Distinct from a
+        past incident (VD9): it is an unfixed error somebody already knows about."""
+        out: List[IncidentRecord] = []
+        for signal in signals:
+            haystack = f"{signal.get('top_frame') or ''} {signal.get('masked_template') or ''}"
+            hit = sorted(f for f in candidate_files if Path(f).name in haystack)
+            if hit:
+                out.append(IncidentRecord(
+                    title=signal["masked_template"], date=str(signal.get("updated_at") or "")[:10],
+                    kind="known_unfixed", marked_by=signal.get("marked_by") or "",
+                    matched_files=hit, match_basis={f: "basename" for f in hit},
+                ))
+        return out
+
     def execute(self, context: ContextBus) -> None:
         repo_root = Path(context.metadata.get("repo_root", ".")).resolve()
         incidents_dir = self.incidents_dir or (repo_root / "incidents")
 
-        if not incidents_dir.is_dir():
+        # One loader (phase-b/48 VD10): mirror + app-recorded incidents, plus known-unfixed
+        # signals, when the store is reachable; otherwise the folder read below is unchanged.
+        view = None
+        if self.incidents_dir is None:
+            from agent_core.logs.store import load_agent_view  # lazy: the store is optional here
+
+            view = load_agent_view()
+        if view is None and not incidents_dir.is_dir():
             context.past_incidents = []
             return
 
@@ -105,10 +129,16 @@ class IncidentLearningAgent(BaseAgent):
 
         records: List[IncidentRecord] = []
         blind_spots: List[str] = []
-        for postmortem_path in sorted(incidents_dir.glob("*.md")):
-            data = _parse_postmortem(postmortem_path)
+        if view is not None:
+            sources = [(f"{d.get('title', '')}", d) for d in view[0]]
+        else:
+            sources = [(p.name, _parse_postmortem(p)) for p in sorted(incidents_dir.glob("*.md"))]
+        for postmortem_name, data in sources:
             if not data:
                 continue
+            postmortem_path = Path(postmortem_name)
+            if isinstance(data.get("files_json"), str):
+                data = {**data, "files": json.loads(data["files_json"] or "[]")}
 
             files = list(data.get("files") or [])
             commit = str(data.get("commit") or "")
@@ -165,6 +195,9 @@ class IncidentLearningAgent(BaseAgent):
                     enrichment=enrichment,
                 )
             )
+
+        if view is not None:
+            records.extend(self._known_unfixed(view[1], candidate_files))
 
         context.past_incidents = records
         if blind_spots:

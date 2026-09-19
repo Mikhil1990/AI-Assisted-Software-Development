@@ -4598,3 +4598,114 @@ def list_org_sessions_with_digests(conn, org_id: str) -> List[dict]:
         )
         rows = cur.fetchall()
     return [dict(row) for row in rows]
+
+
+# --- signal_records / incident_records (unit U8, ADR 0174 §10) ----------------
+# Mirrors `db_sqlite` (ADR 0007).
+
+def upsert_signal_shown(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    signature_hash: str,
+    masked_template: str,
+    service: Optional[str],
+    exception_type: Optional[str],
+    top_frame: Optional[str],
+    seen_at: str,
+    shown_at: Optional[str] = None,
+) -> None:
+    """See `db_sqlite.upsert_signal_shown` — a new row is `shown`; an existing row keeps its state."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO signal_records
+                (id, tenant_id, product_id, signature_hash, masked_template, service, exception_type,
+                 top_frame, state, first_seen, last_seen, last_shown_at, created_at, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'shown', %s, %s, %s, %s, %s)
+            ON CONFLICT (tenant_id, product_id, signature_hash) DO UPDATE
+               SET last_seen = EXCLUDED.last_seen, last_shown_at = COALESCE(EXCLUDED.last_shown_at, signal_records.last_shown_at),
+                   updated_at = EXCLUDED.updated_at
+            """,
+            (
+                uuid.uuid4().hex, org_id, product_id, signature_hash, masked_template, service,
+                exception_type, top_frame, seen_at, seen_at, shown_at, now, now,
+            ),
+        )
+    conn.commit()
+
+
+def list_signal_records(conn, org_id: str, product_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM signal_records WHERE tenant_id = %s AND product_id = %s ORDER BY first_seen",
+            (org_id, product_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def list_incident_records(conn, org_id: str, product_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM incident_records WHERE tenant_id = %s AND product_id = %s ORDER BY incident_date DESC",
+            (org_id, product_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_signal_state(
+    conn,
+    org_id: str,
+    signal_id: str,
+    *,
+    state: str,
+    marked_by: str,
+    fixed_reference: Optional[str] = None,
+) -> Optional[dict]:
+    """See `db_sqlite.set_signal_state`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE signal_records SET state = %s, marked_by = %s, fixed_reference = %s, updated_at = %s, "
+            "last_shown_at = CASE WHEN %s = 'fixed' THEN NULL ELSE last_shown_at END "
+            "WHERE id = %s AND tenant_id = %s RETURNING *",
+            (state, marked_by, fixed_reference, _now(), state, signal_id, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row) if row else None
+
+
+def insert_incident_record(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    title: str,
+    incident_date: str,
+    severity: Optional[str],
+    files: List[str],
+    summary: Optional[str],
+    root_cause: Optional[str],
+    fix_reference: Optional[str],
+    body_md: str,
+    created_by: str,
+) -> dict:
+    """See `db_sqlite.insert_incident_record`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO incident_records
+                (id, tenant_id, product_id, title, incident_date, severity, files_json, summary,
+                 root_cause, fix_reference, source, body_md, created_by, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'app', %s, %s, %s) RETURNING *
+            """,
+            (uuid.uuid4().hex, org_id, product_id, title, incident_date, severity, json.dumps(files),
+             summary, root_cause, fix_reference, body_md, created_by, _now()),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)

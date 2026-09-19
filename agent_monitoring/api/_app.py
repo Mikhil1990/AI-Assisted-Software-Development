@@ -3490,6 +3490,10 @@ def create_app(
 
     register_wiki_routes(app)
 
+    from agent_monitoring.api._signals import register_signal_routes
+
+    register_signal_routes(app)
+
     # --- Sessions & digests (Phase D spec 09, task 02) --------------------
 
     class SessionDigestUpdateRequest(BaseModel):

@@ -20,7 +20,7 @@ from agent_core.secrets import SecretResolver, default_resolver
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["query_azure_monitor", "query_azure_monitor_window"]
+__all__ = ["query_azure_monitor", "query_azure_monitor_window", "query_log_analytics_window"]
 
 # Application Insights SeverityLevel: 0=Verbose, 1=Information, 2=Warning, 3=Error, 4=Critical.
 _SEVERITY_BY_LEVEL = {0: "verbose", 1: "information", 2: "warning", 3: "error", 4: "critical"}
@@ -303,3 +303,56 @@ def query_azure_monitor_window(
     if correlation_id:
         records = [r for r in records if correlation_id in (r["correlation_id"] or "")]
     return records[:max_rows]
+
+
+# spec phase-b/48 (ADR 0174 §7): the platform's own log tables, for a product with no App Insights.
+# `isfuzzy=true` skips tables the workspace does not have; `column_ifexists` copes with the
+# columns each table lacks. Fixed text — the window is bound through `timespan`.
+_PLATFORM_KQL = (
+    "union isfuzzy=true ContainerLogV2, ContainerLog, AppServiceConsoleLogs, AzureDiagnostics, Syslog "
+    "| extend Msg = coalesce(column_ifexists('LogMessage', ''), column_ifexists('ResultDescription', ''), "
+    "column_ifexists('ResultDescription_s', ''), column_ifexists('SyslogMessage', ''), "
+    "column_ifexists('ConsoleLog', ''), column_ifexists('Message', '')), "
+    "Svc = coalesce(column_ifexists('ContainerName', ''), column_ifexists('Resource', ''), "
+    "column_ifexists('ProcessName', ''), column_ifexists('_ResourceId', '')) "
+    "| where isnotempty(Msg) | project TimeGenerated, Msg, Svc "
+)
+_PLATFORM_PROBLEMS = "| where Msg matches regex '(?i)error|warn|exception|fatal|critical' "
+
+
+def query_log_analytics_window(
+    workspace_id: str,
+    since: datetime,
+    until: datetime,
+    max_rows: int = 200,
+    problems_only: bool = True,
+) -> List[Dict[str, Any]]:
+    """One bounded read of the platform log tables in a Log Analytics workspace between
+    `since` and `until` for `agent-cli logdigest` (spec phase-b/48 VD7). Own sign-in only:
+    the local `az login`, nothing stored. Returns flat digest records, oldest first."""
+    if not workspace_id:
+        raise ValueError("--workspace-id is required for the Log Analytics platform-log read")
+    try:
+        from azure.identity import AzureCliCredential
+        from azure.monitor.query import LogsQueryClient
+    except ImportError as exc:
+        raise ImportError("azure-monitor-query isn't installed — run `uv sync --extra azure-observability`") from exc
+    from agent_core.integrations.observability.base import level_from_text, window_record
+
+    cap = max(1, min(int(max_rows), _WINDOW_ROW_CAP))
+    query = _PLATFORM_KQL + (_PLATFORM_PROBLEMS if problems_only else "") + f"| order by TimeGenerated asc | take {cap}"
+    # Read-only: the same single `query_workspace` read call as the App Insights window.
+    response = LogsQueryClient(AzureCliCredential()).query_workspace(
+        workspace_id=workspace_id, query=query, timespan=(since, until)
+    )
+    records: List[Dict[str, Any]] = []
+    for table in _raw_tables(response)["tables"]:
+        columns = [c["name"] for c in table["columns"]]
+        for values in table["rows"]:
+            row = dict(zip(columns, values))
+            message = str(row.get("Msg") or "").rstrip()
+            records.append(window_record(
+                _iso(row.get("TimeGenerated")), "log-analytics", level_from_text(message),
+                message, service=row.get("Svc") or None,
+            ))
+    return records

@@ -1299,3 +1299,76 @@ export function fetchAuditReports(orgId: string, productId: string): Promise<Aud
 export function auditReportMarkdownUrl(orgId: string, productId: string, reportId: string): string {
   return `${BASE}/orgs/${orgId}/products/${productId}/audit/reports/${reportId}?format=markdown`;
 }
+
+// Known noise vs incidents (unit U8, ADR 0174, spec phase-b/48 tasks/02). Marks, recorded
+// incidents and the log profile are a person's calls from this browser session — a PAT is refused.
+export interface LogSignal {
+  id: string;
+  signature_hash: string;
+  masked_template: string;
+  service: string | null;
+  exception_type: string | null;
+  top_frame: string | null;
+  state: "shown" | "known" | "fixed";
+  first_seen: string;
+  last_seen: string;
+  marked_by: string | null;
+  fixed_reference: string | null;
+}
+export interface RecordedIncident {
+  id: string;
+  title: string;
+  incident_date: string;
+  severity: string | null;
+  summary: string | null;
+}
+export interface LogProfile {
+  watch_terms: { pattern: string; why: string }[];
+  line_start_regex: string;
+  json_keys: Record<string, string[]>;
+  severity_map: Record<string, string>;
+}
+const JSON_HEADERS = { "Content-Type": "application/json" };
+export function fetchLogSignals(productId: string): Promise<LogSignal[]> {
+  return request(`/products/${productId}/signals`);
+}
+export function markLogSignal(
+  productId: string,
+  signalId: string,
+  body: { state: "known" | "fixed"; fixed_reference?: string; echo_to_section_11?: boolean },
+): Promise<LogSignal> {
+  return request(`/products/${productId}/signals/${signalId}/state`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
+export function fetchIncidentCandidates(productId: string): Promise<LogSignal[]> {
+  return request(`/products/${productId}/incident-candidates`);
+}
+export function recordIncident(
+  productId: string,
+  body: { title: string; severity?: string; summary?: string; files?: string[]; signal_id?: string },
+): Promise<RecordedIncident> {
+  return request(`/products/${productId}/incidents`, {
+    method: "POST",
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
+export function fetchFound(productId: string): Promise<{ candidates: LogSignal[]; incidents: RecordedIncident[] }> {
+  return request(`/products/${productId}/found`);
+}
+export function fetchLogProfile(productId: string): Promise<{ profile: LogProfile | null }> {
+  return request(`/products/${productId}/log-profile`);
+}
+export function draftLogProfile(productId: string): Promise<{ draft: LogProfile }> {
+  return request(`/products/${productId}/log-profile/draft`, { method: "POST" });
+}
+export function confirmLogProfile(productId: string, profile: LogProfile): Promise<{ profile: LogProfile }> {
+  return request(`/products/${productId}/log-profile`, {
+    method: "PUT",
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ profile }),
+  });
+}

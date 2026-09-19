@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import FoundBlock from "../components/FoundBlock";
 import { useParams, useSearchParams } from "react-router-dom";
 import { CircleDollarSign, CircleX, Hand, LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import { fetchStats } from "../api";
@@ -303,6 +304,8 @@ export default function Activity() {
           </div>
         )}
       </div>
+
+      {orgId ? <FoundBlock orgId={orgId} /> : null}
 
       {error ? <ErrorState error={error} /> : null}
 

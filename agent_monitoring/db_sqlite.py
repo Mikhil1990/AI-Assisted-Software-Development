@@ -4685,3 +4685,115 @@ def list_org_sessions_with_digests(conn: sqlite3.Connection, org_id: str) -> Lis
         (org_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+# --- signal_records / incident_records (unit U8, ADR 0174 §10) ----------------
+# `signal_records` is the digest's only cross-run memory: `upsert_signal_shown` writes the
+# fact "this was shown" and never a human state; `known`/`fixed` move only through the
+# marking route (tasks/02). `incident_records` is a plain log a person writes — this task
+# only reads it.
+
+def upsert_signal_shown(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    *,
+    signature_hash: str,
+    masked_template: str,
+    service: Optional[str],
+    exception_type: Optional[str],
+    top_frame: Optional[str],
+    seen_at: str,
+    shown_at: Optional[str] = None,
+) -> None:
+    """Record that a run displayed this signature. A new row starts as `shown`; an existing
+    row keeps its state (`known` / `fixed` stay a person's call) and only moves its
+    last_seen, plus last_shown_at when `shown_at` is given (the run displayed it)."""
+    now = _now()
+    conn.execute(
+        """
+        INSERT INTO signal_records
+            (id, tenant_id, product_id, signature_hash, masked_template, service, exception_type,
+             top_frame, state, first_seen, last_seen, last_shown_at, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'shown', ?, ?, ?, ?, ?)
+        ON CONFLICT (tenant_id, product_id, signature_hash) DO UPDATE
+           SET last_seen = excluded.last_seen, last_shown_at = COALESCE(excluded.last_shown_at, signal_records.last_shown_at),
+               updated_at = excluded.updated_at
+        """,
+        (
+            uuid.uuid4().hex, org_id, product_id, signature_hash, masked_template, service,
+            exception_type, top_frame, seen_at, seen_at, shown_at, now, now,
+        ),
+    )
+    conn.commit()
+
+
+def list_signal_records(conn: sqlite3.Connection, org_id: str, product_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM signal_records WHERE tenant_id = ? AND product_id = ? ORDER BY first_seen",
+        (org_id, product_id),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def list_incident_records(conn: sqlite3.Connection, org_id: str, product_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM incident_records WHERE tenant_id = ? AND product_id = ? ORDER BY incident_date DESC",
+        (org_id, product_id),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_signal_state(
+    conn: sqlite3.Connection,
+    org_id: str,
+    signal_id: str,
+    *,
+    state: str,
+    marked_by: str,
+    fixed_reference: Optional[str] = None,
+) -> Optional[dict]:
+    """A person's mark (`known` | `fixed`) — the only writer of a human state. Returns the
+    updated row, or None when the signal is not in this org."""
+    cur = conn.execute(
+        "UPDATE signal_records SET state = ?, marked_by = ?, fixed_reference = ?, updated_at = ?, "
+        "last_shown_at = CASE WHEN ? = 'fixed' THEN NULL ELSE last_shown_at END "
+        "WHERE id = ? AND tenant_id = ?",
+        (state, marked_by, fixed_reference, _now(), state, signal_id, org_id),
+    )
+    conn.commit()
+    if not cur.rowcount:
+        return None
+    row = conn.execute("SELECT * FROM signal_records WHERE id = ?", (signal_id,)).fetchone()
+    return dict(row)
+
+
+def insert_incident_record(
+    conn: sqlite3.Connection,
+    org_id: str,
+    product_id: str,
+    *,
+    title: str,
+    incident_date: str,
+    severity: Optional[str],
+    files: List[str],
+    summary: Optional[str],
+    root_cause: Optional[str],
+    fix_reference: Optional[str],
+    body_md: str,
+    created_by: str,
+) -> dict:
+    """The Record-incident form's write (source `app`) — never called by a digest run."""
+    row_id = uuid.uuid4().hex
+    conn.execute(
+        """
+        INSERT INTO incident_records
+            (id, tenant_id, product_id, title, incident_date, severity, files_json, summary,
+             root_cause, fix_reference, source, body_md, created_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'app', ?, ?, ?)
+        """,
+        (row_id, org_id, product_id, title, incident_date, severity, json.dumps(files), summary,
+         root_cause, fix_reference, body_md, created_by, _now()),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM incident_records WHERE id = ?", (row_id,)).fetchone())

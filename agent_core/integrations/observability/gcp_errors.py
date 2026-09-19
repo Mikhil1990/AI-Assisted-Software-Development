@@ -27,6 +27,7 @@ outright (ADR 0078 §5).
 """
 
 import logging
+from datetime import timezone
 from typing import Any, Dict, List, Optional
 
 from agent_core.integrations.observability.base import ErrorEvent, ObservabilitySignal
@@ -35,7 +36,7 @@ from agent_core.secrets import SecretResolver, default_resolver
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["query_gcp_errors"]
+__all__ = ["query_gcp_errors", "query_gcp_logging_window"]
 
 
 def _report_location(event: Dict[str, Any]) -> Dict[str, Any]:
@@ -199,3 +200,50 @@ def query_gcp_errors(
     ]
     raw = {"errorEvents": error_events, "groupId": alert_ref}
     return _map_response(raw)
+
+
+_GCP_SEVERITY = {
+    "DEFAULT": "unknown", "DEBUG": "verbose", "INFO": "information", "NOTICE": "information",
+    "WARNING": "warning", "ERROR": "error", "CRITICAL": "critical", "ALERT": "critical", "EMERGENCY": "critical",
+}
+
+
+def query_gcp_logging_window(
+    project: Optional[str],
+    since,
+    until,
+    max_rows: int = 200,
+    problems_only: bool = True,
+) -> List[Dict[str, Any]]:
+    """One bounded Cloud Logging `list_entries` read between `since` and `until` for
+    `agent-cli logdigest` (spec phase-b/48 VD7, ADR 0174 §7). Runs on the developer's own
+    `gcloud` sign-in — Application Default Credentials, nothing stored. `project=None` uses the
+    ADC default project. Returns flat digest records, oldest first."""
+    try:
+        from google.cloud import logging as gcp_logging
+    except ImportError as exc:
+        raise ImportError("google-cloud-logging isn't installed — run `uv sync --extra gcp-observability`") from exc
+    from agent_core.integrations.observability.base import window_record
+
+    def _stamp(value) -> str:
+        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    log_filter = f'timestamp >= "{_stamp(since)}" AND timestamp <= "{_stamp(until)}"'
+    if problems_only:
+        log_filter += " AND severity >= WARNING"
+    client = gcp_logging.Client(project=project) if project else gcp_logging.Client()
+    records: List[Dict[str, Any]] = []
+    # Read-only: list_entries is the Logging SDK's read call; no write method is referenced.
+    for entry in client.list_entries(
+        filter_=log_filter, order_by=gcp_logging.ASCENDING, max_results=max(1, min(int(max_rows), 1000))
+    ):
+        payload = entry.payload
+        message = payload if isinstance(payload, str) else (payload or {}).get("message") or str(payload)
+        labels = (entry.resource.labels if entry.resource else None) or {}
+        records.append(window_record(
+            entry.timestamp.astimezone(timezone.utc).isoformat(timespec="milliseconds") if entry.timestamp else None,
+            "gcp-logging", _GCP_SEVERITY.get(str(entry.severity or "DEFAULT").upper(), "unknown"),
+            str(message).rstrip(), service=labels.get("service_name") or labels.get("function_name"),
+            correlation_id=(entry.trace or None), attrs={"log_name": entry.log_name},
+        ))
+    return records
