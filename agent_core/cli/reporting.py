@@ -437,6 +437,9 @@ def derive_and_report_baseline_section(
 
     derived = BaselineDeriver(llm_client).derive(section, input_doc)
     text = derived.text
+    if text is None:
+        # An unusable change list writes nothing, not even the digest (ADR 0169 §4, ADR 0170 §4).
+        return {"arc42_section": section, "input_digest": digest, "skipped": True, "reason": "draft_unusable"}
 
     # Correspondence edges (spec phase-d/11, VD1/VD5): the deterministic structural spine
     # from the same input document + the LLM `realized_by` enrichment, filtered to the

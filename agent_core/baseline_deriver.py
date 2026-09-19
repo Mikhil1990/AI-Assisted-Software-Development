@@ -11,7 +11,9 @@ context, Change Impact one free-form narrative, ...). This module turns those ag
      (`GET /api/baseline/sections/digest`), and the backend no-ops the upsert on one, so
      an unchanged re-derivation costs no LLM call and bumps no version (ADR 0047 §2's
      "queue that only fills" is what this avoids).
-  3. `BaselineDeriver(llm_client).derive(section, doc)` — the LLM pass itself.
+  3. `BaselineDeriver(llm_client).derive(section, doc, prior_text)` — the LLM pass itself:
+     a change list planned against the stored section and applied by code through the
+     section's shape adapter (`agent_core.baseline_ops`, ADR 0169 / ADR 0170).
 
 Deliberately a thin helper: it takes an `LLMClient` (per-agent config seam,
 `load_config(repo_root, agent="baseline_deriver")`), it is **not** a registered agent,
@@ -28,6 +30,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from agent_core.baseline_ops import (
+    REPAIR_PROMPTS,
+    SECTION_SHAPES,
+    apply_ops,
+    ops_grounded_in,
+    validate_ops,
+)
 from agent_core.models.client import LLMClient
 
 _log = logging.getLogger(__name__)
@@ -57,13 +66,6 @@ PRODUCED_BY = {
 _PROMPT_ROOT = Path(__file__).parent / "prompts" / "baseline"
 _PROMPT_VERSION_RE = re.compile(r"<!--\s*prompt_version:\s*([^\s>]+)\s*-->")
 
-# Sections drafted as an anchored change list that code applies, instead of whole prose
-# (ADR 0169). §12 only: a glossary is a term-keyed table, so every edit is mechanical.
-ANCHORED_SECTIONS = ("12",)
-# The prompt for the one shape-repair call a malformed §12 change list gets (ADR 0169 §3).
-# Loaded through `load_section_prompt`; it is not a section.
-REPAIR_PROMPT = "12-repair"
-
 
 class BaselineDeriverError(RuntimeError):
     pass
@@ -76,7 +78,7 @@ def load_section_prompt(section: str) -> tuple[str, str, str]:
     non-blank line of `system.md` — bumping it is a deliberate re-derivation of every
     section that uses that prompt (it feeds the input digest).
     """
-    if section not in BASELINE_SECTIONS and section != REPAIR_PROMPT:
+    if section not in BASELINE_SECTIONS and section not in REPAIR_PROMPTS:
         raise BaselineDeriverError(f"no baseline prompt for section {section!r}")
     sec_dir = _PROMPT_ROOT / section
     system = (sec_dir / "system.md").read_text(encoding="utf-8")
@@ -475,8 +477,8 @@ def structural_artifacts(
 
 
 class BaselineDeriver:
-    """Turns an input document into arc42 prose for one section. One LLM call per
-    `derive` — except an anchored section (ADR 0169), which may add one repair call."""
+    """Plans a change list for one section against its stored text, and applies it with
+    code (ADR 0169, ADR 0170). One LLM call per `derive`, plus at most one repair call."""
 
     def __init__(self, llm_client: LLMClient, repair_client: Optional[LLMClient] = None):
         if llm_client is None:
@@ -489,46 +491,33 @@ class BaselineDeriver:
     def derive(
         self, section: str, doc: dict, prior_text: Optional[str] = None
     ) -> "DerivedSection":
-        """One LLM call → `DerivedSection(text, realized_by)`.
+        """`DerivedSection(text, realized_by, passes)` for one section.
 
-        The prompt asks for a JSON object `{"prose": ..., "realized_by": [...]}`. On any
-        JSON/shape failure the raw response is the prose and `realized_by` is empty — the
-        deterministic `structural` edge spine covers that case (spec phase-d/11 VD5,
-        ADR 0048 §1 output-contract extension). `realized_by` is returned unfiltered here;
-        `derive_and_report_baseline_section` filters it to the input-document candidates.
-
-        A section in `ANCHORED_SECTIONS` goes through `_derive_anchored` instead, which
-        reads `prior_text` (the stored section) and never uses that raw-prose fallback.
+        The model plans a change list against `prior_text` (the stored section) through
+        the section's shape adapter (`baseline_ops.SECTION_SHAPES`), and
+        `baseline_ops.apply_ops` applies it. `text=None` means the list was unusable even
+        after the one repair call, so the caller must write nothing (ADR 0169 §4).
+        `realized_by` is returned unfiltered; callers filter it to the input-document
+        candidates. A section with no adapter raises — there is no whole-section path
+        (ADR 0170 §5/§6).
         """
-        if section in ANCHORED_SECTIONS:
-            return self._derive_anchored(section, doc, prior_text)
+        shape = SECTION_SHAPES.get(section)
+        if shape is None:
+            raise BaselineDeriverError(
+                f"section {section!r} has no shape adapter in baseline_ops.SECTION_SHAPES — "
+                "every agent-drafted section is an anchored change list (ADR 0170 §6)"
+            )
         system, user_template, version = load_section_prompt(section)
-        user_content = user_template.replace(
-            "{{SECTION}}", section
-        ).replace("{{INPUT_DOCUMENT}}", canonical_json(doc))
-        raw = self.llm_client.call(system, user_content)
-        if not raw or not raw.strip():
-            raise BaselineDeriverError(f"empty draft for section {section}")
-        derived = _parse_derived(raw, section)
-        derived.passes = [_pass_receipt(self.llm_client, f"baseline_draft:{section}", "drafted", version)]
-        return derived
-
-    def _derive_anchored(
-        self, section: str, doc: dict, prior_text: Optional[str]
-    ) -> "DerivedSection":
-        """ADR 0169: the model plans a change list against the stored table, and
-        `_apply_ops` applies it. `text=None` means the list was unusable even after the
-        one repair call, so the caller must write nothing (§4)."""
-        system, user_template, version = load_section_prompt(section)
-        table_text, rows = _parse_glossary(prior_text or "")
-        if prior_text and prior_text.strip() and not rows:
+        parsed = shape.parse(prior_text or "")
+        if prior_text and prior_text.strip() and not parsed.units:
             _log.warning(
-                "section %s: stored text has no glossary table — planning as a first draft",
+                "section %s: stored text has no %s units — planning as a first draft",
                 section,
+                shape.key_field,
             )
         user_content = (
             user_template.replace("{{SECTION}}", section)
-            .replace("{{PRIOR_SECTION}}", table_text.strip() if rows else "(none — first draft)")
+            .replace("{{PRIOR_SECTION}}", parsed.text.strip() if parsed.units else "(none — first draft)")
             .replace("{{INPUT_DOCUMENT}}", canonical_json(doc))
         )
         raw = self.llm_client.call(system, user_content)
@@ -537,12 +526,12 @@ class BaselineDeriver:
         planner = _pass_receipt(self.llm_client, f"baseline_draft:{section}", "applied", version)
         passes = [planner]
 
-        parsed = _validate_ops(raw)
-        if parsed is None and self.repair_client is not None:
-            parsed = self._repair(section, raw, passes)
-            if parsed is not None:
+        planned = validate_ops(raw, shape)
+        if planned is None and self.repair_client is not None:
+            planned = self._repair(section, shape, raw, passes)
+            if planned is not None:
                 planner["disposition"] = "repaired"
-        if parsed is None:
+        if planned is None:
             planner["disposition"] = "unusable"
             _log.warning(
                 "section %s: change list unusable after repair — stored section left unchanged",
@@ -550,16 +539,18 @@ class BaselineDeriver:
             )
             return DerivedSection(text=None, realized_by=[], passes=passes)
 
-        ops, realized_by = parsed
-        text = _apply_ops(prior_text or "", table_text, rows, ops, doc, section)
+        ops, realized_by = planned
+        text, rejected = apply_ops(prior_text or "", parsed, ops, doc, shape)
+        for reason in rejected:
+            _log.warning("section %s: change-list op rejected — %s", section, reason)
         return DerivedSection(text=text, realized_by=realized_by, passes=passes)
 
     def _repair(
-        self, section: str, raw: str, passes: list[dict]
+        self, section: str, shape, raw: str, passes: list[dict]
     ) -> Optional[tuple[list[dict], list[str]]]:
         """One schema-fix call (ADR 0169 §3). Its ops count only if every one of them is
         grounded in the planner's raw reply — a repair may reshape, never invent."""
-        system, user_template, version = load_section_prompt(REPAIR_PROMPT)
+        system, user_template, version = load_section_prompt(shape.repair_prompt)
         receipt = _pass_receipt(None, f"baseline_ops_repair:{section}", "rejected", version)
         passes.append(receipt)
         try:
@@ -568,20 +559,20 @@ class BaselineDeriver:
             _log.warning("section %s: repair call failed: %s", section, exc)
             return None
         receipt.update(_pass_receipt(self.repair_client, receipt["pass_kind"], "rejected", version))
-        parsed = _validate_ops(repaired or "")
-        if parsed is None or not _ops_grounded_in(parsed[0], raw):
+        planned = validate_ops(repaired or "", shape)
+        if planned is None or not ops_grounded_in(planned[0], raw, shape):
             return None
         receipt["disposition"] = "repaired"
-        return parsed
+        return planned
 
 
 @dataclass
 class DerivedSection:
-    # `None` only from an anchored section whose change list was unusable (ADR 0169 §4).
+    # `None` when the change list was unusable even after repair (ADR 0169 §4).
     text: Optional[str]
     realized_by: list[str]
     # Telemetry receipts, one per model call, for `model_pass_telemetry` (ADR 0169 §5).
-    # This module has no DB handle; `product_import._derive_one` writes them.
+    # This module has no DB handle; `product_import` writes them.
     passes: list[dict] = field(default_factory=list)
 
 
@@ -598,224 +589,3 @@ def _pass_receipt(client: Any, pass_kind: str, disposition: str, prompt_version:
         "output_tokens": getattr(usage, "output_tokens", None),
         "cost_usd": getattr(usage, "cost_usd", None),
     }
-
-
-def _strip_fence(raw: str) -> str:
-    candidate = raw.strip()
-    if candidate.startswith("```"):
-        # tolerate a fenced ```json … ``` block
-        candidate = re.sub(r"^```[a-zA-Z]*\n?|\n?```$", "", candidate).strip()
-    return candidate
-
-
-def _parse_derived(raw: str, section: str) -> DerivedSection:
-    candidate = _strip_fence(raw)
-    try:
-        obj = json.loads(candidate)
-        prose = obj["prose"]
-        realized = obj.get("realized_by") or []
-        if not isinstance(prose, str) or not prose.strip():
-            raise ValueError("prose missing")
-        realized_by = [str(p) for p in realized if isinstance(p, str) and p.strip()]
-        return DerivedSection(text=prose, realized_by=realized_by)
-    except (ValueError, TypeError, KeyError):
-        _log.warning(
-            "section %s: derive response was not the expected JSON object — "
-            "using it as raw prose, realized_by=[]",
-            section,
-        )
-        return DerivedSection(text=raw, realized_by=[])
-
-
-# --- Anchored change list (ADR 0169) ---------------------------------------------------
-
-_OPS = ("keep", "add", "amend", "drop")
-_UNESCAPED_PIPE = re.compile(r"(?<!\\)\|")
-_SEPARATOR_CELL = re.compile(r"^:?-+:?$")
-
-
-@dataclass
-class _Row:
-    index: int  # line index in the table text
-    term: str  # the stored term cell, verbatim
-    definition: str  # the stored definition cell, verbatim
-
-
-def _term_key(term: str) -> str:
-    return term.replace("**", "").replace("`", "").strip().casefold()
-
-
-def _cells(line: str) -> list[str]:
-    body = line.strip()
-    if body.startswith("|"):
-        body = body[1:]
-    if body.endswith("|") and not body.endswith("\\|"):
-        body = body[:-1]
-    return [c.strip() for c in _UNESCAPED_PIPE.split(body)]
-
-
-def _parse_glossary(text: str) -> tuple[str, list[_Row]]:
-    """`(table_text, rows)` for the first Markdown table in a stored §12. A legacy
-    `{"prose": ...}` blob (the storage shape before the JSON contract was parsed) is
-    unwrapped first. No table → no rows, and the caller plans a first draft."""
-    try:
-        obj = json.loads(_strip_fence(text))
-        if isinstance(obj, dict) and isinstance(obj.get("prose"), str):
-            text = obj["prose"]
-    except (ValueError, TypeError):
-        pass
-    rows: list[_Row] = []
-    seen_header = False
-    lines = text.split("\n")
-    for i, line in enumerate(lines):
-        if not line.strip().startswith("|"):
-            if seen_header:
-                break
-            continue
-        cells = _cells(line)
-        if not seen_header:
-            seen_header = True
-            continue
-        if all(_SEPARATOR_CELL.match(c) for c in cells if c):
-            continue
-        rows.append(_Row(index=i, term=cells[0], definition=" | ".join(cells[1:])))
-    return text, rows
-
-
-def _validate_ops(raw: str) -> Optional[tuple[list[dict], list[str]]]:
-    """Structural check only — the shape the applier needs. `None` means malformed and
-    earns the repair call; a well-formed op the applier rejects is not malformed."""
-    try:
-        obj = json.loads(_strip_fence(raw))
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(obj, dict) or not isinstance(obj.get("ops"), list):
-        return None
-    ops = []
-    for op in obj["ops"]:
-        if not isinstance(op, dict) or op.get("op") not in _OPS:
-            return None
-        term = op.get("term")
-        if not isinstance(term, str) or not term.strip():
-            return None
-        for key in ("definition", "evidence"):
-            if op.get(key) is not None and not isinstance(op[key], str):
-                return None
-        if op["op"] in ("add", "amend") and not (op.get("definition") or "").strip():
-            return None
-        ops.append(op)
-    realized = obj.get("realized_by") or []
-    realized_by = (
-        [str(p) for p in realized if isinstance(p, str) and p.strip()]
-        if isinstance(realized, list)
-        else []
-    )
-    return ops, realized_by
-
-
-def _ops_grounded_in(ops: list[dict], raw: str) -> bool:
-    """Every string of every repaired op appears in the planner's raw reply (whitespace
-    normalised, or in its JSON-escaped form) — the repair may not invent an op."""
-    haystack = " ".join(raw.split())
-
-    def found(value: str) -> bool:
-        plain = " ".join(value.split())
-        return plain in haystack or " ".join(json.dumps(value)[1:-1].split()) in haystack
-
-    return all(
-        found(op[key])
-        for op in ops
-        for key in ("term", "definition", "evidence")
-        if isinstance(op.get(key), str) and op[key].strip()
-    )
-
-
-def _doc_strings(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for k, v in value.items() for s in [str(k), *_doc_strings(v)]]
-    if isinstance(value, list):
-        return [s for v in value for s in _doc_strings(v)]
-    return []
-
-
-def _cell(value: str) -> str:
-    # The planner's string, byte for byte, except what would break the table row.
-    return _UNESCAPED_PIPE.sub(r"\\|", value.replace("\r", " ").replace("\n", " ").strip())
-
-
-def _apply_ops(
-    prior_text: str,
-    table_text: str,
-    rows: list[_Row],
-    ops: list[dict],
-    doc: dict,
-    section: str,
-) -> str:
-    """Apply a change list to the stored table — plain code, no model (ADR 0169 §2).
-
-    Stored rows keep their order and their bytes unless an op changes them; adds go at
-    the end in list order. **If no op takes effect, `prior_text` is returned unchanged**,
-    so the content-hash upsert bumps no version and stales no signature."""
-    corpus = "\n".join(_doc_strings(doc))
-    by_key = {_term_key(r.term): r for r in rows}
-    amended: dict[str, str] = {}
-    dropped: set[str] = set()
-    added: dict[str, tuple[str, str]] = {}
-    rejected: list[str] = []
-
-    for op in ops:
-        kind, term = op["op"], op["term"].strip()
-        key = _term_key(term)
-        definition = (op.get("definition") or "").strip()
-        if kind == "keep":
-            continue
-        if kind in ("add", "amend"):
-            missing = [s for s in re.findall(r"`([^`]+)`", term + " " + definition) if s not in corpus]
-            if missing:
-                rejected.append(f"{kind} {term!r}: identifier(s) not in the input {missing}")
-                continue
-            if kind == "add" and key in added:
-                added[key] = (added[key][0], definition)
-            elif key in by_key:
-                if _cell(definition) != by_key[key].definition:
-                    amended[key] = definition
-                dropped.discard(key)
-            elif kind == "add":
-                added[key] = (term, definition)
-            elif key in added:
-                added[key] = (added[key][0], definition)
-            else:
-                rejected.append(f"amend {term!r}: no such stored term")
-            continue
-        # drop
-        if not (op.get("evidence") or "").strip():
-            rejected.append(f"drop {term!r}: no evidence given")
-        elif key in by_key:
-            dropped.add(key)
-            amended.pop(key, None)
-        elif key in added:
-            del added[key]
-        else:
-            rejected.append(f"drop {term!r}: no such stored term")
-
-    for reason in rejected:
-        _log.warning("section %s: change-list op rejected — %s", section, reason)
-    if not (amended or dropped or added):
-        return prior_text
-
-    if not rows:
-        lines = ["| Term | Definition |", "|---|---|"]
-        insert_at = len(lines)
-    else:
-        lines = table_text.split("\n")
-        insert_at = rows[-1].index + 1
-    new_rows = [f"| {_cell(t)} | {_cell(d)} |" for t, d in added.values()]
-    lines[insert_at:insert_at] = new_rows
-    for row in rows:
-        key = _term_key(row.term)
-        if key in amended:
-            lines[row.index] = f"| {row.term} | {_cell(amended[key])} |"
-    drop_indices = {row.index for row in rows if _term_key(row.term) in dropped}
-    return "\n".join(line for i, line in enumerate(lines) if i not in drop_indices)

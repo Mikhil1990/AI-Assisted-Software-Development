@@ -84,22 +84,27 @@ def test_structural_artifacts_is_deterministic():
     assert "user.py" in a and "order.py" in a
 
 
-def test_derive_falls_back_on_malformed_json():
+def test_derive_never_uses_a_malformed_reply_as_the_section():
+    # ADR 0170 §5: the raw-prose fallback is gone — with no repair tier, a malformed
+    # change list is unusable and the caller writes nothing.
     class _Raw:
         def call(self, s, u):
             return "not json at all"
 
     d = bd.BaselineDeriver(_Raw()).derive("03", {"section": "03"})
-    assert d.text == "not json at all" and d.realized_by == []
+    assert d.text is None and d.realized_by == []
 
 
-def test_derive_parses_the_json_object():
+def test_derive_parses_the_change_list():
     class _Json:
         def call(self, s, u):
-            return '{"prose": "## Business Context\\n\\nx", "realized_by": ["user.py", "/etc/passwd"]}'
+            return (
+                '{"ops": [{"op": "add", "heading": "Business Context", "body": "x"}], '
+                '"realized_by": ["user.py", "/etc/passwd"]}'
+            )
 
     d = bd.BaselineDeriver(_Json()).derive("03", {"section": "03"})
-    assert d.text.startswith("## Business Context")
+    assert d.text == "## Business Context\n\nx"
     assert d.realized_by == ["user.py", "/etc/passwd"]  # filtering happens in the CLI, not here
 
 
@@ -121,7 +126,7 @@ def test_non_candidate_llm_path_is_dropped_from_the_report(monkeypatch):
 
     class _Json:
         def call(self, s, u):
-            return '{"prose": "p", "realized_by": ["user.py", "/etc/passwd"]}'
+            return '{"ops": [{"op": "add", "heading": "Business Context", "body": "p"}], "realized_by": ["user.py", "/etc/passwd"]}'
 
     doc = bd.assemble_input_document("03", product_rules_text="r", readme_text="rm", codebase_map=_CMAP)
     cli.derive_and_report_baseline_section(
@@ -141,7 +146,9 @@ class _CountingClient:
 
     def call(self, system_prompt: str, user_content: str) -> str:
         self.calls += 1
-        return f"## Business Context\n\ndraft #{self.calls}\n"
+        return (
+            '{"ops": [{"op": "add", "heading": "Business Context", "body": "draft #%d"}]}' % self.calls
+        )
 
 
 def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
@@ -302,5 +309,109 @@ def test_unusable_section_12_writes_nothing_but_telemetry(tmp_path, monkeypatch)
         assert (row["text"], row["input_digest"], row["version"]) == (_PRIOR_12, "old-digest", 1)
         kinds = {(r["pass_kind"], r["disposition"]) for r in db.list_model_pass_telemetry(conn, "local")}
         assert kinds == {("baseline_draft:12", "unusable"), ("baseline_ops_repair:12", "rejected")}
+    finally:
+        conn.close()
+
+
+# --- ADR 0170: every agent-drafted section goes through one shape-agnostic core (phase-d/32) --
+
+import pytest
+
+_PRIOR_PROSE = {
+    "01": "## Introduction\n\nAcme is `acme-api`.\n\n## Requirements Overview\n\n- Ingest.\n\n"
+    "## Quality Goals\n\nFast.\n\n## Stakeholders\n\nOps.\n",
+    "03": "## Business Context\n\nx\n\n## Technical Context\n\ny\n\n## External Interfaces\n\nz\n",
+    "05": "## Whitebox Overall System\n\nw\n\n## Building Blocks\n\n- `acme-api`\n\n"
+    "## Seams and Contracts\n\nNone.\n",
+    "11": "## Risks\n\nr\n\n## Technical Debt\n\nd\n\n## Mitigations in Progress\n\nm\n",
+}
+_DOC_PROSE = {"blocks": [{"block_key": "acme-api"}]}
+
+
+def _derive_prose(section, planner, prior=None, repair=None):
+    return bd.BaselineDeriver(planner, repair_client=repair).derive(
+        section, _DOC_PROSE, prior_text=_PRIOR_PROSE[section] if prior is None else prior
+    )
+
+
+@pytest.mark.parametrize("section", ["01", "03", "05", "11"])
+def test_prose_keep_only_list_returns_the_stored_text_byte_for_byte(section):
+    first_heading = _PRIOR_PROSE[section].split("\n", 1)[0][3:]
+    for reply in (_ops(), _ops({"op": "keep", "heading": first_heading})):
+        d = _derive_prose(section, _Scripted(reply))
+        assert d.text == _PRIOR_PROSE[section]
+        assert d.passes[0]["pass_kind"] == f"baseline_draft:{section}"
+
+
+def test_prose_amend_replaces_one_subsection_and_leaves_the_rest_byte_identical():
+    d = _derive_prose("01", _Scripted(_ops(
+        {"op": "amend", "heading": "quality goals", "body": "Fast, and `acme-api` stays up."}
+    )))
+    before, after = _PRIOR_PROSE["01"].split("\n"), d.text.split("\n")
+    assert len(before) == len(after)
+    assert [i for i, (a, b) in enumerate(zip(before, after)) if a != b] == [10]
+    assert after[10] == "Fast, and `acme-api` stays up."
+
+
+def test_prose_rejects_unknown_headings_required_drops_and_unevidenced_identifiers():
+    for bad in (
+        {"op": "add", "heading": "Roadmap", "body": "Not a heading of this section."},
+        {"op": "drop", "heading": "Stakeholders", "evidence": "a required heading"},
+        {"op": "drop", "heading": "Introduction"},
+        {"op": "amend", "heading": "Introduction", "body": "Uses `made-up-service`."},
+        {"op": "amend", "heading": "Introduction", "body": "a\n## Smuggled\nb"},
+    ):
+        assert _derive_prose("01", _Scripted(_ops(bad))).text == _PRIOR_PROSE["01"], bad
+
+
+def test_prose_first_draft_orders_added_headings_as_the_section_declares_them():
+    d = _derive_prose("11", _Scripted(_ops(
+        {"op": "add", "heading": "Mitigations in Progress", "body": "m"},
+        {"op": "add", "heading": "Risks", "body": "r"},
+    )), prior="")
+    assert d.text == "## Risks\n\nr\n\n## Mitigations in Progress\n\nm"
+
+
+def test_prose_malformed_plan_is_repaired_once_and_an_invented_op_is_unusable():
+    broken = '{"ops": [{"op": "amend", "heading": "Risks", "body": "r2"}'
+    ok = _derive_prose("11", _Scripted(broken), repair=_Scripted(_ops(
+        {"op": "amend", "heading": "Risks", "body": "r2"}
+    )))
+    assert ok.text.startswith("## Risks\n\nr2\n\n## Technical Debt")
+    assert [(p["pass_kind"], p["disposition"]) for p in ok.passes] == [
+        ("baseline_draft:11", "repaired"), ("baseline_ops_repair:11", "repaired"),
+    ]
+    bad = _derive_prose("11", _Scripted(broken), repair=_Scripted(_ops(
+        {"op": "amend", "heading": "Risks", "body": "Invented."}
+    )))
+    assert bad.text is None
+
+
+def test_a_section_without_a_shape_adapter_cannot_be_derived():
+    with pytest.raises(bd.BaselineDeriverError):
+        bd.BaselineDeriver(_Scripted()).derive("10", {})
+
+
+def test_unusable_section_05_writes_nothing_but_telemetry(tmp_path, monkeypatch):
+    from agent_core.agents import product_import
+    from agent_monitoring import db
+
+    monkeypatch.setattr(product_import, "_baseline_ops_repair_client", lambda: _Scripted("still not json"))
+    conn = db.get_connection(tmp_path / "m.db")
+    db.init_db(conn)
+    try:
+        product = db.get_or_create_org_product_profile(conn, "local", name="local", ontology_version=1)
+        db.upsert_baseline_section(
+            conn, "local", id="bs-05", product_id=product["id"], arc42_section="05",
+            text=_PRIOR_PROSE["05"], input_digest="old-digest",
+        )
+        result = product_import.derive_section_05_from_roster(
+            conn, "local", product["id"], llm_client=_Scripted("not json"),
+        )
+        assert result["reason"] == "draft_unusable"
+        row = db.get_baseline_section(conn, "local", product["id"], "05")
+        assert (row["text"], row["input_digest"], row["version"]) == (_PRIOR_PROSE["05"], "old-digest", 1)
+        kinds = {(r["pass_kind"], r["disposition"]) for r in db.list_model_pass_telemetry(conn, "local")}
+        assert kinds == {("baseline_draft:05", "unusable"), ("baseline_ops_repair:05", "rejected")}
     finally:
         conn.close()

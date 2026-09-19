@@ -5,90 +5,91 @@
 
 ### Entry index — newest first
 
-80 entries, 8164 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+81 entries, 8237 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-19 | [Gap G4c: §12 is drafted as an anchored change list (`phase-d/31` `tasks/01`) — **SPEC COMPLETE**](#2026-09-19-gap-g4c-12-is-drafted-as-an-anchored-change-list-phase-d31-tasks01-spec-complete) | 8224–8257 |
-| 2026-09-17 | [R19 session F: plan submissions, ready work, the CLI and the skills (`tasks/07` alone) — **UNIT](#2026-09-17-r19-session-f-plan-submissions-ready-work-the-cli-and-the-skills-tasks07-alone-unit-r19-complete) | 8102–8223 |
-| 2026-09-17 | [R19 session E: the runtime context read (`tasks/06` alone)](#2026-09-17-r19-session-e-the-runtime-context-read-tasks06-alone) | 8044–8101 |
-| 2026-09-17 | [R19 session D: hosted jobs run against the per-run clone (`tasks/05` alone)](#2026-09-17-r19-session-d-hosted-jobs-run-against-the-per-run-clone-tasks05-alone) | 7987–8043 |
-| 2026-09-17 | [R19 session C: remove the company and per-repo execution switches (`tasks/04` alone)](#2026-09-17-r19-session-c-remove-the-company-and-per-repo-execution-switches-tasks04-alone) | 7658–7986 |
-| 2026-09-17 | [R19 session B: our servers never change customer code; one GitHub token path (`tasks/03` alone)](#2026-09-17-r19-session-b-our-servers-never-change-customer-code-one-github-token-path-tasks03-alone) | 7606–7657 |
-| 2026-09-17 | [R19 session A: one owner per gate, the admin overrides, a token never decides; the PM approves o](#2026-09-17-r19-session-a-one-owner-per-gate-the-admin-overrides-a-token-never-decides-the-pm-approves-once-and-the-tech-lead-marks-the-plan-ready-tasks01-tasks02) | 7496–7605 |
-| 2026-09-10 | [D18 session C: the compile pass + runtime materialization — `agent_core/skill_compiler.py`, `age](#2026-09-10-d18-session-c-the-compile-pass-runtime-materialization-agentcoreskillcompilerpy-agent-cli-compile-skills-skillmaterializerpy-the-nine-skillmd-become-a-fallback-tasks03-tasks04-together-unit-d18-complete) | 7428–7495 |
-| 2026-09-10 | [D18 session B: the product wiki — `wiki_pages`, the `AUTHORED_PAGE_KEYS` guard, five authored pa](#2026-09-10-d18-session-b-the-product-wiki-wikipages-the-authoredpagekeys-guard-five-authored-pages-nine-skill-seeds-read-routes-admin-put-tasks02-alone) | 7252–7427 |
-| 2026-09-10 | [D18 session A: the experience entry — a terminal close, a `kill`, and every `recycle` write one](#2026-09-10-d18-session-a-the-experience-entry-a-terminal-close-a-kill-and-every-recycle-write-one-experienceentries-row-tasks01-alone) | 7100–7251 |
-| 2026-09-08 | [D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17](#2026-09-08-d17-session-b-the-uireview-gate-on-the-produced-diff-tasks02-tasks03-unit-d17-complete) | 6904–7099 |
-| 2026-09-08 | [D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)](#2026-09-08-d17-session-a-securitycompliance-gets-the-securityreview-gate-tasks01-alone) | 6764–6903 |
-| 2026-09-08 | [D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D](#2026-09-08-d16-session-b-the-clarifying-question-thread-renders-in-the-inbox-tasks03-alone-unit-d16-complete) | 6625–6763 |
-| 2026-09-08 | [D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invoke](#2026-09-08-d16-session-a-a-clarifying-question-opens-one-routed-gate-per-persona-and-the-answer-re-invokes-planning-tasks01-tasks02) | 6467–6624 |
-| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6296–6466 |
-| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6142–6295 |
-| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5926–6141 |
-| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5744–5925 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5646–5743 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5557–5645 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5460–5556 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5370–5459 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5282–5369 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5199–5281 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5109–5198 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 5009–5108 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4886–5008 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4734–4885 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4606–4733 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4546–4605 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4479–4545 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4421–4478 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4365–4420 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4310–4364 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4248–4309 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4209–4247 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4150–4208 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4092–4149 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4033–4091 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3987–4032 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3905–3986 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3760–3904 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3627–3759 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3524–3626 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3411–3523 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3314–3410 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3213–3313 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3129–3212 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3042–3128 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2923–3041 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2822–2922 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2742–2821 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2661–2741 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2574–2660 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2496–2573 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2440–2495 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2344–2439 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2236–2343 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2205–2235 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2115–2204 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2022–2114 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1956–2021 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1869–1955 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1787–1868 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1710–1786 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1640–1709 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1578–1639 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1473–1577 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1366–1472 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1229–1365 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1157–1228 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1066–1156 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 1003–1065 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 985–1002 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 826–984 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 712–825 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 550–711 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 346–549 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 206–345 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 101–205 |
+| 2026-09-19 | [Gap G4c extension: every agent-drafted section is an anchored change list (`phase-d/32` `tasks/0](#2026-09-19-gap-g4c-extension-every-agent-drafted-section-is-an-anchored-change-list-phase-d32-tasks01-03-spec-complete) | 8260–8331 |
+| 2026-09-19 | [Gap G4c: §12 is drafted as an anchored change list (`phase-d/31` `tasks/01`) — **SPEC COMPLETE**](#2026-09-19-gap-g4c-12-is-drafted-as-an-anchored-change-list-phase-d31-tasks01-spec-complete) | 8225–8259 |
+| 2026-09-17 | [R19 session F: plan submissions, ready work, the CLI and the skills (`tasks/07` alone) — **UNIT](#2026-09-17-r19-session-f-plan-submissions-ready-work-the-cli-and-the-skills-tasks07-alone-unit-r19-complete) | 8103–8224 |
+| 2026-09-17 | [R19 session E: the runtime context read (`tasks/06` alone)](#2026-09-17-r19-session-e-the-runtime-context-read-tasks06-alone) | 8045–8102 |
+| 2026-09-17 | [R19 session D: hosted jobs run against the per-run clone (`tasks/05` alone)](#2026-09-17-r19-session-d-hosted-jobs-run-against-the-per-run-clone-tasks05-alone) | 7988–8044 |
+| 2026-09-17 | [R19 session C: remove the company and per-repo execution switches (`tasks/04` alone)](#2026-09-17-r19-session-c-remove-the-company-and-per-repo-execution-switches-tasks04-alone) | 7659–7987 |
+| 2026-09-17 | [R19 session B: our servers never change customer code; one GitHub token path (`tasks/03` alone)](#2026-09-17-r19-session-b-our-servers-never-change-customer-code-one-github-token-path-tasks03-alone) | 7607–7658 |
+| 2026-09-17 | [R19 session A: one owner per gate, the admin overrides, a token never decides; the PM approves o](#2026-09-17-r19-session-a-one-owner-per-gate-the-admin-overrides-a-token-never-decides-the-pm-approves-once-and-the-tech-lead-marks-the-plan-ready-tasks01-tasks02) | 7497–7606 |
+| 2026-09-10 | [D18 session C: the compile pass + runtime materialization — `agent_core/skill_compiler.py`, `age](#2026-09-10-d18-session-c-the-compile-pass-runtime-materialization-agentcoreskillcompilerpy-agent-cli-compile-skills-skillmaterializerpy-the-nine-skillmd-become-a-fallback-tasks03-tasks04-together-unit-d18-complete) | 7429–7496 |
+| 2026-09-10 | [D18 session B: the product wiki — `wiki_pages`, the `AUTHORED_PAGE_KEYS` guard, five authored pa](#2026-09-10-d18-session-b-the-product-wiki-wikipages-the-authoredpagekeys-guard-five-authored-pages-nine-skill-seeds-read-routes-admin-put-tasks02-alone) | 7253–7428 |
+| 2026-09-10 | [D18 session A: the experience entry — a terminal close, a `kill`, and every `recycle` write one](#2026-09-10-d18-session-a-the-experience-entry-a-terminal-close-a-kill-and-every-recycle-write-one-experienceentries-row-tasks01-alone) | 7101–7252 |
+| 2026-09-08 | [D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17](#2026-09-08-d17-session-b-the-uireview-gate-on-the-produced-diff-tasks02-tasks03-unit-d17-complete) | 6905–7100 |
+| 2026-09-08 | [D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)](#2026-09-08-d17-session-a-securitycompliance-gets-the-securityreview-gate-tasks01-alone) | 6765–6904 |
+| 2026-09-08 | [D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D](#2026-09-08-d16-session-b-the-clarifying-question-thread-renders-in-the-inbox-tasks03-alone-unit-d16-complete) | 6626–6764 |
+| 2026-09-08 | [D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invoke](#2026-09-08-d16-session-a-a-clarifying-question-opens-one-routed-gate-per-persona-and-the-answer-re-invokes-planning-tasks01-tasks02) | 6468–6625 |
+| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6297–6467 |
+| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6143–6296 |
+| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5927–6142 |
+| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5745–5926 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5647–5744 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5558–5646 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5461–5557 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5371–5460 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5283–5370 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5200–5282 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5110–5199 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 5010–5109 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4887–5009 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4735–4886 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4607–4734 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4547–4606 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4480–4546 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4422–4479 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4366–4421 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4311–4365 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4249–4310 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4210–4248 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4151–4209 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4093–4150 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4034–4092 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3988–4033 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3906–3987 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3761–3905 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3628–3760 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3525–3627 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3412–3524 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3315–3411 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3214–3314 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3130–3213 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3043–3129 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2924–3042 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2823–2923 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2743–2822 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2662–2742 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2575–2661 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2497–2574 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2441–2496 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2345–2440 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2237–2344 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2206–2236 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2116–2205 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2023–2115 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1957–2022 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1870–1956 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1788–1869 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1711–1787 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1641–1710 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1579–1640 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1474–1578 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1367–1473 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1230–1366 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1158–1229 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1067–1157 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 1004–1066 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 986–1003 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 827–985 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 713–826 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 551–712 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 347–550 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 207–346 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 102–206 |
 
 <!-- END GENERATED: log-index -->
 
@@ -8255,3 +8256,76 @@ literally met, everything else verified with real output).
 - Check the `model_pass_telemetry` rows and whether `Follow-up` came back.
 - Re-sign the stale sections.
 - Moving §01 onto change lists waits for that evidence (ADR 0169 § Consequences).
+
+## 2026-09-19 — Gap G4c extension: every agent-drafted section is an anchored change list (`phase-d/32` `tasks/01`–`03`) — **SPEC COMPLETE**
+
+**Stream:** `agent-context` · **Spec:** [phase-d/32](../constitution/specs/phase-d/32-anchored-drafting-for-every-section/spec-plan.md) · **ADR:** [0170](../decisions/0170-every-agent-drafted-baseline-section-is-an-anchored-change-list-applied-through-one-shape-agnostic-core.md) · no migration.
+
+**Why:** on the prod re-run after ADR 0169, §12 kept all 38 terms, but §01 and §03 still rewrote themselves from scratch (`proddb-review-2026-09-19-report.md`).
+
+**Steps done:** `tasks/01` Steps 1–4, `tasks/02` Steps 1–2, `tasks/03` Steps 1–5. All three tasks ran as one grouped session.
+
+**User decisions this session** (recorded in spec VD3–VD6 and ADR 0170 §5):
+1. The targeted edit to `product_import.derive_section_05_from_roster` is allowed, even though it is outside the originally stated fence.
+2. The raw-prose fallback `_parse_derived` is deleted. `derive` raises for a section with no adapter.
+3. About 7 new tests were requested (K7 satisfied).
+4. No test runs until the end.
+5. One live planner call each for §01 and §12, for the `Follow-up` check.
+
+**Evaluation criteria:**
+- `tasks/01` 1–4 ✅, checked by a scratch repro (not pytest) run before task 02 started:
+  - `SECTION_SHAPES` keys == `['01','03','05','11','12']`.
+  - §12 output is **identical to the pre-change module** (loaded from `git show HEAD`) on 17 planner cases plus 2 repair cases. The cases covered stored/none/legacy-blob priors and the empty, keep, amend/drop/add, rejected and dup-add lists.
+  - For §01: keep-only is byte-identical, and a one-block amend changes only line 10.
+  - For §01: an unknown heading add, a required-heading drop, an evidence-free drop, an unevidenced identifier and a smuggled `## ` line are all rejected.
+  - For §01: the first draft is ordered by the declared headings.
+  - The section-key grep over `baseline_ops.py` matches only the `SECTION_SHAPES` registry.
+- `tasks/02` 1–3 ✅, checked by a scratch repro before task 03 started:
+  - §03/§05 keep-only is byte-identical.
+  - `derive_section_05_from_roster` on a temp SQLite DB with an unusable list: text/digest/version unchanged, and telemetry `baseline_draft:05/unusable` and `baseline_ops_repair:05/rejected` are written.
+  - A keep-only list gives version 1 → 1 with the digest refreshed.
+  - A digest match is skipped.
+  - `git diff --stat -- agent_monitoring` is empty.
+- `tasks/03`:
+  - 1 ✅ `uv run pytest` → **`691 passed, 12 skipped`** (baseline 681 per CLAUDE.md §8; not re-run before the first edit, at the user's instruction). That is +10 new items: 4 from the parametrized keep-only test plus 6 more tests.
+  - 2 ✅ `grep -rn _parse_derived agent_core` → no match.
+  - 3 ✅ `derive("10", {})` raises `BaselineDeriverError`.
+  - 4 ✅ the diff is confined to the listed files, plus two config `_comment` strings reconciled (text only).
+  - 5 ✅ the rollup check, run below.
+
+**Existing tests changed:**
+- `test_derive_falls_back_on_malformed_json` → `test_derive_never_uses_a_malformed_reply_as_the_section`.
+- `test_derive_parses_the_json_object` → `test_derive_parses_the_change_list`.
+- The fake replies in `test_non_candidate_llm_path_is_dropped_from_the_report` and `_CountingClient` (the gate test) now return change lists instead of `{"prose": ...}`. Their assertions are unchanged.
+
+**Live `Follow-up` check** (VD6):
+- Real `baseline_deriver` client, a fixture built from `personalAgent`'s `docs/00-product-brief.md` + `docs/02-feature-roadmap.md`, a stored §12/§01 without the term, no DB.
+- §12: `applied`, 12,473 in / 2,641 out tokens. It **re-added `Follow-up`**, amended `Entity`, and kept the other stored rows byte-identical.
+- §01: `applied`, 12,698 / 2,025 tokens. It amended all four subsections and mentions follow-up detection (F19). This is expected, because the stored §01 in the fixture was deliberately thin, so every subsection was "materially extended". It says nothing about churn on a full stored section.
+
+**Not verified:**
+- A live Nemotron repair of a prose list.
+- A prod re-run. The prompt bumps (01 6→7, 03 6→7, 05 2→3, 11 4→5) flip each product's digests once, so the next understanding run makes one planner call per section.
+- Whether an unchanged product then gets keep-only lists in prod.
+- The v8→v10 double draft is still not investigated. §05 now writes telemetry too, so it becomes countable.
+
+**Files touched:**
+- Code:
+  - new `agent_core/baseline_ops.py`
+  - `agent_core/baseline_deriver.py`
+  - `agent_core/agents/product_import.py` (`_record_pass_telemetry`, §05)
+  - `agent_core/cli/reporting.py` (the guard)
+  - `agent_core/prompts/baseline/{01,03,05,11}/{system,user}.md`
+  - new `agent_core/prompts/baseline/prose-repair/`
+  - `config/{local,config.example}.json` (`_comment` text only)
+  - `tests/agent_core/test_baseline_deriver.py`
+- Docs:
+  - ADR 0170, the spec and its 3 task files
+  - `map/01`, `map/02` (both rows), `map/04`
+  - `architecture/workflows/01` row 2.12
+  - the `unit-catalog.md` G4c row
+
+**Next session starts with:** a deploy followed by one *Re-run understanding* on the prod product.
+- Expect one planner call per section.
+- In `model_pass_telemetry`, look for `applied` rows with no version bump on sections whose inputs didn't change.
+- Re-sign anything that moved.

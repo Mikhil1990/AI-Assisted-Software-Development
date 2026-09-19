@@ -789,6 +789,20 @@ def _baseline_deriver_llm_client():
     return build_llm_client(config)
 
 
+def _record_pass_telemetry(conn, org_id: str, section: str, passes: list) -> None:
+    """One `model_pass_telemetry` row per model call a derivation made (ADR 0169 §5) —
+    fail-open: telemetry never breaks a derivation."""
+    for receipt in passes:
+        try:
+            monitoring_db.record_model_pass_telemetry(conn, tenant_id=org_id, **receipt)
+        except Exception as exc:  # noqa: BLE001 - telemetry never breaks a derivation
+            logger.warning("§%s pass telemetry not recorded: %s", section, exc)
+            try:
+                conn.rollback()  # Postgres: an aborted insert would poison the upsert after it
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def derive_section_05_from_roster(
     conn,
     org_id: str,
@@ -830,7 +844,21 @@ def derive_section_05_from_roster(
     if existing is not None and existing.get("input_digest") == digest:
         return {"arc42_section": "05", "input_digest": digest, "skipped": True}
 
-    derived = BaselineDeriver(llm_client or _baseline_deriver_llm_client()).derive("05", doc)
+    # Planned against the stored §05 and applied by code, like every section (ADR 0170).
+    deriver = BaselineDeriver(
+        llm_client or _baseline_deriver_llm_client(),
+        repair_client=_baseline_ops_repair_client(),
+    )
+    derived = deriver.derive("05", doc, prior_text=existing["text"] if existing else None)
+    _record_pass_telemetry(conn, org_id, "05", derived.passes)
+    if derived.text is None:
+        # ADR 0169 §4: nothing is written — not even the digest, so the next run retries.
+        return {
+            "arc42_section": "05",
+            "input_digest": digest,
+            "skipped": True,
+            "reason": "draft_unusable",
+        }
     prior_version = existing["version"] if existing else 0
     row = monitoring_db.upsert_baseline_section(
         conn,
@@ -911,7 +939,7 @@ def _baseline_ops_repair_client():
         config = load_config(Path.cwd(), agent="baseline_ops_repair")
         return build_llm_client(config) if config_has_credentials(config) else None
     except Exception as exc:  # noqa: BLE001 - an optional tier; its absence is logged
-        logger.warning("§12 repair client unavailable, repair tier skipped: %s", exc)
+        logger.warning("baseline repair client unavailable, repair tier skipped: %s", exc)
         return None
 
 
@@ -1006,18 +1034,10 @@ def derive_product_sections_from_inputs(
                 "reason": "digest_matched",
             }
 
-        # §12 plans a change list against the stored text (ADR 0169). The stored text is
-        # an applier input only — the digest above is still computed from `doc` alone.
+        # Every section plans a change list against the stored text (ADR 0169, ADR 0170).
+        # The stored text is an applier input only — the digest above is still computed from `doc` alone.
         derived = deriver.derive(section, doc, prior_text=existing["text"] if existing else None)
-        for receipt in derived.passes:
-            try:
-                monitoring_db.record_model_pass_telemetry(conn, tenant_id=org_id, **receipt)
-            except Exception as exc:  # noqa: BLE001 - telemetry never breaks a derivation
-                logger.warning("§%s pass telemetry not recorded: %s", section, exc)
-                try:
-                    conn.rollback()  # Postgres: an aborted insert would poison the upsert below
-                except Exception:  # noqa: BLE001
-                    pass
+        _record_pass_telemetry(conn, org_id, section, derived.passes)
         if derived.text is None:
             # ADR 0169 §4: nothing is written — not even the digest, so the next run retries.
             return {
