@@ -7,6 +7,13 @@ C–G cover the paths a reader still has to reverse-engineer from code: onboardi
 ingestion, the hosted webhook path, drift detection, and — the one nothing else documents —
 **what happens when a human says no**.*
 
+> **Step-level detail lives in [workflows/](workflows/01-repo-and-product-brain.md)** — the standing,
+> code-anchored workflow references: [01 repo & product brain](workflows/01-repo-and-product-brain.md)
+> (connect a repo · build the brain · connect a cloud · keep it current) and
+> [02 persona work cycle](workflows/02-persona-work-cycle.md) (request → close, every gate). This
+> section is the summary; those are the detail — each step there is a table row with its route,
+> function and build status, re-verifiable against code.
+
 | | Scenario | Status |
 |---|---|---|
 | A | [PR-triggered change impact + safeguard](#scenario-a--pr-triggered-change-impact--safeguard-built) | ✅ |

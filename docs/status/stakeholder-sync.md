@@ -5,31 +5,32 @@
 
 ### Entry index — newest first
 
-21 entries, 683 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+22 entries, 744 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-17 | [Docs aligned to ADR 0149: two workflow explanations, one standing home for where work runs](#2026-09-17-docs-aligned-to-adr-0149-two-workflow-explanations-one-standing-home-for-where-work-runs) | 639–717 |
-| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 615–638 |
-| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 590–614 |
-| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 557–589 |
-| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 531–556 |
-| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 490–530 |
-| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 448–489 |
-| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 420–447 |
-| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 380–419 |
-| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 352–379 |
-| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 324–351 |
-| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 300–323 |
-| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 272–299 |
-| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 247–271 |
-| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 232–246 |
-| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 204–231 |
-| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 172–203 |
-| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 139–171 |
-| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 105–138 |
-| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 55–104 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 51–54 |
+| 2026-09-19 | [Two standing workflow references written from code: `architecture/workflows/` (stream `stakehold](#2026-09-19-two-standing-workflow-references-written-from-code-architectureworkflows-stream-stakeholder-sync) | 720–779 |
+| 2026-09-17 | [Docs aligned to ADR 0149: two workflow explanations, one standing home for where work runs](#2026-09-17-docs-aligned-to-adr-0149-two-workflow-explanations-one-standing-home-for-where-work-runs) | 640–719 |
+| 2026-09-15 | [M1 follow-through built: the checklist hands out `--repo-path .`](#2026-09-15-m1-follow-through-built-the-checklist-hands-out---repo-path) | 616–639 |
+| 2026-09-15 | [local onboard command: the checkout form is canonical (gap M1)](#2026-09-15-local-onboard-command-the-checkout-form-is-canonical-gap-m1) | 591–615 |
+| 2026-09-15 | [onboarding custody claims corrected to match the code (gap G3)](#2026-09-15-onboarding-custody-claims-corrected-to-match-the-code-gap-g3) | 558–590 |
+| 2026-09-06 | [onboarding help doc made legible to a non-technical admin](#2026-09-06-onboarding-help-doc-made-legible-to-a-non-technical-admin) | 532–557 |
+| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 491–531 |
+| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 449–490 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 421–448 |
+| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 381–420 |
+| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 353–380 |
+| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 325–352 |
+| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 301–324 |
+| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 273–300 |
+| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 248–272 |
+| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 233–247 |
+| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 205–232 |
+| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 173–204 |
+| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 140–172 |
+| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 106–139 |
+| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 56–105 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 52–55 |
 
 <!-- END GENERATED: log-index -->
 
@@ -715,3 +716,64 @@ banner, `diagrams/README.md` table row, `diagrams/04-pre-merge-analysis.mmd` and
 deliberately bare: `map/` rows and `architecture/06` Scenario E / `11-risks` (today's code, correct
 until R19). Verified: `render_help_docs.py --write` then `--check` exit 0; `spec_status_rollup.py
 --check` exit 0; every added `../decisions/0149-…` link resolves.
+
+## 2026-09-19 — Two standing workflow references written from code: `architecture/workflows/` (stream `stakeholder-sync`)
+
+Docs lane, stream `stakeholder-sync`. Commissioned as the drift-control pair: during
+implementation the actual workflows drift from the docs, and these two are the fixed reference the
+code gets checked against — derived from the code first, other docs summarized only after
+verification against code.
+
+**Files created** (new subfolder `docs/architecture/workflows/`, following `blocks/`' precedent):
+- [architecture/workflows/01-repo-and-product-brain.md](../architecture/workflows/01-repo-and-product-brain.md)
+  — four chapters (connect a repo · read it and build the product brain · connect a cloud · keep it
+  current), 45 step rows, each with the mandated columns (What happens / Where it runs / Code anchor
+  / Human sees / Status / Source), plus "Where this document disagrees with other docs" and a
+  "How to re-verify against code" section (grep checks + the `uv run agent-cli proddb` data-level
+  check for the brain rows).
+- [architecture/workflows/02-persona-work-cycle.md](../architecture/workflows/02-persona-work-cycle.md)
+  — the request → intake → plan → code → review → close cycle in 19 rows plus a per-kind table
+  ("where the kind matters"), with the same re-verify section.
+
+**Integration:** one routing row added to CLAUDE.md §6; both linked from
+`architecture/06-runtime-view.md`'s intro (summary → detail direction only); `docs/README.md`'s
+Layers table gained the `architecture/workflows/` row. `map/` rows unchanged — no surface, contract
+or module edge moved (docs-only session).
+
+**Discrepancies found (doc/task-brief vs code — code won, each flagged in doc 01's discrepancy
+section):**
+1. **The commissioning brief is stale on R19**: it said "nothing of it is built yet"; the spec
+   ([phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md))
+   reads `built` (all seven task files, 2026-09-17) and the code confirms it — migration
+   `0057_drop_execution_switches`, `per_run_checkout` on every hosted reader, **zero** `build`
+   enqueues anywhere, `ready-work`/`plan-submissions` live. The brief's expected 🔵 rows are ✅.
+2. **ADR 0167 / phase-b/45 is not "not built"**: `tasks/01` is built and verified (commit `62e62be`,
+   2026-09-19; scratch-verifier criteria met, pytest 673 passed unchanged). Row 2.14 is ⚠️ —
+   `tasks/02`'s SPA-render and prod-acceptance checks remain open; the spec's Status line is
+   deliberately unflipped.
+3. **Audit F4 is obsolete, not open**: there is no local-mode connection left for understanding to
+   fail on (`report_over_http`/`awaiting_runtime` deleted outright by R19). Doc 01 has no local-mode
+   branch because the code has none.
+4. **"Five-stage review journey" is a miscount** — ADR 0134 §1 / phase-b/40 define **four** stages.
+5. **`deployment-model-workflow-audit-report.md` is no longer in the tree** (deleted in commit
+   `bc9057c`, 2026-09-18). Its still-open findings (F2 residue) were checked against the last
+   committed version (`git show a55e388:…`) and current code; the residue (the four scheduled
+   readers still defaulting `--repo-path "."` → `/app`) is doc 01's row 4.8, 🔵.
+6. **Tech-Lead blast-radius "escalation"** (roster wording in `personas.py:82`): no gate is
+   auto-created by blast radius; the score (`product_understanding.py::_compute_blast_radius_score`,
+   `feature_score.py::derive_impact_from_blast_radius`) is advisory. Doc 02 row 14 is ⚠️.
+
+**Verification:** 90/90 `file::symbol` anchors in both docs resolve by grep (mechanical pass);
+45+19 rows, zero empty Status or Source cells; every relative link resolves; the re-verify
+sections were executed as written and pass; `spec_status_rollup.py --check` → **"spec status
+consistent across 109 specs", exit 0** — after fixing two pieces of **pre-existing** drift this
+session did not cause: phase-b/44's Status line had its date inside the backticks (unparseable;
+moved out, meaning unchanged) and phase-b/44+45 had no rows in `specs/README.md` (authored from
+their own Status lines; `--write` regenerated the views). A build-enqueue sweep
+(`grep enqueue_job | grep build`) returns 0, backing doc 02's ADR 0152 §4 claim.
+
+**Not verified:** `uv run agent-cli proddb` was not run (needs the user's `az login`; it is cited as
+the re-verify command, not executed here); no `docs_sync` hook output surfaced for these edits, so
+the reconcile set is what this entry names; the SPA route anchors (e.g.
+`frontend/src/pages/product/questions.tsx::ProductQuestions`) were checked by symbol grep, not by
+running the app; the four scheduled readers' `/app` residue is read from argv defaults, never run.

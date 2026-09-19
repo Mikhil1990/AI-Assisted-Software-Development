@@ -22,6 +22,7 @@ Every document lives in a folder named for its volatility and audience — nothi
 |---|---|---|---|
 | **[architecture/](architecture/01-introduction-and-goals.md)** | How does it work? | rarely | [01 — Introduction & goals](architecture/01-introduction-and-goals.md) |
 | **[architecture/blocks/](architecture/blocks/README.md)** | What does each agent actually do? | with the code | [blocks index](architecture/blocks/README.md) |
+| **[architecture/workflows/](architecture/workflows/01-repo-and-product-brain.md)** | How does one standing workflow run, step by step? (repo → brain → cloud; the work cycle) | with the code | [01 — repo & product brain](architecture/workflows/01-repo-and-product-brain.md) · [02 — persona work cycle](architecture/workflows/02-persona-work-cycle.md) |
 | **[constitution/product/](constitution/product/README.md)** | How should an agent work in *this* repo? | when seams or guardrails change | [product constitution index](constitution/product/README.md) |
 | **[product/](product/README.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
 | **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
