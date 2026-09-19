@@ -3181,6 +3181,57 @@ def create_app(
             conn.close()
         return {"profile": profile, "answers": answers}
 
+    @app.post("/api/orgs/{org_id}/products/{product_id}/audit", status_code=202)
+    def api_run_product_audit(
+        org_id: str, product_id: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Run the whole-repo critical-promise audit (phase-b/46, ADR 0171 §7). Admin only;
+        one hosted job per repo connection. Nothing is scheduled and nothing is created from
+        the report (§9)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if not db.get_product_profile(conn, org_id, product_id):
+                raise HTTPException(status_code=404, detail="product profile not found")
+            repos = db.list_repo_connections(conn, org_id)
+            if not repos:
+                raise HTTPException(status_code=409, detail="Connect a repository before running an audit")
+            who = identity.email or "unknown"
+            return {"job_ids": [_helpers.enqueue_audit_job(conn, org_id, r, product_id, who) for r in repos]}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/products/{product_id}/audit/reports")
+    def api_list_product_audit_reports(
+        org_id: str, product_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """Recent reports, newest first, each with its delta. Any org member may read (VD7)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            rows = db.list_audit_reports(conn, "critical_promises", tenant_id=org_id, limit=20)
+            return [_helpers.audit_report_view(conn, org_id, r) for r in rows]
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/products/{product_id}/audit/reports/{report_id}")
+    def api_get_product_audit_report(
+        org_id: str, product_id: str, report_id: str, format: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            row = db.get_audit_report(conn, org_id, report_id)
+            if not row or row.get("kind") != "critical_promises":
+                raise HTTPException(status_code=404, detail="audit report not found")
+            view = _helpers.audit_report_view(conn, org_id, row)
+        finally:
+            conn.close()
+        if format == "markdown":
+            return Response(content=_helpers.audit_report_markdown(view), media_type="text/markdown")
+        return view
+
     @app.get("/api/orgs/{org_id}/products/{product_id}/profile/completeness")
     def api_get_product_profile_completeness(
         org_id: str, product_id: str, identity: Identity = Depends(get_identity)

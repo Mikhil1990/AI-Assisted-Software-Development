@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, CircleX, Flame, GitBranch, Hand, History, Inbox, LoaderCircle } from "lucide-react";
-import { fetchApprovals, fetchRepoConnections, fetchStats } from "../api";
+import { ensureOrgProductProfile, fetchApprovals, fetchAuditReports, fetchRepoConnections, fetchStats, type AuditReport } from "../api";
+import { AUDIT_SEEN_KEY } from "./product/AuditReport";
 import ErrorState from "../components/ErrorState";
 import { SkeletonRows } from "../components/ui/skeleton";
 import { IN_FLIGHT, WorkRow } from "../components/WorkRow";
@@ -119,6 +120,23 @@ export default function Home() {
   const repos = useRead<RepoConnection[]>(() => fetchRepoConnections(orgId!), [orgId]);
   const mine = useRead<Approval[]>(() => fetchApprovals("pending", { assignedTo: "me" }), [orgId]);
   const stats = useRead(() => fetchStats(), [orgId]);
+  // The newest audit report, when there is one this viewer has not opened yet (phase-b/46,
+  // ADR 0171 §7). A failed or empty read shows nothing — Home is unchanged without a report.
+  const audit = useRead<AuditReport | null>(
+    async () => {
+      const product = await ensureOrgProductProfile(orgId!);
+      const reports = await fetchAuditReports(orgId!, product.id);
+      const newest = reports[0] ?? null;
+      let seen = "";
+      try {
+        seen = localStorage.getItem(AUDIT_SEEN_KEY) ?? "";
+      } catch {
+        // storage unavailable — treat as unseen
+      }
+      return newest && newest.created_at > seen ? newest : null;
+    },
+    [orgId],
+  );
   const feed = useActivityFeed();
   const now = useNow();
 
@@ -265,6 +283,12 @@ export default function Home() {
           </Button>
         }
       >
+        {audit.state === "ok" && audit.data && (
+          <p className="m-0 flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm text-fg">
+            <span>A new audit found {audit.data.findings.length} promise{audit.data.findings.length === 1 ? "" : "s"} the code does not keep.</span>
+            <Link to={`/orgs/${orgId}/product#audit`}>Read the report</Link>
+          </p>
+        )}
         <SectionBody read={feedRead} empty="Nothing has finished yet.">
           {() =>
             finished.length === 0 ? null : (

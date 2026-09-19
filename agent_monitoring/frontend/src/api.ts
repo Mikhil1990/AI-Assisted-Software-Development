@@ -1230,3 +1230,36 @@ export function setAgentEnabled(orgId: string, name: string, enabled: boolean): 
     body: JSON.stringify({ enabled }),
   });
 }
+
+// phase-b/46 (ADR 0171): the whole-repo critical-promise audit. Admin runs it; any member reads.
+export interface AuditFinding {
+  id: string;
+  document: string;
+  code_anchor: string;
+  claim: string;
+  why_critical: string;
+}
+export interface AuditReportDelta {
+  previous_report_id: string;
+  new: AuditFinding[];
+  still_broken: AuditFinding[];
+  resolved: AuditFinding[];
+}
+export interface AuditReport {
+  report_id: string;
+  run_id: string | null;
+  repo_connection_id: string | null;
+  created_at: string;
+  report: string;
+  findings: AuditFinding[];
+  delta: AuditReportDelta | null;
+}
+export function runProductAudit(orgId: string, productId: string): Promise<{ job_ids: string[] }> {
+  return request(`/orgs/${orgId}/products/${productId}/audit`, { method: "POST" });
+}
+export function fetchAuditReports(orgId: string, productId: string): Promise<AuditReport[]> {
+  return request(`/orgs/${orgId}/products/${productId}/audit/reports`);
+}
+export function auditReportMarkdownUrl(orgId: string, productId: string, reportId: string): string {
+  return `${BASE}/orgs/${orgId}/products/${productId}/audit/reports/${reportId}?format=markdown`;
+}

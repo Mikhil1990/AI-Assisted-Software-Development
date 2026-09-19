@@ -1,59 +1,76 @@
-"""Compliance & Architecture Audit (Phase 4 spec 01, task 02) — the LLM narration pass.
+"""Whole-repo critical-promise audit (phase-b/46, ADR 0171) — the two bounded LLM passes.
 
-Narrates Task 01's (`agent_core/audit.py::run_deterministic_pass`) capped, ranked candidate
-findings. Per Verified Decisions 1/2/4 (spec-plan.md) and ADR 0006, this agent never sees the
-repository, the full codebase-map, or `product-rules.md` text — only the reduced candidate
-set already computed deterministically, so the LLM call's cost is bounded by construction.
+`PromiseExtractionAgent` only extracts promises from stored documents; it never judges.
+`ArchitectureAuditAgent` ranks and explains the capped broken-promise set that
+`agent_core/audit.py` already computed. Both read and write only the context bus
+(`audit_findings` in, `audit_narrative` out — the raw reply, parsed by the caller), never
+`agent_core/audit.py` or the repository, so each call's cost is bounded by construction
+(ADR 0006). A truncated reply raises at the client (ADR 0122) and is never caught here.
 """
 
+import json
 import logging
+import re
+from pathlib import Path
+from typing import Tuple
 
 from agent_core.agents.base import BaseAgent
 from agent_core.context.context_bus import ContextBus
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SYSTEM_PROMPT = """You are the Compliance & Architecture Audit Agent.
+_PROMPT_ROOT = Path(__file__).resolve().parent.parent / "prompts" / "audit_promises"
+_PROMPT_VERSION_RE = re.compile(r"<!--\s*prompt_version:\s*([^\s>]+)\s*-->")
 
-You are given a bounded list of candidate findings computed deterministically from the
-codebase's whole-map dependency graph: files whose structural degree (in+out edges) crosses
-a keystone threshold. You do not see the repository or its source code — only this list.
 
-Your job is judgment, not detection: for each candidate, say whether it reads as an expected
-architectural seam (a hub that's supposed to be a hub — e.g. a shared client, a base class,
-a router) or a genuine layering/coupling concern worth an operator's attention, and why.
+def load_extraction_prompt() -> Tuple[str, str, str]:
+    """`(system_prompt, user_template, prompt_version)`; the version feeds the promise
+    cache's document hash, so bumping it re-extracts."""
+    system = (_PROMPT_ROOT / "system.md").read_text(encoding="utf-8")
+    user = (_PROMPT_ROOT / "user.md").read_text(encoding="utf-8")
+    match = _PROMPT_VERSION_RE.search(system)
+    if not match:
+        raise RuntimeError(f"{_PROMPT_ROOT / 'system.md'} has no '<!-- prompt_version: N -->' marker")
+    return system, user, match.group(1)
 
-Rules:
-- Do not invent files or findings not present in the candidate list.
-- Be concise; prefer a short bullet per finding over prose.
-- Required sections (use these exact headings):
-  ## Summary
-  ## Findings
-  ## Recommended Actions
-"""
 
-DEFAULT_USER_TEMPLATE = """Narrate the following candidate findings from this week's
-architecture audit.
+class PromiseExtractionAgent(BaseAgent):
+    """Extract-only pass over the document set (`audit_findings` = `{path, text}` dicts)."""
 
-## Candidate findings (file, whole-map degree)
+    def execute(self, context: ContextBus) -> None:
+        if not context.audit_findings:
+            raise ValueError("ContextBus is missing 'audit_findings' (the document set).")
+        system, user, _ = load_extraction_prompt()
+        documents = "\n\n".join(
+            f"=== DOCUMENT: {d['path']} ===\n{d['text']}" for d in context.audit_findings
+        )
+        logger.info(f"Calling LLM ({self.llm_client.config.model}) for promise extraction...")
+        context.audit_narrative = self.llm_client.call(system, user.replace("{{DOCUMENTS}}", documents))
 
-{{FINDINGS}}
 
-Produce the Markdown report using the required section headings from your system instructions.
+NARRATION_SYSTEM_PROMPT = """You are the Critical-Promise Audit Agent.
+
+You are given a bounded list of promises that the product's own documents make and that a
+deterministic check found the code does NOT keep. You do not see the repository — only this
+list. Your job is ranking and explanation, not detection: you may not add, change or invent a
+promise.
+
+Reply with a JSON list and nothing else, most critical first. Each element has exactly:
+- "id": a promise id from the list.
+- "document": that promise's document, copied exactly.
+- "code_anchor": that promise's code anchor, copied exactly.
+- "why_critical": one line on why this broken promise matters.
+Leave out any promise that is not worth an operator's attention.
 """
 
 
 class ArchitectureAuditAgent(BaseAgent):
-    """Narrates Task 01's deterministic keystone/layering-concentration candidates."""
+    """Ranks and explains the capped broken-promise candidates."""
 
     def execute(self, context: ContextBus) -> None:
         if not context.audit_findings:
             raise ValueError("ContextBus is missing 'audit_findings'. Run the deterministic pass first.")
-
-        findings_text = "\n".join(
-            f"- `{f['file']}` (degree {f['degree']})" for f in context.audit_findings
-        )
-        user_content = DEFAULT_USER_TEMPLATE.replace("{{FINDINGS}}", findings_text)
-
-        logger.info(f"Calling LLM ({self.llm_client.config.model}) for Architecture Audit narration...")
-        context.audit_narrative = self.llm_client.call(DEFAULT_SYSTEM_PROMPT, user_content)
+        candidates = json.dumps(context.audit_findings, indent=2, sort_keys=True)
+        user_content = f"Rank and explain these broken promises.\n\n{candidates}\n\nReply with the JSON list only."
+        logger.info(f"Calling LLM ({self.llm_client.config.model}) for critical-promise narration...")
+        context.audit_narrative = self.llm_client.call(NARRATION_SYSTEM_PROMPT, user_content)

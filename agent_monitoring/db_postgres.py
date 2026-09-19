@@ -1308,6 +1308,26 @@ def get_latest_audit_report(
 # Mirrors db_sqlite.py's identity/repo-connection/api-token functions exactly —
 # same schema, same semantics, %s placeholders instead of ?.
 
+
+def list_audit_reports(conn, kind: str, tenant_id: str = "local", limit: int = 20) -> List[dict]:
+    """See `db_sqlite.list_audit_reports`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM audit_reports WHERE kind = %s AND tenant_id = %s ORDER BY created_at DESC LIMIT %s",
+            (kind, tenant_id, limit),
+        )
+        return [dict(r) for r in cur.fetchall()]
+
+
+def get_audit_report(conn, tenant_id: str, report_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM audit_reports WHERE report_id = %s AND tenant_id = %s", (report_id, tenant_id)
+        )
+        row = cur.fetchone()
+        return dict(row) if row else None
+
+
 def get_user_by_oidc_subject(conn, oidc_subject: str) -> Optional[dict]:
     with conn.cursor() as cur:
         cur.execute("SELECT * FROM users WHERE oidc_subject = %s", (oidc_subject,))

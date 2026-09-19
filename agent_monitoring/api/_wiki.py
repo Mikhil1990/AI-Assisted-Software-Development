@@ -50,12 +50,16 @@ def register_wiki_routes(app) -> None:
             # in one call. A plain `scope` value stays an exact match.
             if scope and scope.endswith(":*"):
                 prefix = scope[:-1]
-                return [
+                pages = [
                     p
                     for p in db.list_wiki_pages(conn, identity.org_id, origin=origin)
                     if str(p["scope"]).startswith(prefix)
                 ]
-            return db.list_wiki_pages(conn, identity.org_id, scope=scope, origin=origin)
+            else:
+                pages = db.list_wiki_pages(conn, identity.org_id, scope=scope, origin=origin)
+            # `scope="audit"` is the critical-promise audit's extraction cache (phase-b/46
+            # VD10) — internal, never a wiki page.
+            return [p for p in pages if p["scope"] != "audit"]
         finally:
             conn.close()
 
@@ -69,7 +73,7 @@ def register_wiki_routes(app) -> None:
             page = db.get_wiki_page(conn, identity.org_id, scope, page_key)
         finally:
             conn.close()
-        if page is None:
+        if page is None or scope == "audit":
             raise HTTPException(status_code=404, detail="wiki page not found")
         return page
 

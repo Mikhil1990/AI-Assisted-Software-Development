@@ -84,6 +84,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U4** | [phase-b/42](../constitution/specs/phase-b/42-the-parts-tree-is-a-real-tree/spec-plan.md) | ✅ Built |
 | **U5** | [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md) | ✅ Built |
 | **U6** | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) | 🟡 Decisions closed |
+| **U7** | [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -529,6 +530,21 @@ the log. If anything needs a decision the spec has not closed, stop and ask; do 
 | **Out of scope** | `detect_answers` widening (owed chore below), never-answered fields (the existing pass), completeness, derivation, any route or table |
 | **Needs first** | the uncommitted prompt-pack edits in `cli/onboard.py` / `onboarding_interview.py` committed or accounted for; prod redeployed with ADR 0158/0159 for the acceptance run |
 
+### U7 — Whole-repo audit, critical promises only · `agent-context` — **decisions closed 2026-09-19, spec [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md)**
+
+Mode A closed 2026-09-19. [ADR 0171](../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md); VD1–VD8. **"Critical" in v1 is one thing: a documented promise the code does not keep** — promises pulled from the product brain's stored documents (Accepted ADRs, spec Verified Decisions, `product-rules.md`, drafted baseline sections) by a bounded extract-only LLM pass cached by content hash; "does the code keep it?" answered deterministically per promise type against the code map and the per-run checkout. Report: ≤ 10 findings, ranked, each citing a document and a code anchor — dropped in code when the citation doesn't resolve — opened by a limits line naming empty sections and unchecked promises. Admin clicks **Run audit** on Product; the run is a hosted job over `per_run_checkout` (row 4.8's fix for this command); stored in the existing `audit_reports` table, new kind, **no migration**. A human reads it and raises work requests by hand — **exposure risks are out of v1**, and nothing is triggered, scheduled or auto-created from the report.
+
+**Done when:** on a connected test repo, a run yields ≤ 10 findings each with a resolvable citation; a citation-less candidate never appears; the limits line names the empty sections; the report reads the customer clone (change a clone file, re-run, report changes); a second run shows a delta; `audit_reports` has 2 rows of the new kind; no path touches `/app`.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md) · Status `decisions closed 2026-09-19; ready to schedule` · VD1–VD8 · 10 Review Notes |
+| **ADR** | [0171](../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) — narrows temp-backlog item 2's two-kind definition to one kind in v1 |
+| **Migrations** | **none**, in either session (confirmed: `audit_reports` 0013 + 0030 already carry everything) |
+| **Sessions** | A `tasks/01` extraction + checkers + evidence rule + per-run clone (`agent-context`) → B `tasks/02` run route + report route + button + screen + markdown download (`agent-context`) |
+| **Out of scope** | exposure-risk checks (own future unit, own ADR), trigger/schedule/scheduler wiring, the other three row-4.8 commands, ontology deployment questions (backlog item 3), the `cloud_change` gate (backlog item 1), sections 02/04/06/07/08/09 drafting agents, any migration |
+| **Needs first** | tasks/01's criteria verified in full before tasks/02 starts (grouped-session rule) |
+
 ---
 
 ## Spec mapping — unbuilt specs only
@@ -544,6 +560,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-3/03 Live incident ingestion | **A2** (customer-driven) |
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-b/40 The understanding journey | **U2** — decisions closed, three Mode B sessions |
+| phase-b/46 Whole-repo audit, critical promises only | **U7** — decisions closed, two Mode B sessions |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

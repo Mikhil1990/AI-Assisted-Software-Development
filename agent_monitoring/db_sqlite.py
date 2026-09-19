@@ -1364,6 +1364,24 @@ def get_latest_audit_report(
     return dict(row) if row else None
 
 
+def list_audit_reports(
+    conn: sqlite3.Connection, kind: str, tenant_id: str = "local", limit: int = 20
+) -> List[dict]:
+    """Newest-first reports of one `kind` for a tenant — the report screen's list (phase-b/46)."""
+    rows = conn.execute(
+        "SELECT * FROM audit_reports WHERE kind = ? AND tenant_id = ? ORDER BY created_at DESC LIMIT ?",
+        (kind, tenant_id, limit),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_audit_report(conn: sqlite3.Connection, tenant_id: str, report_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM audit_reports WHERE report_id = ? AND tenant_id = ?", (report_id, tenant_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
 # --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------
 
 def get_user_by_oidc_subject(conn: sqlite3.Connection, oidc_subject: str) -> Optional[dict]:

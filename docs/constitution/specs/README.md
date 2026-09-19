@@ -129,6 +129,7 @@ Backend and UI for the loop.
 | 43 | [The Guided Product Flow](phase-b/43-the-guided-product-flow/spec-plan.md) | ✅ **Built 2026-09-17** (unit **U5**) — tests owed by the user · sessions A–C built |
 | 44 | [`reasoning_effort` Joins the Workload-Class Table](phase-b/44-reasoning-effort-workload-classes/spec-plan.md) | ✅ **Built 2026-09-18** |
 | 45 | [Corpus Fact Proposals](phase-b/45-corpus-fact-proposals/spec-plan.md) | 🟡 **Decisions closed 2026-09-18** (unit **U6**) — decisions closed 2026-09-18; ready to schedule · one session, tasks 01 → 02, no migration |
+| 46 | [Whole-repo audit — critical promises only](phase-b/46-whole-repo-audit-critical-promises/spec-plan.md) | ✅ **Built 2026-09-19** (unit **U7**) — tasks/01 and tasks/02 built 2026-09-19; no migration |
 
 ## Phase C — Docs↔Code Bridge
 

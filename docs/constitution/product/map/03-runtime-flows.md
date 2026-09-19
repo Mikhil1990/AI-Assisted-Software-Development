@@ -1464,3 +1464,12 @@ click route, and the folder-report bounds all checked.
 **Not verified:** Postgres; a live hosted push end-to-end; `tasks/05`'s Product page (not started
 this session — it is the only remaining consumer of `code_changed_since_understood` and the parts
 tree/questions UI).
+
+---
+
+## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9
+
+1. An org admin clicks **Run audit** on the Product Overview tab → `POST /api/orgs/{org}/products/{product}/audit` (`_require_org_admin`) → `_helpers.enqueue_audit_job` inserts one `jobs` row (`action="audit"`, argv `--org-id --repo-connection-id --product-id`) per repo connection. Never through `POST /api/jobs` / `ALLOWED_HTTP_JOB_ACTIONS`; nothing is scheduled.
+2. The worker runs `agent-cli audit …` → `cmd_audit` → `per_run_checkout(org, connection)` — every checker reads only the yielded clone; documents come from the doc mirror, baseline text from `baseline_sections` (map/01 F18).
+3. Two class-B LLM calls (cached extraction, ranked narration), evidence rule in code, then one `audit_reports` row `kind="critical_promises"` + a run record visible in Activity.
+4. Any member reads: `GET …/audit/reports[/{id}]` → the report screen (limits line, delta, ranked cited findings) and `?format=markdown`; Home links the newest report once per viewer. **Nothing fires from the report** — no schedule, no trigger, no work request; a human raises work by hand.

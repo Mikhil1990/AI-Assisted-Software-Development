@@ -200,11 +200,13 @@ def main() -> int:
     impact_pr_publish_parser.set_defaults(func=cmd_impact_pr_publish)
 
     audit_parser = subparsers.add_parser(
-        "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"
+        "audit", help="Whole-repo critical-promise audit: documented promises the code does not keep (phase-b/46, ADR 0171)"
     )
-    audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
-    audit_parser.add_argument("--kind", default="compliance", help="Audit kind, e.g. 'compliance' (default)")
-    audit_parser.add_argument("--dry-run", action="store_true", help="Run the deterministic pass only (no LLM call, no persistence)")
+    audit_parser.add_argument("--repo-path", default=None, help="Path to target repository (local use); omit with --repo-connection-id to read the connection's per-run clone")
+    audit_parser.add_argument("--org-id", default="local", help="Org whose brain and connection are read")
+    audit_parser.add_argument("--repo-connection-id", default=None, help="Repo connection whose per-run clone and mirrored documents are read")
+    audit_parser.add_argument("--product-id", default=None, help="Product whose baseline sections are read")
+    audit_parser.add_argument("--dry-run", action="store_true", help="Deterministic pass over cached promises only (no LLM call, no persistence)")
     audit_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )

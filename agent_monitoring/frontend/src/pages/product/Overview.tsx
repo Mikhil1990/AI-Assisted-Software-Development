@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
 import { NOTE_SECTIONS, NoteBox, SectionText, sectionLabel, sectionState, waitingOnSomeoneElse } from "./sections";
+import { useIdentity } from "../../identity";
+import { AuditReport } from "./AuditReport";
 import { STAGE_MARKER } from "./steps";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_HEAD, CARD_TITLE, LINE } from "./ui";
 
@@ -177,6 +179,7 @@ export function Overview({
   onOpenStep: (key: StageKey) => void;
   onOpenTab: (tab: ProductTab) => void;
 }) {
+  const orgId = useIdentity().org_id;
   const done = journey.stages.filter((s) => s.state === "done").length;
   const withText = baseline ? textSections(baseline) : new Set<string>();
   const rows = baseline
@@ -240,6 +243,8 @@ export function Overview({
           </div>
         )}
       </section>
+
+      {productId && <AuditReport orgId={orgId} productId={productId} isAdmin={isAdmin} />}
     </div>
   );
 }

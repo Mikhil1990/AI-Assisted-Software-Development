@@ -2887,6 +2887,72 @@ def enqueue_reindex_job(
     return job_id
 
 
+def enqueue_audit_job(conn, org_id: str, repo: dict, product_id: str, initiated_by: str) -> str:
+    """Queue one whole-repo critical-promise audit for one repo connection (phase-b/46, ADR 0171
+    §7/§9). Shaped like `enqueue_reindex_job` — a hosted job, never `ALLOWED_HTTP_JOB_ACTIONS`.
+    The worker runs `agent-cli audit`, which reads the connection's per-run clone. A run
+    still waiting in the queue for the same connection is reused, not duplicated."""
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "audit":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if "--repo-connection-id" in argv and argv[argv.index("--repo-connection-id") + 1:][:1] == [repo["id"]]:
+            return job["job_id"]
+    argv = ["--org-id", org_id, "--repo-connection-id", repo["id"], "--product-id", product_id]
+    return db.create_job(
+        conn, org_id, action="audit", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
+    )
+
+
+def audit_report_view(conn, org_id: str, report: dict) -> dict:
+    """A stored `critical_promises` row for the screen: the report text, its findings, and the
+    delta against the previous report for the same repo connection (new / still broken /
+    resolved, keyed on promise id — same rule as the CLI's `_format_audit_delta`)."""
+    findings = json.loads(report.get("findings_json") or "[]")
+    older = [
+        r for r in db.list_audit_reports(conn, report["kind"], tenant_id=org_id, limit=50)
+        if r.get("repo_connection_id") == report.get("repo_connection_id")
+        and r["created_at"] < report["created_at"]
+    ]
+    delta = None
+    if older:
+        before = {f["id"]: f for f in json.loads(older[0].get("findings_json") or "[]")}
+        now = {f["id"]: f for f in findings}
+        delta = {
+            "previous_report_id": older[0]["report_id"],
+            "new": [now[i] for i in now if i not in before],
+            "still_broken": [now[i] for i in now if i in before],
+            "resolved": [before[i] for i in before if i not in now],
+        }
+    return {
+        "report_id": report["report_id"],
+        "run_id": report.get("run_id"),
+        "repo_connection_id": report.get("repo_connection_id"),
+        "created_at": report["created_at"],
+        "report": report.get("narrative") or "",
+        "findings": findings,
+        "delta": delta,
+    }
+
+
+def audit_report_markdown(view: dict) -> str:
+    """The stored report (limits line first) plus the delta, as one markdown document."""
+    lines = [view["report"]]
+    d = view["delta"]
+    lines += ["", "## Since the previous report", ""]
+    if d is None:
+        lines.append("No previous report — every finding is new.")
+    else:
+        for title, key in (("New", "new"), ("Still broken", "still_broken"), ("Resolved", "resolved")):
+            lines.append(f"**{title} ({len(d[key])})**")
+            lines += [f"- {f['claim']}" for f in d[key]] or ["- (none)"]
+            lines.append("")
+    return "\n".join(lines)
+
+
 def _mark_onboarding_queued(conn, org_id: str, repo: dict, job_id: str) -> None:
     """phase-b/40 VD2: a hosted job that exists is shown as `queued` in the checklist from
     the moment it is enqueued, carrying its `job_id` so the job runner can fail it if the
