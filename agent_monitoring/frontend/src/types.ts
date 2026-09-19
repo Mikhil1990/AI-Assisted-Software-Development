@@ -168,6 +168,8 @@ export interface ActivityItem {
   started_at: string;
   run_id: string | null;
   job_id: string | null;
+  // unit R20 (VD7): set by the server's one eligibility helper — never derived here.
+  can_check_deployment?: boolean;
 }
 
 export interface Stats {

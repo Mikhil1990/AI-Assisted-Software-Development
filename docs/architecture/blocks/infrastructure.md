@@ -17,6 +17,7 @@ spec phase-b/21 unit R6). It links §07 Deployment View.
 `agent-cli infra-audit --cloud {azure,gcp,aws} [--question <t>] [--live]` (R6, read),
 `agent-cli infra-propose` / `agent-cli infra-verify` (R7, propose + verify), and the
 `infrastructure` Claude Code skill. No webhook path, no scheduler.
+Unit R20 ([ADR 0173](../../decisions/0173-baseline-section-07-is-the-infra-audit-report-reused-and-extended-and-the-deployment-button-reads-the-stored-findings.md)): the Product tab's **Read the cloud** button (admin or the `sre_ops` holder) queues `infra-audit --org-id … --report-baseline`, which binds each cloud from the org's stored grant, also runs the DevOps pipeline read, and posts one product-scoped §07. Still pressed, never scheduled.
 
 ## Inputs
 

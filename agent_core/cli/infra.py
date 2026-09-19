@@ -46,6 +46,30 @@ def _extract_narration_summary(narrative: Optional[str]) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _narrate_inventory(repo_root: Path, findings: dict, question: Optional[str]):
+    """`InfrastructureAgent`'s narration over one cloud's inventory `findings` —
+    `(context, narrative)`, narrative `None` when no LLM is configured or the pass fails
+    (degrade, don't lose — same pattern as cmd_audit). Shared by the CLI inventory path and
+    the hosted §07 run (unit R20)."""
+    context = ContextBus(
+        infra_inventory=findings["inventory"],
+        infra_drift=findings.get("drift"),
+        infra_question=question,
+        metadata={"repo_root": str(repo_root), "cloud": findings["cloud"]},
+    )
+    config = load_config(repo_root, agent="infrastructure")
+    narrative = None
+    if config_has_credentials(config):
+        try:
+            InfrastructureAgent(build_llm_client(config)).execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:
+            logger.warning(f"LLM narration failed; persisting inventory-only report: {exc}")
+    else:
+        logger.warning("LLM API key not found; persisting inventory-only report (no narration).")
+    return context, narrative
+
+
 def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: str) -> int:
     """`agent-cli infra-audit --cloud <c> [--question <t>] [--live]` (spec phase-b/21 unit
     R6): a read-only live inventory of the cloud, plus an `InfrastructureAgent` narration
@@ -99,24 +123,8 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
             ],
         }
 
-    context = ContextBus(
-        infra_inventory=inventory,
-        infra_drift=drift_payload,
-        infra_question=effective_question,
-        metadata={"repo_root": str(repo_root), "cloud": cloud},
-    )
     findings = {"cloud": cloud, "inventory": inventory, "drift": drift_payload}
-
-    config = load_config(repo_root, agent="infrastructure")
-    narrative = None
-    if config_has_credentials(config):
-        try:
-            InfrastructureAgent(build_llm_client(config)).execute(context)
-            narrative = context.audit_narrative
-        except Exception as exc:  # degrade, don't lose — same pattern as cmd_audit
-            logger.warning(f"LLM narration failed; persisting inventory-only report: {exc}")
-    else:
-        logger.warning("LLM API key not found; persisting inventory-only report (no narration).")
+    context, narrative = _narrate_inventory(repo_root, findings, effective_question)
 
     if args.dry_run:
         print("=== DRY RUN — INFRA AUDIT (inventory) ===")
@@ -433,6 +441,185 @@ def cmd_infra_verify(args: argparse.Namespace) -> int:
     return 0 if result.ok else 2
 
 
+def _hosted_pipeline_reads(org_id: str, grants: list, repos: list, runtime_config: Optional[dict]) -> list:
+    """The pipeline reads the hosted §07 run makes, each bound from stored org state only
+    (Review Note 2): `(system, repo_connection_id, PipelineQueryContext, default_branch)`.
+    GitHub Actions per GitHub repo connection (the App installation token resolves from
+    `org_id` + slug inside the adapter, ADR 0153 §2); AWS CodePipeline when an active grant
+    carries `pipeline_read`; Azure Pipelines when the org's runtime config names an ADO
+    organization and project (its PAT resolves inside the adapter)."""
+    from agent_core.git_credentials import repo_full_name_from_url
+    from agent_core.integrations.pipeline_query import PipelineQueryContext
+
+    reads = []
+    for repo in repos:
+        slug = repo_full_name_from_url(repo.get("remote_url"))
+        if (repo.get("provider") or "github") == "github" and slug:
+            reads.append(("github", repo["id"], PipelineQueryContext(org_id=org_id, repo_slug=slug),
+                          repo.get("default_branch")))
+    aws = next((g for g in grants if g["cloud"] == "aws" and "pipeline_read" in (g.get("feature_scopes") or "").split(",")), None)
+    if aws is not None:
+        reads.append(("aws", None, PipelineQueryContext(tenant_env=_tenant_env_from_grant(org_id, aws)), None))
+    ado_org = (runtime_config or {}).get("ado_organization")
+    ado_project = (runtime_config or {}).get("ado_project")
+    if ado_org and ado_project:
+        ado_url = ado_org if ado_org.startswith("http") else f"https://dev.azure.com/{ado_org}"
+        reads.append(("azure", None, PipelineQueryContext(ado_org_url=ado_url, ado_project=ado_project), None))
+    return reads
+
+
+def _cmd_infra_audit_hosted(args: argparse.Namespace) -> int:
+    """`agent-cli infra-audit --org-id <org> [--product-id <p>] --report-baseline` — the
+    hosted §07 run behind the Product tab's **Read the cloud** button (unit R20, spec
+    phase-b/47 tasks/01, ADR 0173 §2).
+
+    Every binding comes from the org's stored state, never CLI args (Review Note 2): each
+    active `org_cloud_grants` row carrying `infra_read` is read through the ADR 0079 seam
+    (`_tenant_env_from_grant`), and the pipeline reads bind from the stored repo
+    connections, the AWS grant and the org runtime config. Both reads are stored as
+    `audit_reports` (`infra` per cloud, `pipeline` per system) under this org and one
+    shared `run_id`, then ONE §07 is posted for the org's product (ADR 0092 — the
+    `repo_connection_id` is provenance only) with `input_digest` over
+    `section_07_source` — findings, never narrative (Review Note 3). A read that fails
+    posts nothing: a partial §07 would read as the whole deployment. Read-only; nothing
+    is triggered."""
+    from agent_core.cli.pipeline import _narrate_pipelines, _read_pipeline_findings
+    from agent_core.infra_audit import section_07_digest, section_07_source
+
+    org_id = args.org_id
+    conn = monitoring_db.get_connection()
+    try:
+        grants = [
+            g for g in monitoring_db.list_org_cloud_grants(conn, org_id)
+            if g.get("status") == "active"
+        ]
+        repos = sorted(monitoring_db.list_repo_connections(conn, org_id), key=lambda r: r["id"])
+        runtime_config = monitoring_db.get_org_runtime_config(conn, org_id)
+    finally:
+        conn.close()
+    if not repos:
+        print("Error: the org has no repository connection — connect one before reading the cloud.",
+              file=sys.stderr)
+        return 1
+
+    repo_root = Path.cwd()
+    provenance = repos[0]["id"]
+    run_record = start_run_record(
+        tenant_id=org_id,
+        repo=_repo_label(repos[0]),
+        pr_number=0,
+        action="infra-audit",
+        initiated_by=getattr(args, "initiated_by", None),
+    )
+    infra_findings: list = []
+    pipeline_reports: list = []
+    narratives: list = []
+    failures: list = []
+    context = ContextBus()
+    try:
+        for grant in grants:
+            if "infra_read" not in (grant.get("feature_scopes") or "").split(","):
+                continue
+            cloud = grant["cloud"]
+            try:
+                inventory_report = run_live_inventory(_tenant_env_from_grant(org_id, grant))
+            except (ValueError, ImportError) as exc:
+                failures.append(f"{cloud} inventory: {exc}")
+                continue
+            findings = {
+                "cloud": cloud,
+                "inventory": [
+                    {"symbolic_name": r.symbolic_name, "resource_type": r.resource_type}
+                    for r in inventory_report.resources
+                ],
+                "drift": None,
+            }
+            context, narrative = _narrate_inventory(repo_root, findings, None)
+            _store_audit_report(org_id, "infra", findings, inventory_report.fingerprint,
+                                run_record.run_id, narrative, provenance)
+            infra_findings.append(findings)
+            if narrative:
+                narratives.append(f"## Cloud: {cloud}\n\n{narrative}")
+
+        for system, repo_connection_id, ctx, default_branch in _hosted_pipeline_reads(
+            org_id, grants, repos, runtime_config
+        ):
+            try:
+                findings = _read_pipeline_findings(system, ctx, default_branch)
+            except (ValueError, ImportError) as exc:
+                failures.append(f"{system} pipelines: {exc}")
+                continue
+            context, narrative = _narrate_pipelines(repo_root, findings, None)
+            _store_audit_report(org_id, "pipeline", findings, "", run_record.run_id, narrative,
+                                repo_connection_id)
+            pipeline_reports.append((repo_connection_id, findings))
+            if narrative:
+                narratives.append(f"## Pipelines: {system}\n\n{narrative}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    if failures:
+        error = "; ".join(failures)
+        print(f"Error: a read failed, §07 not posted — {error}", file=sys.stderr)
+        finish_run_record(run_record.run_id, status="failed", context=context, error=error)
+        return 1
+    if not infra_findings and not pipeline_reports:
+        error = "nothing to read: no active cloud grant with infra_read and no readable pipeline system"
+        print(f"Error: {error}", file=sys.stderr)
+        finish_run_record(run_record.run_id, status="failed", context=context, error=error)
+        return 1
+
+    report_text = "\n\n".join(narratives)
+    if getattr(args, "report_baseline", False) and not narratives:
+        logger.warning(
+            "--report-baseline: no narrative produced (no LLM credentials configured, or "
+            "narration failed) — skipping the §07 post"
+        )
+    elif getattr(args, "report_baseline", False):
+        result = _post_or_spool_baseline(
+            {
+                "repo_connection_id": provenance,
+                "arc42_section": "07",
+                "text": report_text,
+                "produced_by": "track-c:infrastructure",
+                "input_digest": section_07_digest(section_07_source(infra_findings, pipeline_reports)),
+            },
+            api_url=None,
+            pat=None,
+            org_id=org_id,
+        )
+        if result is not None:
+            print(f"baseline section {result.get('arc42_section')} v{result.get('version')} ({result.get('status')})")
+    finish_run_record(run_record.run_id, status="succeeded", context=context,
+                      report=report_text or "(no narrative — findings only)")
+    return 0
+
+
+def _repo_label(repo: dict) -> str:
+    from agent_core.git_credentials import repo_full_name_from_url
+
+    return repo_full_name_from_url(repo.get("remote_url")) or repo["id"]
+
+
+def _store_audit_report(org_id: str, kind: str, findings: dict, fingerprint: str, run_id: str,
+                        narrative: Optional[str], repo_connection_id: Optional[str]) -> None:
+    conn = monitoring_db.get_connection()
+    try:
+        monitoring_db.create_audit_report(
+            conn,
+            kind=kind,
+            findings_json=json.dumps(findings),
+            fingerprint=fingerprint,
+            tenant_id=org_id,
+            run_id=run_id,
+            narrative=narrative,
+            repo_connection_id=repo_connection_id,
+        )
+    finally:
+        conn.close()
+
+
 def cmd_infra_audit(args: argparse.Namespace) -> int:
     """Run the Infra & Messaging Digest. Without --live (Phase 4 spec 02, Task 01): discover
     and parse Bicep templates into a normalized declared-resource set, no cloud SDK import, no
@@ -440,6 +627,9 @@ def cmd_infra_audit(args: argparse.Namespace) -> int:
     query live Azure resources (Verified Decision 4), diff for presence/absence drift only
     (Verified Decision 5), and narrate via the LLM — crosses the credential boundary, needs
     Azure read credentials configured."""
+    if getattr(args, "org_id", None):
+        return _cmd_infra_audit_hosted(args)
+
     repo_root = Path(args.repo_path).resolve()
     kind = "infra"
 

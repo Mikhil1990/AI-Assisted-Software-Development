@@ -19,10 +19,11 @@ specs phase-b/23 unit R8 + phase-b/24 unit R9). Links §07 Deployment View.
 `agent-cli pipeline-rerun-proposal --system <s> --run <id>` (R8, re-run proposal),
 `agent-cli pipeline-author --system <s>` (R9, authoring), and the `devops` Claude Code
 skill. No webhook path, no scheduler.
+Unit R20: the pipeline read also proposes each pipeline's `trigger` (`merge_to_main｜tag｜manual｜schedule`, LLM-free, `agent_core/pipeline_triggers.py`) and each run's `branch`; it runs inside the hosted §07 read (see `infrastructure.md`), and `agent-cli pipeline-status` (no LLM) answers the Activity page's view-only **Check deployment** button from those findings.
 
 ## Inputs
 
-`ContextBus.pipelines` (list of `{id, name, system, source_ref}` from
+`ContextBus.pipelines` (list of `{id, name, system, source_ref, trigger}` from
 `pipeline_query.list_pipelines`), `ContextBus.pipeline_runs` (list of
 `{id, pipeline_id, status, conclusion, started_at, head_sha, url}` from
 `pipeline_query.recent_runs`), `ContextBus.pipeline_question`. The agent never sees raw CI

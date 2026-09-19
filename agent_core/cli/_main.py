@@ -9,7 +9,7 @@ from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
-from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
+from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.correct import cmd_correct
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
 from agent_core.cli.native import (
@@ -265,6 +265,15 @@ def main() -> int:
         help="The SRE reviewer's reason for the recycle (unit D12 tasks/02) — folded into the "
         "narration question Infrastructure actually sees, not just recorded.",
     )
+    infra_audit_parser.add_argument(
+        "--org-id",
+        help="Unit R20 (ADR 0173 §2): the hosted §07 run — bind every cloud and pipeline read from "
+        "this org's stored grants and repo connections (no cloud args), post one product-scoped §07. "
+        "Set by the Product tab's Read the cloud job, not by hand.",
+    )
+    infra_audit_parser.add_argument(
+        "--product-id", help="The product the hosted §07 run was started from (provenance; one product per org)"
+    )
     infra_audit_parser.set_defaults(func=cmd_infra_audit)
 
     infra_propose_parser = subparsers.add_parser(
@@ -330,6 +339,17 @@ def main() -> int:
         "--repo-connection-id", help="Hosted repo connection id to attach this audit report to (optional)"
     )
     pipeline_audit_parser.set_defaults(func=cmd_pipeline_audit)
+
+    pipeline_status_parser = subparsers.add_parser(
+        "pipeline-status",
+        help="Unit R20 (ADR 0173 §4): the Check deployment read — has this build's merged PR's pipeline "
+        "run passed? Read-only; stores an audit_reports kind=pipeline_status row. Enqueued by the "
+        "Activity page's Check deployment button, not by hand.",
+    )
+    pipeline_status_parser.add_argument("--org-id", required=True)
+    pipeline_status_parser.add_argument("--run-id", required=True, help="The succeeded Feature Build run whose PR is checked")
+    pipeline_status_parser.add_argument("--initiated-by", help="Who pressed the button (set by the worker)")
+    pipeline_status_parser.set_defaults(func=cmd_pipeline_status)
 
     pipeline_rerun_parser = subparsers.add_parser(
         "pipeline-rerun-proposal",

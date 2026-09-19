@@ -31,6 +31,17 @@ def _api_headers(token: str) -> Dict[str, str]:
     }
 
 
+def get_pull_request(token: str, owner: str, repo: str, pr_number: int) -> dict:
+    """Read one PR's metadata, read-only (`GET /repos/{o}/{r}/pulls/{n}`) — `merged`,
+    `merge_commit_sha` and `base.ref` are what the Check deployment job reads (unit R20,
+    ADR 0173 §4). No diff, no files."""
+    resp = requests.get(
+        f"{GITHUB_API_BASE}/repos/{owner}/{repo}/pulls/{pr_number}", headers=_api_headers(token), timeout=30
+    )
+    if resp.status_code != 200:
+        raise RuntimeError(f"Failed to read PR #{pr_number} (HTTP {resp.status_code}): {resp.text[:200]}")
+    return resp.json()
+
 def fetch_pr_diff_via_api(
     token: str, owner: str, repo: str, pr_number: int
 ) -> Tuple[str, List[str], dict]:

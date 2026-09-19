@@ -212,6 +212,42 @@ export function inviteMember(orgId: string, email: string): Promise<{ org_id: st
   return request(`/orgs/${orgId}/invites`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
 }
 
+// unit R20 (ADR 0173 §2): read the connected cloud and pipelines, post §07 "How it is
+// deployed". The org admin or the sre_ops holder starts it; the server gates it too.
+export function runReadCloud(orgId: string, productId: string): Promise<{ job_id: string }> {
+  return request(`/orgs/${orgId}/products/${productId}/read-cloud`, { method: "POST" });
+}
+// unit R20 (ADR 0173 §4): the Check deployment button — view only, any member presses.
+export interface DeploymentCheckLine {
+  pipeline_id: string;
+  name: string;
+  system: string;
+  trigger: string | null;
+  state: "running" | "passed" | "failed" | "no_run" | "not_merged";
+  matched: "merge_commit" | "newest_on_branch" | null;
+  run_id: string | null;
+  url: string | null;
+  label: string;
+}
+export interface DeploymentCheck {
+  run_id: string;
+  pending: boolean;
+  result: {
+    pr_number: number;
+    pr_url: string;
+    merged: boolean;
+    merge_commit_sha: string | null;
+    checked_at: string;
+    lines: DeploymentCheckLine[];
+  } | null;
+}
+export function checkDeployment(orgId: string, runId: string): Promise<DeploymentCheck & { job_id: string }> {
+  return request(`/orgs/${orgId}/check-deployment`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ run_id: runId }),
+  });
+}
 export function setMemberRole(orgId: string, userId: string, role: "admin" | "member"): Promise<{ user_id: string; role: string }> {
   return request(`/orgs/${orgId}/members/${userId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) });
 }

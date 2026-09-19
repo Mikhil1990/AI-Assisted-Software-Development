@@ -23,7 +23,7 @@ in nothing (no `boto3`, no `requests` at module load).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import Any, List, Optional
 
 _SYSTEMS = ("github", "azure", "aws")
 
@@ -66,7 +66,9 @@ class Pipeline:
 class PipelineRun:
     """One execution of a `Pipeline`, normalized across systems. `status` is the lifecycle
     state (queued / in_progress / completed); `conclusion` is the outcome when finished
-    (success / failure / cancelled / ""). `region` mirrors `Pipeline.region` (unit R16)."""
+    (success / failure / cancelled / ""). `region` mirrors `Pipeline.region` (unit R16).
+    `branch` is the branch the run built, where the system reports one (unit R20, ADR 0173
+    §4): GitHub `head_branch`, Azure `sourceBranch` without `refs/heads/`, AWS `None`."""
 
     id: str
     pipeline_id: str
@@ -76,6 +78,7 @@ class PipelineRun:
     head_sha: str = ""
     url: str = ""
     region: Optional[str] = None
+    branch: Optional[str] = None
 
     @property
     def failed(self) -> bool:
@@ -123,3 +126,22 @@ def recent_runs(
     from agent_core.integrations.pipeline_query_aws import pipeline_executions
 
     return pipeline_executions(pipeline_id, ctx, limit=limit)
+
+
+def pipeline_definition(system: str, pipeline: Pipeline, ctx: PipelineQueryContext) -> Any:
+    """Read-only fetch of `pipeline`'s raw definition — what its trigger settings live in
+    (unit R20, ADR 0173 §2): GitHub the workflow file's YAML text, Azure the build definition
+    JSON, AWS the `get_pipeline` structure. Interpreting it is
+    `agent_core/pipeline_triggers.py`'s job (LLM-free), not an adapter's."""
+    _require_system(system)
+    if system == "github":
+        from agent_core.integrations.pipeline_query_github import workflow_file
+
+        return workflow_file(pipeline, ctx)
+    if system == "azure":
+        from agent_core.integrations.pipeline_query_azure import definition_detail
+
+        return definition_detail(pipeline, ctx)
+    from agent_core.integrations.pipeline_query_aws import codepipeline_definition
+
+    return codepipeline_definition(pipeline, ctx)

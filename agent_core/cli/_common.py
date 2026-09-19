@@ -118,6 +118,35 @@ def _tenant_env_for_cloud(cloud: str, args: argparse.Namespace) -> TenantEnviron
     )
 
 
+def _tenant_env_from_grant(org_id: str, grant: dict) -> TenantEnvironment:
+    """The hosted counterpart of `_tenant_env_for_cloud` (unit R20, ADR 0173 §2, Review
+    Note 2): the binding comes from the org's **stored** grant row, never CLI args.
+    `tenant_id=org_id` is what the per-cloud read passes to `resolve_cloud_credential`, so
+    the federated credential resolves through the ADR 0079 seam for this org. Azure takes
+    the grant's subscription + resource group; AWS its regions resolve inside the adapter
+    from the same grant; GCP its project from the grant's service account
+    (`gcp_project_hint`)."""
+    cloud = grant["cloud"]
+    if cloud == "azure":
+        return TenantEnvironment(
+            tenant_id=org_id,
+            cloud_provider="azure",
+            azure=AzureEnvironment(
+                subscription_id=(grant.get("azure_subscription_id") or "").strip() or None,
+                resource_group=(grant.get("azure_resource_group") or "").strip() or None,
+            ),
+        )
+    if cloud == "aws":
+        return TenantEnvironment(tenant_id=org_id, cloud_provider="aws", aws=AwsEnvironment())
+    from agent_core.cloud_credentials.gcp import gcp_project_hint
+
+    return TenantEnvironment(
+        tenant_id=org_id,
+        cloud_provider="gcp",
+        gcp=GcpEnvironment(secret_manager_project=gcp_project_hint(grant) or None),
+    )
+
+
 def _git_repo_slug(repo_root: Path) -> Optional[str]:
     """`owner/repo` parsed from `remote.origin.url`, or None."""
     code, out, _ = run_command(["git", "config", "--get", "remote.origin.url"], cwd=repo_root)
@@ -208,7 +237,7 @@ __all__ = [
     "AwsEnvironment", "AzureEnvironment", "GcpEnvironment", "TenantEnvironment",
     "TICKET_MARKER_PREFIX", "_TICKET_MARKER_RE", "_extract_ticket_marker",
     "_patch_approval_sink", "_resolve_initiated_by", "run_command", "_write_report",
-    "_tenant_env_for_cloud", "_git_repo_slug",
+    "_tenant_env_for_cloud", "_tenant_env_from_grant", "_git_repo_slug",
     "SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH",
     "_SPOOL_MAX_LINES", "_SPOOL_MAX_BYTES",
     "_spool_lines", "_write_spool", "_append_spool", "_flush_spool",

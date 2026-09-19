@@ -1512,7 +1512,7 @@ revision `0030`, unit D4, ADR 0073 — existing rows stay `NULL`; only `infra-au
 `sre-digest` callers that were given `--repo-connection-id` populate it going forward) · index on
 `(kind, created_at)`. Written by `agent_core/cli/audit.py::cmd_audit` via `db.create_audit_report`; the delta view
 reads the previous row of the same `kind` via `db.get_latest_audit_report` before writing the new
-one. `get_latest_audit_report` takes an optional `repo_connection_id` filter (default `None` = the
+one. **Unit R20 (2026-09-19, no DDL):** `kind="pipeline"` findings carry `pipelines[].trigger` and `runs[].branch`; the hosted §07 run writes `infra`/`pipeline` rows with `tenant_id=<org>` and one shared `run_id` (the eligibility helper recomputes §07's `input_digest` from them); `kind="pipeline_status"` rows carry the checked build run's `run_id` and `{pr_number, pr_url, merged, merge_commit_sha, checked_at, lines[]}`. `get_latest_audit_report` takes an optional `repo_connection_id` filter (default `None` = the
 original tenant-only behavior every pre-D4 caller keeps); D4's section-11 ratification-open attach
 is the only caller that passes it.
 

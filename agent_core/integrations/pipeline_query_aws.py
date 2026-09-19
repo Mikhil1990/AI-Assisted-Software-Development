@@ -14,7 +14,8 @@ token, so neither is on a cloud IAM plane at all.
 CodePipeline is the default meaning of "pipeline" for AWS; a CodeBuild adapter is additive
 (a separate module) if a customer needs it (spec Risks & Open Questions).
 
-Read-only by construction: this module calls only the two CodePipeline list operations. No
+Read-only by construction: this module calls only the two CodePipeline list operations and
+`get_pipeline` (unit R20's trigger read). No
 run-trigger method is referenced here — the re-run invocation is text in a
 `ChangeProposal.commands[]` (`agent_core/agents/devops.py`).
 `tests/agent_core/test_cloud_query_readonly.py` greps this file.
@@ -204,3 +205,18 @@ def pipeline_executions(
             f"AWS CodePipeline executions read failed in every configured region: {'; '.join(errors)}"
         )
     return runs
+
+
+def codepipeline_definition(pipeline: Pipeline, ctx: PipelineQueryContext) -> dict:
+    """The pipeline's structure (`codepipeline get_pipeline`, read-only) — its `triggers` and
+    source-action configuration are what unit R20's trigger proposal reads. Uses the client
+    for the region the pipeline was listed in."""
+    federated_clients = _federated_clients(ctx)
+    if federated_clients is None:
+        client = _client(ctx)
+    else:
+        client = next(
+            (c for region, c in federated_clients if region == pipeline.region),
+            federated_clients[0][1],
+        )
+    return client.get_pipeline(name=pipeline.id).get("pipeline") or {}

@@ -130,6 +130,7 @@ Backend and UI for the loop.
 | 44 | [`reasoning_effort` Joins the Workload-Class Table](phase-b/44-reasoning-effort-workload-classes/spec-plan.md) | ✅ **Built 2026-09-18** |
 | 45 | [Corpus Fact Proposals](phase-b/45-corpus-fact-proposals/spec-plan.md) | 🟡 **Decisions closed 2026-09-18** (unit **U6**) — decisions closed 2026-09-18; ready to schedule · one session, tasks 01 → 02, no migration |
 | 46 | [Whole-repo audit — critical promises only](phase-b/46-whole-repo-audit-critical-promises/spec-plan.md) | ✅ **Built 2026-09-19** (unit **U7**) — tasks/01 and tasks/02 built 2026-09-19; no migration |
+| 47 | [Deployment Write-Up (§07) and the Check Deployment Button](phase-b/47-deployment-write-up-and-check-button/spec-plan.md) | ✅ **Built 2026-09-19** (unit **R20**) — tasks/01 + tasks/02 built and stub-verified (ADR 0173; no ontology change, no migration) · not verified: a live cloud / GitHub App read (workflow test A8), a Postgres run, a real-browser pass |
 
 ## Phase C — Docs↔Code Bridge
 

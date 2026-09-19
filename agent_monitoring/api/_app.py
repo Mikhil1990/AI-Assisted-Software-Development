@@ -3201,6 +3201,69 @@ def create_app(
         finally:
             conn.close()
 
+    @app.post("/api/orgs/{org_id}/products/{product_id}/read-cloud", status_code=202)
+    def api_read_cloud(
+        org_id: str, product_id: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Read the cloud and post §07 "How it is deployed" (unit R20, ADR 0173 §2). The org
+        admin or the `sre_ops` holder — §07's accountable persona — may start it; the job
+        binds every read from the org's stored grants and repo connections. Nothing is
+        automatic and nothing is triggered."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            slot = db.get_org_persona(conn, org_id, _helpers.SECTION_ACCOUNTABLE_PERSONA["07"])
+            if not (slot and slot.get("user_id") == identity.user_id) and (
+                db.get_org_role(conn, org_id, identity.user_id) != "admin"
+            ):
+                raise HTTPException(
+                    status_code=403, detail="Reading the cloud is for the org admin or the ops owner (sre_ops)"
+                )
+            if not db.get_product_profile(conn, org_id, product_id):
+                raise HTTPException(status_code=404, detail="product profile not found")
+            if not db.list_repo_connections(conn, org_id):
+                raise HTTPException(status_code=409, detail="Connect a repository before reading the cloud")
+            return {"job_id": _helpers.enqueue_read_cloud_job(conn, org_id, product_id, identity.email or "unknown")}
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/check-deployment", status_code=202)
+    def api_check_deployment(
+        org_id: str, body: _helpers.CheckDeploymentRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """The Activity row's **Check deployment** button (unit R20, VD6/VD7). Any org member
+        may press — it only reads. The shared eligibility helper is the gate; the job is
+        created server-side and reused while one is still queued for the same run."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            run = db.get_run(conn, org_id, body.run_id)
+            if run is None:
+                raise HTTPException(status_code=404, detail="run not found")
+            if not _helpers.deploy_check_eligible(conn, org_id, run):
+                raise HTTPException(
+                    status_code=409,
+                    detail="This run can't be checked: it needs a succeeded build with a PR, and a signed "
+                    "'How it is deployed' with a pipeline that runs on merge or tag",
+                )
+            job_id = _helpers.enqueue_pipeline_status_job(conn, org_id, body.run_id, identity.email or "unknown")
+            return {"job_id": job_id, **_helpers.deployment_check_view(conn, org_id, body.run_id)}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/check-deployment")
+    def api_get_check_deployment(org_id: str, run_id: str, identity: Identity = Depends(get_identity)):
+        """The latest stored `pipeline_status` result for a build run and whether a check is
+        still pending. Reads only."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if db.get_run(conn, org_id, run_id) is None:
+                raise HTTPException(status_code=404, detail="run not found")
+            return _helpers.deployment_check_view(conn, org_id, run_id)
+        finally:
+            conn.close()
+
     @app.get("/api/orgs/{org_id}/products/{product_id}/audit/reports")
     def api_list_product_audit_reports(
         org_id: str, product_id: str, identity: Identity = Depends(get_identity)
@@ -3675,10 +3738,12 @@ def create_app(
         status vocabulary — see db.list_activity's docstring for the merge/filter rules."""
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_activity(
+            rows = db.list_activity(
                 conn, identity.org_id, repo=repo, agent=agent, actor=actor, status=status,
                 limit=limit, offset=offset,
             )
+            # unit R20 (VD7): the Check deployment button's flag, from the one shared helper.
+            return _helpers.annotate_deploy_check(conn, identity.org_id, rows)
         finally:
             conn.close()
 
@@ -3688,6 +3753,13 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             return db.list_activity(conn, org_id, limit=200)
+        finally:
+            conn.close()
+
+    def _annotate_activity(org_id: str, rows: list):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return _helpers.annotate_deploy_check(conn, org_id, rows)
         finally:
             conn.close()
 
@@ -3726,6 +3798,7 @@ def create_app(
                 last_status = {k: v for k, v in last_status.items() if k in seen_keys}
                 first_tick = False
                 if changed:
+                    changed = await asyncio.to_thread(_annotate_activity, identity.org_id, changed)
                     yield f"data: {json.dumps(changed)}\n\n"
                 else:
                     yield ": keep-alive\n\n"

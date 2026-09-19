@@ -6,6 +6,7 @@ import ErrorState from "../components/ErrorState";
 import { SkeletonRows } from "../components/ui/skeleton";
 import { SummaryTiles } from "../components/card-parts";
 import { IN_FLIGHT, JobControls, WorkRow } from "../components/WorkRow";
+import { CheckDeployment } from "../components/CheckDeployment";
 import { useActivityFeed, useNow, useRunContexts } from "../hooks/useActivityFeed";
 import { agentLabel, statusLabel } from "../copy";
 import type { ActivityItem, Stats, UnifiedStatus } from "../types";
@@ -172,6 +173,7 @@ export default function Activity() {
               now={now}
               stages={item.run_id ? stageContexts[item.run_id]?.stages : undefined}
               controls={IN_FLIGHT.includes(item.unified_status) ? <JobControls item={item} onChanged={reload} /> : undefined}
+              below={item.can_check_deployment && item.run_id ? <CheckDeployment orgId={orgId!} runId={item.run_id} /> : undefined}
             />
           ))}
         </ul>

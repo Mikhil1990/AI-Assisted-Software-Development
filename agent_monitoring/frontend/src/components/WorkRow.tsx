@@ -125,6 +125,7 @@ export function WorkRow({
   waitingOnViewer = false,
   controls,
   detail,
+  below,
 }: {
   item: ActivityItem;
   orgId: string;
@@ -134,6 +135,8 @@ export function WorkRow({
   controls?: React.ReactNode;
   /** One line under the title — a finished run's result, when there is one. */
   detail?: string | null;
+  /** Clickable content under the row's body (unit R20's Check deployment card). */
+  below?: React.ReactNode;
 }) {
   const { name } = agentIdentity(item.action);
   const inFlight = IN_FLIGHT.includes(item.unified_status);
@@ -171,6 +174,7 @@ export function WorkRow({
           {stages && stages.length > 0 && item.run_id && (
             <PipelineStages stages={stages} runId={item.run_id} inProgress={inFlight} size="sm" className="relative z-10 mt-0.5" />
           )}
+          {below && <div className="relative z-10 mt-1">{below}</div>}
         </div>
       </div>
       {(item.unified_status === "waiting_on_human" && item.run_id) || controls ? (

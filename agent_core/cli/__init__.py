@@ -36,7 +36,7 @@ from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
-from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
+from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.correct import cmd_correct
 from agent_core.cli.plan_build import cmd_plan, cmd_build
 from agent_core.cli.native import cmd_context, cmd_plan_context, cmd_apply_patch
@@ -51,5 +51,5 @@ __all__ = [
     "FeatureBuildAgent", "_run_materialize_sandboxed",
     "derive_and_report_baseline_section", "_extract_ticket_marker", "_spool_lines",
     "_ticket_to_request_text",
-    'cmd_review', 'cmd_onboard_repo', 'cmd_onboard_materialize_worker', 'cmd_import_product', 'cmd_open_dossier', 'cmd_auto_persona_decision', 'cmd_impact', 'cmd_impact_pr', 'cmd_impact_pr_publish', 'cmd_audit', 'cmd_infra_audit', 'cmd_infra_propose', 'cmd_infra_verify', 'cmd_pipeline_audit', 'cmd_pipeline_rerun_proposal', 'cmd_pipeline_author', 'cmd_sre_digest', 'cmd_correct', 'cmd_plan', 'cmd_build', 'cmd_context', 'cmd_plan_context', 'cmd_apply_patch', 'cmd_report_run', 'cmd_report_baseline', 'cmd_report_docs_mirror', 'cmd_propose_guardrail', 'cmd_sync_docs', 'cmd_index_docs', 'cmd_materialize_session_digests', 'cmd_write_session_digest', 'cmd_eval', 'cmd_enqueue', 'cmd_reindex_push', 'cmd_jobs', 'cmd_schedules', 'cmd_worker', 'cmd_serve', 'cmd_doctor', 'cmd_package_webhook', 'cmd_compile_skills',
+    'cmd_review', 'cmd_onboard_repo', 'cmd_onboard_materialize_worker', 'cmd_import_product', 'cmd_open_dossier', 'cmd_auto_persona_decision', 'cmd_impact', 'cmd_impact_pr', 'cmd_impact_pr_publish', 'cmd_audit', 'cmd_infra_audit', 'cmd_infra_propose', 'cmd_infra_verify', 'cmd_pipeline_audit', 'cmd_pipeline_status', 'cmd_pipeline_rerun_proposal', 'cmd_pipeline_author', 'cmd_sre_digest', 'cmd_correct', 'cmd_plan', 'cmd_build', 'cmd_context', 'cmd_plan_context', 'cmd_apply_patch', 'cmd_report_run', 'cmd_report_baseline', 'cmd_report_docs_mirror', 'cmd_propose_guardrail', 'cmd_sync_docs', 'cmd_index_docs', 'cmd_materialize_session_digests', 'cmd_write_session_digest', 'cmd_eval', 'cmd_enqueue', 'cmd_reindex_push', 'cmd_jobs', 'cmd_schedules', 'cmd_worker', 'cmd_serve', 'cmd_doctor', 'cmd_package_webhook', 'cmd_compile_skills',
 ]

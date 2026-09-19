@@ -101,6 +101,13 @@ def definition_builds(
                 started_at=b.get("startTime", "") or b.get("queueTime", ""),
                 head_sha=b.get("sourceVersion", ""),
                 url=(b.get("_links") or {}).get("web", {}).get("href", ""),
+                branch=(b.get("sourceBranch") or "").removeprefix("refs/heads/") or None,
             )
         )
     return runs
+
+
+def definition_detail(pipeline: Pipeline, ctx: PipelineQueryContext) -> dict:
+    """One build definition (`GET .../definitions/{id}`, read-only) — its `triggers` list is
+    what unit R20's trigger proposal reads. YAML-defined triggers are not in it."""
+    return _get(f"{_base(ctx)}/definitions/{pipeline.id}?api-version={_API_VERSION}", ctx)

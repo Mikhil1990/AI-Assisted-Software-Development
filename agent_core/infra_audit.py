@@ -19,7 +19,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 from agent_core.integrations.cloud_query import LiveResource, query_live_resources
 from agent_core.models.tenant import TenantEnvironment
@@ -213,3 +213,52 @@ def run_live_drift_check(repo_root: Path, tenant_env: TenantEnvironment) -> Live
         undeclared=drift["undeclared"],
         fingerprint=_fingerprint_drift(drift),
     )
+
+
+def section_07_source(infra_findings: List[dict], pipeline_reports: List[Tuple[Optional[str], dict]]) -> dict:
+    """The structured record §07 "How it is deployed" is posted from (unit R20, ADR 0173
+    §1–§2): every cloud's inventory plus every pipeline with its proposed `trigger`.
+
+    Deliberately **excludes pipeline runs** and sorts every list: runs change on every
+    push, so hashing them would churn §07's version (and re-stale the `sre_ops` signature)
+    without the deployment having changed — the same reason the digest is never taken over
+    the narrative (Review Note 3). `infra_findings` are the stored `kind="infra"` findings;
+    `pipeline_reports` are `(repo_connection_id, findings)` of the stored `kind="pipeline"`
+    rows from the same run. The Check deployment eligibility recomputes this from those
+    rows, so it must stay a pure function of them."""
+    infra = sorted(
+        (
+            {
+                "cloud": f.get("cloud"),
+                "inventory": sorted(
+                    f.get("inventory") or [],
+                    key=lambda r: (r.get("resource_type") or "", r.get("symbolic_name") or ""),
+                ),
+            }
+            for f in infra_findings
+        ),
+        key=lambda f: f["cloud"] or "",
+    )
+    pipelines = sorted(
+        (
+            {
+                "repo_connection_id": repo_connection_id,
+                "system": p.get("system"),
+                "id": p.get("id"),
+                "name": p.get("name"),
+                "source_ref": p.get("source_ref"),
+                "trigger": p.get("trigger"),
+            }
+            for repo_connection_id, findings in pipeline_reports
+            for p in findings.get("pipelines") or []
+        ),
+        key=lambda p: (p["system"] or "", p["repo_connection_id"] or "", str(p["id"])),
+    )
+    return {"infra": infra, "pipelines": pipelines}
+
+
+def section_07_digest(source: dict) -> str:
+    """`input_digest` for §07 — sha256 over the canonical JSON of `section_07_source`."""
+    from agent_core.baseline_deriver import canonical_json
+
+    return "sha256:" + hashlib.sha256(canonical_json(source).encode("utf-8")).hexdigest()

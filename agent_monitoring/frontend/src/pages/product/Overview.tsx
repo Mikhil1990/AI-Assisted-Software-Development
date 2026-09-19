@@ -9,6 +9,7 @@ import Loading from "../../components/Loading";
 import { NOTE_SECTIONS, NoteBox, SectionText, sectionLabel, sectionState, waitingOnSomeoneElse } from "./sections";
 import { useIdentity } from "../../identity";
 import { AuditReport } from "./AuditReport";
+import { DeploymentSection } from "./DeploymentSection";
 import { STAGE_MARKER } from "./steps";
 import { CARD, CARD_BODY, CARD_FOOT, CARD_HEAD, CARD_TITLE, LINE } from "./ui";
 
@@ -244,6 +245,14 @@ export function Overview({
         )}
       </section>
 
+      {productId && (
+        <DeploymentSection
+          orgId={orgId}
+          productId={productId}
+          row={baseline?.find((r) => r.arc42_section === "07")}
+          isAdmin={isAdmin}
+        />
+      )}
       {productId && <AuditReport orgId={orgId} productId={productId} isAdmin={isAdmin} />}
     </div>
   );

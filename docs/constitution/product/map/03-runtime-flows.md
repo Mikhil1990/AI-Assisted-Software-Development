@@ -1473,3 +1473,11 @@ tree/questions UI).
 2. The worker runs `agent-cli audit …` → `cmd_audit` → `per_run_checkout(org, connection)` — every checker reads only the yielded clone; documents come from the doc mirror, baseline text from `baseline_sections` (map/01 F18).
 3. Two class-B LLM calls (cached extraction, ranked narration), evidence rule in code, then one `audit_reports` row `kind="critical_promises"` + a run record visible in Activity.
 4. Any member reads: `GET …/audit/reports[/{id}]` → the report screen (limits line, delta, ranked cited findings) and `?format=markdown`; Home links the newest report once per viewer. **Nothing fires from the report** — no schedule, no trigger, no work request; a human raises work by hand.
+
+## R24 — "How it is deployed" (§07) and the Check deployment button (view-only) ✅ — [ADR 0173](../../../decisions/0173-baseline-section-07-is-the-infra-audit-report-reused-and-extended-and-the-deployment-button-reads-the-stored-findings.md)
+
+1. The org admin or the `sre_ops` holder clicks **Read the cloud** on the Product Overview tab → `POST /api/orgs/{org}/products/{product}/read-cloud` → `_helpers.enqueue_read_cloud_job` (`action="infra-audit"`, argv `--org-id --product-id --report-baseline`, a queued one reused).
+2. The worker runs `agent-cli infra-audit --org-id …` → `_cmd_infra_audit_hosted`: inventory per active `infra_read` grant (`_tenant_env_from_grant`, ADR 0079 seam), pipeline read per stored binding (`_read_pipeline_findings`, trigger proposed LLM-free), narration by Infrastructure/DevOps, `audit_reports` `infra`/`pipeline` rows under one `run_id`, then one product-scoped §07 via `_post_or_spool_baseline(org_id=…)` with the findings digest. A failed read posts nothing.
+3. The `sre_ops` holder signs §07 through the existing section ratification — the one confirm (VD3).
+4. On Activity, a succeeded Feature Build row with a PR, in an org whose signed §07 findings list a `merge_to_main`/`tag` pipeline, shows **Check deployment** (`can_check_deployment`). Pressing → `POST /api/orgs/{org}/check-deployment` → `pipeline-status` job → PR read → merge-commit run (or labelled newest-run fallback, or "not merged yet") → `audit_reports kind="pipeline_status"`; the card reads it back on the next press. **Nothing fires** — no poller, no deploy, no re-run.
+

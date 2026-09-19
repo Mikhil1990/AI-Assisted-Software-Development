@@ -2907,6 +2907,183 @@ def enqueue_audit_job(conn, org_id: str, repo: dict, product_id: str, initiated_
     )
 
 
+
+def enqueue_read_cloud_job(conn, org_id: str, product_id: str, initiated_by: str) -> str:
+    """Queue the hosted §07 run behind the Product tab's **Read the cloud** button (unit
+    R20, ADR 0173 §2). Shaped like `enqueue_audit_job` — a hosted job, never
+    `ALLOWED_HTTP_JOB_ACTIONS`. The worker runs `agent-cli infra-audit --org-id …`, which
+    binds every read from the org's stored grants and repo connections (Review Note 2). A
+    run still waiting in the queue for this org is reused, not duplicated."""
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "infra-audit":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if "--org-id" in argv:
+            return job["job_id"]
+    argv = ["--org-id", org_id, "--product-id", product_id, "--report-baseline"]
+    return db.create_job(
+        conn, org_id, action="infra-audit", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
+    )
+
+
+# --- Check deployment eligibility (unit R20, spec phase-b/47 VD7, ADR 0173 §4) -----------
+#
+# ONE server-side answer to "does this Activity row get the Check deployment button", used
+# by the Activity feed and by the enqueue route alike (Review Note 7). `ActivityItem` has no
+# PR field, and a hosted build keeps its PR only in the `feature_build_pr` approval.
+
+FEATURE_BUILD_ACTIONS = ("build", "feature-build")  # hosted `plan_build.py` / native report-run
+
+
+def section_07_confirmed_pipelines(conn, org_id: str) -> Optional[List[dict]]:
+    """The pipelines §07 was posted from, **only** when that §07 is confirmed — ratified by
+    its `sre_ops` owner at its current version (VD3: the ratification is the one confirm).
+    `None` when §07 is absent, unsigned or stale, or when no stored run of reads recomputes
+    to its `input_digest` (e.g. an authored §07 correction, which carries no findings).
+
+    The findings come from the `audit_reports` the hosted §07 run stored — never from
+    §07's prose (Review Note 1): each stored run's `infra` + `pipeline` rows (one shared
+    `run_id`) are recomputed with `section_07_source`, newest first, until one matches."""
+    from agent_core.infra_audit import section_07_digest, section_07_source
+
+    section = db.get_baseline_section(conn, org_id, _resolve_org_product_id(conn, org_id), "07")
+    if (
+        not section
+        or not section.get("input_digest")
+        or section.get("status") != "ratified"
+        or section.get("ratified_against_version") != section.get("version")
+    ):
+        return None
+    by_run: Dict[str, dict] = {}
+    for kind in ("infra", "pipeline"):
+        for row in db.list_audit_reports(conn, kind, tenant_id=org_id, limit=50):
+            if not row.get("run_id"):
+                continue
+            entry = by_run.setdefault(row["run_id"], {"created_at": row["created_at"], "infra": [], "pipeline": []})
+            try:
+                findings = json.loads(row.get("findings_json") or "{}")
+            except ValueError:
+                continue
+            if kind == "infra":
+                entry["infra"].append(findings)
+            else:
+                entry["pipeline"].append((row.get("repo_connection_id"), findings))
+    for _run_id, entry in sorted(by_run.items(), key=lambda kv: kv[1]["created_at"], reverse=True):
+        source = section_07_source(entry["infra"], entry["pipeline"])
+        if section_07_digest(source) == section["input_digest"]:
+            return source["pipelines"]
+    return None
+
+
+def feature_build_pr_urls(conn, org_id: str) -> Dict[str, str]:
+    """`run_id → pr_url` from the `feature_build_pr` approvals — where a hosted build's PR
+    lives (`plan_build.py`); native runs carry `runs.pr_number` instead."""
+    return {
+        a["run_id"]: a["pr_url"]
+        for a in db.list_approvals(conn, org_id)
+        if a.get("type") == "feature_build_pr" and a.get("run_id") and a.get("pr_url")
+    }
+
+
+def build_run_has_pr(run: dict, pr_urls: Dict[str, str]) -> bool:
+    return (
+        run.get("status") == "succeeded"
+        and run.get("action") in FEATURE_BUILD_ACTIONS
+        and (bool(run.get("pr_number")) or run.get("run_id") in pr_urls)
+    )
+
+
+def build_run_pr(conn, org_id: str, run: dict) -> Optional[dict]:
+    """The build run's PR — `{"pr_url", "pr_number"}` from the hosted `feature_build_pr`
+    approval when there is one, else the native `runs.pr_number` (`pr_url` then `None`)."""
+    pr_url = feature_build_pr_urls(conn, org_id).get(run.get("run_id"))
+    if pr_url:
+        from agent_core.integrations.github_pr import parse_pr_url
+
+        return {"pr_url": pr_url, "pr_number": parse_pr_url(pr_url).number}
+    if run.get("pr_number"):
+        return {"pr_url": None, "pr_number": int(run["pr_number"])}
+    return None
+
+
+class CheckDeploymentRequest(BaseModel):
+    run_id: str
+
+def enqueue_pipeline_status_job(conn, org_id: str, run_id: str, initiated_by: str) -> str:
+    """Queue one Check deployment read for a build run (unit R20, VD6). Shaped like
+    `enqueue_audit_job`, never `ALLOWED_HTTP_JOB_ACTIONS`; a check still waiting in the
+    queue for the same run is reused, so a second press does not stack jobs."""
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "pipeline-status":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if "--run-id" in argv and argv[argv.index("--run-id") + 1:][:1] == [run_id]:
+            return job["job_id"]
+    argv = ["--org-id", org_id, "--run-id", run_id]
+    return db.create_job(
+        conn, org_id, action="pipeline-status", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
+    )
+
+
+def deployment_check_view(conn, org_id: str, run_id: str) -> dict:
+    """The latest stored `pipeline_status` result for a build run, plus whether a check is
+    still waiting or running — what the Activity card shows. Reads only."""
+    pending = False
+    for status in ("queued", "running"):
+        for job in db.list_jobs(conn, org_id, status=status):
+            if job.get("action") != "pipeline-status":
+                continue
+            try:
+                argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+            except ValueError:
+                continue
+            if "--run-id" in argv and argv[argv.index("--run-id") + 1:][:1] == [run_id]:
+                pending = True
+    latest = next(
+        (r for r in db.list_audit_reports(conn, "pipeline_status", tenant_id=org_id, limit=200) if r.get("run_id") == run_id),
+        None,
+    )
+    result = json.loads(latest["findings_json"]) if latest else None
+    return {"run_id": run_id, "pending": pending, "result": result}
+
+def deploy_check_eligible(conn, org_id: str, run: Optional[dict]) -> bool:
+    """The Check deployment button's gate (VD7): a succeeded Feature Build run that opened a
+    PR, in an org whose **confirmed** §07 findings list at least one pipeline triggered by a
+    merge to main or a tag."""
+    if not run or not build_run_has_pr(run, feature_build_pr_urls(conn, org_id)):
+        return False
+    return _has_deploying_pipeline(section_07_confirmed_pipelines(conn, org_id))
+
+
+def _has_deploying_pipeline(pipelines: Optional[List[dict]]) -> bool:
+    from agent_core.pipeline_triggers import DEPLOYING_TRIGGERS
+
+    return any(p.get("trigger") in DEPLOYING_TRIGGERS for p in pipelines or [])
+
+
+def annotate_deploy_check(conn, org_id: str, rows: List[dict]) -> List[dict]:
+    """Adds `can_check_deployment` to Activity rows through the same rules as
+    `deploy_check_eligible` — §07's findings are read once per call, and only when some row
+    is a succeeded build with a PR."""
+    run_ids = {r["run_id"] for r in rows if r.get("kind") == "run" and r.get("run_id")}
+    runs = {
+        r["run_id"]: r
+        for r in db.list_runs(conn, org_id, status="succeeded", limit=500)
+        if r["run_id"] in run_ids and r.get("action") in FEATURE_BUILD_ACTIONS
+    }
+    pr_urls = feature_build_pr_urls(conn, org_id) if runs else {}
+    candidates = {rid for rid, run in runs.items() if build_run_has_pr(run, pr_urls)}
+    deploying = bool(candidates) and _has_deploying_pipeline(section_07_confirmed_pipelines(conn, org_id))
+    for r in rows:
+        r["can_check_deployment"] = deploying and r.get("kind") == "run" and r.get("run_id") in candidates
+    return rows
+
 def audit_report_view(conn, org_id: str, report: dict) -> dict:
     """A stored `critical_promises` row for the screen: the report text, its findings, and the
     delta against the previous report for the same repo connection (new / still broken /

@@ -109,6 +109,20 @@ def workflow_runs(pipeline_id: str, ctx: PipelineQueryContext, limit: int = 20) 
             started_at=r.get("run_started_at") or r.get("created_at", ""),
             head_sha=r.get("head_sha", ""),
             url=r.get("html_url", ""),
+            branch=r.get("head_branch") or None,
         )
         for r in payload.get("workflow_runs", [])
     ]
+
+
+def workflow_file(pipeline: Pipeline, ctx: PipelineQueryContext) -> str:
+    """The workflow file's YAML text (`GET /repos/{slug}/contents/{path}`, read-only) — the
+    `on:` block unit R20's trigger proposal reads. `""` when the workflow has no file path."""
+    import base64
+
+    if not ctx.repo_slug:
+        raise ValueError("ctx.repo_slug ('owner/repo') is required for a GitHub Actions read")
+    if not pipeline.source_ref:
+        return ""
+    payload = _get(f"/repos/{ctx.repo_slug}/contents/{pipeline.source_ref}", ctx)
+    return base64.b64decode(payload.get("content") or "").decode("utf-8", errors="replace")
