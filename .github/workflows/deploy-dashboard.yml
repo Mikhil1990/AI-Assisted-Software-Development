@@ -84,7 +84,7 @@ jobs:
               SMTP_HOST=smtp.gmail.com \
               SMTP_PORT=587 \
               SMTP_USER=mikhil.shetty@vyomgrid.com \
-              SMTP_FROM=mikhil.shetty@vyomgrid.com \
+              SMTP_FROM=approvals@vyomgrid.com \
               SMTP_PASSWORD="@Microsoft.KeyVault(VaultName=vyomgriddashboardkv;SecretName=smtp-password)" \
             --output none
 
