@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Platform — VyomGrid</title>
-  <meta name="description" content="The VyomGrid agent catalog: Product Understanding, Change Impact, Incident Learning, Code Correction, Feature Planning, Feature Build — plus monitoring and the human platform." />
+  <meta name="description" content="Six agents, one human gate, one command center over every AI coding tool." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -116,13 +116,42 @@
         </div>
         <div class="card feature reveal delay-1">
           <span class="card-tag">Govern</span>
-          <h3>Agent Human Platform</h3>
+          <h3>Human-in-the-Loop Platform</h3>
           <p>A controlled collaboration layer: approvals, escalations, supervision, analytics and governance. Evidence informs a human's decision — it never closes one.</p>
         </div>
         <div class="card feature reveal delay-2">
           <span class="card-tag">Command</span>
           <h3>Standalone Command Center</h3>
-          <p>A tool-agnostic dashboard and approval layer across Claude Code, Cursor, GitHub Copilot and VyomGrid's own agents — unified run history, cross-tool inbox, uniform guardrails.</p>
+          <p>A tool-agnostic dashboard and approval layer across Claude Code, Cursor, GitHub Copilot and VyomGrid's own agents — unified run history, cross-tool inbox, uniform guardrails. Shared, not private: one inbox the whole org works from, with substitute approvers and per-persona routing.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- THE GRAPH LAYER -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">The graph layer</p>
+        <h2>More than the agent loop —<br />a decision graph under it.</h2>
+        <p class="section-sub">
+          Every ratification — and its staleness — is shared state the whole team works from,
+          not a private inbox.
+        </p>
+      </div>
+      <div class="card-grid three">
+        <div class="card feature reveal">
+          <span class="card-tag">01</span>
+          <h3>Staleness propagation</h3>
+          <p>When an upstream decision changes, every downstream ratification goes stale — still signed, but against something that no longer holds. Each comes back as a delta review, routed to the accountable persona. Surfaced, never auto-enforced.</p>
+        </div>
+        <div class="card feature reveal delay-1">
+          <span class="card-tag">02</span>
+          <h3>The doc↔code join</h3>
+          <p>Documents point at the code realizing them (<code>block_realizations</code>). "These files changed — which ratifications are now unverified?" becomes an answerable question, not archaeology.</p>
+        </div>
+        <div class="card feature reveal delay-2">
+          <span class="card-tag">03</span>
+          <h3>Release sign-off that doesn't rot</h3>
+          <p>A sign-off records the version it was signed against — and goes stale the moment that version moves. No forgotten approvals, no ritual re-reads.</p>
         </div>
       </div>
     </section>
@@ -146,7 +175,7 @@
           <p>Git provider webhook → our serverless endpoint on Azure, AWS or GCP. Closed-source, fully managed, zero infrastructure for you.</p>
         </div>
         <div class="card reveal delay-2">
-          <span class="card-tag">Model A′</span>
+          <span class="card-tag">Hybrid (A′)</span>
           <h3>Hybrid</h3>
           <p>Your CI triggers, our platform computes. Customer trigger, vendor compute — the middle path for regulated teams.</p>
         </div>
@@ -167,7 +196,7 @@
     <div class="footer-inner">
       <div class="footer-brand">
         <span class="brand-text">VyomGrid</span>
-        <p>The connective substrate for persona-owned decisions in software delivery.</p>
+        <p>The multiplayer decision graph for software delivery. Humans decide. Agents execute.</p>
       </div>
       <div class="footer-links">
         <a href="/">Home</a>

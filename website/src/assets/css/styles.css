@@ -180,6 +180,7 @@ h2 {
 .card:hover::before { opacity: 1; }
 .card h3 { font-size: 1.12rem; margin-bottom: 0.55rem; letter-spacing: -0.01em; }
 .card p { color: var(--muted); font-size: 0.94rem; }
+.card p code { font-family: var(--mono); font-size: 0.88em; color: var(--accent-2); }
 .card-icon {
   font-size: 1.4rem; margin-bottom: 0.9rem; color: var(--accent-2);
   font-family: var(--mono);
