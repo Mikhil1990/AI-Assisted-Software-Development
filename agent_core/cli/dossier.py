@@ -277,7 +277,7 @@ def _compute_and_store_required_personas(
                     {
                         "repository": c.get("remote_url"),
                         "repo_profile": (
-                            monitoring_db.get_repo_connection_repo_profile(conn, c["id"]) or {}
+                            monitoring_db.get_repo_connection_repo_profile(conn, org_id, c["id"]) or {}
                         ).get("repo_profile"),
                     }
                     for c in monitoring_db.list_repo_connections(conn, org_id)

@@ -63,10 +63,17 @@ you do **not** need a checkout of this monorepo. A working install needs:
    `~/.agent-platform/spool/runs.jsonl`); there is no offline / anonymous mode
    ([ADR 0032](../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)).
 4. **The `agent-platform` package** (provides `agent-cli`), installed from the pinned
-   release ref — **not** from PyPI, **not** an editable checkout:
+   release ref — **not** from PyPI, **not** an editable checkout. Install into a
+   **virtual environment** (a bare `pip install` on a system Python needs `sudo` and hits
+   permission errors):
    ```bash
-   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"
+   python3 -m venv ~/.venvs/agent-platform
+   source ~/.venvs/agent-platform/bin/activate
+   pip install "agent-platform[monitoring] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.14"
    ```
+   Re-run `source ~/.venvs/agent-platform/bin/activate` in any shell where you'll use
+   `agent-cli` or invoke the skills (or add `~/.venvs/agent-platform/bin` to `PATH`). The
+   `[monitoring]` extra is recommended: `agent-cli doctor`'s packet-wiring check needs it.
    The plugin and this package release as a **locked pair** — one git tag fixes both
    versions (ADR 0052 §3). The same org-scoped git credential that grants marketplace
    access resolves this ref.
@@ -75,9 +82,11 @@ you do **not** need a checkout of this monorepo. A working install needs:
    claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
    claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
    ```
-6. **The target repo onboarded** via `agent-cli onboard-repo --repo-url <url>` (produces
-   `codebase-map.json` and `constitution/product/product-rules.md`) — required by all six
-   skills.
+6. **The target repo connected to the hosted app** — sign in at `https://app.vyomgrid.com`,
+   then **Product → Repositories → Connect**; VyomGrid's servers clone and index it, nothing
+   runs locally. (The CLI alternative is `agent-cli onboard-repo --repo-url <url>`, which
+   produces `codebase-map.json` and `constitution/product/product-rules.md` — required by
+   all six skills.)
 
 Run **`agent-cli doctor --repo-path <target repo>`** to check items 2, 3 and 6 before
 invoking a skill — it prints each missing item and exits non-zero.
