@@ -105,11 +105,11 @@ def test_context_snapshot_overwrite(conn):
 def test_create_and_get_approval(conn):
     db.record_run_start(conn, _run_record())
 
-    approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+    approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
 
     approval = db.get_approval(conn, "local", approval_id)
     assert approval["run_id"] == "run-1"
-    assert approval["type"] == "code_correction_pr"
+    assert approval["type"] == "feature_build_pr"
     assert approval["status"] == "pending"
     assert approval["pr_url"] == "https://example.com/pr/1"
     assert approval["reason"] is None
@@ -118,8 +118,8 @@ def test_create_and_get_approval(conn):
 
 def test_list_approvals_filters_by_status(conn):
     db.record_run_start(conn, _run_record())
-    a1 = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
-    a2 = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/2")
+    a1 = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
+    a2 = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/2")
     db.resolve_approval(conn, a2, status="approved")
 
     pending = db.list_approvals(conn, "local", status="pending")
@@ -131,7 +131,7 @@ def test_list_approvals_filters_by_status(conn):
 
 def test_resolve_approval_reject_requires_reason_is_caller_responsibility(conn):
     db.record_run_start(conn, _run_record())
-    approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+    approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
 
     db.resolve_approval(conn, approval_id, status="rejected", reason="flaky test coverage")
 
@@ -158,7 +158,7 @@ def test_assigned_to_filter_isolates_two_users(conn):
     a_user_b = db.create_approval(
         conn, "run-1", "feature_spec", None, persona="product_manager", assigned_to="user-b"
     )
-    unassigned = db.create_approval(conn, "run-1", "code_correction_pr", "https://x/pr/1")
+    unassigned = db.create_approval(conn, "run-1", "feature_build_pr", "https://x/pr/1")
 
     assert [a["id"] for a in db.list_approvals(conn, "local", assigned_to="user-a")] == [a_user_a]
     assert [a["id"] for a in db.list_approvals(conn, "local", assigned_to="user-b")] == [a_user_b]

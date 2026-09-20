@@ -33,7 +33,7 @@ original posture — no hosted agent runs against a durable clone.
 > the target works step by step: [06 Scenario H](06-runtime-view.md) (repos) and
 > [Scenario B](06-runtime-view.md) (work). `agent-cli`
 (Python) plus the Claude Code plugin (`claude_plugin/`, six skills) run on a developer's machine or in
-customer CI. The `agent-cli` execution path (`impact` / `correct` / …) still works standalone — it
+customer CI. The `agent-cli` execution path (`impact` / `plan` / `build` / …) still works standalone — it
 writes run history through the direct-DB path, not `/api/*`. The dashboard has no no-login mode — `create_app` refuses to boot without OIDC config
 ([02-constraints.md](02-constraints.md)); cutover history: [status/backend-ui.md](../status/backend-ui.md)
 § 2026-08-29; local dev: [local-dev-auth.md](../constitution/specs/phase-b/12-retire-anonymous-local-path/local-dev-auth.md).

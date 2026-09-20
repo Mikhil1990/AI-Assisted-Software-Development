@@ -32,7 +32,7 @@ ADR 0092 §4 code-rendered shape applies, not the agent-drafted one.
 
 ## Context
 
-The owner decided (2026-09-19, [temp-backlog item 3](../architecture/workflows/temp-backlog.md)) that
+The owner decided (2026-09-19, the deployment-write-up backlog item — now [phase-b/47](../constitution/specs/phase-b/47-deployment-write-up-and-check-button/spec-plan.md)) that
 deployment is captured once per product and every deployment check reads it — no guessing each time.
 Baseline section **07 "How it is deployed"** exists as a key with an owner persona (`sre_ops`) but no
 drafting agent, no derivation in `BASELINE_SECTIONS`, and no structured source: nothing in ontology

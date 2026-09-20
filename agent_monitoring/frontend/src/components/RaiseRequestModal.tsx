@@ -5,17 +5,17 @@
 // established (a fire-and-forget `window` event, owned state in the listening
 // component).
 //
-// Exactly a dropdown and a textarea, plus an optional PR URL and a repo selector
-// (Review Note 8) — no stage picker, no persona orderer, no step editor. Submitting
-// opens a dossier the same way the old Settings button did; that request IS the
-// existing `level_1_decision` approval once it reaches level-1 (ADR 0104 §3) — nothing
-// here opens a second stop.
+// Exactly a dropdown and a textarea, plus an optional PR URL — no repo input of any kind
+// (spec phase-b/49, ADR 0176): the request is product-scoped, and a PR url is matched to
+// its own connection server-side. No stage picker, no persona orderer, no step editor.
+// Submitting opens a dossier; that request IS the existing `level_1_decision` approval
+// once it reaches level-1 (ADR 0104 §3) — nothing here opens a second stop.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
-import { fetchRepoConnections, openDossier } from "../api";
+import { openDossier } from "../api";
 import { useIdentity } from "../identity";
-import type { RepoConnection, WorkKind } from "../types";
+import type { WorkKind } from "../types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { INPUT } from "./card-parts";
@@ -39,8 +39,6 @@ export default function RaiseRequestModal() {
   const identity = useIdentity();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [repos, setRepos] = useState<RepoConnection[]>([]);
-  const [repoId, setRepoId] = useState("");
   const [requestText, setRequestText] = useState("");
   const [workKind, setWorkKind] = useState<WorkKind | "">("");
   const [prUrl, setPrUrl] = useState("");
@@ -48,35 +46,23 @@ export default function RaiseRequestModal() {
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    function handleOpen(e: Event) {
-      const detail = (e as CustomEvent<{ repoId?: string }>).detail;
+    function handleOpen() {
       setOpen(true);
       setError(null);
       setRequestText("");
       setWorkKind("");
       setPrUrl("");
-      fetchRepoConnections(identity.org_id)
-        .then((rows) => {
-          setRepos(rows);
-          setRepoId(detail?.repoId || rows[0]?.id || "");
-        })
-        .catch(() => setRepos([]));
     }
     window.addEventListener("agent-platform:raise-request", handleOpen);
     return () => window.removeEventListener("agent-platform:raise-request", handleOpen);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [identity.org_id]);
+  }, []);
 
   async function handleSubmit() {
     if (!requestText.trim() || !workKind) return;
-    if (!repoId) {
-      setError("No repo is connected yet — connect one under Product before raising a request.");
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
-      const dossier = await openDossier(identity.org_id, repoId, {
+      const dossier = await openDossier(identity.org_id, {
         requestText: requestText.trim(),
         workKind,
         prUrl: prUrl.trim() || undefined,
@@ -137,25 +123,6 @@ export default function RaiseRequestModal() {
               ))}
             </select>
           </div>
-          {repos.length > 1 && (
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <label className={LABEL} htmlFor="raise-request-repo">
-                Repo
-              </label>
-              <select
-                id="raise-request-repo"
-                className={`${INPUT} min-w-0`}
-                value={repoId}
-                onChange={(e) => setRepoId(e.target.value)}
-              >
-                {repos.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.remote_url}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
         </div>
         <label className={LABEL} htmlFor="raise-request-pr">
           PR URL (optional)

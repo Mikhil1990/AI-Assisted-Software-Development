@@ -24,11 +24,11 @@ loop") and built natively from the start, following the same pattern `change-imp
 for review — it opens a **draft** PR (`gh pr create --draft`) after a passing self-check
 and sandbox test run, same "propose, don't auto-land" posture as `code-correction`.
 `agent-cli plan`/`agent-cli build` (subprocess, LLM-calling CLI commands) also exist in
-`agent_core/cli/` for CI/headless use, the same role `agent-cli impact`/`correct` play
-for `change-impact`/`code-correction`.
+`agent_core/cli/` for CI/headless use, the same role `agent-cli impact` plays
+for `change-impact` (`agent-cli correct` was retired by ADR 0180; `code-correction` has only the skill path).
 
 `change-impact` and `code-correction` were rewritten (2026-08-12) from an earlier version
-that shelled out to `agent-cli impact`/`agent-cli correct` as a subprocess — that spawned
+that shelled out to `agent-cli impact`/`agent-cli correct` (the latter since retired, ADR 0180) as a subprocess — that spawned
 a *second*, separate `claude` CLI process for the LLM reasoning step, with no access to
 this conversation's context. They now use `agent-cli context` (diff + Product
 Understanding + Incident Learning, deterministic, no LLM call) and `agent-cli apply-patch`
@@ -36,8 +36,8 @@ Understanding + Incident Learning, deterministic, no LLM call) and `agent-cli ap
 actual reasoning (the impact report, the patch) is done by the calling Claude Code session
 itself — see each skill's `SKILL.md` for the exact instructions it follows.
 
-`agent-cli impact`/`agent-cli correct` (the original subprocess-based commands) still
-exist in `agent_core/cli/` and remain the path used by CI/Model A/Model B (non-interactive
+`agent-cli impact` (the original subprocess-based command; `agent-cli correct` was retired by
+ADR 0180) still exists in `agent_core/cli/` and remains the path used by CI/Model A/Model B (non-interactive
 contexts with no Claude Code session to reason natively) and by the Agent Monitoring run
 history/approval inbox, which the native skill path does not yet report into — see the
 "Known gap" note in each skill's `SKILL.md`.

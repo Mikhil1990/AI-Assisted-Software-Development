@@ -10,7 +10,6 @@ from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publi
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
-from agent_core.cli.correct import cmd_correct
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
 from agent_core.cli.native import (
     cmd_context, cmd_plan_context, cmd_apply_patch, cmd_admit_packet,
@@ -32,8 +31,7 @@ def main() -> int:
             "Phase 0 entry points:\n"
             "  review  — offline PR review from a PR link\n"
             "  onboard-repo — onboard a connected org's repo from a GitHub URL\n"
-            "  impact  — change impact on a local checkout (CI mode)\n"
-            "  correct — propose a safeguard PR when a diff hits a past incident"
+            "  impact  — change impact on a local checkout (CI mode)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -127,19 +125,16 @@ def main() -> int:
 
     open_dossier_parser = subparsers.add_parser(
         "open-dossier",
-        help="Open a Feature Dossier: sequence Product Understanding / Change Impact / Incident Learning against an ephemeral clone (phase-d/06 task 02)",
+        help="Open a Feature Dossier product-scoped; with --pr-url, add Incident Learning / Change Impact on that PR's own connection (phase-b/49)",
     )
-    open_dossier_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
-    open_dossier_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     open_dossier_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
     open_dossier_parser.add_argument("--dossier-id", required=True, help="dossiers.id to persist section state onto")
-    open_dossier_parser.add_argument(
-        "--connection-id",
-        help="repo_connections.id to clone / authorize the 11/10 baseline ingest against "
-        "(unit D8: the dossier is product-scoped, this names the clone target). Falls "
-        "back to resolving from --repo-url.",
-    )
     open_dossier_parser.add_argument("--pr-url", help="GitHub PR URL to evidence sections 11/10 against (optional)")
+    open_dossier_parser.add_argument(
+        "--pr-connection-id",
+        help="repo_connections.id of the PR's own repository (resolved by the intake route); "
+        "the only repo this job ever clones",
+    )
     open_dossier_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
     )
@@ -423,58 +418,6 @@ def main() -> int:
         "§11 release-sign-off attach lookup (optional)",
     )
     sre_digest_parser.set_defaults(func=cmd_sre_digest)
-
-    correct_parser = subparsers.add_parser(
-        "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
-    )
-    correct_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
-    correct_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
-    correct_parser.add_argument(
-        "--head",
-        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
-    )
-    correct_parser.add_argument(
-        "--pr",
-        type=int,
-        metavar="NUMBER",
-        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
-    )
-    correct_parser.add_argument("--repo-path", default=".", help="Path to target repository")
-    correct_parser.add_argument(
-        "--test-command",
-        nargs="+",
-        help="Sandbox test command to run on the proposed patch before opening a PR "
-        "(required to open a PR; without it the patch is generated but not applied)",
-    )
-    correct_parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Generate and print the proposed patch only; no branch/apply/tests/PR",
-    )
-    correct_parser.add_argument(
-        "--require-patch-approval",
-        action="store_true",
-        help="Pause for human approval before applying/testing the patch, not just before PR "
-        "merge. Creates a pending 'code_correction_patch' item in the approval inbox "
-        "(`agent-cli serve` / /approvals); apply/test/push/PR only runs after it's approved.",
-    )
-    correct_parser.add_argument(
-        "--detection-mode",
-        choices=["coverage", "precision"],
-        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
-        "breaking changes). Omit for the default balanced behavior.",
-    )
-    correct_parser.add_argument(
-        "--require-patch-approval-if-blast-radius-exceeds",
-        type=int,
-        metavar="N",
-        help="Force --require-patch-approval on for this run if the deterministic blast-radius "
-        "score (related-file count) exceeds N, even if --require-patch-approval wasn't passed.",
-    )
-    correct_parser.add_argument(
-        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
-    )
-    correct_parser.set_defaults(func=cmd_correct)
 
     plan_parser = subparsers.add_parser(
         "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
@@ -1022,7 +965,7 @@ def main() -> int:
         "enqueue",
         help="Submit a job to the Orchestrator v1 queue (Orchestrator v1: agent_core/orchestrator.py)",
     )
-    enqueue_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    enqueue_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, plan, build, review")
     enqueue_parser.add_argument(
         "argv",
         nargs=argparse.REMAINDER,
@@ -1093,7 +1036,7 @@ def main() -> int:
     schedules_add_parser = schedules_subparsers.add_parser("add", help="Create a schedule")
     schedules_add_parser.add_argument("name", help="Human-readable schedule name")
     schedules_add_parser.add_argument("cron", help="Cron expression, e.g. '0 6 * * *'")
-    schedules_add_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    schedules_add_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, plan, build, review")
     schedules_add_parser.add_argument(
         "argv",
         nargs=argparse.REMAINDER,

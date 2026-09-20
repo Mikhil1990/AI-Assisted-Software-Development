@@ -64,6 +64,8 @@ import type {
   DossierSectionStatus,
   FeatureScore,
   Level1Dispatch,
+  MergeGateLedger,
+  MergeGateState,
   OrgMember,
   Packet,
   RequiredPacketsResponse,
@@ -202,6 +204,53 @@ function GateStatusBadge({ status }: { status: string }) {
   );
 }
 
+// spec phase-b/51 (ADR 0179 §4/VD7): the server's per-repo merge-gate ledger, rendered as
+// received — never re-derived. Each state reads differently because the remedy differs
+// (Review Note 2): a repo nobody built is not a repo the Tech Lead is holding. Static text:
+// no timer, no age band, no reminder (ADR 0039).
+const MERGE_GATE_STATE_LABEL: Record<MergeGateState, string> = {
+  no_build_yet: "No build yet",
+  build_failed: "Build failed",
+  ui_review_pending: "UI review pending",
+  feature_build_pr_pending: "Merge decision pending",
+  decision_recorded: "Merge decision recorded",
+};
+
+function MergeGateLedgerBlock({
+  ledger,
+  membersById,
+}: {
+  ledger: MergeGateLedger;
+  membersById: Map<string, OrgMember>;
+}) {
+  return (
+    <div className="flex flex-col gap-2" data-testid="merge-gate-ledger">
+      <p className="m-0 text-sm text-fg">
+        {ledger.totals.repos} repos, {ledger.totals.merge_gate_decisions_recorded} merge-gate decisions recorded
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {ledger.handoffs.map((r) => (
+          <li key={r.repo.connection_id ?? r.repo.name} className="flex flex-col gap-0.5">
+            <strong className="text-sm text-fg">{r.repo.name}</strong>
+            {r.repo.remote_url && <span className="text-xs text-muted">{r.repo.remote_url}</span>}
+            <span className="text-xs text-muted">
+              {r.built ? "Built" : "Not built"} · {MERGE_GATE_STATE_LABEL[r.merge_gate_state]}
+              {r.merge_gate_state === "decision_recorded" && (
+                <>
+                  {" "}— {(r.decision ?? "decided").replace(/_/g, " ")}
+                  {r.resolved_by ? ` by ${memberName(membersById.get(r.resolved_by), r.resolved_by)}` : ""}
+                  {r.resolved_at ? ` · ${formatDateTime(r.resolved_at)}` : ""}
+                </>
+              )}
+            </span>
+            {r.reason && <span className="text-xs text-muted">Reason: {r.reason}</span>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function findGateApproval(approvals: Approval[], sectionKey: string): Approval | undefined {
   const typeForSection: Record<string, string> = { "01": "feature_scope", "03": "feature_spec", "10": "test_coverage" };
   const type = typeForSection[sectionKey];
@@ -307,6 +356,18 @@ function SectionCard({
   const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
     ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
     : [];
+  // spec phase-b/51 (VD7): on section 01 once ratified, the closing go/no-go card shows the
+  // ledger it signs over; while that gate has not opened, the same ledger is the reason.
+  // "Held" only when everything else is close-ready — other dossiers render as before.
+  const ledger = dossier.merge_gate_ledger;
+  const closingGateOpen = section.key === "01" && status === "ratified" && gate?.status === "pending";
+  const closeHeld =
+    section.key === "01" &&
+    dossier.status === "open" &&
+    ["01", "03", "11", "12", "10"].every((k) => ["ratified", "not_required"].includes(dossier.sections[k])) &&
+    !dossier.approvals.some((a) => a.status === "pending") &&
+    (ledger?.handoffs ?? []).some((r) => r.merge_gate_state !== "decision_recorded");
+  const showLedger = !!ledger && ledger.handoffs.length > 0 && (closingGateOpen || closeHeld);
   const waitingOnSomeone =
     !canAct && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
 
@@ -399,6 +460,18 @@ function SectionCard({
         {gate && autoPayload && (
           <Reveal label="Why the agent decided this">
             <p className="m-0 whitespace-pre-wrap">{autoPayload.rationale}</p>
+          </Reveal>
+        )}
+
+        {showLedger && ledger && (
+          <Reveal label={closingGateOpen ? "Where each repository stands" : "Why the final go/no-go has not opened"}>
+            {!closingGateOpen && (
+              <p className="m-0 mb-2 text-xs text-muted">
+                It opens once every repository&apos;s merge decision is recorded, or a repository is dropped when the
+                feature is re-scoped.
+              </p>
+            )}
+            <MergeGateLedgerBlock ledger={ledger} membersById={membersById} />
           </Reveal>
         )}
 
@@ -638,12 +711,24 @@ function ScopePanel({
   const proposed = dispatch?.required_personas?.proposed ?? [];
   const [ratified, setRatified] = useState<Set<string>>(new Set());
   const seededFor = useRef<string | null>(null);
+  // ADR 0177 §1: the editable repo set (sent as `ratified_repos` only when changed), seeded checked from `dispatch.repos`.
+  const dispatchRepos = dispatch?.repos ?? [];
+  const [repoSet, setRepoSet] = useState<Set<string>>(new Set());
   useEffect(() => {
     if (gate && gate.status === "pending" && seededFor.current !== gate.id) {
       seededFor.current = gate.id;
       setRatified(new Set(proposed.map((p) => p.persona)));
+      setRepoSet(new Set(dispatchRepos));
     }
-  }, [gate, proposed]);
+  }, [gate, proposed, dispatchRepos]);
+  const toggleRepo = (r: string) =>
+    setRepoSet((cur) => {
+      const next = new Set(cur);
+      next.has(r) ? next.delete(r) : next.add(r);
+      return next;
+    });
+  const repoChanged = repoSet.size !== dispatchRepos.length || dispatchRepos.some((r) => !repoSet.has(r));
+  const noMatch = /matched no block/.test(dispatch?.note ?? "");
   const toggle = (p: string) =>
     setRatified((cur) => {
       const next = new Set(cur);
@@ -666,7 +751,10 @@ function ScopePanel({
   }
 
   const pending = gate?.status === "pending";
-  const aboutScope = [dispatch?.note, dispatch?.required_personas?.over_inclusive_note].filter(Boolean).join(" ");
+  // The no-match note has its own state above the repo checkboxes (ADR 0177 §2), not this tooltip.
+  const aboutScope = [noMatch ? null : dispatch?.note, dispatch?.required_personas?.over_inclusive_note]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <article id="scope" className={CARD}>
@@ -718,8 +806,29 @@ function ScopePanel({
                 <Chips items={dispatch.seams.map((s) => humaniseKey(s.seam_key))} />
               </dd>
               <dt className="text-muted">Repositories</dt>
-              <dd className="m-0">
-                <Chips items={dispatch.repos} />
+              <dd className="m-0 flex flex-col gap-1.5">
+                {noMatch && (
+                  <div className="flex flex-col gap-0.5 rounded-md bg-surface-sunken p-2 text-sm">
+                    <span className="font-medium text-fg">Matched nothing — every repo proposed</span>
+                    <span className="text-muted">
+                      Approving as-is proposes every connected repo; un-tick what doesn't apply.
+                    </span>
+                  </div>
+                )}
+                {pending && canAct ? (
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                    {dispatchRepos.map((r) => (
+                      <li key={r}>
+                        <label className="flex cursor-pointer items-center gap-2 text-sm">
+                          <input type="checkbox" checked={repoSet.has(r)} disabled={busy} onChange={() => toggleRepo(r)} />
+                          <span className="text-fg">{r}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <Chips items={dispatch.repos} />
+                )}
               </dd>
               <dt className="text-muted">Write-up sections</dt>
               <dd className="m-0">
@@ -914,11 +1023,19 @@ function ScopePanel({
                 variant="success"
                 loading={busy}
                 onClick={() =>
-                  run(() => approveApproval(gate.id, [...ratified], (workKind || undefined) as WorkKind | undefined))
+                  run(() =>
+                    approveApproval(
+                      gate.id,
+                      [...ratified],
+                      (workKind || undefined) as WorkKind | undefined,
+                      repoChanged ? [...repoSet] : undefined,
+                    ),
+                  )
                 }
               >
                 <CheckCircle2 className="size-4" aria-hidden />
                 Approve scope · ask {ratified.size} {ratified.size === 1 ? "person" : "people"}
+                {repoSet.size === 0 && " · no repo executing"}
               </Button>
               <Button variant="secondary" onClick={() => setSendingBack(true)}>
                 Send back

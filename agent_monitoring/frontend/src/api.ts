@@ -939,10 +939,13 @@ export function approveApproval(
   id: string,
   ratifiedPersonas?: string[],
   workKind?: WorkKind,
+  ratifiedRepos?: string[],
 ): Promise<Approval> {
-  const body: { ratified_personas?: string[]; work_kind?: WorkKind } = {};
+  const body: { ratified_personas?: string[]; work_kind?: WorkKind; ratified_repos?: string[] } = {};
   if (ratifiedPersonas) body.ratified_personas = ratifiedPersonas;
   if (workKind) body.work_kind = workKind;
+  // ADR 0177 §1: only sent when the signer changed the repo set; absent ⇒ the computed set stands.
+  if (ratifiedRepos) body.ratified_repos = ratifiedRepos;
   return request<Approval>(`/approvals/${id}/approve`, {
     method: "POST",
     ...(Object.keys(body).length
@@ -1034,10 +1037,9 @@ export function fetchFileContext(path: string): Promise<FileContextResponse> {
 // incident write-up is not a pull request).
 export function openDossier(
   orgId: string,
-  repoId: string,
   params: { requestText: string; workKind: WorkKind; prUrl?: string }
 ): Promise<Dossier> {
-  return request<Dossier>(`/orgs/${orgId}/repos/${repoId}/dossiers`, {
+  return request<Dossier>(`/orgs/${orgId}/dossiers`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

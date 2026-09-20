@@ -28,6 +28,17 @@ PR_URL_PATTERN = re.compile(
 )
 
 
+def resolve_pr_connection_id(connections: list, full_name: str) -> Optional[str]:
+    """The id of the connection whose `remote_url` is `full_name` (`owner/repo`), or None.
+    A PR's own repository is its identity (spec phase-b/49 VD4) — never a client-sent id."""
+    want = full_name.lower()
+    for c in connections:
+        tail = "/".join((c.get("remote_url") or "").rstrip("/").removesuffix(".git").split("/")[-2:])
+        if tail.lower() == want:
+            return c.get("id")
+    return None
+
+
 def parse_pr_url(pr_url: str) -> PullRequestRef:
     """Parse a GitHub pull request URL into owner, repo, and number."""
     match = PR_URL_PATTERN.match(pr_url.strip())

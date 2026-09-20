@@ -10,7 +10,7 @@ Native invocation: a deterministic script gathers context (diff, dependency grap
 incidents), **you** — this conversation — write the safeguard patch yourself, and a
 second deterministic script applies it on a branch, runs the sandbox tests, and opens a
 PR only if they pass. This agent never merges; it only proposes. This replaced an
-earlier version of this skill that shelled out to `agent-cli correct`, which spawned a
+earlier version of this skill that shelled out to `agent-cli correct` (since retired — ADR 0180), which spawned a
 *second*, separate `claude` CLI subprocess for both the patch-generation LLM call and
 the correction pipeline — reasoning with none of this conversation's context.
 
@@ -61,7 +61,7 @@ root cause, not a rewrite of the feature, following the rules below.
 
 The rules are the **single authored copy** of this agent's behavioural rules — rendered
 here verbatim from `agent_core/agents/code_correction.py::SHARED_RULES` (ADR 0106), the
-same text the subprocess path (`agent-cli correct`) composes into its system prompt. "The
+same text the retired subprocess path (`agent-cli correct`, ADR 0180) composed into its system prompt. "The
 diff" and "the Product Understanding context" are the `git_diff` and `product_understanding`
 fields of the Step 1 JSON; "past incidents" are its `past_incidents` (each with
 `matched_files`); "the Product rules / constitution" is `product_understanding.rules`.
@@ -94,8 +94,8 @@ the repo (new branch, commit, test run, push, PR) — treat it as the same kind 
 hard-to-reverse action any other git-mutating command would be, and confirm first, the
 same as you would without this skill. This conversational confirmation *is* the
 human-in-the-loop gate for the native path — there's no separate `--require-patch-approval`
-DB-approval-item flow here like the `agent-cli correct` subprocess path has, because the
-gate is already this exchange with the user.
+DB-approval-item flow here (the retired `agent-cli correct` subprocess path had one, ADR 0180),
+because the gate is already this exchange with the user.
 
 Once confirmed:
 
@@ -163,5 +163,6 @@ repo profile in the web app — never edit `.sdlc-agent*/AGENTS.md` directly, it
 overwritten on the next run.
 
 The native path now records a run in `/runs` (Step 5). It still does **not** open a
-trackable `code_correction_pr` approval item — only `agent-cli correct` (the subprocess
-path) does that. Tell the user this if they ask why a native PR isn't in `/approvals`.
+trackable approval item — this skill is the only safeguard-patch path (`agent-cli correct` and
+its `code_correction_pr` gate were retired by ADR 0180). Tell the user this if they ask why a
+native PR isn't in `/approvals`.

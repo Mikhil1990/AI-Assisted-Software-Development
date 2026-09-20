@@ -232,7 +232,7 @@ WORK_KINDS = (
 
 
 class DossierOpenRequest(BaseModel):
-    """POST /api/orgs/{org_id}/repos/{repo_id}/dossiers body (phase-d/06 task 02, D5).
+    """POST /api/orgs/{org_id}/dossiers body (phase-d/06 task 02, D5).
     `pr_url` is optional — a dossier can open against the repo as a whole before any PR
     exists (Before-you-start #7); sections 11/10 stay a real "waiting for a PR" partial
     state rather than erroring.
@@ -283,6 +283,7 @@ class ApproveRequest(BaseModel):
     silent success (Review Note 4)."""
 
     ratified_personas: Optional[List[str]] = None
+    ratified_repos: Optional[List[str]] = None
     work_kind: Optional[str] = None
     answers: Optional[List[str]] = None
 
@@ -305,6 +306,7 @@ class DecisionRequest(BaseModel):
     conditions: Optional[List[str]] = None
     packet_id: Optional[str] = None
     ratified_personas: Optional[List[str]] = None
+    ratified_repos: Optional[List[str]] = None
     answers: Optional[List[str]] = None
 
 
@@ -916,7 +918,7 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     """Resume the pre-apply gate: a human approved the patch. ADR 0153 §4 — our servers
     never apply a patch or run a repo's test command; that stays on the Tech Lead's own
     Claude Code (ADR 0152 §5). Marks the patch `ready_for_developer` and resolves
-    `approved`; no branch, no subprocess, no chained `code_correction_pr` approval."""
+    `approved`; no branch, no subprocess, no chained PR-merge approval."""
     data = json.loads(approval["patch_data"] or "{}")
     data["ready_for_developer"] = True
     db.update_approval_patch_data(conn, approval["id"], json.dumps(data))
@@ -1601,7 +1603,6 @@ CLOUD_CHANGE_GATE_TYPE = "cloud_change"
 GATE_OWNER_PERSONA = {
     "feature_spec_build": "tech_lead",
     "feature_build_pr": "tech_lead",
-    "code_correction_pr": "tech_lead",
     "code_correction_patch": "tech_lead",
     "policy_guardrail": "tech_lead",
     "policy_guardrail_pr": "tech_lead",
@@ -3282,6 +3283,84 @@ def _approve_cloud_change_gate(conn, approval: dict, org_id: str, resolved_by: s
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def dossier_merge_gate_ledger(conn, org_id: str, dossier_id: str) -> dict:
+    """Spec phase-b/51 VD6 (ADR 0179 §2/§4): one deterministic, LLM-free per-repo merge-gate
+    ledger — one row per **live** (non-`withdrawn`) `repo_handoff` on the dossier. The close
+    condition and the dossier/card payload both read it, so the gate and the display cannot
+    disagree. Built-ness is read the `ready_work` way: one pass over `runs`, one over
+    `approvals`, never a per-hand-off scan. State is exactly one of `no_build_yet` /
+    `build_failed` / `ui_review_pending` / `feature_build_pr_pending` / `decision_recorded`
+    (`approved` or `rejected` — `hold` stays pending). "Merged" is never read (ADR 0153 §4)."""
+    subject = {"subject_type": "dossier", "subject_id": dossier_id}
+    handoffs = [
+        p for p in db.list_packets(conn, org_id, type="repo_handoff", **subject)
+        if p["status"] != "withdrawn"
+    ]
+    if not handoffs:
+        return {"handoffs": [], "totals": {"repos": 0, "merge_gate_decisions_recorded": 0}}
+
+    spec_packet_repo = {
+        p["id"]: (p.get("repo_connection_ids") or [None])[0]
+        for p in db.list_packets(conn, org_id, type="feature_spec", **subject)
+    }
+    build_runs: Dict[str, dict] = {}  # run_id -> {"repo", "status"}
+    for run in db.list_runs(conn, org_id, limit=100000):
+        if run.get("action") == "feature-build" and run.get("packet_id") in spec_packet_repo:
+            build_runs[run["run_id"]] = {
+                "repo": spec_packet_repo[run["packet_id"]], "status": run.get("status"),
+            }
+    # `list_approvals` is newest-first, so the first row per repo is the one that governs.
+    merge_gate: Dict[Any, dict] = {}
+    ui_review_pending: set = set()
+    for a in db.list_approvals(conn, org_id):
+        run = build_runs.get(a.get("run_id"))
+        if run is None:
+            continue
+        if a["type"] == "feature_build_pr":
+            merge_gate.setdefault(run["repo"], a)
+        elif a["type"] == UI_REVIEW_GATE and a["status"] == "pending":
+            ui_review_pending.add(run["repo"])
+
+    rows: list = []
+    for packet in handoffs:
+        repo_id = (packet.get("repo_connection_ids") or [None])[0]
+        connection = db.get_repo_connection(conn, org_id, repo_id) if repo_id else None
+        remote_url = (connection or {}).get("remote_url")
+        statuses = [r["status"] for r in build_runs.values() if r["repo"] == repo_id]
+        gate = merge_gate.get(repo_id)
+        row = {
+            "repo": {
+                "connection_id": repo_id,
+                "name": (remote_url or repo_id or "").rstrip("/").removesuffix(".git").rsplit("/", 1)[-1],
+                "remote_url": remote_url,
+            },
+            "built": "succeeded" in statuses,
+        }
+        if gate and gate["status"] in ("approved", "rejected"):
+            row["merge_gate_state"] = "decision_recorded"
+            row["decision"] = gate.get("decision")
+            row["resolved_by"] = gate.get("resolved_by")
+            row["resolved_at"] = gate.get("resolved_at")
+            if gate.get("decision") in ("reject", "kill"):
+                row["reason"] = gate.get("reason")
+        elif gate:
+            row["merge_gate_state"] = "feature_build_pr_pending"
+        elif repo_id in ui_review_pending:
+            row["merge_gate_state"] = "ui_review_pending"
+        elif statuses and "succeeded" not in statuses:
+            row["merge_gate_state"] = "build_failed"
+        else:
+            row["merge_gate_state"] = "no_build_yet"
+        rows.append(row)
+    return {
+        "handoffs": rows,
+        "totals": {
+            "repos": len(rows),
+            "merge_gate_decisions_recorded": sum(r["merge_gate_state"] == "decision_recorded" for r in rows),
+        },
+    }
+
+
 def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     """The closing go/no-go (D5's "bookending") is the dossier's single mandatory
     close-time human touchpoint — the second of ADR 0094 §7's two unconditional stops
@@ -3310,6 +3389,12 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         and a["type"] in (*RATIFIED_PERSONA_APPROVAL_GATE.values(), "feature_spec")
         for a in run_approvals
     ):
+        return
+    # spec phase-b/51 (ADR 0179): close also waits for every LIVE hand-off's merge-gate
+    # decision — read from the current hand-off set, so a level-1 re-cut that withdraws a
+    # repo stops holding close at once. No waiver. Placed before the two-scope guards so a
+    # held close never opens a second go/no-go (Review Note 5).
+    if any(r["merge_gate_state"] != "decision_recorded" for r in dossier_merge_gate_ledger(conn, org_id, dossier_id)["handoffs"]):
         return
     existing_scope = [a for a in run_approvals if a["type"] == "feature_scope"]
     if any(g["status"] == "pending" for g in existing_scope):
@@ -3797,9 +3882,38 @@ def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratif
     return withdrawn
 
 
+def _withdraw_dropped_repo_handoffs(conn, org_id: str, dossier: dict, effective_repos: list, approval_id: str) -> list:
+    """ADR 0177 §4 (spec phase-b/50 VD9): a repo outside the ratified set has its **live**
+    `repo_handoff` packet withdrawn (with the reason) and its **queued** `level-2` job
+    cancelled. A claimed/running job is left alone — `require_admitted_packet` refuses the
+    non-`signed` packet. Resolved history is never reached. Returns the withdrawn packet ids."""
+    keep = set(effective_repos)
+    withdrawn: list = []
+    for p in db.list_packets(
+        conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="repo_handoff"
+    ):
+        if p["status"] == "withdrawn" or (p.get("repo_connection_ids") or [None])[0] in keep:
+            continue
+        db.withdraw_packet(
+            conn, org_id, p["id"],
+            reason=f"repo removed from the ratified set at level-1 (approval {approval_id})",
+        )
+        withdrawn.append(p["id"])
+    if withdrawn:
+        for job in db.list_jobs(conn, org_id, status="queued"):
+            if job["action"] != "level-2":
+                continue
+            argv = json.loads(job["args_json"] or "{}").get("argv") or []
+            if any(a == "--handoff-packet-id" and i + 1 < len(argv) and argv[i + 1] in withdrawn
+                   for i, a in enumerate(argv)):
+                db.cancel_job(conn, org_id, job["job_id"])
+    return withdrawn
+
+
 def _approve_level_1_decision(
     conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
+    ratified_repos: Optional[list] = None,
 ) -> dict:
     """Resolve a `level_1_decision` gate (unit D8, ADR 0094 §2/§3). On approval:
 
@@ -3832,25 +3946,64 @@ def _approve_level_1_decision(
         _record_work_kind_correction(conn, org_id, dossier, work_kind, resolved_by)
         dossier = db.get_dossier(conn, org_id, dossier["id"])
 
+    # ADR 0177 §1 (spec phase-b/50 VD1–VD3): the approver's repo edit is filtered through
+    # `dispatch.repos` — trim or restore, never invent. Absent ⇒ the computed set stands.
+    computed_repos = list(dispatch.get("repos", []))
+    if ratified_repos is None:
+        effective_repos = computed_repos
+    else:
+        effective_repos = [r for r in dict.fromkeys(ratified_repos) if r in computed_repos]
+        patch = json.loads(approval["patch_data"] or "{}")
+        patch["ratified_repos"] = effective_repos
+        patch["computed_repos"] = computed_repos
+        db.update_approval_patch_data(conn, approval["id"], json.dumps(patch))
+
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
 
+    # `predicted` touches come from the ratified set (VD3): keep only the realizations of
+    # ratified repos, and the blocks/seams/sections that still have a realizing repo.
+    # Empty set ⇒ zero rows (VD2). The computed dispatch stays verbatim on patch_data.
+    if ratified_repos is None:
+        touch_dispatch = dispatch
+    else:
+        keep = set(effective_repos)
+        realizations = [r for r in dispatch.get("realizations", []) if r["repo_connection_id"] in keep]
+        block_keys = {r["block_key"] for r in realizations}
+        blocks = [b for b in dispatch.get("blocks", []) if b["block_key"] in block_keys]
+        seams = [
+            s for s in dispatch.get("seams", [])
+            if s.get("provider_block_key") in block_keys
+            or any(c["consumer_block_key"] in block_keys for c in s.get("consumers", []))
+        ]
+        section_keys = {b.get("describing_section") for b in blocks} | {
+            s.get("describing_section") for s in seams
+        }
+        touch_dispatch = {
+            "blocks": blocks,
+            "seams": seams,
+            "sections": [s for s in dispatch.get("sections", []) if s["arc42_section"] in section_keys],
+        }
     db.add_dossier_touches(
         conn,
         org_id,
         dossier["id"],
         kind="predicted",
-        touches=level_1.dispatch_touches(dispatch),
+        touches=level_1.dispatch_touches(touch_dispatch),
         source="level_1",
     )
+    _withdraw_dropped_repo_handoffs(conn, org_id, dossier, effective_repos, approval["id"])
 
     section_05 = db.get_baseline_section(conn, org_id, dossier["product_id"], "05")
     section_05_version = section_05["version"] if section_05 else 0
-    for repo_connection_id in dispatch.get("repos", []):
-        if db.list_packets(
-            conn, org_id, subject_type="dossier", subject_id=dossier["id"],
-            type="repo_handoff", repo_connection_id=repo_connection_id,
+    for repo_connection_id in effective_repos:
+        if any(
+            p["status"] != "withdrawn"
+            for p in db.list_packets(
+                conn, org_id, subject_type="dossier", subject_id=dossier["id"],
+                type="repo_handoff", repo_connection_id=repo_connection_id,
+            )
         ):
-            continue  # cut once — a re-opened gate never regenerates a stored hand-off
+            continue  # cut once — a live hand-off is never regenerated (a withdrawn one is dead, VD4)
         handoff_packet = db.create_packet(
             conn,
             org_id,
@@ -4172,8 +4325,43 @@ def _approve_planning_question(
     payload["answers"] = list(answers)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    sibling_runs = _resolve_duplicate_questions(
+        conn, org_id, approval, list(answers), status="approved", reason=None, resolved_by=resolved_by,
+    )
     _maybe_resume_planning(conn, org_id, approval["run_id"])
+    for run_id in sibling_runs:
+        _maybe_resume_planning(conn, org_id, run_id)
     return db.get_approval(conn, org_id, approval["id"])
+
+
+def _resolve_duplicate_questions(
+    conn, org_id: str, answered: dict, answers: List[str], *, status: str,
+    reason: Optional[str], resolved_by: str,
+) -> List[str]:
+    """ADR 0177 §3 (spec phase-b/50 VD7): resolve every still-pending `planning_question`
+    on the dossier that links to `answered`, with the same answers (mapped by the linked
+    question index), the same status/`resolved_by`, and `resolved_via` = the answered
+    approval id. Resolves rows only — resume is the caller's job, once per distinct run
+    (Review Note 3). Returns the distinct run ids of the resolved siblings other than
+    the answered approval's own run (whose resume the caller already makes)."""
+    dossier_id = (json.loads(answered["patch_data"] or "{}") or {}).get("dossier_id")
+    if not dossier_id:
+        return []
+    runs: List[str] = []
+    for row in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id):
+        if row["status"] != "pending":
+            continue
+        payload = json.loads(row["patch_data"] or "{}")
+        if payload.get("duplicates_approval_id") != answered["id"]:
+            continue
+        idx = payload.get("duplicates_question_index") or []
+        payload["answers"] = [answers[i] if i < len(answers) else answers[0] for i in idx] or list(answers)
+        payload["resolved_via"] = answered["id"]
+        db.update_approval_patch_data(conn, row["id"], json.dumps(payload))
+        db.resolve_approval(conn, row["id"], status=status, reason=reason, resolved_by=resolved_by)
+        if row["run_id"] and row["run_id"] != answered["run_id"] and row["run_id"] not in runs:
+            runs.append(row["run_id"])
+    return runs
 
 
 def _reject_planning_question(
@@ -4191,8 +4379,23 @@ def _reject_planning_question(
     if approval["run_id"]:
         db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
     if decision == "reject":
+        sibling_runs = _resolve_duplicate_questions(
+            conn, org_id, approval, [reason], status="rejected", reason=reason, resolved_by=resolved_by,
+        )
         _maybe_resume_planning(conn, org_id, approval["run_id"])
+        for run_id in sibling_runs:
+            _maybe_resume_planning(conn, org_id, run_id)
     return db.get_approval(conn, org_id, approval["id"])
+
+
+def _append_answer_lines(lines: List[str], approval: dict, payload: dict) -> None:
+    persona_label = approval.get("persona") or "unassigned"
+    answers = payload.get("answers") or []
+    for i, q in enumerate(payload.get("questions") or []):
+        answer = answers[i] if i < len(answers) else "(no answer recorded)"
+        lines.append(f"[{persona_label}] Q: {q.get('question')}")
+        lines.append(f"A: {answer}")
+        lines.append("")
 
 
 def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
@@ -4215,6 +4418,8 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     replay_action: Optional[str] = None
     replay_argv: Optional[List[str]] = None
     lines: List[str] = []
+    seen: set = set()
+    dossier_id: Optional[str] = None
     trigger_approval_id: Optional[str] = None
     for a in sorted(resolved, key=lambda r: r["created_at"]):
         payload = json.loads(a["patch_data"] or "{}")
@@ -4229,13 +4434,22 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
         replay_action = replay_action or action
         replay_argv = replay_argv or argv
         trigger_approval_id = a["id"]
-        persona_label = a.get("persona") or "unassigned"
-        for i, q in enumerate(payload.get("questions") or []):
-            answers = payload.get("answers") or []
-            answer = answers[i] if i < len(answers) else "(no answer recorded)"
-            lines.append(f"[{persona_label}] Q: {q.get('question')}")
-            lines.append(f"A: {answer}")
-            lines.append("")
+        dossier_id = dossier_id or payload.get("dossier_id")
+        seen.add(a["id"])
+        _append_answer_lines(lines, a, payload)
+
+    # ADR 0177 §3 (spec phase-b/50 VD8): every replay carries the dossier's prior answers,
+    # not just this run's — sibling repos plan one feature from one answer set. Only
+    # resolved, answered rows count: a killed row, or one still open, contributes nothing;
+    # a linked duplicate's answer is its source's, already present.
+    if dossier_id:
+        rows = db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id)
+        for a in sorted(rows, key=lambda r: r["created_at"]):
+            if a["id"] in seen or a["status"] not in ("approved", "rejected") or a.get("decision") == "kill":
+                continue
+            payload = json.loads(a["patch_data"] or "{}")
+            if payload.get("answers") and not payload.get("resolved_via"):
+                _append_answer_lines(lines, a, payload)
 
     # unit R19 tasks/05 (VD11, Review Note 7): the stashed argv must name a repo
     # connection for the replay job to clone through `per_run_checkout` — a stash with
@@ -4265,6 +4479,7 @@ def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
     answers: Optional[List[str]] = None, decision: str = "approve",
+    ratified_repos: Optional[list] = None,
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -4309,13 +4524,14 @@ def approve_approval(
         return _approve_level_1_decision(
             conn, approval, org_id, resolved_by, identity,
             ratified_personas=ratified_personas, work_kind=work_kind,
+            ratified_repos=ratified_repos,
         )
     if approval["type"] == SEAM_CHANGE_GATE:
         return _approve_seam_change(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == DRIFT_CHECK_GATE:
         return _resolve_drift_check(conn, approval, org_id, resolved_by, identity, classification="fine")
 
-    # `feature_build_pr` / `code_correction_pr` and any other bare-`pr_url` gate: ADR 0153
+    # `feature_build_pr` and any other bare-`pr_url` gate: ADR 0153
     # §4 — our servers never merge. The decision is recorded; the merge happens in GitHub
     # under the customer's own branch rules.
     db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
@@ -4640,6 +4856,7 @@ def resolve_approval_decision(
     packet_id: Optional[str] = None,
     ratified_personas: Optional[list] = None,
     answers: Optional[List[str]] = None,
+    ratified_repos: Optional[list] = None,
 ) -> dict:
     """The one entry point for the six ADR 0102 §1 verbs. Shared reason validation for the
     three rejecting verbs (Review Note 3) happens before any of them touches the row."""
@@ -4665,6 +4882,7 @@ def resolve_approval_decision(
         approve_approval(
             conn, org_id, approval_id, resolved_by, identity=identity,
             ratified_personas=ratified_personas, answers=answers,
+            ratified_repos=ratified_repos,
         )
         conditions_json = json.dumps(conditions) if decision == "approve_with_conditions" and conditions else None
         db.set_approval_decision(conn, approval_id, decision, conditions_json=conditions_json)

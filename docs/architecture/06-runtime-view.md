@@ -27,7 +27,7 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
 
 ## Scenario A — PR-triggered change impact + safeguard (built)
 
-1. A PR is opened or `agent-cli impact`/`agent-cli correct` is run.
+1. A PR is opened or `agent-cli impact` is run (the `code-correction` skill then writes the safeguard patch).
 2. **Product Understanding** scopes context to the modified files (dependency graph + business
    rules + relevant synced docs).
 3. **Change Impact Analysis** computes a deterministic blast-radius/severity score
@@ -39,9 +39,9 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
    touches the repo.
 5. Tech Lead approves the pre-apply gate in the dashboard → **no server-side apply** (unit R19,
    ADR 0153 §4): the approval marks `patch_data.ready_for_developer = true` and the Tech Lead's own
-   Claude Code applies the patch, runs the test command, and opens the PR (ADR 0152 §5). Approving the
-   resulting `code_correction_pr` gate records the decision only — our servers never merge; the merge
-   happens in GitHub under the customer's own branch rules.
+   Claude Code applies the patch, runs the test command, and opens the PR (ADR 0152 §5). Merging the
+   resulting PR is a GitHub action under the customer's own branch rules — our servers never merge
+   (ADR 0153 §4); the `code_correction_pr` gate that once recorded it was retired by ADR 0180.
 6. Every step's `ContextBus` snapshot and both approvals are visible on the run detail page — full
    detail: [status/current-implementation.md](../status/current-implementation.md).
 

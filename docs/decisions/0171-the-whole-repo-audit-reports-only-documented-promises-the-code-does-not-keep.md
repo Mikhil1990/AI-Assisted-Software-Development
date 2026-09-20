@@ -4,7 +4,7 @@
 **Date:** 2026-09-19
 **Stream:** `agent-context`
 **Raised by:** the U7 Mode A session for the whole-repo audit (temp-backlog item 2, decided 2026-09-19).
-**Narrows:** [temp-backlog.md](../architecture/workflows/temp-backlog.md) item 2's two-kind definition of "critical" to one kind in v1.
+**Narrows:** the whole-repo-audit backlog item's two-kind definition of "critical" to one kind in v1 (that backlog file was deleted 2026-09-20; its item 2 is [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md)).
 **Extends:** [ADR 0006](0006-deterministic-scoring-split-from-llm-narrative.md) (deterministic computes, LLM narrates), [ADR 0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) (a truncated call raises), [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (the server reads a per-run clone, never the worker's own tree), [ADR 0163](0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md) (Home shows what was found), [ADR 0166](0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md).
 
 ## Context

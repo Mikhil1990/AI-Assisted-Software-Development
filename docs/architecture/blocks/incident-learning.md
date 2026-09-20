@@ -11,7 +11,7 @@ rather than only being logged.
 
 ## Trigger
 
-Runs before Change Impact Analysis in every `impact`/`correct` pipeline. No LLM call.
+Runs before Change Impact Analysis in every `impact` pipeline. No LLM call.
 
 ## Inputs
 

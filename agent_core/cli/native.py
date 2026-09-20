@@ -83,7 +83,7 @@ def cmd_context(args: argparse.Namespace) -> int:
     no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
     calling Claude Code session can do the actual Change Impact / Code Correction reasoning
     natively (this same conversation, no nested `claude` CLI subprocess) instead of shelling
-    out to `agent-cli impact`/`agent-cli correct`, which spawn their own single-shot LLM call.
+    out to `agent-cli impact`, which spawns its own single-shot LLM call.
     """
     repo_root = Path(args.repo_path).resolve()
     runtime_context = _fetch_runtime_context(args, repo_root)
@@ -179,7 +179,7 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
     """Deterministic apply/test/push/PR step (no LLM call) — applies a patch produced
     elsewhere (e.g. natively by a Claude Code skill session) on a new branch, runs the
     sandbox test command, and opens a PR only if it passes. Wraps the same
-    apply_and_propose_patch() the CodeCorrectionAgent itself uses. --draft/--pr-title/
+    apply_and_propose_patch() that feature-build and the code-correction skill use. --draft/--pr-title/
     --commit-message let feature-build reuse this same step for its own draft PRs
     instead of forking the apply/test/push/PR logic."""
     repo_root = Path(args.repo_path).resolve()

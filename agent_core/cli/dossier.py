@@ -4,9 +4,7 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import sys
-import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -15,10 +13,10 @@ from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.onboarding import RepoOnboarder
-from agent_core.cli._clone import per_run_checkout
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
     parse_pr_url,
+    resolve_pr_connection_id,
 )
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
@@ -27,21 +25,18 @@ from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
 def cmd_open_dossier(args: argparse.Namespace) -> int:
-    """Open a Feature Dossier (phase-d/06 task 02, D5/ADR 0022): ephemeral-clone the repo
-    (D1/D2 — no durable server copy, regenerated fresh each time, matching
-    `RepoOnboarder`), run Product Understanding always, and — only when a PR is given —
-    Incident Learning + Change Impact Analysis against its diff, exactly the sequence
-    `cmd_impact` already runs (Before-you-start #6: reuse the agents' entry points,
-    don't reimplement them). Section 10 (Feature Build test-run evidence) is never
-    re-run: Feature Build's own entry point (`agent-cli build`) requires an approved
-    Task File and is invoked by the normal six-agent loop elsewhere; this only looks up
-    a prior successful `build` run for the same PR. A repo with no PR yet still opens,
-    with sections 11/10 left in a real "waiting for a PR" partial state (Before-you-
-    start #7) rather than erroring.
+    """Open a Feature Dossier product-scoped (spec phase-b/49, ADR 0176). The default path
+    clones nothing, maps nothing and calls no model for the sections: 01/03/12 are already
+    derived product-scoped, so they are marked for review against the stored rows, and 10/11
+    wait for a PR. Only when a PR is given is *that PR's own connection* cloned per run
+    (R19) for its diff, Incident Learning + Change Impact and the blast-radius score.
+    Section 10 (Feature Build evidence) is never re-run here; it is looked up from a prior
+    successful `build` run for the same PR.
     """
     org_id = args.org_id
     dossier_id = args.dossier_id
     pr_url = args.pr_url
+    pr_connection_id = getattr(args, "pr_connection_id", None)
 
     def get_state() -> dict:
         conn = monitoring_db.get_connection()
@@ -59,67 +54,69 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
 
     state = get_state()
 
-    # unit D15 (ADR 0104 §2/§3, spec phase-d/23 `tasks/03`): the dossier's own
-    # human-set kind/write-up (`0047`) — read once here, seeded into
-    # `compute_required_personas` below. `None` on a pre-D15 dossier.
-    _conn = monitoring_db.get_connection()
+    # unit D15 (ADR 0104 §2/§3): the dossier's own human-set kind/write-up (`0047`).
+    conn = monitoring_db.get_connection()
     try:
-        _dossier_row = monitoring_db.get_dossier(_conn, org_id, dossier_id)
+        _dossier_row = monitoring_db.get_dossier(conn, org_id, dossier_id)
+        _org = monitoring_db.get_org(conn, org_id)
+        product_label = (_org or {}).get("name") or "Product"
+        connections = monitoring_db.list_repo_connections(conn, org_id)
     finally:
-        _conn.close()
+        conn.close()
     _work_kind = _dossier_row.get("work_kind")
     _request_text = _dossier_row.get("request_text")
-    # unit R19 tasks/05 (VD11): a connection id clones through the shared per-run
-    # helper (credentialed — private repos work). No connection id (a bare --repo-url
-    # invocation) keeps the old credential-less clone, unchanged (ADR 0015 never-at-rest
-    # holds either way — both paths delete `clone_dir` in the `finally` below).
-    connection_id = getattr(args, "connection_id", None)
-    clone_stack = contextlib.ExitStack()
-    if connection_id:
-        clone_dir = clone_stack.enter_context(per_run_checkout(org_id, connection_id))
-    else:
-        clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
-        clone_stack.callback(shutil.rmtree, clone_dir, ignore_errors=True)
-    onboarder = RepoOnboarder()
-    try:
+
+    def _finish_failed(run_id: str, context: ContextBus, reason: str) -> int:
+        finish_run_record(run_id, status="failed", context=context, error=reason)
+        print(f"error: {reason}", file=sys.stderr)
+        return 1
+
+    # The PR path: re-verify the resolution here (never a fallback to another connection).
+    pr_ref = None
+    if pr_url:
         try:
-            if not connection_id:
-                onboarder._clone(args.repo_url, clone_dir)
-            onboarder._generate_map(clone_dir, args.scan_root)
-        except Exception as exc:
-            state = {k: "error" for k in state}
-            persist_state(state)
-            print(f"error: {redact_git_output(str(exc))}", file=sys.stderr)
+            pr_ref = parse_pr_url(pr_url)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        if not pr_connection_id or resolve_pr_connection_id(connections, pr_ref.full_name) != pr_connection_id:
+            print(f"error: no connected repository matches {pr_ref.full_name}", file=sys.stderr)
             return 1
 
-        modified_files: List[str] = []
-        diff = ""
-        pr_number = 0
-        repo_label = args.repo_url
-        pr_metadata: dict = {}
-        if pr_url:
-            pr_ref = parse_pr_url(pr_url)
-            diff, modified_files, pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
+    repo_label = pr_ref.full_name if pr_ref else product_label
+    pr_number = pr_ref.number if pr_ref else 0
+    diff = ""
+    modified_files: List[str] = []
+    pr_metadata: dict = {}
+    context = ContextBus(git_diff="", modified_files=[], metadata={})
+
+    with contextlib.ExitStack() as clone_stack:
+        clone_dir: Optional[Path] = None
+        if pr_ref:
+            try:
+                from agent_core.cli import _clone
+                clone_dir = clone_stack.enter_context(_clone.per_run_checkout(org_id, pr_connection_id))
+                RepoOnboarder()._generate_map(clone_dir, "src")
+                diff, modified_files, pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
+            except Exception as exc:
+                state = {k: "error" for k in state}
+                persist_state(state)
+                print(f"error: {redact_git_output(str(exc))}", file=sys.stderr)
+                return 1
             diff = truncate_diff(diff)
-            pr_number = pr_ref.number
-            repo_label = pr_ref.full_name
+            context = ContextBus(
+                git_diff=diff, modified_files=modified_files, metadata={"repo_root": str(clone_dir)}
+            )
+            # Blast radius comes from *this* clone's map (VD5); deterministic, no LLM call.
+            ProductUnderstandingAgent().execute(context)
 
-        context = ContextBus(
-            git_diff=diff,
-            modified_files=modified_files,
-            metadata={"repo_root": str(clone_dir)},
-        )
-
-        # Product Understanding is deterministic (no LLM call) — safe to run even with
-        # zero modified files, drafting sections 01/03/12 against the repo as a whole.
-        ProductUnderstandingAgent().execute(context)
         state["01"] = "pending_review"
         state["03"] = "pending_review"
         state["12"] = "pending_review"
         persist_state(state)
 
-        # unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set for the
-        # architect to ratify at the level-1 gate. Best-effort; opens no gate.
+        # unit D10 (ADR 0100 §1): over-inclusive required-persona set for the architect to
+        # ratify at the level-1 gate. Best-effort; opens no gate.
         _feature_desc = " — ".join(
             p for p in (
                 pr_metadata.get("title"),
@@ -129,10 +126,8 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             ) if p
         ) or repo_label
         _compute_and_store_required_personas(
-            org_id=org_id, dossier_id=dossier_id,
-            connection_id=getattr(args, "connection_id", None),
-            clone_dir=clone_dir, feature_description=_feature_desc, context=context,
-            work_kind=_work_kind, request_text=_request_text,
+            org_id=org_id, dossier_id=dossier_id, feature_description=_feature_desc,
+            context=context, work_kind=_work_kind, request_text=_request_text,
         )
 
         run_record = start_run_record(
@@ -140,31 +135,30 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             repo=repo_label,
             pr_number=pr_number,
             action="open-dossier",
-            initiated_by=_resolve_initiated_by(args, clone_dir),
+            initiated_by=_resolve_initiated_by(args, clone_dir or Path.cwd()),
         )
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.set_dossier_primary_run_id(conn, org_id, dossier_id, run_record.run_id)
-            # Spec 09 task 03 (D8 / ADR 0049): link this run to the dossier's bound
-            # session so its digest is drawn from the run's ContextBus. A v1 session
-            # spans one or two runs; a missing session (dossier opened before task 03)
-            # is a no-op.
+            # Spec 09 task 03 (D8 / ADR 0049): link this run to the dossier's bound session.
             _session = monitoring_db.get_session_by_dossier_id(conn, org_id, dossier_id)
             if _session:
                 monitoring_db.add_run_to_session(conn, _session["id"], run_record.run_id)
         finally:
             conn.close()
 
-        if not modified_files:
+        if not pr_ref:
             state["11"] = "waiting_for_pr"
             state["10"] = "waiting_for_pr"
             persist_state(state)
             finish_run_record(
                 run_record.run_id, status="succeeded", context=context,
-                report="No PR given: sections 01/03/12 drafted against the repo as a whole; 11/10 waiting for a PR.",
+                report=(
+                    "No PR given: sections 01/03/12 are read from the product's stored, "
+                    "product-scoped rows (no repository was cloned); 11/10 waiting for a PR."
+                ),
             )
-            # unit D10 (ADR 0100 §3): persona gates no longer open at dossier creation —
-            # they open on level-1 approval, and only for the ratified set.
+            # unit D10 (ADR 0100 §3): persona gates open on level-1 approval, not here.
             print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
             return 0
 
@@ -174,21 +168,15 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         if not config_has_credentials(config):
             state["11"] = "error"
             persist_state(state)
-            finish_run_record(run_record.run_id, status="failed", context=context, error="LLM API key not found")
-            print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
-            return 1
+            return _finish_failed(run_record.run_id, context, "LLM API key not found")
 
         cia_agent = ChangeImpactAnalysisAgent(build_llm_client(load_config(clone_dir, agent="change_impact")))
         cia_agent.execute(context)
         state["11"] = "pending_review"
         persist_state(state)
 
-        # Unit D12 tasks/03 (ADR 0102 §4): the advisory RICE row's first version — Impact
-        # is partly derived from this same run's `BlastRadiusScore`, read here in-process
-        # (never modified, never written back to) exactly as section 11 reads it below.
-        # A later re-score (as `feature_spec`/etc. packets accumulate) inserts further
-        # versions through the same `agent_monitoring.feature_score.rescore` call, never
-        # this one specifically.
+        # Unit D12 tasks/03 (ADR 0102 §4): the advisory RICE row's first version — Impact is
+        # partly derived from this run's `BlastRadiusScore`, read in-process.
         _blast_for_score = (
             context.product_understanding.blast_radius_score
             if context.product_understanding
@@ -206,25 +194,13 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         finally:
             _fs_conn.close()
 
-        # Sections 11 and 10 are **not** derived here any more (gap G4b, ADR 0136
-        # §1/§2). §11 is derived product-scoped from the product's mirrored `incidents/**`
-        # corpus at onboard/re-index time
-        # (`product_import.derive_product_sections_from_inputs`); §10 is no longer
-        # agent-derived at all and is hand-authored through `POST /api/baseline/sections`
-        # (ADR 0076 §1). Deriving them from one dossier wrote a product-scoped row from
-        # whichever dossier was opened last, and — because the gate compares a
-        # product-scoped stored digest against a dossier-scoped computed one — could never
-        # match, so every open redrafted both and staled the Tech Lead's signature.
-        #
-        # The dossier's own `state["11"]`/`state["10"]` section machine below is unrelated
-        # to the baseline rows and is unchanged (`dossiers.sections_json`): it is this
-        # dossier's per-PR work state, and `waiting_for_build` still means what it meant.
+        # Sections 11 and 10 baseline rows are derived product-scoped, never here (gap G4b,
+        # ADR 0136 §1/§2); the dossier's own `state["11"]`/`state["10"]` is its per-PR work
+        # state and is unrelated.
 
-        # Section 10's evidence: an existing, successful Feature Build run against this
-        # same PR — never re-invoked here (Before-you-start #6). Best-effort match on
-        # (org, action='build', pr_number): `runs.repo` isn't a consistent identifier
-        # across call sites (cmd_build stores just the clone dirname), so pr_number is
-        # the only reliable join key available without a schema change.
+        # Section 10's evidence: an existing successful Feature Build run against this PR —
+        # never re-invoked. `pr_number` is the only reliable join key (`runs.repo` is not a
+        # consistent identifier across call sites).
         conn = monitoring_db.get_connection()
         try:
             build_runs = [
@@ -238,23 +214,14 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
 
         report = context.change_impact_report or "No change impact report generated."
         finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
-
-        # unit D10 (ADR 0100 §3): persona gates (feature_scope / feature_spec /
-        # test_coverage / ux_intent) open on level-1 approval, and only for the ratified
-        # set — not at dossier creation. `test_coverage` is no longer opened here on a
-        # matched build run; if qa_test_owner is ratified, its gate opens at level 1.
         print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
         return 0
-    finally:
-        clone_stack.close()
 
 
 def _compute_and_store_required_personas(
     *,
     org_id: str,
     dossier_id: str,
-    connection_id: Optional[str],
-    clone_dir: Path,
     feature_description: str,
     context: ContextBus,
     work_kind: Optional[str] = None,
@@ -264,14 +231,15 @@ def _compute_and_store_required_personas(
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
     the existing `level_1_decision` gate.
 
-    **Best-effort**: a missing model or a transport error leaves an empty proposed set (the architect still
-    adds personas at the gate; re-running level-1 retries the pass) and never blocks
-    opening the dossier. It opens **no** gate itself (spec Review Note 7).
+    **Product-scoped inputs (spec phase-b/49 VD6):** the product profile, the mirrored docs
+    of every connected repo (`product_import._load_product_inputs`, no second loader) and
+    every connection's stored repo profile — never one connection's slice.
 
-    Unit D15 (ADR 0104 §2/§3, spec phase-d/23 `tasks/03`): ``work_kind``/``request_text``
-    are the dossier's own columns (`0047`), read by the caller and passed through
-    unvalidated — this is a seed for the prompt, never a rule (VD3), and a pre-D15 dossier
-    has both as ``None``."""
+    **Best-effort**: a missing model or a transport error leaves an empty proposed set and
+    never blocks opening the dossier. It opens **no** gate itself.
+
+    ``work_kind``/``request_text`` (D15, ADR 0104) are seeds for the prompt, never a rule."""
+    from agent_core.agents.product_import import _load_product_inputs
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
     from agent_monitoring.api._helpers import store_dossier_proposed_personas
 
@@ -279,7 +247,7 @@ def _compute_and_store_required_personas(
     over_inclusive = False
     note = None
     try:
-        config = load_config(clone_dir, agent="product_understanding")
+        config = load_config(agent="product_understanding")
         if config_has_credentials(config):
             conn = monitoring_db.get_connection()
             try:
@@ -288,21 +256,23 @@ def _compute_and_store_required_personas(
                     conn, org_id, name=(org or {}).get("name") or "Product",
                     ontology_version=CURRENT_ONTOLOGY_VERSION,
                 )
-                mirrored = (
-                    monitoring_db.get_doc_mirror_files(conn, org_id, connection_id)
-                    if connection_id else []
-                )
-                repo_profile = (
-                    (monitoring_db.get_repo_connection_repo_profile(conn, connection_id) or {}).get("repo_profile")
-                    if connection_id else None
-                )
+                mirrored = _load_product_inputs(conn, org_id, product["id"])
+                repo_profiles = [
+                    {
+                        "repository": c.get("remote_url"),
+                        "repo_profile": (
+                            monitoring_db.get_repo_connection_repo_profile(conn, c["id"]) or {}
+                        ).get("repo_profile"),
+                    }
+                    for c in monitoring_db.list_repo_connections(conn, org_id)
+                ]
             finally:
                 conn.close()
             result = ProductUnderstandingAgent(llm_client=build_llm_client(config)).compute_required_personas(
                 feature_description,
                 product_profile=product,
                 mirrored_docs=mirrored,
-                repo_profile=repo_profile,
+                repo_profile=repo_profiles,
                 work_kind=work_kind,
                 request_text=request_text,
             )

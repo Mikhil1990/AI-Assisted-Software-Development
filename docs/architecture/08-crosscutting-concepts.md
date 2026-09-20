@@ -142,7 +142,7 @@ the dashboard should follow this same split rather than being folded into free-f
 infrastructure:
 
 - **`RepoLock`** — `agent_monitoring/api/`'s approval-resume path runs `apply_and_propose_patch()`
-  inside an HTTP request handler, and a concurrent `agent-cli correct`/`build` can run the same
+  inside an HTTP request handler, and a concurrent `agent-cli build`/`apply-patch` can run the same
   function against the same checkout. Both do `git checkout -b` on one shared working tree. The lock
   is on the shared function, so every caller inherits it. `_write_guardrail_rule` (phase-3/05 task
   02) is a second `RepoLock` caller for the same reason — its branch/append/commit/push/PR sequence

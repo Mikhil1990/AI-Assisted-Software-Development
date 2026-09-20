@@ -42,24 +42,6 @@ def _extract_ticket_marker(task_file_content: str) -> Tuple[str, str]:
     return match.group("key"), match.group("url")
 
 
-def _patch_approval_sink(run_id: str):
-    """Build the callback CodeCorrectionAgent uses to persist a pre-apply approval item
-    when --require-patch-approval is set."""
-
-    def sink(patch_data: dict) -> str:
-        from agent_monitoring.notifications import notify_approval_created
-
-        conn = monitoring_db.get_connection()
-        try:
-            approval_id = monitoring_db.create_patch_approval(conn, run_id, json.dumps(patch_data))
-        finally:
-            conn.close()
-        notify_approval_created("code_correction_patch", run_id, detail=f"Approval ID: {approval_id}")
-        return approval_id
-
-    return sink
-
-
 def _resolve_initiated_by(args: argparse.Namespace, repo_root: Path) -> str:
     """The actor who started this run. `--initiated-by` (set by the job orchestrator from
     `jobs.initiated_by`, itself captured once at `POST /api/jobs`) wins verbatim when
@@ -236,7 +218,7 @@ __all__ = [
     "logger", "monitoring_db",
     "AwsEnvironment", "AzureEnvironment", "GcpEnvironment", "TenantEnvironment",
     "TICKET_MARKER_PREFIX", "_TICKET_MARKER_RE", "_extract_ticket_marker",
-    "_patch_approval_sink", "_resolve_initiated_by", "run_command", "_write_report",
+    "_resolve_initiated_by", "run_command", "_write_report",
     "_tenant_env_for_cloud", "_tenant_env_from_grant", "_git_repo_slug",
     "SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH",
     "_SPOOL_MAX_LINES", "_SPOOL_MAX_BYTES",

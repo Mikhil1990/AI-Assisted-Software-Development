@@ -4106,6 +4106,7 @@ def create_app(
                 result = approve_approval(
                     conn, identity.org_id, approval_id, identity.email or "unknown", identity,
                     ratified_personas=body.ratified_personas if body else None,
+                    ratified_repos=body.ratified_repos if body else None,
                     work_kind=body.work_kind if body else None,
                     answers=body.answers if body else None,
                 )
@@ -4176,6 +4177,7 @@ def create_app(
                     reason=body.reason, resolved_by=identity.email or "unknown", identity=identity,
                     conditions=body.conditions, packet_id=body.packet_id,
                     ratified_personas=body.ratified_personas, answers=body.answers,
+                    ratified_repos=body.ratified_repos,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -4285,63 +4287,67 @@ def create_app(
 
     # --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------
 
-    @app.post("/api/orgs/{org_id}/repos/{repo_id}/dossiers", status_code=201)
+    @app.post("/api/orgs/{org_id}/dossiers", status_code=201)
     def api_open_dossier(
-        org_id: str, repo_id: str, body: DossierOpenRequest, identity: Identity = Depends(require_csrf_header)
+        org_id: str, body: DossierOpenRequest, identity: Identity = Depends(require_csrf_header)
     ):
-        """Opens a dossier and enqueues the Product Understanding / Change Impact /
-        Incident Learning sequencing job (`agent-cli open-dossier`) against an ephemeral
-        clone — the same no-durable-copy model task 01's onboarding job uses (D1/D2).
-        Feature Build's own entry point is never re-invoked here (Before-you-start #6):
-        section 10's evidence is looked up from an existing `runs` row for the same PR.
+        """Opens a dossier and enqueues `agent-cli open-dossier`. **Product-scoped intake
+        (spec phase-b/49, ADR 0176):** the request picks no repo. The default job clones
+        nothing and reads only stored product rows; a `pr_url` is resolved here to *the PR's
+        own connection* (its `owner/repo` matched against `repo_connections.remote_url`) and
+        that one repo is cloned for the diff. Feature Build's own entry point is never
+        re-invoked (section 10's evidence is looked up from an existing `runs` row).
 
-        **Unit D15 (ADR 0104 §1/§2, VD4/VD11, spec phase-d/23 `tasks/02`):** this is now
-        the work-request intake — `request_text` and `work_kind` are required, `pr_url`
-        stays optional. Membership, not admin (ADR 0104 §1 — any persona raises a
-        request); `_require_org_membership` below is unchanged. `requested_by` is the
-        acting identity, never taken from the body."""
+        Unit D15 (ADR 0104 §1/§2): `request_text` and `work_kind` are required, `pr_url`
+        optional. Membership, not admin; `requested_by` is the acting identity, never the
+        body."""
         if body.work_kind not in WORK_KINDS:
             raise HTTPException(status_code=422, detail=f"work_kind must be one of {list(WORK_KINDS)}")
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
-            repo = db.get_repo_connection(conn, org_id, repo_id)
-            if not repo:
-                raise HTTPException(status_code=404, detail="Repo connection not found")
+            pr_connection_id = None
+            if body.pr_url:
+                from agent_core.integrations.github_pr import parse_pr_url, resolve_pr_connection_id
+
+                try:
+                    pr_ref = parse_pr_url(body.pr_url)
+                except ValueError:
+                    pr_ref = None  # a malformed url is left to the job, as before
+                if pr_ref is not None:
+                    pr_connection_id = resolve_pr_connection_id(
+                        db.list_repo_connections(conn, org_id), pr_ref.full_name
+                    )
+                    if not pr_connection_id:
+                        raise HTTPException(
+                            status_code=404,
+                            detail=f"No connected repository matches {pr_ref.full_name}",
+                        )
             dossier_id = str(uuid.uuid4())
-            # Product-scoped since unit D8 (ADR 0094 §2): the dossier is keyed to the
-            # org's product, not this connection. `repo_id` stays in the route path and
-            # the job argv as the *clone target* (a reference, not the key) — sections
-            # 11/10's baseline ingest still needs a connection for its 404 auth check.
             product_id = _resolve_org_product_id(conn, org_id)
+            product = db.get_product_profile(conn, org_id, product_id)
             db.create_dossier(
                 conn, dossier_id, org_id, product_id, body.pr_url,
                 work_kind=body.work_kind,
                 request_text=body.request_text,
                 requested_by=identity.email or identity.user_id,
             )
-            # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049):
-            # opened here, closed on the dossier's go/no-go gate. No standalone "start
-            # session" surface exists (the rejected alternative in ADR 0049).
+            # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049).
             db.open_session(
                 conn,
                 session_id=str(uuid.uuid4()),
                 org_id=org_id,
-                repo=repo["remote_url"] or repo_id,
+                repo=(product or {}).get("name") or "Product",
                 title=body.pr_url or f"Dossier {dossier_id[:8]}",
                 opened_by=identity.email or identity.user_id,
                 opened_at=_now_iso(),
                 dossier_id=dossier_id,
             )
-            argv = [
-                "--repo-url", repo["remote_url"],
-                "--scan-root", "src",
-                "--org-id", org_id,
-                "--dossier-id", dossier_id,
-                "--connection-id", repo_id,
-            ]
+            argv = ["--org-id", org_id, "--dossier-id", dossier_id]
             if body.pr_url:
                 argv += ["--pr-url", body.pr_url]
+            if pr_connection_id:
+                argv += ["--pr-connection-id", pr_connection_id]
             job_id = db.create_job(
                 conn, org_id, action="open-dossier", args_json=json.dumps({"argv": argv}),
                 initiated_by=identity.email or "unknown",
@@ -4398,6 +4404,9 @@ def create_app(
                         type="repo_handoff",
                     )
                 ],
+                # spec phase-b/51 (ADR 0179 §4): the per-repo merge-gate ledger — the same
+                # helper the close condition reads, so the display and the gate agree.
+                "merge_gate_ledger": _helpers.dossier_merge_gate_ledger(conn, identity.org_id, dossier_id),
                 # unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate,
                 # keyed by approval id. Advice, never a signature — rendered distinctly
                 # from a sign-off and ignored by every gate-resolution path.

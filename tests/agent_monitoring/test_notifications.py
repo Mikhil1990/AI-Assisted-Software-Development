@@ -13,17 +13,17 @@ class _RecordingClient:
 def test_notify_approval_created_noop_without_webhook(monkeypatch):
     monkeypatch.setattr(notifications, "slack_client_from_env", lambda: None)
     # Should not raise even though nothing is configured.
-    notifications.notify_approval_created("code_correction_pr", "run-1", pr_url="https://example.com/pr/1")
+    notifications.notify_approval_created("feature_build_pr", "run-1", pr_url="https://example.com/pr/1")
 
 
 def test_notify_approval_created_posts_when_configured(monkeypatch):
     client = _RecordingClient()
     monkeypatch.setattr(notifications, "slack_client_from_env", lambda: client)
 
-    notifications.notify_approval_created("code_correction_pr", "run-1", pr_url="https://example.com/pr/1")
+    notifications.notify_approval_created("feature_build_pr", "run-1", pr_url="https://example.com/pr/1")
 
     assert len(client.messages) == 1
-    assert "Code Correction PR ready for review" in client.messages[0]
+    assert "New feature_build_pr approval" in client.messages[0]
     assert "run-1" in client.messages[0]
     assert "https://example.com/pr/1" in client.messages[0]
 

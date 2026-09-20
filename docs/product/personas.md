@@ -31,8 +31,8 @@ kept for the record, do not implement a screen from it.
 > a dependency bump can legitimately ratify an empty set. `org`-scoped slots
 > (`sre_ops` today) are assigned once per org via `org_personas`
 > ([ADR 0063](../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md))
-> and reused across every dossier. The `code_correction_pr` escalation (Tech Lead) predates
-> the dossier flow and routes the same way. **Everywhere else persona routing is still a
+> and reused across every dossier. The `code_correction_pr` escalation (Tech Lead, retired by ADR 0180) predated
+> the dossier flow and routed the same way. **Everywhere else persona routing is still a
 > documentation convention.**
 >
 > **Superseded 2026-09-17 by [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) §1 (built, spec phase-d/30 session A): the `level_1_decision` gate is the
@@ -68,7 +68,7 @@ reused across every dossier.
 | `business_stakeholder` | Business Stakeholder | dossier | Scope/priority worth building; the dossier go/no-go (§01) | Technical feasibility; test adequacy | ✅ built (Feature Dossier flow) |
 | `product_manager` | Product Manager | dossier | Spec matches intent (§03); a clarifying question about product intent during Feature Planning (`planning_question`, unit D16); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; UI/UX correctness | ✅ built (Feature Dossier flow; `planning_question` unit D16, 2026-09-08) |
 | `domain_expert` | Domain Expert | dossier | Business-rule / edge-case correctness (§12, Glossary); a clarifying question about a business rule / edge case during Feature Planning (`planning_question`, unit D16) | Scope/priority; architecture decisions | ✅ built (Feature Dossier flow; `planning_question` unit D16, 2026-09-08) |
-| `tech_lead` | Tech Lead | dossier | Escalation on a blast-radius-flagged change; §11 (Change Impact/Incident Learning); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; deployment/operability | ✅ built — `code_correction_pr` escalation + §11 ratification |
+| `tech_lead` | Tech Lead | dossier | §11 (Change Impact/Incident Learning); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; deployment/operability | ✅ built — §11 ratification (the `code_correction_pr` escalation was retired by ADR 0180) |
 | `qa_test_owner` | QA / Test Owner | dossier | Test adequacy before merge (§10); the `test_plan` packet | Scope/priority; architecture decisions | ✅ built (Feature Dossier flow) |
 | `architect` | Architect | dossier | Architecture decisions (arc42 02, 04, 05, 06, 08, 09); §05 when a dossier amends it; the `repo_handoff` packet; one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5 — no longer the sole signer) | Deployment/operability; non-negotiable constraints | ✅ built (unit D8, ADR 0092 §5) |
 | `ux_designer` | UX Designer | dossier | UI/UX correctness for frontend-touching diffs. **Two distinct decision points**: (1) the `ux_intent` packet — the *input* intent, admitted before the build (unit D10); (2) the `ui_review` gate — the *produced* diff, opened by `cmd_build` after the draft PR when the diff is UI-touching by the frozen `agent_core.ui_touching` rule, and approving it is what creates the `feature_build_pr` merge gate (unit D17, [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4) | Spec intent; test adequacy | ✅ built — `ux_intent` (unit D10, ADR 0100 §1); `ui_review` (unit D17, spec [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md) `tasks/02`+`tasks/03`, 2026-09-08) |
@@ -83,8 +83,8 @@ an absolute rule stated here is one people quietly route around in practice.
 Two roles are real elsewhere in the product but are **not** in the roster above, and this
 task (D15) deliberately did not add them (VD2):
 
-- **`developer`** — real in the `code_correction_patch` / `code_correction_pr` approval
-  types (patch/PR merge safety, full technical diff view). It has never been a ratifiable
+- **`developer`** — real in the `code_correction_patch` approval type (patch safety, full
+  technical diff view; the `code_correction_pr` type it also served was retired by ADR 0180). It has never been a ratifiable
   dossier persona and this task does not make it one.
 - **`platform_admin`** — a separate auth boundary, internal to prompt/model/eval rollout
   safety, entirely distinct from the tenant-facing personas above. See

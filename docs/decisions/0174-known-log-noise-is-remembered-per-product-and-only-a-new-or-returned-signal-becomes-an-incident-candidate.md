@@ -5,8 +5,8 @@
 **Unit:** U8 — incidents versus known noise · spec
 [phase-b/48](../constitution/specs/phase-b/48-incidents-versus-known-noise/spec-plan.md) ·
 stream `agent-context`
-**Widens:** [temp-backlog](../architecture/workflows/temp-backlog.md) item 4 — the `incident_records`
-table stays "a plain log, human-written" (decided 2026-09-19); this ADR decides what is worth logging
+**Widens:** the server-kept incident-log decision (2026-09-19) — the `incident_records`
+table stays "a plain log, human-written"; this ADR decides what is worth logging
 and showing at all. Supersedes nothing.
 
 ## Context

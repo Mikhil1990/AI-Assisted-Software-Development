@@ -30,7 +30,7 @@ sources, profile overrides). No route, no SPA change (tasks/02).
 
 ## Steps
 
-1. **Migration `0060`** — `incident_records` (temp-backlog item-4 columns: id, org_id,
+1. **Migration `0060`** — `incident_records` (the decided columns per VD4: id, org_id,
    product/connection ref, title, date, severity, files, summary, root cause, fix reference,
    `source` (`app`｜`mirror`), created_by, created_at, body in the incidents frontmatter shape) and
    `signal_records` (id, org_id, product/connection ref, masked_template, service, exception_type,

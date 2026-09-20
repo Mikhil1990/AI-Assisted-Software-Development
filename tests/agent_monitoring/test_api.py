@@ -38,7 +38,7 @@ def _seed_run(db_path: Path, run_id="run-1", action="correct", status="succeeded
 
 
 def _seed_tech_lead_slot(db_path: Path) -> None:
-    """ADR 0151 §1/§2: `code_correction_pr` and `code_correction_patch` belong to the Tech
+    """ADR 0151 §1/§2: `feature_build_pr` and `code_correction_patch` belong to the Tech
     Lead; with no dossier, the org `tech_lead` slot holder resolves them."""
     conn = db.get_connection(db_path)
     try:
@@ -92,7 +92,7 @@ def test_api_approve_merges_and_updates_status(client):
     _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
-        approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+        approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
     finally:
         conn.close()
 
@@ -107,7 +107,7 @@ def test_api_reject_requires_reason(client):
     _seed_run(db_path)
     conn = db.get_connection(db_path)
     try:
-        approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+        approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
     finally:
         conn.close()
 
@@ -122,7 +122,7 @@ def test_api_reject_with_reason_updates_status(client):
     _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
-        approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+        approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
     finally:
         conn.close()
 
@@ -147,7 +147,7 @@ def test_api_approve_already_resolved_409(client):
     _seed_run(db_path)
     conn = db.get_connection(db_path)
     try:
-        approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+        approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
         db.resolve_approval(conn, approval_id, status="approved")
     finally:
         conn.close()
@@ -156,9 +156,9 @@ def test_api_approve_already_resolved_409(client):
     assert resp.status_code == 409
 
 
-def test_api_approve_code_correction_pr_resolves_with_no_gh_call(tmp_path, monkeypatch):
+def test_api_approve_feature_build_pr_resolves_with_no_gh_call(tmp_path, monkeypatch):
     """ADR 0153 §3 (unit R19, session B): the bottom fallthrough for a bare-`pr_url` gate
-    (`code_correction_pr` among them) no longer calls `_github_pr_write` at all — it
+    (`feature_build_pr` among them) no longer calls `_github_pr_write` at all — it
     resolves `approved` directly. No GitHub call, no merge."""
     db_path = tmp_path / "monitoring.db"
     calls = []
@@ -171,7 +171,7 @@ def test_api_approve_code_correction_pr_resolves_with_no_gh_call(tmp_path, monke
     _seed_tech_lead_slot(db_path)
     conn = db.get_connection(db_path)
     try:
-        approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
+        approval_id = db.create_approval(conn, "run-1", "feature_build_pr", "https://example.com/pr/1")
     finally:
         conn.close()
 
@@ -212,7 +212,7 @@ def _seed_patch_approval(db_path: Path, run_id="run-1") -> str:
 def test_api_approve_patch_marks_ready_for_developer_no_apply(client, monkeypatch):
     """ADR 0153 §4 (unit R19, session B): our servers never apply a patch or run a repo's
     test command any more — approving just marks the patch `ready_for_developer` and
-    resolves `approved`, with no subprocess and no chained `code_correction_pr` approval."""
+    resolves `approved`, with no subprocess and no chained PR-merge approval."""
     test_client, db_path = client
     approval_id = _seed_patch_approval(db_path)
     _seed_tech_lead_slot(db_path)
@@ -231,7 +231,7 @@ def test_api_approve_patch_marks_ready_for_developer_no_apply(client, monkeypatc
     assert calls == []
 
     approvals = test_client.get("/api/approvals").json()
-    assert not [a for a in approvals if a["type"] == "code_correction_pr"]
+    assert not [a for a in approvals if a["type"] == "feature_build_pr"]
     import json
 
     this = [a for a in approvals if a["id"] == approval_id][0]

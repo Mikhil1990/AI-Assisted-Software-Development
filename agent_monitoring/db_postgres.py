@@ -4043,7 +4043,10 @@ def create_packet(
         existing = list_packets(
             conn, org_id, subject_type=subject_type, subject_id=subject_id, type="repo_handoff"
         )
-        if any(repo_connection_id in p["repo_connection_ids"] for p in existing):
+        if any(
+            repo_connection_id in p["repo_connection_ids"] and p["status"] != "withdrawn"
+            for p in existing
+        ):
             raise ValueError(
                 f"dossier hand-off for dossier {subject_id!r} / connection {repo_connection_id!r} "
                 "already exists — a hand-off is cut once and never overwritten (ADR 0094 §3)"
@@ -4149,7 +4152,18 @@ def supersede_packet(conn, org_id: str, packet_id: str, *, payload_json: dict, p
     return new_packet
 
 
-def withdraw_packet(conn, org_id: str, packet_id: str) -> dict:
+def withdraw_packet(conn, org_id: str, packet_id: str, reason: Optional[str] = None) -> dict:
+    """See `db_sqlite.withdraw_packet` — `reason` lands on `payload_json.withdrawn_reason`."""
+    if reason:
+        packet = get_packet(conn, org_id, packet_id)
+        if packet:
+            payload = dict(packet["payload_json"] or {})
+            payload["withdrawn_reason"] = reason
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE packets SET payload_json = %s WHERE id = %s AND tenant_id = %s",
+                    (json.dumps(payload), packet_id, org_id),
+                )
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE packets SET status = 'withdrawn' WHERE id = %s AND tenant_id = %s", (packet_id, org_id)

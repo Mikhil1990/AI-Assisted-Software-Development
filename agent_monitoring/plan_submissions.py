@@ -7,6 +7,7 @@ A plan submitted from the app and one submitted by Claude Code create the exact 
 never two copies (ADR 0149 §3).
 """
 import json
+import re
 from typing import Dict, List, Optional
 
 from agent_monitoring import db
@@ -50,6 +51,33 @@ def _existing_submission(conn, org_id: str, subject_type: str, subject_id: Optio
     return None
 
 
+def _normalize_question_text(text: str) -> str:
+    """ADR 0177 §3 (spec phase-b/50 VD6): trim, casefold, strip punctuation, collapse
+    whitespace. Deterministic string equality only — the join stays LLM-free; a miss just
+    asks again, which is today's behaviour."""
+    return " ".join(re.sub(r"[^\w\s]", " ", (text or "").casefold()).split())
+
+
+def _link_duplicate_questions(open_rows: List[dict], persona_questions: List[dict]) -> Optional[dict]:
+    """The open `planning_question` approval on the same dossier whose questions equal
+    **every** question of this group (normalized), as `{duplicates_approval_id,
+    duplicates_question_index}` — one source index per new question, so its answers can be
+    copied across. Anything short of a full match links nothing (conservative: copying an
+    answer to a question that was not asked would be worse than asking twice)."""
+    wanted = [_normalize_question_text(q.get("question")) for q in persona_questions]
+    for row in open_rows:
+        theirs = [
+            _normalize_question_text(q.get("question"))
+            for q in (json.loads(row["patch_data"] or "{}").get("questions") or [])
+        ]
+        if wanted and all(w and w in theirs for w in wanted):
+            return {
+                "duplicates_approval_id": row["id"],
+                "duplicates_question_index": [theirs.index(w) for w in wanted],
+            }
+    return None
+
+
 def _open_planning_question_gates(
     conn,
     org_id: str,
@@ -81,6 +109,14 @@ def _open_planning_question_gates(
         prior_round = (json.loads(approval["patch_data"] or "{}") or {}).get("round") or 0
         round_number = max(round_number, prior_round + 1)
 
+    # VD6: only OPEN questions on this dossier can be linked; a linked row is never itself
+    # a link target (its own answer arrives from the source, so it is not "the" answer).
+    open_rows = [
+        a for a in existing
+        if a["status"] == "pending"
+        and not (json.loads(a["patch_data"] or "{}") or {}).get("duplicates_approval_id")
+    ]
+
     groups: Dict[Optional[str], List[dict]] = {}
     for q in questions:
         groups.setdefault(q.get("persona"), []).append(q)
@@ -102,6 +138,7 @@ def _open_planning_question_gates(
             "planning_replay_action": replay_action,
             "planning_replay_argv": list(replay_argv or []),
         }
+        payload.update(_link_duplicate_questions(open_rows, persona_questions) or {})
         approval_id = db.create_planning_question_approval(
             conn, run_id, json.dumps(payload), persona=persona, assigned_to=assigned_to,
             tenant_id=org_id,

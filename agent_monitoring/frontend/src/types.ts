@@ -506,6 +506,29 @@ export type DossierSectionStatus =
   | "pending_review"
   | "ratified";
 
+// spec phase-b/51 (ADR 0179 §4): the per-repo merge-gate ledger, computed server-side.
+export type MergeGateState =
+  | "no_build_yet"
+  | "build_failed"
+  | "ui_review_pending"
+  | "feature_build_pr_pending"
+  | "decision_recorded";
+
+export interface MergeGateLedgerRow {
+  repo: { connection_id: string | null; name: string; remote_url: string | null };
+  built: boolean;
+  merge_gate_state: MergeGateState;
+  decision?: string | null;
+  resolved_by?: string | null;
+  resolved_at?: string | null;
+  reason?: string | null;
+}
+
+export interface MergeGateLedger {
+  handoffs: MergeGateLedgerRow[];
+  totals: { repos: number; merge_gate_decisions_recorded: number };
+}
+
 export interface Dossier {
   id: string;
   tenant_id: string;
@@ -528,6 +551,8 @@ export interface Dossier {
   // and — once it resolves — the per-repo hand-offs it cut. Absent on older API responses.
   level_1?: Approval | null;
   handoffs?: DossierHandoff[];
+  // spec phase-b/51: absent on older API responses.
+  merge_gate_ledger?: MergeGateLedger;
   // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what
   // Product Understanding computed (over-inclusively); `ratified` is the architect's set
   // at the level-1 gate — null until level-1 approves. Every persona gate is conditional

@@ -213,4 +213,4 @@ overwritten on the next run.
 
 The native path now records a run in `/runs` (Step 5). `agent-cli build` (a separate
 subprocess CLI command that runs the same agent via its own LLM call) remains for
-CI/headless use, the way `agent-cli impact` / `correct` are.
+CI/headless use, the way `agent-cli impact` is.

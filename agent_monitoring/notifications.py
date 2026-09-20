@@ -27,7 +27,6 @@ from agent_core.integrations.slack import slack_client_from_env
 logger = logging.getLogger(__name__)
 
 _LABELS = {
-    "code_correction_pr": "Code Correction PR ready for review",
     "code_correction_patch": "Code Correction patch awaiting pre-apply approval",
     "feature_spec_build": "A plan is waiting for the Tech Lead to mark it ready to build",
     "policy_guardrail": "Constitution guardrail proposed from an incident, awaiting approval",
