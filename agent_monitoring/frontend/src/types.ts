@@ -36,6 +36,27 @@ export interface Session {
   expires_at: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
+  dossier_id: string | null;
+  // spec phase-b/55 (ADR 0184 §1): the request this session is bound to — null for a session
+  // with no request. `waiting_on.user_ids` is who the pending step is assigned to (data, so the
+  // "waiting on me" filter is the same list for every member).
+  request: SessionRequest | null;
+}
+
+export type RequestStage = "request" | "scope" | "signoffs" | "built" | "closed";
+
+export interface SessionRequest {
+  dossier_id: string;
+  heading?: string;
+  heading_error: string | null;
+  work_kind: string | null;
+  kind_label: string;
+  status: "open" | "closed";
+  stage: RequestStage;
+  signed: number;
+  signed_of: number;
+  note: string | null;
+  waiting_on: { persona: string; user_ids: string[] } | null;
 }
 
 export interface SessionDetail extends Session {
@@ -55,8 +76,19 @@ export interface FileContextResponse {
   docs: string[];
 }
 
+// spec phase-b/56 (ADR 0184 §2): the request a gate belongs to, read fresh from the dossier.
+export interface ApprovalRequest {
+  dossier_id: string;
+  heading: string;
+  kind: string | null;
+  requested_by: string | null;
+  closed: boolean;
+}
+
 export interface Approval {
   id: string;
+  // `null` when the gate is not tied to a request (product-level gates, headless runs).
+  request?: ApprovalRequest | null;
   run_id: string;
   type: string;
   status: string;
@@ -170,6 +202,8 @@ export interface ActivityItem {
   job_id: string | null;
   // unit R20 (VD7): set by the server's one eligibility helper — never derived here.
   can_check_deployment?: boolean;
+  // spec phase-b/56 (ADR 0184 §5): the request this run is for, and its pending gate's type.
+  request?: { dossier_id: string; heading: string; closed: boolean; gate_type: string | null } | null;
 }
 
 export interface Stats {
@@ -474,6 +508,11 @@ export interface ProductProfile {
 // Computed at request time — no stored score, and it drives no UI gate.
 export interface ProductBenchmarkFeature {
   dossier_id: string;
+  // spec phase-b/56 (ADR 0184 §4): what Product → Features lists the closed request as.
+  heading: string;
+  work_kind: string | null;
+  closed_at: string | null;
+  digest_markdown: string | null;
   callbacks: number;
   unknown_consumer_callbacks: number;
   matched: number;
@@ -544,6 +583,12 @@ export interface Dossier {
   product_id: string;
   pr_url: string | null;
   status: "open" | "closed";
+  // spec phase-b/55 (ADR 0183): the system-written `<Kind>: …` heading, derived server-side
+  // when the stored `title` is null; `heading_error` says why the model pass did not write it.
+  heading?: string;
+  // spec phase-b/56 (ADR 0184 §4): the ADR 0049 digest of the bound session — null until written.
+  digest_markdown?: string | null;
+  heading_error?: string | null;
   primary_run_id: string | null;
   sections: Record<string, DossierSectionStatus>;
   claims: Record<string, string>;

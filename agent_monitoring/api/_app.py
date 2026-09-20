@@ -3532,16 +3532,24 @@ def create_app(
     class SessionDigestUpdateRequest(BaseModel):
         digest_markdown: str
 
+    def _with_request(conn, org_id: str, sessions: list) -> list:
+        """Spec phase-b/55 (ADR 0184 §1): join each session's request (heading, kind, stage,
+        who it waits on) through `dossier_id` — every read is filtered to `org_id`."""
+        approvals = db.list_approvals(conn, org_id)
+        out = []
+        for s in sessions:
+            dossier = db.get_dossier(conn, org_id, s["dossier_id"]) if s.get("dossier_id") else None
+            out.append({**s, "request": _helpers.request_summary(dossier, approvals) if dossier else None})
+        return out
+
     @app.get("/api/sessions")
     def api_list_sessions(
-        repo: Optional[str] = None,
         file: Optional[str] = None,
-        actor: Optional[str] = None,
         identity: Identity = Depends(require_org_identity),
     ):
         conn = db.get_connection(app.state.db_path)
         try:
-            sessions = db.list_sessions(conn, identity.org_id, repo=repo, actor=actor)
+            sessions = _with_request(conn, identity.org_id, db.list_sessions(conn, identity.org_id))
         finally:
             conn.close()
 
@@ -3780,7 +3788,9 @@ def create_app(
                 limit=limit, offset=offset,
             )
             # unit R20 (VD7): the Check deployment button's flag, from the one shared helper.
-            return _helpers.annotate_deploy_check(conn, identity.org_id, rows)
+            return _helpers.annotate_request(
+                conn, identity.org_id, _helpers.annotate_deploy_check(conn, identity.org_id, rows)
+            )
         finally:
             conn.close()
 
@@ -3796,7 +3806,7 @@ def create_app(
     def _annotate_activity(org_id: str, rows: list):
         conn = db.get_connection(app.state.db_path)
         try:
-            return _helpers.annotate_deploy_check(conn, org_id, rows)
+            return _helpers.annotate_request(conn, org_id, _helpers.annotate_deploy_check(conn, org_id, rows))
         finally:
             conn.close()
 
@@ -4024,8 +4034,15 @@ def create_app(
         me = identity.user_id if assigned_to == "me" else None
         conn = db.get_connection(app.state.db_path)
         try:
+            lines: dict = {}
             return [
-                {**row, "age_days": _age_days(row["created_at"])}
+                {
+                    **row,
+                    "age_days": _age_days(row["created_at"]),
+                    # spec phase-b/56 (ADR 0184 §2): the request this gate belongs to, read
+                    # fresh — null for a gate that is not request-bound.
+                    "request": _helpers.approval_request_line(conn, identity.org_id, row, lines),
+                }
                 for row in db.list_approvals(
                     conn, identity.org_id, status=status, assigned_to=me, stale=stale
                 )
@@ -4364,6 +4381,8 @@ def create_app(
                 work_kind=body.work_kind,
                 request_text=body.request_text,
                 requested_by=identity.email or identity.user_id,
+                # Spec phase-b/55 (ADR 0183 §4): the fallback heading, synchronous, no model call.
+                title=request_heading.fallback_heading(body.work_kind, body.request_text),
             )
             # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049).
             db.open_session(
@@ -4402,11 +4421,11 @@ def create_app(
             dossier = db.get_dossier(conn, identity.org_id, dossier_id)
             if not dossier:
                 raise HTTPException(status_code=404, detail="Dossier not found")
-            gate_approvals = []
-            if dossier["primary_run_id"]:
-                gate_approvals = [
-                    a for a in db.list_approvals(conn, identity.org_id) if a["run_id"] == dossier["primary_run_id"]
-                ]
+            # spec phase-b/56 (ADR 0184 §2): every gate bound to this request, so the page can
+            # decide them all — not only the primary run's.
+            gate_approvals = _helpers.dossier_gate_approvals(
+                conn, identity.org_id, dossier, db.list_approvals(conn, identity.org_id)
+            )
             # unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (newest, if re-opened)
             # and — once it resolves — the per-repo hand-offs it cut, each with its §05
             # version stamp. The SPA renders both from here; no extra fetch.
@@ -4431,6 +4450,14 @@ def create_app(
                 # so the SPA sees only `{persona: user_id}`; the persona set is surfaced
                 # as its own field.
                 "claims": _helpers.dossier_persona_claims(dossier),
+                # Spec phase-b/55 (ADR 0183): the derived heading is never blank; a row that
+                # predates 0062 reads through the fallback.
+                "heading": request_heading.heading_for(dossier),
+                "heading_error": _helpers.dossier_heading_error(dossier),
+                # spec phase-b/56 (ADR 0184 §4): the ADR 0049 digest — what was learned.
+                "digest_markdown": (db.get_session_by_dossier_id(conn, identity.org_id, dossier_id) or {}).get(
+                    "digest_markdown"
+                ),
                 "required_personas": _helpers.dossier_required_personas(dossier),
                 "approvals": gate_approvals,
                 "level_1": level_1_gates[0] if level_1_gates else None,

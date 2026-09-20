@@ -21,6 +21,7 @@ from agent_core.integrations.github_pr import (
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
 from agent_monitoring import db as monitoring_db
+from agent_monitoring import request_heading
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
@@ -130,6 +131,12 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             context=context, work_kind=_work_kind, request_text=_request_text,
         )
 
+        # Spec phase-b/55 (ADR 0183 §3): the request's short heading. Fail-open, like the
+        # persona pass — a failure keeps the intake fallback and never fails the run.
+        _heading, _heading_error = _compute_and_store_heading(
+            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
+        )
+
         run_record = start_run_record(
             tenant_id=org_id,
             repo=repo_label,
@@ -155,6 +162,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _report_footer = (
             f"\n\npersona suggestion failed: {_suggestion_error} — ratify by hand"
             if _suggestion_error else ""
+        )
+        _report_footer += (
+            f"\n\nheading failed: {_heading_error} — the fallback heading stands"
+            if _heading_error else (f"\n\nheading: {_heading} (written by the model)" if _heading else "")
         )
 
         if not pr_ref:
@@ -320,6 +331,47 @@ def _compute_and_store_required_personas(
     finally:
         conn.close()
     return suggestion_error
+
+
+_HEADING_SYSTEM_PROMPT = (
+    "You write the heading of a work request. Reply with ONLY a few words (at most 8) that "
+    "name what is being asked for — no kind prefix, no quotes, no trailing full stop."
+)
+
+
+def _compute_and_store_heading(
+    *, org_id: str, dossier_id: str, work_kind: Optional[str], request_text: Optional[str],
+) -> Tuple[Optional[str], Optional[str]]:
+    """Spec phase-b/55 (ADR 0183 §3): replace the intake fallback heading with a few words
+    from the model. Clone-free; config resolves worker-side. **Fail-open**: returns
+    ``(heading, None)`` on success, ``(None, reason)`` otherwise — the reason is stored as
+    `heading_error` in the dossier's meta (the `suggestion_error` shape, ADR 0182 §3) and the
+    fallback stands. The kind prefix is deterministic (`request_heading`), never the model's."""
+    heading: Optional[str] = None
+    error: Optional[str] = None
+    try:
+        config = load_config(Path.cwd(), agent="product_understanding")
+        if not config_has_credentials(config):
+            error = "no LLM credentials configured"
+        else:
+            raw = build_llm_client(config).call(_HEADING_SYSTEM_PROMPT, (request_text or "")[:4000])
+            heading = request_heading.model_heading(work_kind, raw)
+            if not heading:
+                error = "the model returned no heading"
+    except Exception as exc:  # noqa: BLE001 - never blocks dossier open
+        logger.warning("heading generation skipped during dossier open: %s", exc)
+        error = str(exc) or type(exc).__name__
+
+    from agent_monitoring.api._helpers import merge_dossier_meta
+
+    conn = monitoring_db.get_connection()
+    try:
+        if heading:
+            monitoring_db.set_dossier_title(conn, org_id, dossier_id, heading)
+        merge_dossier_meta(conn, org_id, dossier_id, {"heading_error": error})
+    finally:
+        conn.close()
+    return heading, error
 
 
 # unit D10 (ADR 0100 §3): `_enqueue_auto_decision_if_delegated` was removed with the

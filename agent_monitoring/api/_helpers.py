@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent_core.integrations.email import email_client_from_env
-from agent_monitoring import auth, db, packet_types, personas, telemetry
+from agent_monitoring import auth, db, packet_types, personas, request_heading, telemetry
 from agent_monitoring.staleness import recompute_section_staleness
 from agent_monitoring.auth import AuthConfig, Identity
 
@@ -1387,6 +1387,95 @@ def split_dossier_claims(claims_json: Optional[str]) -> Tuple[dict, dict]:
     return raw, meta
 
 
+def dossier_heading_error(dossier: Optional[dict]) -> Optional[str]:
+    """Why the `open-dossier` job could not write this request's heading (spec phase-b/55,
+    ADR 0183 §3) — the `suggestion_error` shape; None when the pass worked or never ran."""
+    return split_dossier_claims((dossier or {}).get("claims_json"))[1].get("heading_error")
+
+
+# Spec phase-b/55 (ADR 0184 §1): the Sessions list's per-request line. Its stage and
+# "waiting on" mirror `featureStages` / `yourTurn` in frontend/src/pages/Dossier.tsx — the
+# same dossier, gate and claim data — so the two surfaces cannot disagree; keep them paired.
+_GATE_SECTION = {"feature_scope": "01", "feature_spec": "03", "test_coverage": "10"}
+_SECTION_ORDER = ("01", "03", "12", "11", "10")
+_SECTION_PERSONA = {
+    "01": "business_stakeholder", "03": "product_manager", "12": "domain_expert",
+    "11": "tech_lead", "10": "qa_test_owner",
+}
+_DIRECT_RATIFY = {"11", "12"}
+
+
+def request_summary(dossier: dict, approvals: List[dict]) -> dict:
+    """One request as the Sessions list shows it: heading, kind, stage and who it waits on.
+    `approvals` is the org's approvals (already tenant-filtered by the caller)."""
+    claims, _meta = split_dossier_claims(dossier.get("claims_json"))
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    dossier_id = dossier["id"]
+    level_1 = next(
+        (a for a in approvals
+         if a["type"] == "level_1_decision"
+         and (json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id)),
+        None,  # `list_approvals` is newest first
+    )
+    gates = [a for a in approvals if dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"]]
+    closed = dossier.get("status") == "closed"
+    scope_done = bool(level_1 and level_1["status"] == "approved")
+    signed = sum(1 for k in _SECTION_ORDER if sections.get(k) == "ratified")
+
+    if closed:
+        stage = "closed"
+    elif dossier.get("pr_url"):
+        stage = "built"
+    elif scope_done:
+        stage = "signoffs"
+    elif level_1:
+        stage = "scope"
+    else:
+        stage = "request"
+
+    waiting = None
+    note = None
+    if not closed:
+        persona, user_ids = "product_manager", []
+        if level_1 and level_1["status"] == "pending":
+            user_ids = [level_1.get("assigned_to") or claims.get("product_manager")]
+        else:
+            if level_1 and not scope_done:
+                note = "Sent back"
+            if scope_done:
+                for key in _SECTION_ORDER:
+                    p = _SECTION_PERSONA[key]
+                    if key in _DIRECT_RATIFY:
+                        open_item = sections.get(key) == "pending_review"
+                        who = [claims.get(p)]
+                    else:
+                        gate = next(
+                            (g for g in gates if _GATE_SECTION.get(g["type"]) == key and g["status"] == "pending"), None
+                        )
+                        open_item = gate is not None
+                        who = [gate.get("assigned_to") if gate else None, claims.get(p)]
+                    if open_item:
+                        persona, user_ids = p, who
+                        break
+            else:
+                user_ids = [claims.get("product_manager")]
+        waiting = {"persona": persona, "user_ids": [u for u in dict.fromkeys(user_ids) if u]}
+
+    return {
+        "dossier_id": dossier_id,
+        "heading": request_heading.heading_for(dossier),
+        "heading_error": dossier_heading_error(dossier),
+        "work_kind": dossier.get("work_kind"),
+        "kind_label": request_heading.kind_label(dossier.get("work_kind")),
+        "status": dossier.get("status"),
+        "stage": stage,
+        "signed": signed,
+        "signed_of": len(_SECTION_ORDER),
+        "note": note,
+        "waiting_on": waiting,
+    }
+
+
 def dossier_persona_claims(dossier: Optional[dict]) -> dict:
     """The `{persona: user_id}` claim map for a dossier, meta key removed (unit D10)."""
     return split_dossier_claims((dossier or {}).get("claims_json"))[0]
@@ -1559,6 +1648,9 @@ def _record_work_kind_correction(conn, org_id: str, dossier: dict, new_kind: str
     })
     merge_dossier_meta(conn, org_id, dossier["id"], {"work_kind": {"history": history}})
     db.update_dossier_work_kind(conn, org_id, dossier["id"], new_kind)
+    # Spec phase-b/55 (ADR 0183, Review Note 4): the heading's prefix follows the corrected kind.
+    if dossier.get("title"):
+        db.set_dossier_title(conn, org_id, dossier["id"], request_heading.with_kind_prefix(dossier["title"], new_kind))
 
 # unit D8 (ADR 0092 §5): the accountable persona per arc42 section, transcribed from
 # spec-ontology.md § Section ownership. `api_open_section_ratification` validates
@@ -1695,6 +1787,60 @@ def _gate_dossier(conn, approval: dict, org_id: str) -> Optional[dict]:
     if run and run.get("dossier_id"):
         return db.get_dossier(conn, org_id, run["dossier_id"])
     return db.get_dossier_by_run_id(conn, org_id, run_id)
+
+
+def dossier_gate_approvals(conn, org_id: str, dossier: dict, approvals: List[dict]) -> List[dict]:
+    """Every gate that belongs to this request (spec phase-b/56, ADR 0184 §2): the primary
+    run's gates plus those `_gate_dossier` binds by payload or run (`planning_question`,
+    `ui_review`, `feature_spec_build`, native runs) — so the request page can decide them."""
+    return [
+        a for a in approvals
+        if (dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"])
+        or (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier["id"]
+    ]
+
+
+def _request_line(dossier: dict, cache: dict) -> dict:
+    if dossier["id"] not in cache:
+        cache[dossier["id"]] = {
+            "dossier_id": dossier["id"],
+            "heading": request_heading.heading_for(dossier),
+            "kind": dossier.get("work_kind"),
+            "requested_by": dossier.get("requested_by"),
+            "closed": dossier.get("status") == "closed",
+        }
+    return cache[dossier["id"]]
+
+
+def approval_request_line(conn, org_id: str, approval: dict, cache: dict) -> Optional[dict]:
+    """The request an approval belongs to, as the Inbox card names it — `None` when the gate
+    is not request-bound. The heading is read fresh from the dossier (ADR 0183), never from
+    the approval's stored payload."""
+    dossier = _gate_dossier(conn, approval, org_id)
+    return _request_line(dossier, cache) if dossier else None
+
+
+def annotate_request(conn, org_id: str, rows: List[dict]) -> List[dict]:
+    """Spec phase-b/56 (ADR 0184 §5): the request a run is for, on each Activity row — a link
+    and a heading, nothing stored. `gate_type` is the run's pending gate, so a waiting row
+    opens the right section of the request page."""
+    cache: dict = {}
+    pending: dict = {}
+    for a in db.list_approvals(conn, org_id, status="pending"):
+        pending.setdefault(a["run_id"], a["type"])
+    out = []
+    for row in rows:
+        line = None
+        if row.get("run_id"):
+            dossier = db.get_dossier_by_run_id(conn, org_id, row["run_id"])
+            if not dossier:
+                run = db.get_run(conn, org_id, row["run_id"])
+                if run and run.get("dossier_id"):
+                    dossier = db.get_dossier(conn, org_id, run["dossier_id"])
+            if dossier:
+                line = {**_request_line(dossier, cache), "gate_type": pending.get(row["run_id"])}
+        out.append({**row, "request": line})
+    return out
 
 
 def _require_persona_or_admin(

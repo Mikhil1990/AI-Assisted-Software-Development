@@ -23,7 +23,7 @@ import json
 import logging
 from typing import Optional
 
-from agent_monitoring import db
+from agent_monitoring import db, request_heading
 
 logger = logging.getLogger(__name__)
 
@@ -209,8 +209,15 @@ def compute_benchmark(conn, org_id: str, product_id: str) -> dict:
         else:
             joint_reading = "callbacks logged; predicted matched actual"
 
+        # spec phase-b/56 (ADR 0184 §4): the closed request as Product → Features names it —
+        # heading, kind, closed date and the session's digest; additive, same read.
+        session = db.get_session_by_dossier_id(conn, org_id, dossier["id"])
         per_feature.append({
             "dossier_id": dossier["id"],
+            "heading": request_heading.heading_for(dossier),
+            "work_kind": dossier.get("work_kind"),
+            "closed_at": dossier.get("closed_at"),
+            "digest_markdown": (session or {}).get("digest_markdown"),
             "callbacks": callbacks_for_feature,
             "unknown_consumer_callbacks": len(unknown_caused),
             "matched": len(matched),

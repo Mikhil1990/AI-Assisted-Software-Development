@@ -80,6 +80,7 @@ const TABS: { key: ProductTab; label: string }[] = [
   { key: "setup", label: "Setup" },
   { key: "repos", label: "Repositories" },
   { key: "writeup", label: "Full write-up" },
+  { key: "features", label: "Features" },
   { key: "connections", label: "Connections" },
 ];
 const STEP_KEYS: StageKey[] = ["connect", "read", "answer", "review", "signoff"];
@@ -899,9 +900,12 @@ export default function Product() {
             ) : null}
           </TabsContent>
 
+          <TabsContent value="features" className="flex flex-col gap-4">
+            <BenchmarkPanel orgId={orgId} />
+          </TabsContent>
+
           <TabsContent value="connections" className="flex flex-col gap-4">
             <ConnectionsBetweenParts seams={seams} error={seamsError} />
-            <BenchmarkPanel orgId={orgId} />
             {productId && <LogsPanel productId={productId} />}
           </TabsContent>
         </Tabs>

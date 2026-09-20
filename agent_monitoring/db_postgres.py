@@ -1759,6 +1759,7 @@ def create_dossier(
     work_kind: Optional[str] = None,
     request_text: Optional[str] = None,
     requested_by: Optional[str] = None,
+    title: Optional[str] = None,
 ) -> None:
     """Product-scoped since unit D8 (ADR 0094 §2); the work request (unit D15, ADR 0104
     §1/§2) since spec phase-d/23 `tasks/02` — see `db_sqlite.create_dossier`."""
@@ -1768,11 +1769,11 @@ def create_dossier(
             """
             INSERT INTO dossiers
                 (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json,
-                 claims_json, opened_at, closed_at, work_kind, request_text, requested_by)
-            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL, %s, %s, %s)
+                 claims_json, opened_at, closed_at, work_kind, request_text, requested_by, title)
+            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL, %s, %s, %s, %s)
             """,
             (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now(),
-             work_kind, request_text, requested_by),
+             work_kind, request_text, requested_by, title),
         )
     conn.commit()
 
@@ -3019,6 +3020,18 @@ def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> b
         cur.execute(
             "UPDATE dossiers SET claims_json = %s WHERE id = %s AND tenant_id = %s",
             (json.dumps(claims), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_dossier_title(conn, org_id: str, dossier_id: str, title: str) -> bool:
+    """Spec phase-b/55 (ADR 0183) — mirrors `db_sqlite.set_dossier_title` (ADR 0007)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET title = %s WHERE id = %s AND tenant_id = %s AND status = 'open'",
+            (title, dossier_id, org_id),
         )
         changed = cur.rowcount > 0
     conn.commit()

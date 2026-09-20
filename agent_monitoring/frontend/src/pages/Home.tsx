@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import FoundBlock from "../components/FoundBlock";
 import { Link, useParams } from "react-router-dom";
+import { requestPath } from "../requestLinks";
 import { ArrowRight, CircleX, Flame, GitBranch, Hand, History, Inbox, LoaderCircle } from "lucide-react";
 import { ensureOrgProductProfile, fetchApprovals, fetchAuditReports, fetchRepoConnections, fetchStats, type AuditReport } from "../api";
 import { AUDIT_SEEN_KEY } from "./product/AuditReport";
@@ -90,7 +91,12 @@ function ageLabel(days: number | undefined) {
 
 function NeedsYouRow({ approval, orgId }: { approval: Approval; orgId: string }) {
   // Inbox cards anchor on their run; one with no run opens the Inbox itself.
-  const to = approval.run_id ? `/orgs/${orgId}/approvals#run-${approval.run_id}` : `/orgs/${orgId}/approvals`;
+  // A request-bound gate opens on the request page, where it is decided (ADR 0184 §2/§5).
+  const to = approval.request
+    ? requestPath(orgId, approval.request.dossier_id, approval.type)
+    : approval.run_id
+      ? `/orgs/${orgId}/approvals#run-${approval.run_id}`
+      : `/orgs/${orgId}/approvals`;
   return (
     <li className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 hover:bg-surface-sunken/60">
       <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent-fg" aria-hidden>
@@ -100,6 +106,7 @@ function NeedsYouRow({ approval, orgId }: { approval: Approval; orgId: string })
         <Link to={to} className="text-sm font-medium text-fg no-underline after:absolute after:inset-0 hover:underline sm:truncate">
           {APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT}
         </Link>
+        {approval.request && <span className="text-xs text-muted">For {approval.request.heading}</span>}
         {approval.persona && <span className="text-xs text-muted">As the {personaLabel(approval.persona).toLowerCase()}</span>}
       </div>
       <div className="flex w-full flex-wrap items-center gap-1.5 pl-11 sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">

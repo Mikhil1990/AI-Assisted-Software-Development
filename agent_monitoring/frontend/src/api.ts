@@ -1001,13 +1001,8 @@ export function resolveDecision(
 
 // --- Sessions & digests (Phase D spec 09, task 02) ------------------------
 
-export function fetchSessions(params: { repo?: string; file?: string; actor?: string } = {}): Promise<Session[]> {
-  const qs = new URLSearchParams();
-  if (params.repo) qs.set("repo", params.repo);
-  if (params.file) qs.set("file", params.file);
-  if (params.actor) qs.set("actor", params.actor);
-  const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  return request<Session[]>(`/sessions${suffix}`);
+export function fetchSessions(): Promise<Session[]> {
+  return request<Session[]>("/sessions");
 }
 
 export function fetchSession(sessionId: string): Promise<SessionDetail> {

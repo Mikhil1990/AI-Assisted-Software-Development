@@ -41,7 +41,9 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
-import { memberName, membersById } from "../members";
+import { memberName, memberNameForEmail, membersById } from "../members";
+import { WORK_KINDS } from "../components/RaiseRequestModal";
+import { requestPath } from "../requestLinks";
 import {
   AGE_BAND_LABEL,
   AGENT_OPTIONS,
@@ -123,18 +125,58 @@ const STATUS_TABS = [
   { value: "rejected", label: "Rejected" },
 ];
 
-function ApprovalCard({
+// One line every Inbox card opens with: which request this is and where it is decided. The
+// heading is the request's own (read fresh by the server), never a copy from `patch_data`.
+function RequestLine({
+  approval,
+  members,
+  orgId,
+  unreadable,
+}: {
+  approval: Approval;
+  members: Map<string, OrgMember>;
+  orgId: string | undefined;
+  unreadable: boolean;
+}) {
+  const request = approval.request;
+  if (!request) {
+    return <p className="m-0 text-xs text-muted">Not tied to a request</p>;
+  }
+  const kind = WORK_KINDS.find((k) => k.value === request.kind)?.label;
+  return (
+    <div className="flex flex-col gap-0.5 rounded-sm bg-surface-sunken px-3 py-2">
+      <p className="m-0 text-sm font-medium text-fg">
+        <Link to={requestPath(orgId, request.dossier_id)}>{request.heading}</Link>
+      </p>
+      <p className="m-0 text-xs text-muted">
+        {kind ?? "Request"}
+        {request.requested_by && <> · Raised by {memberNameForEmail(members, request.requested_by)}</>}
+      </p>
+      {unreadable && (
+        <p className="m-0 text-xs text-warning">Summary unavailable — open the request.</p>
+      )}
+    </div>
+  );
+}
+
+export function ApprovalCard({
   approval,
   onResolved,
   members,
   productId,
   productIdFailed,
+  mode = "inbox",
+  canDecide = true,
 }: {
   approval: Approval;
   onResolved: () => void;
   members: Map<string, OrgMember>;
   productId: string | null;
   productIdFailed: boolean;
+  // "inbox": a request-bound gate shows what is asked and links to the request, which is
+  // where it is decided. "page": the request page's own decision list — full controls.
+  mode?: "inbox" | "page";
+  canDecide?: boolean;
 }) {
   const toast = useToast();
 
@@ -177,6 +219,35 @@ function ApprovalCard({
   // signing, never merged into it (ADR 0073). A gate with no matched build run has no
   // `build_evidence` key at all, and renders no panel.
   const isTestCoverage = approval.type === "test_coverage";
+  // Spec phase-b/54 (ADR 0182) + ADR 0113: a level-1 gate opens with every request, so the
+  // Inbox must show what is being signed. It is read-only here — the decision (personas,
+  // repos, kind) is made on the dossier page, where the whole scope card lives.
+  const isLevel1 = approval.type === "level_1_decision";
+  let level1: {
+    dispatch?: {
+      request_text?: string | null;
+      work_kind?: string | null;
+      requested_by?: string | null;
+      required_personas?: { proposed?: { persona: string; reason: string }[]; suggestion_error?: string | null };
+    };
+  } = {};
+  if (isLevel1 && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      level1 = { dispatch: data.dispatch };
+    } catch {
+      // unreadable payload — the request line says so and still links
+    }
+  }
+  const requestBound = mode === "inbox" && !!approval.request;
+  let payloadUnreadable = false;
+  if (approval.patch_data) {
+    try {
+      JSON.parse(approval.patch_data);
+    } catch {
+      payloadUnreadable = true;
+    }
+  }
   let buildEvidence: {
     run_id?: string;
     status?: string;
@@ -478,6 +549,9 @@ function ApprovalCard({
       </header>
 
       <div className="flex flex-col gap-4 px-5 pb-4">
+      {mode === "inbox" && (
+        <RequestLine approval={approval} members={members} orgId={identity.org_id} unreadable={payloadUnreadable} />
+      )}
       {approval.decision === "stale" && approval.reason && (
         // ADR 0168: say why the system closed it — the reason names both versions.
         <p className="m-0 text-sm text-muted">{approval.reason}</p>
@@ -839,6 +913,37 @@ function ApprovalCard({
         </p>
       )}
 
+      {isLevel1 && level1.dispatch && (
+        <div className="flex flex-col gap-3">
+          {level1.dispatch.request_text && (
+            <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-fg">{level1.dispatch.request_text}</p>
+          )}
+          <p className="m-0 text-xs text-muted">
+            {WORK_KINDS.find((k) => k.value === level1.dispatch?.work_kind)?.label ?? level1.dispatch.work_kind ?? "Request"}
+            {level1.dispatch.requested_by && <> · Raised by {memberNameForEmail(members, level1.dispatch.requested_by)}</>}
+          </p>
+          <section className="flex flex-col gap-1">
+            <SubHeading>Suggested sign-offs</SubHeading>
+            {level1.dispatch.required_personas?.suggestion_error && (
+              <p className="m-0 text-sm text-warning">
+                suggestion failed: {level1.dispatch.required_personas.suggestion_error} — ratify by hand
+              </p>
+            )}
+            {(level1.dispatch.required_personas?.proposed ?? []).length === 0 ? (
+              <p className="m-0 text-sm text-muted">None suggested yet.</p>
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+                {(level1.dispatch.required_personas?.proposed ?? []).map((e) => (
+                  <li key={e.persona} className="text-fg">
+                    {personaLabel(e.persona)} <span className="text-muted">— {e.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+
       {isUiReview && (
         // Approving is the only thing that creates the `feature_build_pr` merge gate;
         // rejecting posts the reason to the PR as a blocker (ADR 0013). The screens and
@@ -928,7 +1033,18 @@ function ApprovalCard({
 
       {/* The decision bar sticks to the bottom of the viewport while the card is on screen,
           so a long plan or diff never pushes the verbs out of reach. */}
-      {!approval.resolved_at && (
+      {!approval.resolved_at && requestBound && approval.request && (
+        <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
+          <UiButton asChild size="sm">
+            <Link to={requestPath(identity.org_id, approval.request.dossier_id, approval.type)} className="no-underline hover:no-underline">
+              Open the request to decide
+              <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </UiButton>
+        </footer>
+      )}
+
+      {!approval.resolved_at && !requestBound && canDecide && (
         <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
           <DecisionActions
             approval={approval}

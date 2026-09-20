@@ -54,6 +54,10 @@ import {
 import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
+import { ApprovalCard } from "./Approvals";
+import { stripFrontmatter } from "./Sessions";
+import Markdown from "../components/Markdown";
+import { SECTION_GATE_TYPES } from "../requestLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -1279,22 +1283,62 @@ function Evidence({
 // above — which finds a gate by section key — could never show them (added 2026-09-18).
 // `ux_intent` and `security_review` are conditional on the ratified set (ADR 0100 §3,
 // ADR 0109 §1); `ui_review` opens at build time when the diff is UI-touching (ADR 0109
-// §3). Read-only by design: these resolve in the Inbox like every other gate, and this
-// page does not duplicate that (one place to act).
+// §3). A status overview only — the controls for any pending one are in "Decisions" below
+// (spec phase-b/56, ADR 0184 §2: every request-bound gate is decided on this page).
 const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] = [
   { type: "ux_intent", persona: "ux_designer", ratifies: "The intended look and behaviour, before the build" },
   { type: "security_review", persona: "security_compliance", ratifies: "The security and compliance rules it must keep" },
   { type: "ui_review", persona: "ux_designer", ratifies: "What the build actually changed on screen" },
 ];
 
-function OtherSignOffs({
+// Spec phase-b/56 (ADR 0184 §2): every other request-bound gate is decided here, with the
+// artifact it signs beside the controls (ADR 0113 §1) — the same card the Inbox summarises.
+// The server's ADR 0151 checks are the authority; a gate assigned to someone else is shown
+// read-only to anyone who is not its assignee, the persona holder or an admin.
+function RequestDecisions({
   dossier,
   membersById,
-  orgId,
+  isAdmin,
+  userId,
+  assignedToMe,
+  onAction,
 }: {
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
-  orgId: string | undefined;
+  isAdmin: boolean;
+  userId: string | undefined;
+  assignedToMe: Set<string>;
+  onAction: () => void;
+}) {
+  const pending = dossier.approvals.filter(
+    (a) => a.status === "pending" && a.type !== "level_1_decision" && !SECTION_GATE_TYPES.has(a.type),
+  );
+  if (pending.length === 0) return null;
+  return (
+    <section id="decisions" className="mb-4 flex flex-col gap-2">
+      <h2 className="m-0 text-md font-semibold text-fg">Decisions</h2>
+      {pending.map((a) => (
+        <ApprovalCard
+          key={a.id}
+          approval={a}
+          mode="page"
+          canDecide={isAdmin || a.assigned_to === userId || (!!a.persona && assignedToMe.has(a.persona))}
+          onResolved={onAction}
+          members={membersById}
+          productId={null}
+          productIdFailed={false}
+        />
+      ))}
+    </section>
+  );
+}
+
+function OtherSignOffs({
+  dossier,
+  membersById,
+}: {
+  dossier: Dossier;
+  membersById: Map<string, OrgMember>;
 }) {
   const rows = SECTIONLESS_GATES.map((g) => ({
     ...g,
@@ -1307,12 +1351,6 @@ function OtherSignOffs({
     <section className={CARD}>
       <header className={CARD_HEAD}>
         <h2 className={`${CARD_TITLE} flex-1`}>Other sign-offs</h2>
-        <Button asChild variant="ghost" size="sm">
-          <Link to={`/orgs/${orgId}/approvals`} className="no-underline hover:no-underline">
-            Open Inbox
-            <ArrowRight className="size-3.5" aria-hidden />
-          </Link>
-        </Button>
       </header>
       <ul className={`${CARD_BODY} m-0 list-none`}>
         {rows.map(({ type, persona, ratifies, gate }) => (
@@ -1463,8 +1501,9 @@ export default function DossierPage() {
       .filter(([, userId]) => userId === identity.user_id)
       .map(([persona]) => persona)
   );
-  const firstLine = dossier.request_text?.split("\n").find((l) => l.trim())?.trim() ?? "";
-  const title = firstLine ? (firstLine.length > 90 ? `${firstLine.slice(0, 88)}…` : firstLine) : "Feature";
+  // Spec phase-b/55 (ADR 0183): the system-written `<Kind>: …` heading — never edited here,
+  // and never blank (the server derives the fallback for a request that predates it).
+  const title = dossier.heading ?? "Request";
   const turn = yourTurn(dossier, identity.user_id);
 
   return (
@@ -1512,6 +1551,11 @@ export default function DossierPage() {
           )}
           {dossier.product_id && <RecordIncidentButton productId={dossier.product_id} />}
         </div>
+        {dossier.heading_error && (
+          <p className="m-0 text-xs text-muted">
+            The short heading could not be written ({dossier.heading_error}) — the first words of the request stand in.
+          </p>
+        )}
       </header>
 
       <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
@@ -1552,9 +1596,33 @@ export default function DossierPage() {
         />
       ))}
 
-      <OtherSignOffs dossier={dossier} membersById={membersById} orgId={orgId} />
+      <RequestDecisions
+        dossier={dossier}
+        membersById={membersById}
+        isAdmin={isAdmin}
+        userId={identity.user_id ?? undefined}
+        assignedToMe={assignedToMe}
+        onAction={load}
+      />
+
+      <OtherSignOffs dossier={dossier} membersById={membersById} />
 
       <Evidence dossier={dossier} packets={packets} reloadPackets={loadPackets} onAction={load} />
+
+      {dossier.status === "closed" && (
+        <section id="learned" className={CARD}>
+          <header className={CARD_HEAD}>
+            <h2 className={CARD_TITLE}>What was learned</h2>
+          </header>
+          <div className={CARD_BODY}>
+            {dossier.digest_markdown ? (
+              <Markdown>{stripFrontmatter(dossier.digest_markdown)}</Markdown>
+            ) : (
+              <p className="m-0 text-sm text-muted">No summary was written for this request.</p>
+            )}
+          </div>
+        </section>
+      )}
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}
     </div>

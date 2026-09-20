@@ -1,12 +1,16 @@
 // The rework tracker (unit D8, ADR 0094 §5, spec phase-d/17 tasks/09), on Product's
-// Connections tab. Read-only: the two signals side by side and the pending count, no
+// Features tab since spec phase-b/56 (ADR 0184 §4) — one entry per closed request. Read-only: the two signals side by side and the pending count, no
 // configuration, no target, no traffic-light — the benchmark gates nothing.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleHelp, RotateCcw, Unplug } from "lucide-react";
 import { ensureOrgProductProfile, fetchProductBenchmark } from "../../api";
 import type { ProductBenchmark, ProductBenchmarkFeature } from "../../types";
-import { SummaryTiles } from "../../components/card-parts";
+import { Reveal, SummaryTiles } from "../../components/card-parts";
+import Markdown from "../../components/Markdown";
+import { WORK_KINDS } from "../../components/RaiseRequestModal";
+import { formatDateTime } from "../../format";
+import { stripFrontmatter } from "../Sessions";
 import { CARD, CARD_BODY, CARD_HEAD, CARD_TITLE } from "./ui";
 
 const CLASSIFICATION: Record<ProductBenchmarkFeature["human_classification"], string> = {
@@ -44,10 +48,33 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
     };
   }, [orgId]);
 
-  if (error) return null; // best-effort — a benchmark read failing must not break Product
+  // A failed read says so; it never breaks Product (and never silently vanishes, ADR 0162).
+  if (error) {
+    return (
+      <section className={CARD}>
+        <div className={CARD_BODY}>
+          <p className="m-0 text-sm text-muted">Finished features could not be loaded just now. Try again in a moment.</p>
+        </div>
+      </section>
+    );
+  }
   if (!benchmark) return null;
-  // VD6: hidden until a feature has closed — meaningless before then.
-  if (benchmark.per_feature.length === 0) return null;
+  if (benchmark.per_feature.length === 0) {
+    return (
+      <section className={CARD}>
+        <header className={CARD_HEAD}>
+          <RotateCcw className="size-4 text-muted" aria-hidden />
+          <h2 className={`${CARD_TITLE} flex-1`}>Finished features</h2>
+        </header>
+        <div className={CARD_BODY}>
+          <p className="m-0 text-sm text-muted">
+            No finished features yet. A request appears here once its closing go/no-go is decided, with how often
+            it came back and what was learned.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   const pending = benchmark.per_feature.filter((f) => f.human_classification === "pending").length;
 
@@ -72,11 +99,16 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
           ]}
         />
         <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">
-          {benchmark.per_feature.map((f, i) => (
+          {benchmark.per_feature.map((f) => (
             <li key={f.dossier_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
               <Link to={`/orgs/${orgId}/dossiers/${f.dossier_id}`} className="font-medium">
-                Feature {i + 1}
+                {f.heading}
               </Link>
+              <span className="text-xs text-muted">
+                {WORK_KINDS.find((k) => k.value === f.work_kind)?.label ?? "Request"}
+                {f.closed_at && <> · Closed {formatDateTime(f.closed_at)}</>}
+              </span>
+              <span className="w-full" />
               <span className="text-muted">
                 came back {f.callbacks} {f.callbacks === 1 ? "time" : "times"}
                 {f.unknown_consumer_callbacks > 0 && ` (${f.unknown_consumer_callbacks} from an unexpected user)`}
@@ -89,6 +121,15 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
               {f.joint_reading && (
                 <span className="w-full text-xs text-muted">{READING[f.joint_reading] ?? f.joint_reading}</span>
               )}
+              <div className="w-full">
+                {f.digest_markdown ? (
+                  <Reveal label="What was learned">
+                    <Markdown>{stripFrontmatter(f.digest_markdown)}</Markdown>
+                  </Reveal>
+                ) : (
+                  <span className="text-xs text-muted">No summary was written for this request.</span>
+                )}
+              </div>
             </li>
           ))}
         </ul>

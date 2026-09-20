@@ -34,7 +34,7 @@ In the left sidebar:
 |---|---|
 | **New request** | Start a new piece of work |
 | **Home** | Where you land: what needs you, which agents are working now, and what just finished |
-| **Inbox** | Decisions waiting for *you* |
+| **Inbox** | Decisions waiting for *you* — each card names the request and opens it, where you decide |
 | **Activity** | Everything the agents have done, with filters |
 | **Product** | What we know about your product, your repositories, and the steps to build that picture |
 | **Agents** | What each agent does, whether it is running (an admin can turn one off), and its recent results |

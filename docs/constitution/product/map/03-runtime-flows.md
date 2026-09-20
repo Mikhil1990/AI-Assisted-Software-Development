@@ -808,7 +808,7 @@ gates* — `_open_dossier_scope_and_spec_gates` (which opened `feature_scope`/`f
 dossier creation) is **removed**; those gates now open here, per the ratified set. See step 4/5
 below. **Since spec phase-b/54 ([ADR 0182](../../../decisions/0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md))** the gate is opened by the intake
 submission itself (`POST /api/orgs/{org_id}/dossiers`), in the same request and never at the end of
-the `open-dossier` job; `POST /api/dossiers/{id}/level-1` is its re-open.
+the `open-dossier` job; `POST /api/dossiers/{id}/level-1` is its re-open. **Spec phase-b/55 ([ADR 0183](../../../decisions/0183-every-request-carries-a-short-system-written-heading-with-a-kind-prefix.md)):** the same request also stores the fallback heading (`dossiers.title`, `<Kind>: <first ~8 words>`); the `open-dossier` job later replaces it with a model-written few words (fail-open, `heading_error`), and a level-1 kind correction re-derives the prefix (`_record_work_kind_correction`).
 
 ```
 POST /api/dossiers/{id}/level-1   (empty body; 409 while a level_1_decision is pending; the
@@ -1488,3 +1488,14 @@ tree/questions UI).
 3. The `sre_ops` holder signs §07 through the existing section ratification — the one confirm (VD3).
 4. On Activity, a succeeded Feature Build row with a PR, in an org whose signed §07 findings list a `merge_to_main`/`tag` pipeline, shows **Check deployment** (`can_check_deployment`). Pressing → `POST /api/orgs/{org}/check-deployment` → `pipeline-status` job → PR read → merge-commit run (or labelled newest-run fallback, or "not merged yet") → `audit_reports kind="pipeline_status"`; the card reads it back on the next press. **Nothing fires** — no poller, no deploy, no re-run.
 
+
+
+## G13 — Every request-bound gate is decided on the request page ✅ — [ADR 0184](../../../decisions/0184-a-request-can-be-found-followed-and-decided-sessions-live-inbox-decides-on-the-page-features-archive.md) §2–§5 (spec phase-b/56)
+
+```
+GET /api/approvals            → each row + request {heading, kind, requested_by}   (read fresh; null = not request-bound)
+Inbox card                    → request line + "Open the request to decide" → /orgs/:org/dossiers/:id#<gate section>
+Request page                  → decides the gate (scope, sections 01/03/10, or the Decisions list) via the UNCHANGED resolve routes (ADR 0151 checks)
+closing go/no-go              → dossiers.status = 'closed' → Product → Features entry (benchmark figures + digest)
+GET /api/activity             → each row + request {dossier_id, heading, gate_type}; WorkRow / Home link to the request
+```

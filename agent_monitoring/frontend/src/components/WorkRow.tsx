@@ -20,6 +20,7 @@ import { cancelJob, pauseJob, resumeJob } from "../api";
 import { AgentAvatar, agentIdentity } from "../agentIdentity";
 import { WORK_STATE_LABEL } from "../copy";
 import { relativeTime } from "../format";
+import { requestPath } from "../requestLinks";
 import type { ActivityItem, PipelineStage, Run, UnifiedStatus } from "../types";
 import ConfirmDialog from "./ConfirmDialog";
 import PipelineStages from "./PipelineStages";
@@ -166,6 +167,15 @@ export function WorkRow({
             )}
             {inFlight ? <WorkStateBadge state={state} /> : null}
           </div>
+          {item.request && (
+            // What this run was for, and the way to the request itself (ADR 0184 §5).
+            <p className="m-0 line-clamp-1 text-sm text-muted">
+              For{" "}
+              <Link to={requestPath(orgId, item.request.dossier_id)} className="relative z-10">
+                {item.request.heading}
+              </Link>
+            </p>
+          )}
           {detail && <p className="m-0 line-clamp-1 text-sm text-muted">{detail}</p>}
           <p className="m-0 text-xs text-faint" title={new Date(item.started_at).toLocaleString()}>
             {inFlight ? (time ? `Started ${time} ago` : "Just started") : `Started ${time}`}
@@ -181,7 +191,14 @@ export function WorkRow({
         <div className="relative z-10 flex shrink-0 items-center gap-1.5 pl-11 sm:pl-0">
           {item.unified_status === "waiting_on_human" && item.run_id && (
             <Button asChild size="sm" variant="secondary">
-              <Link to={`/orgs/${orgId}/approvals#run-${item.run_id}`} className="no-underline hover:no-underline">
+              <Link
+                to={
+                  item.request
+                    ? requestPath(orgId, item.request.dossier_id, item.request.gate_type ?? undefined)
+                    : `/orgs/${orgId}/approvals#run-${item.run_id}`
+                }
+                className="no-underline hover:no-underline"
+              >
                 Open the decision
               </Link>
             </Button>
