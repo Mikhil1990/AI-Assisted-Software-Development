@@ -17,9 +17,9 @@ def _conn(tmp_path):
     db_path = tmp_path / "monitoring.db"
     conn = db.get_connection(db_path)
     db.create_org(conn, "org-1", name="Org One")
-    db.create_user(conn, "u-admin", email="a@example.test", oidc_subject=None, display_name="A")
-    db.create_user(conn, "u-member", email="m@example.test", oidc_subject=None, display_name="M")
-    db.create_user(conn, "u-outsider", email="o@example.test", oidc_subject=None, display_name="O")
+    db.create_user(conn, "u-admin", email="a@example.test", oidc_subject=None)
+    db.create_user(conn, "u-member", email="m@example.test", oidc_subject=None)
+    db.create_user(conn, "u-outsider", email="o@example.test", oidc_subject=None)
     db.add_org_member(conn, "org-1", "u-admin", role="admin")
     db.add_org_member(conn, "org-1", "u-member")
     return conn
@@ -36,7 +36,7 @@ def test_get_org_role_cases(tmp_path):
 def test_add_org_member_role_roundtrips(tmp_path):
     conn = _conn(tmp_path)
     db.create_org(conn, "org-2", name="Org Two")
-    db.create_user(conn, "u2", email="u2@example.test", oidc_subject=None, display_name="U2")
+    db.create_user(conn, "u2", email="u2@example.test", oidc_subject=None)
     db.add_org_member(conn, "org-2", "u2", role="admin")
     assert db.get_org_role(conn, "org-2", "u2") == "admin"
 

@@ -166,8 +166,14 @@ def create_app(
             }
             for o in db.list_orgs_for_user(conn, identity.user_id)
         ]
+        profile = db.get_user_profile(conn, identity.user_id) or {}
         return {
             "user_id": identity.user_id,
+            "email": profile.get("email"),
+            "first_name": profile.get("first_name"),
+            "last_name": profile.get("last_name"),
+            "job_title": profile.get("job_title"),
+            "display_name": derive_display_name(profile.get("first_name"), profile.get("last_name")),
             "org_id": effective_org,
             # Caller's role in the *effective* org (Review Note 7 — per-current-org, not
             # global). Drives the SPA's admin-control gating; server-enforced by
@@ -180,6 +186,17 @@ def create_app(
     def api_me(identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
+            return _me_payload(conn, identity)
+        finally:
+            conn.close()
+
+    @app.put("/api/me/profile")
+    def api_update_my_profile(body: ProfileUpdateRequest, identity: Identity = Depends(require_csrf_header)):
+        """A person's own name and job title (ADR 0181) — the caller's row only, no admin
+        gate (ADR 0045 governs org config, not a person's own name)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            db.update_user_profile(conn, identity.user_id, body.first_name, body.last_name, body.job_title)
             return _me_payload(conn, identity)
         finally:
             conn.close()
@@ -282,8 +299,15 @@ def create_app(
                     # created with zero org memberships; the SPA shows the waiting screen
                     # until an admin adds them.
                     user_id = str(uuid.uuid4())
+                    # Seed-once (ADR 0181 §3): only this create path carries the claims; the
+                    # adoption path and returning sign-ins never touch the name columns.
                     db.create_user(
-                        conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
+                        conn,
+                        user_id,
+                        email=email,
+                        oidc_subject=oidc_subject,
+                        first_name=userinfo.get("given_name"),
+                        last_name=userinfo.get("family_name"),
                     )
                     return user_id, None
                 orgs = db.list_orgs_for_user(conn, user["id"])
@@ -439,7 +463,16 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
-            return db.list_org_members(conn, org_id)
+            return [
+                {
+                    "user_id": m["user_id"],
+                    "email": m["email"],
+                    "display_name": derive_display_name(m["first_name"], m["last_name"]),
+                    "joined_at": m["joined_at"],
+                    "role": m["role"],
+                }
+                for m in db.list_org_members(conn, org_id)
+            ]
         finally:
             conn.close()
 
@@ -4343,6 +4376,9 @@ def create_app(
                 opened_at=_now_iso(),
                 dossier_id=dossier_id,
             )
+            # Spec phase-b/54 (ADR 0182 §1): the human gate opens with the submission, never
+            # depending on the job; the job only refreshes its proposed-persona set.
+            level_1_approval_id = _helpers.open_level_1_for_dossier(conn, org_id, dossier_id)
             argv = ["--org-id", org_id, "--dossier-id", dossier_id]
             if body.pr_url:
                 argv += ["--pr-url", body.pr_url]
@@ -4354,6 +4390,7 @@ def create_app(
             )
             dossier = db.get_dossier(conn, org_id, dossier_id)
             dossier["job_id"] = job_id
+            dossier["level_1_approval_id"] = level_1_approval_id
             return dossier
         finally:
             conn.close()
@@ -4521,7 +4558,7 @@ def create_app(
     @app.post("/api/dossiers/{dossier_id}/level-1", status_code=201, dependencies=[Depends(require_cookie_decider)])
     def api_open_level_1_decision(
         dossier_id: str,
-        body: Level1DecisionRequest,
+        body: Optional[Level1DecisionRequest] = None,
         identity: Identity = Depends(require_org_csrf_header),
     ):
         """Open the **level-1 decision gate** on the front of the dossier flow (unit D8,
@@ -4536,43 +4573,20 @@ def create_app(
         may not proceed to hand-offs until it resolves; on approval,
         `POST /api/approvals/{id}/approve` writes the `predicted` touches and cuts the
         stored, §05-version-stamped per-repo hand-offs."""
-        from agent_monitoring import level_1
-
-        if not (body.feature_description or "").strip():
-            raise HTTPException(status_code=422, detail="feature_description is required")
         conn = db.get_connection(app.state.db_path)
         try:
-            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
-            if not dossier:
+            if not db.get_dossier(conn, identity.org_id, dossier_id):
                 raise HTTPException(status_code=404, detail="Dossier not found")
-            dispatch = level_1.compute_level_1_dispatch(
-                conn, identity.org_id, dossier["product_id"], body.feature_description
-            )
-            # unit D10 (ADR 0100 §3): carry the persona set the `open-dossier` job computed
-            # (class-A LLM, runtime) into the dispatch the architect ratifies. This join
-            # is LLM-free (ADR 0015) — it only reads what the runtime already stored.
-            rp = _helpers.dossier_required_personas(dossier)
-            dispatch["required_personas"] = {
-                "proposed": rp["proposed"],
-                "over_inclusive": rp["over_inclusive"],
-                "over_inclusive_note": rp["over_inclusive_note"],
-                "previously_ratified": rp["ratified"],
-            }
-            # unit D15 (ADR 0104 §3/§5, spec phase-d/23 `tasks/03` step 7): the write-up
-            # IS the level-1 approval — carry the requester's own text, kind and identity
-            # onto the same dispatch the signer already ratifies personas from.
-            dispatch["request_text"] = dossier.get("request_text")
-            dispatch["work_kind"] = dossier.get("work_kind")
-            dispatch["requested_by"] = dossier.get("requested_by")
-            claims = json.loads(dossier["claims_json"] or "{}")
-            approval_id = db.create_level_1_decision_approval(
-                conn,
-                identity.org_id,
-                dossier_id=dossier_id,
-                dispatch=dispatch,
-                persona=LEVEL_1_DECISION_PERSONA,
-                assigned_to=claims.get(LEVEL_1_DECISION_PERSONA),
-            )
+            # Spec phase-b/54 (ADR 0182 §1/§2): two pending gates on one dossier is a
+            # double-click bug. A resolved gate does not trip this — that is the
+            # superseding re-decision (ADR 0100 §6).
+            for gate in db.find_level_1_decisions(conn, identity.org_id, dossier_id):
+                if gate["status"] == "pending":
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"A level-1 decision is already pending for this dossier (approval {gate['id']})",
+                    )
+            approval_id = _helpers.open_level_1_for_dossier(conn, identity.org_id, dossier_id)
             return db.get_approval(conn, identity.org_id, approval_id)
         finally:
             conn.close()

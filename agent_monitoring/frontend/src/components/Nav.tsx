@@ -19,6 +19,7 @@ import {
   Search,
   Settings,
   Sun,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { fetchStats, logout, switchOrg } from "../api";
@@ -111,9 +112,8 @@ export default function Nav() {
     if ((e.target as HTMLElement).closest("a, [data-close]")) setMenuOpen(false);
   }
 
-  // A user id from the IdP is often an opaque `auth0|…` string — show it only when it is
-  // readable, and fall back to a plain "Signed in" rather than printing the raw id.
-  const userLabel = identity.user_id && identity.user_id.includes("@") ? identity.user_id : "Signed in";
+  // The person's name, else their email (ADR 0181 §4) — the ladder's first two rungs.
+  const userLabel = identity.display_name || identity.email || "";
 
   // Below 768px the sidebar is a top bar with a menu button that opens the same links, in
   // the same order, as a drawer (ADR 0018: what renders is unchanged; only the container
@@ -202,12 +202,19 @@ export default function Nav() {
                 className="flex w-full cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent p-1 text-left font-sans hover:bg-surface rail:justify-center"
                 aria-label="Account and theme"
               >
-                <Avatar name={identity.user_id} />
+                <Avatar name={userLabel} />
                 <span className="min-w-0 flex-1 truncate text-sm text-muted rail:hidden">{userLabel}</span>
                 <ChevronsUpDown className="size-3.5 text-faint rail:hidden" aria-hidden />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start">
+              <DropdownMenuItem asChild>
+                <NavLink to={`/orgs/${identity.org_id}/settings/profile`}>
+                  <UserRound />
+                  Profile
+                </NavLink>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuLabel>Theme</DropdownMenuLabel>
               {(["light", "dark", "system"] as const).map((pref) => {
                 const Icon = pref === "light" ? Sun : pref === "dark" ? Moon : Monitor;

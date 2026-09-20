@@ -28,7 +28,7 @@ def test_proposal_opens_pending_gate_assigned_to_sre_ops_slot(client):
     tc, db_path = client
     conn = db.get_connection(db_path)
     try:
-        db.create_user(conn, "sre-1", email="sre@x.test", oidc_subject=None, display_name="SRE")
+        db.create_user(conn, "sre-1", email="sre@x.test", oidc_subject=None)
         db.add_org_member(conn, SEED_ORG_ID, "sre-1")
         db.set_org_persona(conn, SEED_ORG_ID, "sre_ops", "sre-1", assigned_by="admin")
     finally:
@@ -98,7 +98,7 @@ def test_assign_org_persona_is_admin_only_and_reassigns_pending(client):
     conn = db.get_connection(db_path)
     try:
         for uid in ("sre-a", "sre-b", "member-1"):
-            db.create_user(conn, uid, email=f"{uid}@x.test", oidc_subject=None, display_name=uid)
+            db.create_user(conn, uid, email=f"{uid}@x.test", oidc_subject=None)
             db.add_org_member(conn, SEED_ORG_ID, uid)
         db.set_org_role(conn, SEED_ORG_ID, "member-1", "member")
     finally:

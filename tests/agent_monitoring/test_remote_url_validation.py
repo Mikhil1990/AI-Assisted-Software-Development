@@ -19,7 +19,7 @@ def _mint_admin(db_path: Path, org_id: str = "org-x", user_id: str = "admin-u") 
         if db.get_org(conn, org_id) is None:
             db.create_org(conn, org_id, name=org_id)
         if db.get_user(conn, user_id) is None:
-            db.create_user(conn, user_id, email=f"{user_id}@example.test", oidc_subject=None, display_name=user_id)
+            db.create_user(conn, user_id, email=f"{user_id}@example.test", oidc_subject=None)
         db.add_org_member(conn, org_id, user_id, role="admin")
         plaintext, prefix, token_hash = auth.generate_api_token()
         db.create_api_token(conn, f"tok-{user_id}", user_id, org_id, "test", token_hash, prefix, None)

@@ -2,7 +2,8 @@
 
 Phase D spec 01 (accounts, orgs & repo connections) — see
 docs/constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md
-§ Data Changes for the column rationale. No existing table is touched here; the
+§ Data Changes for the column rationale. (`users.display_name` here was replaced by
+first_name/last_name/job_title in revision 0061.) No existing table is touched here; the
 tenant-scoping columns and backfill are revision 0003.
 
 Revision ID: 0002_identity_tables

@@ -4,7 +4,7 @@
 // its own admin-only controls, exactly as before.
 import { useEffect, useState } from "react";
 import { NavLink, Navigate, useLocation, useParams } from "react-router-dom";
-import { Bell, Cloud, SlidersHorizontal, Users, type LucideIcon } from "lucide-react";
+import { Bell, Cloud, SlidersHorizontal, UserRound, Users, type LucideIcon } from "lucide-react";
 import { fetchRepoConnections } from "../../api";
 import ConnectCloudSection from "../../components/ConnectCloud";
 import Loading from "../../components/Loading";
@@ -13,14 +13,16 @@ import { useIdentity } from "../../identity";
 import { MembersSection } from "./MembersSection";
 import { NotificationPreferencesSection } from "./NotificationPreferencesSection";
 import { OrgRolesSection } from "./OrgRolesSection";
+import { ProfileSection } from "./ProfileSection";
 import { OrgSection } from "./OrgSection";
 import { RuntimeConfigSection } from "./RuntimeConfigSection";
 import { SchedulesSection } from "./SchedulesSection";
 import { TokensSection } from "./TokensSection";
 
-export type SettingsSection = "team" | "cloud" | "notifications" | "advanced";
+export type SettingsSection = "profile" | "team" | "cloud" | "notifications" | "advanced";
 
 const SECTIONS: { key: SettingsSection; label: string; icon: LucideIcon }[] = [
+  { key: "profile", label: "Profile", icon: UserRound },
   { key: "team", label: "Team", icon: Users },
   { key: "cloud", label: "Cloud", icon: Cloud },
   { key: "notifications", label: "Notifications", icon: Bell },
@@ -29,6 +31,8 @@ const SECTIONS: { key: SettingsSection; label: string; icon: LucideIcon }[] = [
 
 function SettingsBody({ section }: { section: SettingsSection }) {
   switch (section) {
+    case "profile":
+      return <ProfileSection />;
     case "team":
       return (
         <>

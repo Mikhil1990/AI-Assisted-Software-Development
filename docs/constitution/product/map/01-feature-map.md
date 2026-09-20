@@ -365,6 +365,17 @@ stream `deployment`. `None` = no grant; the `SecretResolver` fallback it trigger
 
 ## Reverse index — file → features (shared-fate table)
 
+## F22 — User profile (per-user name and job title) ✅ — [ADR 0181](../../../decisions/0181-the-profile-is-per-user-first-last-and-job-title-derive-the-display-name-and-email-stays-the-stored-record.md)
+
+Unit U9 · spec [phase-b/53](../../specs/phase-b/53-user-profile-display-name/spec-plan.md) · stream `frontend-ux`.
+
+| Feature | Invoked by · core |
+|---|---|
+| **Profile edit + derived display name** | Nav account dropdown "Profile" → `/settings/profile` · `agent_monitoring/frontend/src/pages/Settings/ProfileSection.tsx` → `PUT /api/me/profile` (`api/_app.py`, `db.update_user_profile`); `derive_display_name` (`api/_helpers.py`) feeds `_me_payload` and the members list · persists `users.first_name/last_name/job_title` (migration `0061`) · seeded once from Auth0 `given_name`/`family_name` in `_auth_callback_impl` |
+| **Render-time resolution of stored emails** | `frontend/src/members.ts::memberNameForEmail` (Dossier "Raised by"), `memberName` (Approvals "Resolved … by") · attribution columns keep the email (ADR 0181 §5) |
+
+---
+
 Files reached by more than one feature are where a change ripples. Sorted by reach.
 
 | File | Features | Reach |

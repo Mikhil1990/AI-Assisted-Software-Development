@@ -42,7 +42,7 @@ import RecommendationsBlock from "../components/RecommendationsBlock";
 import PacketContents from "../components/PacketContents";
 import { StageStrip, type StageItem } from "../components/PipelineStages";
 import { Clamped, INPUT, Reveal, SubHeading } from "../components/card-parts";
-import { memberName } from "../members";
+import { memberName, memberNameForEmail } from "../members";
 import {
   ARC42_SECTION_LABEL,
   DOSSIER_SECTION_LABEL,
@@ -696,7 +696,20 @@ function ScopePanel({
     (!!identityUserId &&
       LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === identityUserId));
 
-  const [desc, setDesc] = useState("");
+  // Spec phase-b/54 (ADR 0182 §4): the requester-admin cannot resolve their own request
+  // (ADR 0151 §2); with no Product Manager slot assigned nobody else can either — say so.
+  const iAmRequester =
+    !!identityUserId &&
+    !!dossier.requested_by &&
+    (dossier.requested_by === identityUserId ||
+      membersById.get(identityUserId)?.email === dossier.requested_by);
+  const requesterDeadlock = iAmRequester && isAdmin && !dossier.claims.product_manager;
+  // Opening is not resolving (Review Note 5): the requester-admin can re-open but never
+  // resolve their own gate, so they see the deadlock message, not actions the server refuses.
+  const canResolve = canAct && !requesterDeadlock;
+  const waitingMessage = requesterDeadlock
+    ? "You cannot resolve your own request — assign a Product Manager slot (Settings → persona slots)."
+    : "Waiting on the product manager or an org admin.";
   const [reason, setReason] = useState("");
   const [sendingBack, setSendingBack] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -776,22 +789,8 @@ function ScopePanel({
         {(dossier.request_text || dossier.requested_by) && (
           <section className="flex flex-col gap-1">
             {dossier.request_text && <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-fg">{dossier.request_text}</p>}
-            {dossier.requested_by && <span className="text-xs text-muted">Raised by {dossier.requested_by}</span>}
+            {dossier.requested_by && <span className="text-xs text-muted">Raised by {memberNameForEmail(membersById, dossier.requested_by)}</span>}
           </section>
-        )}
-
-        {!gate && canAct && (
-          <div className="flex flex-col gap-2">
-            <textarea
-              aria-label="Describe the feature"
-              className={`${INPUT} w-full resize-y`}
-              rows={3}
-              placeholder="Describe the feature"
-              value={desc}
-              disabled={busy}
-              onChange={(e) => setDesc(e.target.value)}
-            />
-          </div>
         )}
 
         {gate && dispatch && (
@@ -815,7 +814,7 @@ function ScopePanel({
                     </span>
                   </div>
                 )}
-                {pending && canAct ? (
+                {pending && canResolve ? (
                   <ul className="m-0 flex list-none flex-col gap-1 p-0">
                     {dispatchRepos.map((r) => (
                       <li key={r}>
@@ -868,7 +867,12 @@ function ScopePanel({
 
             <section className="flex flex-col gap-2">
               <SubHeading>Who needs to sign off</SubHeading>
-              {pending && canAct ? (
+              {dispatch.required_personas?.suggestion_error && (
+                <p className="m-0 text-sm text-warning">
+                  suggestion failed: {dispatch.required_personas.suggestion_error} — ratify by hand
+                </p>
+              )}
+              {pending && canResolve ? (
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {REQUIRED_PERSONA_VOCAB.map((p) => {
                     const entry = proposed.find((e) => e.persona === p);
@@ -905,12 +909,12 @@ function ScopePanel({
                   )}
                 </ul>
               )}
-              {pending && canAct && ratified.size === 0 && (
+              {pending && canResolve && ratified.size === 0 && (
                 <p className="m-0 text-xs text-muted">Nobody else signs; the feature goes straight to its final go/no-go.</p>
               )}
             </section>
 
-            {pending && canAct && (dossier.work_kind || dispatch.work_kind) && (
+            {pending && canResolve && (dossier.work_kind || dispatch.work_kind) && (
               <label className="flex flex-wrap items-center gap-2 text-sm text-muted">
                 Kind of work
                 <select
@@ -971,26 +975,22 @@ function ScopePanel({
         {error && <p role="alert" className={ALERT}>{error}</p>}
       </div>
 
-      {!gate && (
+      {(!gate || !pending) && (
         <footer className={CARD_FOOT}>
           {canAct ? (
-            <Button
-              loading={busy}
-              disabled={!desc.trim()}
-              onClick={() => run(() => openLevel1Decision(dossier.id, desc.trim()))}
-            >
-              Work out the scope
+            <Button loading={busy} onClick={() => run(() => openLevel1Decision(dossier.id))}>
+              Re-open the level-1 decision
             </Button>
           ) : (
-            <p className="m-0 text-sm text-muted">Waiting on the product manager or an org admin.</p>
+            <p className="m-0 text-sm text-muted">{waitingMessage}</p>
           )}
         </footer>
       )}
 
       {gate && dispatch && pending && (
         <footer className={CARD_FOOT}>
-          {!canAct ? (
-            <p className="m-0 text-sm text-muted">Waiting on the product manager or an org admin.</p>
+          {!canResolve ? (
+            <p className="m-0 text-sm text-muted">{waitingMessage}</p>
           ) : sendingBack ? (
             <div className="flex flex-col gap-2">
               <label htmlFor={`scope-reason-${gate.id}`} className="text-sm font-medium text-fg">

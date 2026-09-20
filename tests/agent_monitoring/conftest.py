@@ -44,7 +44,7 @@ def seed_identity_member(db_path: Path, org_id: str = SEED_ORG_ID, user_id: str 
         if db.get_org(conn, org_id) is None:
             db.create_org(conn, org_id, name=org_id)
         if db.get_user(conn, user_id) is None:
-            db.create_user(conn, user_id, email=SEED_EMAIL, oidc_subject=None, display_name="Test User")
+            db.create_user(conn, user_id, email=SEED_EMAIL, oidc_subject=None)
         db.add_org_member(conn, org_id, user_id)
     finally:
         conn.close()

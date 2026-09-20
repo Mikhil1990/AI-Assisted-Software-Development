@@ -586,6 +586,27 @@ def find_level_1_decisions(conn: sqlite3.Connection, org_id: str, dossier_id: st
     return [dict(r) for r in rows]
 
 
+def refresh_level_1_dispatch_personas(
+    conn: sqlite3.Connection, org_id: str, dossier_id: str, required_personas: dict
+) -> bool:
+    """Refresh `dispatch.required_personas` on the dossier's **newest** `level_1_decision`
+approval, and only while it is still `pending` (spec phase-b/54, ADR 0182 §1). Called by the
+`open-dossier` job once it has computed the proposed persona set. A resolved or superseded
+approval is never rewritten. Returns True when a row was updated."""
+    gates = find_level_1_decisions(conn, org_id, dossier_id)
+    if not gates or gates[0]["status"] != "pending":
+        return False
+    payload = json.loads(gates[0]["patch_data"])
+    prior = (payload.get("dispatch") or {}).get("required_personas") or {}
+    payload.setdefault("dispatch", {})["required_personas"] = {**prior, **required_personas}
+    conn.execute(
+        "UPDATE approvals SET patch_data = ? WHERE id = ? AND tenant_id = ? AND status = 'pending'",
+        (json.dumps(payload), gates[0]["id"], org_id),
+    )
+    conn.commit()
+    return True
+
+
 def create_seam_change_approval(
     conn: sqlite3.Connection,
     org_id: str,
@@ -1412,11 +1433,38 @@ def get_user(conn: sqlite3.Connection, user_id: str) -> Optional[dict]:
 
 
 def create_user(
-    conn: sqlite3.Connection, user_id: str, email: str, oidc_subject: Optional[str], display_name: Optional[str] = None
+    conn: sqlite3.Connection,
+    user_id: str,
+    email: str,
+    oidc_subject: Optional[str],
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None,
 ) -> None:
     conn.execute(
-        "INSERT INTO users (id, email, display_name, oidc_subject, created_at) VALUES (?, ?, ?, ?, ?)",
-        (user_id, email, display_name, oidc_subject, _now()),
+        "INSERT INTO users (id, email, first_name, last_name, oidc_subject, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        (user_id, email, first_name, last_name, oidc_subject, _now()),
+    )
+    conn.commit()
+
+
+def get_user_profile(conn: sqlite3.Connection, user_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT id AS user_id, email, first_name, last_name, job_title FROM users WHERE id = ?", (user_id,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def update_user_profile(
+    conn: sqlite3.Connection,
+    user_id: str,
+    first_name: Optional[str],
+    last_name: Optional[str],
+    job_title: Optional[str],
+) -> None:
+    """Write the caller's own three profile fields; blank strings are stored as NULL."""
+    conn.execute(
+        "UPDATE users SET first_name = ?, last_name = ?, job_title = ? WHERE id = ?",
+        ((first_name or "").strip() or None, (last_name or "").strip() or None, (job_title or "").strip() or None, user_id),
     )
     conn.commit()
 
@@ -1488,7 +1536,7 @@ def count_org_admins(conn: sqlite3.Connection, org_id: str) -> int:
 def list_org_members(conn: sqlite3.Connection, org_id: str) -> List[dict]:
     rows = conn.execute(
         """
-        SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at, m.role
+        SELECT u.id AS user_id, u.email, u.first_name, u.last_name, m.created_at AS joined_at, m.role
         FROM org_members m
         JOIN users u ON u.id = m.user_id
         WHERE m.org_id = ?

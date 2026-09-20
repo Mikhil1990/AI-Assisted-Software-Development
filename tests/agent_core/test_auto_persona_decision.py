@@ -39,7 +39,7 @@ def seeded(tmp_path, monkeypatch):
     conn = db.get_connection(db_path)
     try:
         db.create_org(conn, "org-s6", name="org-s6")
-        db.create_user(conn, "admin-u", email="a@x.test", oidc_subject=None, display_name="A")
+        db.create_user(conn, "admin-u", email="a@x.test", oidc_subject=None)
         db.add_org_member(conn, "org-s6", "admin-u", role="admin")
         db.create_dossier(conn, "dos-s6", "org-s6", "rc-1", pr_url=None)
         db.record_run_start(

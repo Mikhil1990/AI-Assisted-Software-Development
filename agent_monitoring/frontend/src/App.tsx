@@ -6,7 +6,7 @@ import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
 import { ToastProvider } from "./components/Toast";
 import { BrandMark } from "./components/ui/brand-mark";
-import { IdentityContext, type OrgIdentity } from "./identity";
+import { IdentityContext, SetIdentityContext, type OrgIdentity } from "./identity";
 import Home from "./pages/Home";
 
 // Code-split every route except the landing one (Home, ADR 0163). These were all eagerly
@@ -251,6 +251,7 @@ export default function App() {
     // of the same requirement.
     <BrowserRouter basename="/app">
       <IdentityContext.Provider value={orgIdentity}>
+        <SetIdentityContext.Provider value={setMe}>
         <ToastProvider>
           <AppShell>
 <Suspense fallback={<Loading />}>
@@ -281,6 +282,7 @@ export default function App() {
                 </Suspense>
           </AppShell>
         </ToastProvider>
+        </SetIdentityContext.Provider>
       </IdentityContext.Provider>
     </BrowserRouter>
   );

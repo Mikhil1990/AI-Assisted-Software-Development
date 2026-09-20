@@ -14,3 +14,16 @@ export function memberName(member: OrgMember | undefined, fallback: string): str
 export function membersById(members: OrgMember[]): Map<string, OrgMember> {
   return new Map(members.map((m) => [m.user_id, m]));
 }
+
+/**
+ * The same ladder for a stored *email* (`requested_by` and other attribution columns keep the
+ * address they were written with — ADR 0181 §5): a member's name when the email matches one,
+ * else the email itself.
+ */
+export function memberNameForEmail(members: Map<string, OrgMember>, email: string): string {
+  const lower = email.toLowerCase();
+  for (const m of members.values()) {
+    if (m.email.toLowerCase() === lower) return memberName(m, email);
+  }
+  return email;
+}

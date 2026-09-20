@@ -26,7 +26,7 @@ def _mint_pat(db_path: Path, org_id: str, user_id: str, role: str = "member") ->
             db.create_org(conn, org_id, name=org_id)
         if db.get_user(conn, user_id) is None:
             db.create_user(
-                conn, user_id, email=f"{user_id}@example.test", oidc_subject=None, display_name=user_id
+                conn, user_id, email=f"{user_id}@example.test", oidc_subject=None
             )
         db.add_org_member(conn, org_id, user_id, role=role)
         plaintext, prefix, token_hash = auth.generate_api_token()
@@ -51,7 +51,7 @@ def test_config_route_admin_200_member_403(tmp_path):
     # an account the invite can resolve to
     conn = db.get_connection(db_path)
     try:
-        db.create_user(conn, "invitee-u", email="invitee@example.test", oidc_subject=None, display_name="i")
+        db.create_user(conn, "invitee-u", email="invitee@example.test", oidc_subject=None)
     finally:
         conn.close()
 
@@ -119,7 +119,7 @@ def test_invite_triggers_one_email_send(tmp_path, monkeypatch):
 
     conn = db.get_connection(db_path)
     try:
-        db.create_user(conn, "invitee-u", email="Invitee@Example.test", oidc_subject=None, display_name="i")
+        db.create_user(conn, "invitee-u", email="Invitee@Example.test", oidc_subject=None)
     finally:
         conn.close()
 

@@ -85,7 +85,7 @@ def _mint_pat(db_path: Path, org_id: str, user_id: str) -> str:
     conn = db.get_connection(db_path)
     try:
         db.create_org(conn, org_id, name=org_id)
-        db.create_user(conn, user_id, email=f"{user_id}@e.test", oidc_subject=None, display_name=user_id)
+        db.create_user(conn, user_id, email=f"{user_id}@e.test", oidc_subject=None)
         db.add_org_member(conn, org_id, user_id, role="member")
         db.upsert_org_runtime_config(conn, org_id, cloud_provider="gcp",
                                      secret_manager_project="p-01", github_installation_id=5)

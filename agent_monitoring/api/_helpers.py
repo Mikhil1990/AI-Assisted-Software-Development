@@ -261,11 +261,13 @@ class AssignPersonaRequest(BaseModel):
 
 
 class Level1DecisionRequest(BaseModel):
-    """POST /api/dossiers/{id}/level-1 body (unit D8, ADR 0094 §2). The feature
-    description the level-1 join maps onto the product roster. The gate it opens is
-    **always** created — there is no field here that makes it self-answer."""
+    """POST /api/dossiers/{id}/level-1 body (unit D8, ADR 0094 §2). **Empty is legal**
+    (spec phase-b/54, ADR 0182 §1): the join's feature description is always the dossier's
+    own stored `request_text`, server-derived. `feature_description` is accepted for older
+    callers and ignored. The gate it opens is **always** created — there is no field here
+    that makes it self-answer."""
 
-    feature_description: str
+    feature_description: Optional[str] = None
 
 
 class ApproveRequest(BaseModel):
@@ -566,6 +568,20 @@ class UrgencyRaiseRequest(BaseModel):
 class ApiTokenCreateRequest(BaseModel):
     name: str
     expires_in_days: Optional[int] = None
+
+
+def derive_display_name(first_name: Optional[str], last_name: Optional[str]) -> Optional[str]:
+    """The one derivation of a person's display name (ADR 0181 §2): `first last`, trimmed,
+    else None. Never stored; every reader of a name goes through this."""
+    return " ".join(p.strip() for p in (first_name, last_name) if p and p.strip()) or None
+
+
+class ProfileUpdateRequest(BaseModel):
+    """PUT /api/me/profile body (ADR 0181) — the caller's own row, all fields nullable."""
+
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    job_title: Optional[str] = None
 
 
 class NotificationPreferenceUpdateRequest(BaseModel):
@@ -1385,6 +1401,7 @@ def dossier_required_personas(dossier: Optional[dict]) -> dict:
         "proposed": rp.get("proposed") or [],
         "over_inclusive": bool(rp.get("over_inclusive")),
         "over_inclusive_note": rp.get("over_inclusive_note"),
+        "suggestion_error": rp.get("suggestion_error"),
         "ratified": rp.get("ratified"),
         "ratified_at": rp.get("ratified_at"),
         "history": rp.get("history") or [],
@@ -1470,7 +1487,8 @@ def merge_dossier_meta(conn, org_id: str, dossier_id: str, meta_patch: dict) -> 
 
 
 def store_dossier_proposed_personas(
-    conn, org_id: str, dossier_id: str, *, proposed, over_inclusive, over_inclusive_note
+    conn, org_id: str, dossier_id: str, *, proposed, over_inclusive, over_inclusive_note,
+    suggestion_error: Optional[str] = None,
 ) -> None:
     """Store what `ProductUnderstandingAgent.compute_required_personas` returned, from the
     `open-dossier` runtime job (unit D10, ADR 0100 §1). The architect ratifies it at the
@@ -1482,7 +1500,48 @@ def store_dossier_proposed_personas(
         "proposed": list(proposed or []),
         "over_inclusive": bool(over_inclusive),
         "over_inclusive_note": over_inclusive_note,
+        "suggestion_error": suggestion_error,
     }})
+
+
+def open_level_1_for_dossier(conn, org_id: str, dossier_id: str) -> str:
+    """The one path that opens a `level_1_decision` gate (spec phase-b/54, ADR 0182 §1) —
+    called by the intake route at submission and by the re-open route. The join's
+    `feature_description` is the dossier's stored `request_text`, never a caller field.
+    `required_personas.proposed` is legitimately empty at submission; the `open-dossier`
+    job refreshes it while the gate is pending. Returns the new approval id."""
+    from agent_monitoring import level_1
+
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        raise HTTPException(status_code=404, detail="Dossier not found")
+    dispatch = level_1.compute_level_1_dispatch(
+        conn, org_id, dossier["product_id"], dossier.get("request_text") or ""
+    )
+    # unit D10 (ADR 0100 §3): carry the persona set the `open-dossier` job computed (class-A
+    # LLM, runtime) into the dispatch the architect ratifies. This join is LLM-free (ADR 0015).
+    rp = dossier_required_personas(dossier)
+    dispatch["required_personas"] = {
+        "proposed": rp["proposed"],
+        "over_inclusive": rp["over_inclusive"],
+        "over_inclusive_note": rp["over_inclusive_note"],
+        "suggestion_error": rp["suggestion_error"],
+        "previously_ratified": rp["ratified"],
+    }
+    # unit D15 (ADR 0104 §3/§5): the write-up IS the level-1 approval — carry the
+    # requester's own text, kind and identity onto the dispatch the signer ratifies from.
+    dispatch["request_text"] = dossier.get("request_text")
+    dispatch["work_kind"] = dossier.get("work_kind")
+    dispatch["requested_by"] = dossier.get("requested_by")
+    claims = json.loads(dossier["claims_json"] or "{}")
+    return db.create_level_1_decision_approval(
+        conn,
+        org_id,
+        dossier_id=dossier_id,
+        dispatch=dispatch,
+        persona=LEVEL_1_DECISION_PERSONA,
+        assigned_to=claims.get(LEVEL_1_DECISION_PERSONA),
+    )
 
 
 def _record_work_kind_correction(conn, org_id: str, dossier: dict, new_kind: str, resolved_by: str) -> None:

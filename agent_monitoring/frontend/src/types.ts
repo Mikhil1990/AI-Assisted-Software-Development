@@ -193,6 +193,13 @@ export interface OrgSummary {
 
 export interface Me {
   user_id: string | null;
+  // The caller's profile (ADR 0181). `display_name` is derived server-side from
+  // first/last name — null when neither is set, so the SPA falls back to `email`.
+  email: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  job_title: string | null;
+  display_name: string | null;
   // `null` for a waiting user with no org membership (ADR 0091) — the SPA shows the
   // waiting screen instead of routing into an org-scoped page.
   org_id: string | null;
@@ -677,6 +684,8 @@ export interface Level1Dispatch {
     proposed: RequiredPersonaEntry[];
     over_inclusive: boolean;
     over_inclusive_note: string | null;
+    // spec phase-b/54 (ADR 0182 §3): why the persona suggestion pass produced nothing.
+    suggestion_error?: string | null;
     previously_ratified: string[] | null;
   };
   // unit D15 (ADR 0104 §3/§5, spec phase-d/23 `tasks/03` step 7): the write-up IS the

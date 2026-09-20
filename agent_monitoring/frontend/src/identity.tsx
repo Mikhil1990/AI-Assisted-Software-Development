@@ -15,6 +15,14 @@ export type OrgIdentity = Me & { org_id: string; role: "admin" | "member" };
 // that hole is exactly what phase-d/01 task 02 closed server-side.
 export const IdentityContext = createContext<OrgIdentity | null>(null);
 
+// Lets a page replace the cached identity after it changes it (the Profile save), so the
+// nav's account row updates without a reload. Provided next to IdentityContext in App.tsx.
+export const SetIdentityContext = createContext<(me: Me) => void>(() => {});
+
+export function useSetIdentity(): (me: Me) => void {
+  return useContext(SetIdentityContext);
+}
+
 export function useIdentity(): OrgIdentity {
   const identity = useContext(IdentityContext);
   if (!identity) {

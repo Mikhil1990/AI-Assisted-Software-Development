@@ -1535,7 +1535,7 @@ is the only caller that passes it.
 
 **Identity tables** (revision `0002`, Phase D spec 01 — accounts, orgs & repo connections):
 
-- **`users`** — `id` PK · `email` (unique) · `display_name` · `oidc_subject` (unique) · `created_at`.
+- **`users`** — `id` PK · `email` (unique) · `first_name` · `last_name` · `job_title` (nullable text — migration 0061, ADR 0181; **the display name is derived** as `trim(first_name + " " + last_name)` by `derive_display_name`, never stored — `display_name` was dropped) · `oidc_subject` (unique) · `created_at`. First/last are seeded from Auth0 `given_name`/`family_name` on the create path only; the user's edit (`PUT /api/me/profile`) is final.
   `email` is stored as received from the identity provider, not lowercased at write (VD12: no
   backfill) — `db.get_user_by_email` matches case-insensitively (`LOWER(email) = LOWER(?)`, unit P8
   `tasks/03`, VD11), so lookup, not storage, is what makes account linking and invite resolution

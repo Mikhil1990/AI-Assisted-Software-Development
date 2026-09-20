@@ -1067,14 +1067,14 @@ export function fetchDossierTouches(
 // unit D8 (ADR 0094 §2): open the level-1 dispatch gate on the front of the dossier flow.
 // Always creates a gate — there is no self-answer path. On approval the `predicted` touches
 // and the version-stamped per-repo hand-offs are written.
-export function openLevel1Decision(
-  dossierId: string,
-  featureDescription: string,
-): Promise<Approval> {
+export function openLevel1Decision(dossierId: string): Promise<Approval> {
+  // Spec phase-b/54 (ADR 0182): the server derives the description from the dossier's own
+  // request text — the body is empty. Submission already opens the first gate; this is the
+  // re-open (legacy dossiers, resolved gates).
   return request(`/dossiers/${dossierId}/level-1`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ feature_description: featureDescription }),
+    body: JSON.stringify({}),
   });
 }
 
@@ -1223,6 +1223,19 @@ export function signPacket(packetId: string): Promise<Packet> {
 
 export function fetchNotificationPreferences(): Promise<NotificationPreference[]> {
   return request<NotificationPreference[]>("/me/notification-preferences");
+}
+
+// A person's own name and job title (ADR 0181). Returns the same shape as GET /api/me.
+export function updateMyProfile(profile: {
+  first_name: string | null;
+  last_name: string | null;
+  job_title: string | null;
+}): Promise<Me> {
+  return request<Me>("/me/profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
 }
 
 export function updateNotificationPreference(

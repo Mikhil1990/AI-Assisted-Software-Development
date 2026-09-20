@@ -916,7 +916,7 @@ function ApprovalCard({
             <>Closed automatically {relativeTime(approval.resolved_at)}</>
           ) : (
             <>
-              Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
+              Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ? memberName(members.get(approval.resolved_by), approval.resolved_by) : "unknown"}</strong>
             </>
           )}
         </p>

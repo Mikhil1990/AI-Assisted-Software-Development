@@ -806,11 +806,15 @@ spec [phase-d/19](../../specs/phase-d/19-typed-handoff-packets/spec-plan.md) `ta
 approve path also *ratifies the computed required-persona set and opens the conditional persona
 gates* — `_open_dossier_scope_and_spec_gates` (which opened `feature_scope`/`feature_spec` at
 dossier creation) is **removed**; those gates now open here, per the ratified set. See step 4/5
-below.
+below. **Since spec phase-b/54 ([ADR 0182](../../../decisions/0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md))** the gate is opened by the intake
+submission itself (`POST /api/orgs/{org_id}/dossiers`), in the same request and never at the end of
+the `open-dossier` job; `POST /api/dossiers/{id}/level-1` is its re-open.
 
 ```
-POST /api/dossiers/{id}/level-1   {feature_description}
-  → agent_monitoring.level_1.compute_level_1_dispatch(conn, org_id, product_id, feature_description)
+POST /api/dossiers/{id}/level-1   (empty body; 409 while a level_1_decision is pending; the
+    intake route calls the same helper at submission)
+  → _helpers.open_level_1_for_dossier → agent_monitoring.level_1.compute_level_1_dispatch(
+      conn, org_id, product_id, dossier.request_text)   [server-derived, never a caller field]
       a PURE JOIN over product_blocks / product_seams / seam_consumers / block_realizations —
       no LLMClient, no scoring, NO codebase map, NO repo file path (Review Notes 8/9); bounded
       by block count
@@ -831,8 +835,10 @@ POST /api/dossiers/{id}/level-1   {feature_description}
     spec phase-d/23 `tasks/03`) request_text/work_kind/requested_by copied verbatim from the
     dossier row, persona `architect` (display/assignment slot only — see resolve gate below),
     assigned_to = dossiers.claims_json["architect"].  ALWAYS opened — no confidence branch,
-    no auto-approve, no "simple feature" shortcut (ADR 0094 §2).  Re-runnable: a second call
-    opens a second gate.
+    no auto-approve, no "simple feature" shortcut (ADR 0094 §2).  Re-openable once the gate
+    is resolved (a superseding gate); refused with 409 while one is pending.  At submission
+    required_personas.proposed is empty; the open-dossier job refreshes it on the still-pending
+    gate (db.refresh_level_1_dispatch_personas) and records suggestion_error on failure.
 
 POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [optional body
     {ratified_personas: [...]} — unit D10, ADR 0100 §3; optional {ratified_repos: [...]} — ADR 0177 §1,

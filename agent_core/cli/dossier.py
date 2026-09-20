@@ -125,7 +125,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                 ("touches: " + ", ".join(modified_files[:30])) if modified_files else None,
             ) if p
         ) or repo_label
-        _compute_and_store_required_personas(
+        _suggestion_error = _compute_and_store_required_personas(
             org_id=org_id, dossier_id=dossier_id, feature_description=_feature_desc,
             context=context, work_kind=_work_kind, request_text=_request_text,
         )
@@ -147,6 +147,16 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         finally:
             conn.close()
 
+        # Spec phase-b/54 (ADR 0182 §3): the report opens with the request it is for.
+        _report_header = f"Request ({_work_kind}): {_request_text}"
+        if pr_url:
+            _report_header += f"\nPR: {pr_url}"
+        _report_header += "\n\n"
+        _report_footer = (
+            f"\n\npersona suggestion failed: {_suggestion_error} — ratify by hand"
+            if _suggestion_error else ""
+        )
+
         if not pr_ref:
             state["11"] = "waiting_for_pr"
             state["10"] = "waiting_for_pr"
@@ -154,8 +164,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             finish_run_record(
                 run_record.run_id, status="succeeded", context=context,
                 report=(
-                    "No PR given: sections 01/03/12 are read from the product's stored, "
+                    _report_header
+                    + "No PR given: sections 01/03/12 are read from the product's stored, "
                     "product-scoped rows (no repository was cloned); 11/10 waiting for a PR."
+                    + _report_footer
                 ),
             )
             # unit D10 (ADR 0100 §3): persona gates open on level-1 approval, not here.
@@ -212,7 +224,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         state["10"] = "pending_review" if build_runs else "waiting_for_build"
         persist_state(state)
 
-        report = context.change_impact_report or "No change impact report generated."
+        report = _report_header + (context.change_impact_report or "No change impact report generated.") + _report_footer
         finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
         print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
         return 0
@@ -226,7 +238,7 @@ def _compute_and_store_required_personas(
     context: ContextBus,
     work_kind: Optional[str] = None,
     request_text: Optional[str] = None,
-) -> None:
+) -> Optional[str]:
     """unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set (Product
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
     the existing `level_1_decision` gate.
@@ -236,7 +248,8 @@ def _compute_and_store_required_personas(
     every connection's stored repo profile — never one connection's slice.
 
     **Best-effort**: a missing model or a transport error leaves an empty proposed set and
-    never blocks opening the dossier. It opens **no** gate itself.
+    never blocks opening the dossier. It opens **no** gate itself. Returns the failure
+    reason (also stored as `suggestion_error`, spec phase-b/54 ADR 0182 §3) or None.
 
     ``work_kind``/``request_text`` (D15, ADR 0104) are seeds for the prompt, never a rule."""
     from agent_core.agents.product_import import _load_product_inputs
@@ -246,9 +259,12 @@ def _compute_and_store_required_personas(
     proposed: list = []
     over_inclusive = False
     note = None
+    suggestion_error: Optional[str] = None
     try:
-        config = load_config(agent="product_understanding")
-        if config_has_credentials(config):
+        config = load_config(Path.cwd(), agent="product_understanding")
+        if not config_has_credentials(config):
+            suggestion_error = "no LLM credentials configured"
+        else:
             conn = monitoring_db.get_connection()
             try:
                 org = monitoring_db.get_org(conn, org_id)
@@ -279,20 +295,31 @@ def _compute_and_store_required_personas(
             proposed = result["required_personas"]
             over_inclusive = result["over_inclusive"]
             note = result["over_inclusive_note"]
-            context.required_personas = proposed
-            context.required_personas_over_inclusive = over_inclusive
-            context.required_personas_note = note
     except Exception as exc:  # noqa: BLE001 - never blocks dossier open
         logger.warning("required-persona computation skipped during dossier open: %s", exc)
+        suggestion_error = str(exc) or type(exc).__name__
 
     conn = monitoring_db.get_connection()
     try:
         store_dossier_proposed_personas(
             conn, org_id, dossier_id,
             proposed=proposed, over_inclusive=over_inclusive, over_inclusive_note=note,
+            suggestion_error=suggestion_error,
+        )
+        # Spec phase-b/54 (ADR 0182 §1): the gate opened at submission with an empty set;
+        # refresh it while it is still pending (a resolved gate is never rewritten).
+        monitoring_db.refresh_level_1_dispatch_personas(
+            conn, org_id, dossier_id,
+            {
+                "proposed": list(proposed or []),
+                "over_inclusive": bool(over_inclusive),
+                "over_inclusive_note": note,
+                "suggestion_error": suggestion_error,
+            },
         )
     finally:
         conn.close()
+    return suggestion_error
 
 
 # unit D10 (ADR 0100 §3): `_enqueue_auto_decision_if_delegated` was removed with the
