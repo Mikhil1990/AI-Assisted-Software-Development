@@ -95,6 +95,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U7** | [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md) | ✅ Built |
 | **U8** | [phase-b/48](../constitution/specs/phase-b/48-incidents-versus-known-noise/spec-plan.md) | ✅ Built |
 | **U9** | [phase-b/53](../constitution/specs/phase-b/53-user-profile-display-name/spec-plan.md) | ✅ Built |
+| **U10** | [phase-b/58](../constitution/specs/phase-b/58-the-dossier-page-shows-the-work-object/spec-plan.md) | ✅ Built |
+| **U11** | [phase-b/59](../constitution/specs/phase-b/59-the-close-story-is-recorded/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -599,6 +601,551 @@ Mode A closed 2026-09-20. [ADR 0181](../decisions/0181-the-profile-is-per-user-f
 | **Sessions** | A `tasks/01` migration + seeder + profile API (`frontend-ux`) → B `tasks/02` SPA account row + Settings section + "Raised by"/approvals resolution (`frontend-ux`) |
 | **Out of scope** | timezone, photo/avatar upload, bio, phone, pronouns, social links, display-name override, per-org names (ADR 0181 §6) |
 | **Needs first** | tasks/01's criteria verified in full before tasks/02 starts (grouped-session rule) |
+
+---
+
+### U10 — The dossier page shows the work object · `frontend-ux` → `agent-context` — **open (2026-09-20)**
+
+Found by the 2026-09-20 dossier review (read against `Dossier.tsx`, all 1773 lines): the request page renders the *governance* of a dossier (statuses, sequencing, assignee control, verbs — all correct per ADR 0185/0151/0168) but not the *work object*. For §01/§11/§12/§10 the section card shows no document at all; the `Dossier` API payload carries only `sections: Record<string, DossierSectionStatus>` — the section text is not even available to render. Only §03 (spec packet via `PacketContents`, unit S7) and §01 (the RICE block, D12) show content. A signer holding the live §12 step is asked to Sign off "Business terms" with zero business terms on screen — an ADR 0113 §1 violation the S7 pass never retrofitted onto the direct-ratify sections (§11/§12). Secondary: empty states are passive dead ends ("No value estimate yet. It appears once the impact check has run." — no actor, no button, no link); `primary_run_id` is used only as a boolean, never a link; one tautological status line; two stacked stage strips; the collapsed Evidence card shows "0 documents" while `fetchRequiredPackets` already knows which documents are owed and by whom.
+
+**Done when:** a signer holding any live step sees, on that step's card, the document their decision acts on (and a delta when it is a re-sign); every empty state names the actor who can change it and links the place that produces it; run/session/baseline provenance is reachable from the page; required-but-absent evidence documents render as an owed list on the collapsed card; no card states its own status twice.
+
+| | |
+|---|---|
+| **Spec** | *to be created by Mode A* — `phase-b/` next free number, slug `the-dossier-page-shows-the-work-object` |
+| **Migrations** | expected **none** — baseline sections, packets and runs are already stored; this is a read-shape + render spec |
+| **Sessions** | Mode A (this prompt) → Mode B, likely one grouped session (SPA + one read-API shape change) |
+| **Out of scope** | per-dossier drafting (ADR 0176 stands — the page reads, never writes sections); gate-to-gate learning flow (U12); the close/digest story (U11) |
+| **Needs first** | nothing — independently startable |
+
+### Session prompt — Mode A for unit U10 (run in its own session)
+
+```
+Unit U10 — the dossier page shows the work object. Mode A decision session (CLAUDE.md §2.2):
+it ends at ADRs / Verified Decisions and a tasks/ directory — no implementation code (N17).
+Stream: frontend-ux.
+
+CONTEXT — found by the 2026-09-20 dossier review, all read from code:
+- agent_monitoring/frontend/src/pages/Dossier.tsx (1773 lines): of the five section cards
+  (§01 "What this product does", §03 "What this change affects", §12 "Business terms",
+  §11 "Risks", §10 "Test results"), only §03 renders an artifact (the latest feature_spec
+  packet through PacketContents, Dossier.tsx:450–459, 292–299) and only §01 renders content
+  (the RICE block, Dossier.tsx:571+). §12/§11/§10 render status + controls only. §11/§12 are
+  direct-ratify status flips (DIRECT_RATIFY_SECTIONS, Dossier.tsx:156) — a signer is asked to
+  sign a title.
+- The Dossier API payload cannot show section text: frontend/src/types.ts:593–608,
+  `sections: Record<string, DossierSectionStatus>` — statuses only.
+- Empty states are passive dead ends: "No value estimate yet. It appears once the impact
+  check has run." (Dossier.tsx:615), "No spec has been written for this feature yet."
+  (Dossier.tsx:458) — no actor, no button, no link.
+- Provenance is unreachable: primary_run_id is used only as a boolean (Dossier.tsx:1509);
+  no link to the run, the session transcript, or the product baseline section being amended.
+- Dossier.tsx:470 "Signed off with the product manager's approval of the feature." states
+  the badge twice. Dossier.tsx:1695–1704 render two stacked stage strips (featureStages +
+  sequenceStages) on a sequenced open request.
+- Evidence (Dossier.tsx:1106–1250): collapsed header shows "0 documents" while
+  fetchRequiredPackets already returns which required documents are missing, unsigned or
+  thin (dossier.yellow), and for whom.
+
+DECIDE (interrogate progressively, grounded in repo evidence; name your recommendation and
+why for each; reuse existing ADRs — do not re-ask what they settled):
+1. What is the artifact for each section card? Candidates: §01 = request text + value
+   estimate (exists); §03 = spec packet (exists); §12/§11 = the product-scoped baseline
+   section text the dossier marks for review (stored in baseline_sections — read
+   db_sqlite.py's baseline section functions and spec phase-d/28); §10 = the prior build
+   run's test evidence for the PR (how open-dossier looks it up — agent_core/cli/dossier.py).
+   Note §12/§11's "delta on re-sign" story must work like the Inbox's (SectionDelta +
+   GET /api/approvals/{id}/delta, see docs/status/frontend-ux.md 2026-09-19 entry).
+2. How does the text reach the page? Extend GET /api/dossiers/{id} (a section_artifacts map)
+   vs a new read endpoint. Either way: read-only, no migration expected — verify that.
+3. The empty-state contract: every empty state names the actor who can change it and links
+   where it is produced. Enumerate the states (not started / waiting for PR / waiting for
+   build / no estimate) and the actor+link for each. An actor with no in-product affordance
+   gets an honest "why" line, not a dead end.
+4. Provenance: which of run detail, session transcript and the baseline section (Product
+   page anchor) are links, from where on the page, and what route each uses.
+5. The collapsed Evidence summary: owed documents (from required-packets + yellow reasons)
+   on the collapsed header. Reuse EVIDENCE_GAP wording.
+6. Copy and strips: rewrite the tautological line (say the consequence, not the state);
+   collapse the two strips into one (which stage set survives when both would render?).
+
+BOUND — settled, never re-open (cite, don't re-argue):
+- ADR 0113 §1 (a sign control never renders without the artifact; rendering is presentation
+  only — the signed object is unchanged); ADR 0110 §3 (fail-open display, fail-closed gates).
+- ADR 0185 (one live step; the rest read-only), ADR 0151 (who may act), ADR 0168 (stale
+  sign-offs withdraw; "standing in" labeling), ADR 0145 (never colour alone).
+- ADR 0176 (open-dossier drafts nothing per dossier — this unit only reads what exists).
+- ADR 0039 (staleness surfaced, never enforced; no timers, no age bands).
+
+DO, IN ORDER:
+1. Read CLAUDE.md §2.2 and §3.1, docs/constitution/product/guardrails.md, product-rules.md,
+   this unit's entry, docs/status/frontend-ux.md's 2026-09-20 entries (the review this unit
+   comes from), and every ADR named above. Read Dossier.tsx and the relevant backend helpers
+   before deciding anything about them.
+2. Open by telling me: which decisions above you can close from existing ADRs and repo
+   evidence without me, and which genuinely need my answer. Interrogate the rest one batch
+   at a time, with your recommendation attached — no questionnaire dumps.
+3. Record answers where §2.2 says: product-shape answers become ADRs in docs/decisions/
+   (next free number); implementation-shape answers become Verified Decisions rows.
+4. Create docs/constitution/specs/phase-b/<next-free-NN>-the-dossier-page-shows-the-work-object/
+   (verify the next free number against specs/README.md) with spec-plan.md (Decisions
+   Required struck through, Verified Decisions, Review Notes naming the regressions a naive
+   reading would ship, Start here table) and tasks/ files in dependency order, each with a
+   ⚠️ Before-you-start block, explicit Steps, and measurable Evaluation Criteria (exact
+   commands and expected output). A task file states what was decided; it never re-opens it.
+5. Flip the spec's Status line to "decisions closed <date>; ready to schedule". Append one
+   dated entry to docs/status/frontend-ux.md. No map/ edits (Mode A — no surfaces changed).
+6. STOP. Do not implement.
+
+STOP EARLY IF: a decision needs me and cannot be closed from evidence — ask, don't guess;
+or if the decisions reveal this is really two units — say so and split before writing tasks.
+```
+
+### Session prompt — Mode B for unit U10 (run in its own session; decisions are closed — this prompt is self-sufficient)
+
+```
+Unit U10 — the dossier page shows the work object. Mode B implementation session (CLAUDE.md §2.3).
+Stream: frontend-ux. Spec: docs/constitution/specs/phase-b/58-the-dossier-page-shows-the-work-object/
+— decisions CLOSED 2026-09-21 (ADR 0187); you implement, you do not re-open anything.
+
+READ FIRST (in this order, before any code):
+1. CLAUDE.md §2.3 (Mode B) and §5 (verification — external signal only, never self-report).
+2. The spec plan in full, its §Start here and §Review Notes FIRST — the nine Review Notes name
+   the regressions a naive reading ships (legacy requests; a delta that must never gate; the
+   delta's "before" is the product's last signature, not the dossier-open snapshot; §10 renders
+   only the live gate's carried evidence; the §03 line's render condition is unchanged; the owed
+   list must not double-count; "0 documents" stays a true statement; session/run links vanish
+   when the id is null; the 3s poll must not thrash).
+3. Governing ADR: docs/decisions/0187-the-dossier-page-shows-the-work-object-*.md (in full).
+   Also binding: 0113 §1/§2/§5 · 0110 §3 · 0185 §8 · 0151 · 0168 · 0145 · 0176 · 0039 · 0136
+   §1/§2 · 0162 · 0184 §2 (all linked from the spec plan's header).
+4. The task file for the step you are on, from its ⚠️ Before-you-start block.
+5. The last two entries of docs/status/direction-wedge.md, and
+   docs/status/phase-b-implementation-log.md (read through its Entry index) for what is done.
+6. docs/constitution/product/map/ — the dossier read route and the Dossier.tsx rows (you WILL
+   reconcile map/05 at close; Mode A made no map/ edits, by rule).
+
+HARD CONSTRAINTS (all decided, none negotiable):
+- NO MIGRATION, NO STORE CHANGE: tasks/01 composes four existing reads on GET /api/dossiers/{id}
+  (baseline_sections via get_baseline_section, resolved section_ratification snapshots via
+  list_resolved_section_ratifications, the test_coverage gate's patch_data.build_evidence, and
+  the bound session from get_session_by_dossier_id) + lifts the delta route's difflib block into
+  one shared _helpers.py helper. git diff on db.py / db_sqlite.py / db_postgres.py must be EMPTY.
+- NO NEW ROUTE, no new /api/* path family (extend the existing response additively; "absent on
+  older API responses" convention). No LLM call in any handler. Rendering never changes what is
+  signed (ADR 0113 §2) and never gates: every canAct/canResolve/sequence guard renders as today.
+- Task order: BOTH tasks in ONE session — tasks/01 → its Evaluation Criteria verified in full →
+  tasks/02 → its criteria → close-out. Do not start tasks/02 on unverified criteria; if the room
+  runs out, finish the step you are on to its criteria and hand off (stopping mid-task is normal).
+- No new tests (K7). No commit/push (K8). No branch — work lands on main (N18).
+
+TESTS — NONE RUN (owner's instruction 2026-09-21, the phase-b/53 precedent):
+- Do NOT run `pytest`, `vitest` or any test suite in this session. The suite run is owed by the
+  user; record it as owed in the log entry (do not claim it as verified).
+- Verification is by: `npx tsc -b` and `npm run build` in agent_monitoring/frontend/ (both must
+  exit 0), tasks/01's throwaway round-trip script against a real TestClient (a verification
+  script, not a test run — deleted after, per the phase-b/30 precedent), the source-level checks
+  named in each task's Evaluation Criteria, and the real-browser walkthrough from tasks/02 step 8.
+- A criterion you cannot verify is named individually — in the implementation log AND to the
+  user — never silently passed.
+
+CLOSE THE LOOP (CLAUDE.md §9, before the session ends):
+1. Append one dated entry to docs/status/phase-b-implementation-log.md (§2.3.1 fields: task file
+   + step numbers done, criteria verified and by what signal, files touched, user decisions +
+   where recorded, where the next session starts). State plainly: pytest/vitest NOT run this
+   session (owner's instruction) — the suite run is owed by the user.
+2. Flip the spec's Status line to `built <date>` only after every criterion that CAN be verified
+   in-session is verified (build, typecheck, round-trip script, browser walkthrough) and the
+   owed suite run is named. The Stop hook regenerates specs/README.md and unit-catalog from it;
+   never hand-edit those.
+3. Reconcile docs/constitution/product/map/ (the dossier-read response shape changed additively;
+   Dossier.tsx render map) — the docs_sync hook's section list is the reconcile set.
+4. One dated docs/status/ entry only where the lane requires it — the implementation log is the
+   diary for this session; never two.
+
+STOP WHEN: tasks/02's criteria are all met and verified (build, typecheck, round-trip script,
+browser walkthrough — no suite run, per the owner's instruction above), the log entry is written
+and the Status line flipped. If a criterion cannot be met, finish the step you
+are on to its criteria, do not start one you cannot verify, close the loop for what you did, and
+hand off.
+```
+
+---
+
+### U11 — The close story is recorded · `agent-context` → `frontend-ux` — **decisions closed 2026-09-21, spec [phase-b/59](../constitution/specs/phase-b/59-the-close-story-is-recorded/spec-plan.md)**
+
+Found by the same review, traced end-to-end. The close-without-shipping path *does* capture a digest — and it is blind to exactly what a close is. (1) The ADR 0049 Stage-1 digest is deterministic and drawn only from the bound session's runs' ContextBus (`agent_core/agents/session_digest.py:85–119`): investigated = change-impact first lines; changed = proposed corrections/builds; decided = planned specs; still-open = clarification questions. The mandatory close reason, the sign-off trail, the send-back reasons and any approve-with-conditions notes feed none of it — a killed request, the case with the most to learn from, renders `none recorded` four times. The reason lives in an approvals row and an experience entry only. (2) The manual close route (`agent_monitoring/api/_app.py` `api_close_dossier`) writes Stage 1 only — it never enqueues the Stage-2 LLM re-draft and never calls `_materialize_and_index_session_digests`, so a killed request's digest stays the raw deterministic template and is never indexed into the docs bridge; the gate-approved close path (`_close_bound_session_for_dossier` in `api/_helpers.py`) gets all three. (3) At close time, required-but-missing evidence documents are not surfaced; the declare-absent flow exists only inside the Evidence card.
+
+**Done when:** a request closed without shipping shows a decision-record section in "What was learned" with the real close reason and the sign-off trail; the digest is materialized and indexed like a gate-approved close's (or an ADR records why killed digests deliberately stay Stage-1); missing required evidence is declared absent or explicitly acknowledged at close, not silently dropped.
+
+| | |
+|---|---|
+| **Spec** | *to be created by Mode A* — `phase-b/` next free number, slug `the-close-story-is-recorded` |
+| **Migrations** | expected **none** — the digest is rendered text; the decision record is already stored on approvals and dossiers. Verify. |
+| **Sessions** | Mode A (this prompt) → Mode B, likely one grouped session (backend render + one SPA close-time piece) |
+| **Out of scope** | the living learned-context object (U12); any change to when gates open or close (ADR 0185/0179) |
+| **Needs first** | nothing — independently startable |
+
+### Session prompt — Mode A for unit U11 (run in its own session)
+
+```
+Unit U11 — the close story is recorded. Mode A decision session (CLAUDE.md §2.2): it ends at
+ADRs / Verified Decisions and a tasks/ directory — no implementation code (N17).
+Stream: agent-context.
+
+CONTEXT — found by the 2026-09-20 review, all read from code:
+- agent_core/agents/session_digest.py:85–119: the four digest sections draw only from the
+  bound session's runs' ContextBus. A session with no runs renders "_none recorded_" in all
+  four. The close reason (required by the route), the sign-off trail, send-back reasons
+  (dossiers claims meta `section_sent_back`) and approve_with_conditions notes feed nothing.
+- agent_monitoring/api/_app.py api_close_dossier (the "Close without shipping…" route):
+  resolves every still-pending gate as rejected/kill with the reason, closes the dossier,
+  records an experience entry, closes the bound session and writes the Stage-1 digest —
+  and stops. It never enqueues the Stage-2 `write-session-digest` job and never calls
+  _materialize_and_index_session_digests. The gate-approved path (_close_bound_session_
+  for_dossier in api/_helpers.py) does all three. So a killed request's digest stays the
+  raw deterministic template and is never indexed into the docs bridge.
+- Materialization needs AGENT_REPO_ROOT (_require_session_repo_root 503s without it) —
+  decide what the manual-close path does when it is unset.
+- The Evidence card's declare-absent flow (Dossier.tsx:1142–1156) exists only inside
+  Evidence; closing with required packets missing surfaces nothing about them.
+
+DECIDE (progressively, with recommendations; reuse ADRs):
+1. The digest gains a decision-record section. What exactly is in it: the close reason;
+   every gate decision (verb, resolver, standing-in flag, date); send-back reasons;
+   approve_with_conditions notes; the killed-with-reason rows? Rendered deterministically
+   in Stage 1 (no LLM — Stage 2 may redraft the narrative around it). Name the section
+   heading(s) and the exact inputs, and where each input is read from (tables/columns that
+   already exist — verify, no migration unless you truly need one).
+2. Manual-close parity: enqueue Stage-2 and materialize like the approved path, or an ADR
+   that killed digests deliberately stay Stage-1? Decide the AGENT_REPO_ROOT-unset
+   behaviour either way (fail-open skip with a logged line vs 503 vs …). Name the choice.
+3. Close-time evidence: when the dossier has required packets absent/unsigned, does the
+   close dialog offer the declare-absent flow inline (prefilled), or a summary + "go to
+   Evidence", or a hard acknowledgment? Recommend one. ADR 0039 applies: acknowledge, never
+   block.
+4. Does the decision-record section also render while the request is open (a read-only
+   "what has been decided so far"), or only after close? (U12 will own the living
+   learned-context object — keep the boundary clean: here it is the *close artifact*, not
+   a living object.)
+
+BOUND — settled, never re-open:
+- ADR 0049 (digest shape, Stage-1 deterministic / Stage-2 input-gated LLM, retention D6),
+  ADR 0114 (plain-language layer), ADR 0179 (the closing gate waits; no waiver), ADR 0185
+  (gates open in sequence — untouched), ADR 0039 (surfaced, never enforced), ADR 0151
+  (decisions need a browser session — the digest is a render, unaffected), ADR 0066/0051
+  (one diary entry; generated views never hand-edited).
+
+DO, IN ORDER:
+1. Read CLAUDE.md §2.2 and §3.1, guardrails.md, this unit's entry, ADR 0049, 0114, 0179,
+   0039, 0062, and the code named above (session_digest.py, the two close paths,
+   api_close_dossier) before deciding anything about them.
+2. Open by telling me which decisions you can close without me and which need my answer.
+   Interrogate one batch at a time, recommendation attached.
+3. Record answers per §2.2 (ADR or Verified Decisions). The Stage-2/materialization parity
+   question is seam-shaped — if the answer changes a documented contract, it is an ADR.
+4. Create docs/constitution/specs/phase-b/<next-free-NN>-the-close-story-is-recorded/
+   (verify the number against specs/README.md): spec-plan.md + tasks/ in dependency order,
+   each task with ⚠️ Before-you-start, Steps, measurable Evaluation Criteria. One migration
+   max across the whole task set — prefer none.
+5. Flip the Status line to "decisions closed <date>; ready to schedule"; one dated entry in
+   docs/status/agent-context.md (the stream ledger — not also frontend-ux); no map/ edits.
+6. STOP. Do not implement.
+
+STOP EARLY IF: a decision needs me and cannot be closed from evidence — ask; or the unit
+turns out to be two — say so and split before writing tasks.
+```
+
+### Session prompt — Mode B for unit U11 (run in its own session; decisions are closed — this prompt is self-sufficient)
+
+```
+Unit U11 — the close story is recorded. Mode B implementation session (CLAUDE.md §2.3).
+Stream: agent-context (tasks/01) → frontend-ux (tasks/02) — one grouped session, both tasks.
+Spec: docs/constitution/specs/phase-b/59-the-close-story-is-recorded/ — decisions CLOSED
+2026-09-21 (ADR 0188); you implement, you do not re-open anything.
+
+READ FIRST (in this order, before any code):
+1. CLAUDE.md §2.3 (Mode B) and §5 (verification — external signal only, never self-report).
+2. The spec plan in full — its §Start here table, then §Review Notes FIRST: the eight Review
+   Notes name the regressions a naive reading ships. The three that will bite:
+   - Note 1: `render_digest` has THREE callers (dossier close, the standalone
+     `POST /api/sessions/{id}/close`, the digest PATCH). The decision-record inputs are an
+     OPTIONAL parameter — a required one breaks the other two routes.
+   - Note 2: the kill path writes the close reason into EACH killed gate's `approvals.reason`
+     AND the experience entry. Read the terminal `experience_entries` row first; fall back to
+     the CLOSING go/no-go approval's `reason` (the approved path records no reason there
+     today). Never read a killed gate's reason as THE close reason.
+   - Note 3: `splice_llm_body`'s bare-draft branch (no recognisable frontmatter) returns the
+     LLM draft alone today — the decision record must be appended in BOTH branches.
+3. Governing ADR: docs/decisions/0188-the-digest-carries-a-decision-record-*.md (in full).
+   Also binding: 0049 (the two-stage digest — stage split, input gate, retention D6, fail-open
+   posture all stand), 0039 (acknowledge, never block), 0186 (the hand-close route), 0179 §4
+   (the merge-gate ledger is the LIVE view — you are not building a second one), 0006/A8
+   (deterministic structure is never model-written), 0114 (plain language), 0151 (the digest
+   is a render — unaffected), 0062 (recommendations never enter the record).
+4. The task file for the step you are on, from its ⚠️ Before-you-start block.
+5. The last two entries of docs/status/direction-wedge.md, and
+   docs/status/agent-context.md's 2026-09-21 entry (this unit's Mode A record) for what was
+   decided and why.
+6. docs/constitution/product/map/ — map/03's close row, map/04's digest + close-payload rows,
+   map/05's dossier payload row. Mode A made no map/ edits (by rule); you reconcile them at
+   close — the docs_sync hook's section list is the reconcile set.
+
+HARD CONSTRAINTS (all decided, none negotiable):
+- NO MIGRATION, NO STORE CHANGE: every decision-record input is an existing row/column
+  (approvals.decision + approvals.conditions — migration 0045, resolved_by/resolved_at/reason,
+  patch_data.auto; dossiers.claims_json meta section_sent_back; the terminal experience entry).
+  git diff on db.py / db_sqlite.py / db_postgres.py and on agent_monitoring/migrations/ must
+  be EMPTY.
+- NO NEW ROUTE, no new job action, no new packet type, NO PROMPT EDIT: the Stage-2 prompts
+  (agent_core/prompts/session_digest/*) and their prompt_version marker are untouched —
+  splice_llm_body gains the preserve-and-reappend, assemble_session_input_document gains the
+  decision_record key, nothing else.
+- session_digest.py STAYS STORAGE-FREE: the caller assembles the decision-record inputs
+  (a new _assemble_decision_record helper beside _write_session_digest_stage1) and passes them
+  in — the context_jsons pattern. The module never touches the DB.
+- MANUAL-CLOSE PARITY means DELEGATION, not duplication: api_close_dossier's inline
+  session-close block becomes a call to _close_bound_session_for_dossier. The route's
+  gate-resolution, close_dossier and _record_experience_entry calls stay byte-identical. Do
+  not copy the helper's three steps into the route (N10).
+- AGENT_REPO_ROOT unset = fail-open skip with a logged warning line — NEVER a 503, never a
+  failed close (ADR 0049 §3's posture; the helper already does this — reuse, don't re-decide).
+- The decision record is DETERMINISTIC-ONLY: Stage 2 may redraft the four narrative sections
+  around it; the record's bytes survive unchanged. An LLM-drafted sign-off trail is ADR 0006's
+  failure in another costume.
+- THE ACKNOWLEDGMENT NEVER BLOCKS: the tick is required by the DIALOG when the shown owed list
+  is non-empty; the API's 400 only refuses a close that claims an acknowledgment it wasn't
+  given. A request with an empty owed list closes with no new click (Review Note 5). The
+  owed list is a POINT-IN-TIME read from dialog-open, sent as shown — never recomputed at
+  submit (Review Note 4).
+- Task order: tasks/01 → its Evaluation Criteria verified IN FULL → tasks/02 → its criteria →
+  close-out. Do not start tasks/02 on unverified tasks/01 criteria; if the room runs out,
+  finish the step you are on to its criteria and hand off.
+- No new tests (K7). No commit/push (K8). No branch — work lands on main (N18).
+- A `hold`-resolved gate is NOT a decision row in the record (Review Note 6) — it is pending;
+  only a hand-close's reject/kill of it renders, as that resolution.
+
+VERIFICATION SIGNALS (per task file; the counts are real commands, not beliefs):
+- tasks/01: the scratch-script criteria 1–10 (baseline pytest counts reported before AND
+  after, identical — no tests added; the killed-case and approved-case digest content read
+  back from the DB; splice byte-identity compared as exact substrings; the parity diff of the
+  two close paths' post-close DB + filesystem state; the fail-open 200 + logged warning).
+- tasks/02: `npx tsc -b` and `npm run build` in agent_monitoring/frontend/ (both exit 0), the
+  real-browser walkthrough (dialog with owed list: tick required, Evidence link, disabled
+  Close; dialog without owed: no tick; the closed page's decision record showing the owed +
+  acknowledgment line), the 400-vs-200 acknowledgment check on the route, and ONE `uv run
+  pytest` at session end — before/after counts reported (expected: unchanged from the
+  tasks/01 close-out, 691 passed baseline).
+- A criterion you cannot verify is named individually — in the implementation log AND to the
+  user — never silently passed.
+
+CLOSE THE LOOP (CLAUDE.md §9, before the session ends):
+1. Append one dated entry to docs/status/phase-b-implementation-log.md (§2.3.1 fields: task
+   file + step numbers done, criteria verified and by what signal, files touched, user
+   decisions + where recorded — ADR 0188 carries them —, pytest before/after, where the next
+   session starts).
+2. Flip the spec's Status line to `built <date>` only after every criterion is verified (the
+   Stop hook regenerates specs/README.md, not-built.md, unit-catalog and CLAUDE.md §8 from it;
+   never hand-edit those — run `uv run python scripts/spec_status_rollup.py --write` then
+   `--check`, exit 0).
+3. Reconcile docs/constitution/product/map/ — map/03 (close row), map/04 (close payload gains
+   the acknowledgment fields; the digest body gains the section), map/05 (dossier payload
+   row) — plus every section the docs_sync hook names for the files you touched.
+4. One dated docs/status/ entry only where the lane requires it — the implementation log is
+   the diary for this session; never two.
+
+STOP WHEN: tasks/02's criteria are all met and verified (route + dialog + record + build +
+typecheck + the once-at-end pytest), the log entry is written, the Status line is flipped and
+the rollup --check exits 0. If a criterion cannot be met, finish the step you are on to its
+criteria, do not start one you cannot verify, close the loop for what you did, and hand off.
+```
+
+---
+
+### U12 — The dossier learns: one living learned-context object · `agent-context` → `frontend-ux` — **open (2026-09-20), needs U10 + U11 first**
+
+Also from the same review. Today the only forward-learning loop in a request is `planning_question` (unit D16): the gate's answer re-invokes planning with `--clarifying-answers`, and a reject's reason becomes the answer of record. Everything else dead-ends: a §11/§12 send-back records its reason in `section_sent_back` (`api_send_back_dossier_section`, `_app.py`) and stops — no later gate reads it, nothing is re-invoked; approve-with-conditions notes and kept recommendations flow nowhere (ADR 0062 makes recommendations "never a signature" but also never an input); ADR 0185 sequences the *decisions* but not the *information*. The owner's proposal: one append-only, dossier-scoped learned-context object — written at every gate resolution, pre-filling the next gates' cards, feeding planning re-runs and the build's packet inputs, and rendered while the request is open. In our own vocabulary: give the customer's dossier what this repo's constitution gives its own sessions — a per-feature decision ledger.
+
+**Done when:** a §12 send-back reason (and any conditions a gate attached) is visible as prefilled context on the cards that open later; an approve-with-conditions note reaches the build's inputs as data; the accumulated learning is readable on the request while it is open; no section text is ever mutated automatically (ADR 0093 stands); no gate blocks or waits on a learning (ADR 0039 stands).
+
+| | |
+|---|---|
+| **Spec** | *to be created by Mode A* — `phase-b/` next free number, slug `the-dossier-learns` |
+| **Migrations** | likely **one** small one (a learnings table or a dossier JSON column) — Mode A decides; one per session max (grouped rule) |
+| **Sessions** | Mode A (this prompt) → Mode B, likely two grouped sessions (capture+read in the SPA, then planning/build incorporation) |
+| **Out of scope** | per-dossier section redrafting (ADR 0176 — amending it is this unit's single biggest decision, not a silent side effect); auto-updating sections (ADR 0093); blocking edges (ADR 0039) |
+| **Needs first** | **U10 and U11 decided** — where each card's artifact lives and what the close artifact records are this object's read-side neighbours |
+
+### Session prompt — Mode A for unit U12 (run in its own session)
+
+```
+Unit U12 — the dossier learns: one living learned-context object. Mode A decision session
+(CLAUDE.md §2.2): it ends at ADRs / Verified Decisions and a tasks/ directory — no
+implementation code (N17). Stream: agent-context.
+
+CONTEXT — found by the 2026-09-20 review, all read from code:
+- The one forward-learning loop that exists: planning_question (unit D16, ADR 0108) — the
+  gate's answer re-invokes planning with --clarifying-answers; a reject's reason becomes
+  the answer of record. Nothing else flows.
+- Dead ends, verified in code: api_send_back_dossier_section (agent_monitoring/api/_app.py)
+  records the reason under claims meta section_sent_back and returns — no re-invocation, no
+  later reader. DecisionActions' approve_with_conditions notes and RecommendationsBlock
+  entries (ADR 0062: "advice, never a signature, never satisfies a gate") are rendered once
+  and read by no machine. ADR 0185 sequences when each decision goes live; no mechanism
+  carries what earlier decisions learned to later ones.
+- The dossier today: sections are statuses only (types.ts:593–608); §03's artifact is a
+  packet; §01's is the RICE block; open-dossier drafts nothing per dossier (ADR 0176).
+- U10 and U11 (decided before this session — read their specs) establish where each card's
+  artifact is read from and what the close-time digest records. This unit adds the object
+  that accumulates learning between gates.
+
+DECIDE (progressively, with recommendations; the big ones first):
+1. The object: a new append-only `dossier_learnings`-shaped table vs a JSON column on
+   dossiers. Entry shape: {dossier, section/gate origin, event (sent_back /
+   approved_with_conditions / rejected / recommendation_promoted), text, author persona +
+   user, at, visibility}. Append-only like an ADR ledger (never edited, superseded by a new
+   entry). One migration max — prefer the smallest shape that survives U13.
+2. Write paths: exactly which events write an entry, deterministically, server-side, at
+   resolution time (no LLM in the write path). Is a recommendation "promoted" a human act
+   (a verb) or automatic? ADR 0062's boundary must survive: promoting copies the text into
+   the ledger as its own entry; the recommendation row is never mutated.
+3. Read paths — the heart of it:
+   a. Gate cards: when a step goes live, its card pre-fills a "What earlier steps learned"
+      block (only entries whose visibility/origin concern this section or persona). Enumerate
+      which cards show which entries.
+   b. Planning: when planning re-runs on this dossier (a planning_question answer, a recycle,
+      a re-cut), the ledger rides as input — name the exact argv/file path it travels by
+      (mirror how D16 passes --clarifying-answers).
+   c. Build: the build's packet inputs carry the ledger (extend an existing packet type vs
+      mint a `feature_learnings` packet — packet `type` is the sanctioned extension point per
+      approval-model.md; ADR 0099 provenance rules apply).
+   d. While open: a "What was learned so far" block on the request page (distinct from
+      U11's close-time digest section).
+4. The 0176 decision: does anything here re-invoke a *drafter* for a dossier's own section
+   text? Recommendation: NO for v1 — the ledger is input to humans and to planning/build
+   runs; section text stays product-scoped (ADR 0176 stands). If you conclude it must be
+   amended, stop and present the case as its own ADR — that is a direction change, not a
+   unit detail.
+5. Boundaries that must hold (verify each in the spec's Review Notes): nothing auto-writes
+   a section (ADR 0093); no gate waits, blocks or times out on a learning (ADR 0039);
+   recommendations stay their own record type (ADR 0062); the sequence order and owners are
+   untouched (ADR 0185, 0151); one authored source per fact (ADR 0024 — the ledger references
+   the approval/packet it came from, never copies ids into prose).
+
+BOUND — settled, never re-open: ADR 0093, 0039, 0062, 0099–0104, 0176 (subject to
+decision 4's explicit stop-and-ask), 0185, 0151, 0024.
+
+DO, IN ORDER:
+1. Read CLAUDE.md §2.2 and §3.1, guardrails.md, this unit's entry, the U10 and U11 specs
+   (they exist by now), ADRs 0093, 0039, 0062, 0099, 0103, 0176, 0185, 0151, 0024, and the
+   code named above before deciding anything about it.
+2. Open by telling me which decisions you can close without me and which need my answer.
+   Decision 4 (0176) goes to me regardless — frame it with evidence.
+3. Record answers per §2.2. Decisions 1–3 are one seam (the ledger's shape and its edges) —
+   expect one ADR covering the object, plus a second if 0176 is touched.
+4. Create docs/constitution/specs/phase-b/<next-free-NN>-the-dossier-learns/ (verify the
+   number): spec-plan.md + tasks/ in dependency order with measurable Evaluation Criteria.
+   The task group must respect one-migration-per-session and verify each task's criteria
+   before the next starts (name the grouping in Start here).
+5. Flip the Status line; one dated entry in docs/status/agent-context.md; no map/ edits.
+6. STOP. Do not implement.
+
+STOP EARLY IF: the ledger's edges want to grow beyond decisions 3a–3d (scope creep is the
+risk this unit exists to contain) — cut to the four read paths and park the rest as named
+deferrals; or a decision needs me — ask.
+```
+
+---
+
+### U13 — The decision ledger: Mode A/B as a product feature · `agent-context` → `frontend-ux` — **open (2026-09-20), needs U12 first; Mode A may cut it hard or defer it**
+
+This repo develops itself through Mode A → Mode B (decisions closed into ADRs and Verified Decisions before any code; task files with measurable evaluation criteria; Review Notes naming the regressions a naive reading would ship). The product ships the *pipeline* — planning produces a `feature_spec` packet (spec_markdown, acceptance criteria, out-of-scope, alternatives-considered), "mark ready to build" signs it (ADR 0152), build consumes it — but not the *methodology*: no decisions-required structure ("what must be settled before this is buildable"), no verified-decisions ledger, no per-task decomposition with its own criteria, no review-notes concept. The gap this session kept tripping over — artifacts without decision content — is exactly what this would close for customers.
+
+**Done when (v1, if Mode A keeps this scope):** a feature request whose spec names open decisions shows them to the level-1 signer and to "mark ready to build"; a request cannot be *marked ready* while a required decision row is open — **surfaced, not blocked** (ADR 0039 discipline) unless the owner decides otherwise; closed rows record their answer and where it lives; the build's inputs carry the closed set.
+
+| | |
+|---|---|
+| **Spec** | *to be created by Mode A* — `phase-b/` next free number, slug `the-decision-ledger` |
+| **Migrations** | Mode A decides (packet schema is JSON — possibly none) |
+| **Sessions** | Mode A (this prompt) → Mode B, shape unknown until decisions close |
+| **Out of scope** | anything U12 already owns (the gate-learning ledger); the constitution/ADR machinery itself (product-brain scope, future-activities.md) |
+| **Needs first** | **U12 decided** — this ledger's rows and U12's learnings must not be two overlapping objects |
+
+### Session prompt — Mode A for unit U13 (run in its own session)
+
+```
+Unit U13 — the decision ledger: Mode A/B as a product feature. Mode A decision session
+(CLAUDE.md §2.2): it ends at ADRs / Verified Decisions and a tasks/ directory — no
+implementation code (N17). Stream: agent-context.
+
+CONTEXT — why this unit exists:
+- This repo develops itself through Mode A → Mode B (CLAUDE.md §2.2/§2.3): decisions closed
+  into ADRs and a spec's Verified Decisions before any code; task files with measurable
+  Evaluation Criteria; Review Notes naming the regressions a naive reading of the success
+  criteria would ship; the implementation log as the only state carrier between sessions.
+- The product ships the pipeline without the methodology. What a customer gets today:
+  planning → feature_spec packet (spec_markdown, acceptance criteria, out of scope,
+  alternatives considered) → level-1 / "mark ready to build" (ADR 0152: signs the plan,
+  queues nothing) → build. There is no decisions-required structure (what must be settled
+  before this is buildable), no verified-decisions record, no per-task decomposition with
+  criteria, no review-notes equivalent.
+- U12 (decided before this session — read its spec) built the gate-learning ledger. This
+  unit must NOT create a second overlapping object: decide the boundary first.
+
+DECIDE (the first two decide whether the unit survives; "closed, no build" is a legitimate
+outcome — see A10 in this catalog):
+1. Scope of v1. Recommendation: the decision ledger lives ON the feature_spec packet (its
+   payload schema is JSON — likely no migration): new optional keys `decisions_required`
+   (open rows: the question, who can close it, why it blocks readiness) and
+   `decisions_verified` (closed rows: the answer, who closed it, where it is recorded).
+   Alternative shapes to weigh: a dossier-level object (collides with U12 — reject unless
+   you can draw the boundary crisply), or a separate packet type.
+2. The lifecycle: who closes a decisions-required row, at which step, with which verb?
+   Candidates: the level-1 gate ratifies the closed set with its approval (the ADR 0100
+   pattern); a decisions row is its own small gate (no — new mandatory stops are the thing
+   ADR 0100/0109 removed); a plain edit on the request page recorded as an event. And the
+   hard rule to decide: does an open row BLOCK "mark ready to build" or surface? ADR 0039
+   says surface, never enforce — but "ready to build" is itself a human act, and the ask is
+   "don't let a human mark it ready while the spec itself says it isn't". Weigh that
+   honestly; recommend; note this may be the unit's one ADR-worthy seam.
+3. Task decomposition: does v1 include per-task files with their own evaluation criteria
+   (the tasks/ concept), or is that a named deferral? Recommendation: defer — the spec
+   packet's acceptance criteria carry v1; task files are a second unit if ever.
+4. Review notes ("known regressions that pass a naive reading"): include as a free-text
+   packet key the build surfaces, or defer entirely. Recommendation: defer with a named
+   condition (an org loses work to a naive-reading regression).
+5. Build incorporation: the closed decision set rides the build's packet inputs (U12's
+   pathway, if it exists by then) — name the mechanism, or explicitly defer build
+   incorporation to a follow-up.
+
+BOUND — settled, never re-open: ADR 0099–0104 (the packet is the unit of exchange; type is
+the extension point), ADR 0100 (persona sets ratified at level-1; no new mandatory stops),
+ADR 0152 (mark-ready signs and queues nothing), ADR 0151 (one owning persona per step),
+ADR 0102 (the six verbs; RICE advisory, never a threshold), ADR 0039 (surfaced, never
+enforced — unless decision 2 explicitly amends it with a stop-and-ask), U12's boundary.
+
+DO, IN ORDER:
+1. Read CLAUDE.md §2.2/§2.3 (you are productizing them — read them as the specimen, not
+   just the process), guardrails.md, this unit's entry, the U12 spec, ADRs 0099, 0100, 0102,
+   0152, 0151, 0039, and the feature_spec packet schema (packet_types.py, PacketContents.tsx)
+   before deciding anything about it.
+2. Open by telling me: whether you recommend building v1 at all (decision 1 + 2), which
+   decisions you can close without me, and which need my answer. If your honest
+   recommendation is "defer the whole unit until a signed org asks for it" (ADR 0033's
+   marker-not-brake rule), say that first — it is an acceptable outcome.
+3. Record answers per §2.2. Decision 2, if it touches 0039's boundary, is its own ADR with
+   a stop-and-ask to me first.
+4. If building: create docs/constitution/specs/phase-b/<next-free-NN>-the-decision-ledger/
+   (verify the number): spec-plan.md + tasks/ with measurable Evaluation Criteria. If
+   deferring: write the deferral into this catalog entry instead (status line, condition to
+   revisit), and stop.
+5. Flip the Status line or the catalog entry; one dated entry in docs/status/agent-context.md;
+   no map/ edits.
+6. STOP. Do not implement.
+
+STOP EARLY IF: the ledger's shape starts duplicating U12's — merge the boundary into U12's
+object and shrink this unit to the packet schema; or a decision needs me — ask.
+```
 
 ---
 

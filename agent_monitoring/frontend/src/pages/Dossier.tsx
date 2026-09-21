@@ -42,6 +42,7 @@ import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
 import RecommendationsBlock from "../components/RecommendationsBlock";
 import PacketContents from "../components/PacketContents";
+import UnifiedDiff from "../components/UnifiedDiff";
 import { StageStrip, type StageItem } from "../components/PipelineStages";
 import { Clamped, INPUT, Reveal, SubHeading } from "../components/card-parts";
 import { memberName, memberNameForEmail } from "../members";
@@ -100,6 +101,8 @@ const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter(
 const LEVEL_1_ELIGIBLE_PERSONAS = ["product_manager"];
 
 // The card anatomy the Inbox uses (ADR 0162): header, content, then a footer for the verbs.
+type BuildEvidence = { run_id?: string; status?: string; pr_number?: number; report?: string };
+
 const CARD = "mb-4 rounded-lg border border-border bg-surface shadow-1";
 const CARD_HEAD = "flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-3 pt-4";
 const CARD_BODY = "flex flex-col gap-3 px-5 pb-4";
@@ -298,6 +301,59 @@ function latestFeatureSpecPacket(packets: Packet[]): Packet | undefined {
   return candidates.reduce((best, p) => (p.version > best.version ? p : best));
 }
 
+// spec phase-b/58 (ADR 0187 §3): an empty artifact says who produces it and links where — or
+// says honestly why there is nothing to link. Words carry the actor, never colour or icon alone.
+function ArtifactEmpty({ children }: { children: React.ReactNode }) {
+  return <p className="m-0 text-sm text-muted">{children}</p>;
+}
+
+// spec phase-b/58 (ADR 0187 §1/§2, ADR 0113 §5): the product's section text a §12/§11 signer
+// signs, led by what moved since the product's last signature. A lead-in, never a gate — a
+// missing diff leaves the sign controls exactly as usable as before.
+function BaselineArtifact({
+  artifact,
+  productHref,
+  membersById,
+}: {
+  artifact: NonNullable<Dossier["section_artifacts"]>[string];
+  productHref: string | null;
+  membersById: Map<string, OrgMember>;
+}) {
+  const [diffOpen, setDiffOpen] = useState(true);
+  const signed = artifact.last_signed;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+        <span>Version {artifact.version}</span>
+        <span aria-hidden>·</span>
+        <span>
+          {signed
+            ? `last signed at version ${signed.version} by ${memberName(membersById.get(signed.by), signed.by)}, ${formatDateTime(signed.at)}`
+            : "not signed yet"}
+        </span>
+        {productHref && (
+          <>
+            <span aria-hidden>·</span>
+            <Link to={productHref}>Open on Product</Link>
+          </>
+        )}
+      </p>
+      {artifact.prose_diff && (
+        <div className="flex flex-col gap-2">
+          <Button variant="ghost" size="sm" className="self-start" aria-expanded={diffOpen} onClick={() => setDiffOpen((v) => !v)}>
+            <ChevronDown className={`size-3.5 transition-transform ${diffOpen ? "" : "-rotate-90"}`} aria-hidden />
+            What changed since it was last signed
+          </Button>
+          {diffOpen && <UnifiedDiff diff={artifact.prose_diff} />}
+        </div>
+      )}
+      <Clamped>
+        <Markdown>{artifact.text ?? ""}</Markdown>
+      </Clamped>
+    </div>
+  );
+}
+
 function SectionCard({
   section,
   dossier,
@@ -306,6 +362,7 @@ function SectionCard({
   members,
   membersById,
   packets,
+  orgId,
   onAction,
 }: {
   section: (typeof SECTIONS)[number];
@@ -315,6 +372,7 @@ function SectionCard({
   members: OrgMember[];
   membersById: Map<string, OrgMember>;
   packets: Packet[];
+  orgId: string | undefined;
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -380,6 +438,17 @@ function SectionCard({
     !dossier.approvals.some((a) => a.status === "pending") &&
     (ledger?.handoffs ?? []).some((r) => r.merge_gate_state !== "decision_recorded");
   const showLedger = !!ledger && ledger.handoffs.length > 0 && (closingGateOpen || closeHeld);
+  // spec phase-b/58 (ADR 0187): the artifact this card's step acts on, and the links to where
+  // it was produced. A link renders only when its id exists (Review Note 8).
+  const artifact = dossier.section_artifacts?.[section.key];
+  const isBaselineSection = section.key === "12" || section.key === "11";
+  const productHref = orgId ? `/orgs/${orgId}/product?tab=setup&step=review#section-${section.key}` : null;
+  const sessionLink =
+    orgId && dossier.session_id ? (
+      <Link to={`/orgs/${orgId}/sessions/${dossier.session_id}`}>the session</Link>
+    ) : null;
+  const buildEvidence =
+    section.key === "10" && gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined;
   const waitingOnEarlier = notYetLive && isDirectRatify && status === "pending_review";
   const waitingOnSomeone =
     !canAct && !waitingOnEarlier && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
@@ -455,10 +524,66 @@ function SectionCard({
               </Clamped>
             </div>
           ) : (
-            <p className="m-0 text-sm text-muted">No spec has been written for this feature yet.</p>
+            <ArtifactEmpty>
+              No spec yet — it is written when the tech lead marks the plan ready to build.{" "}
+              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+            </ArtifactEmpty>
           ))}
 
-        {section.key === "01" && <FeatureScoreBlock dossier={dossier} canEdit={canAct} onAction={onAction} />}
+        {isBaselineSection &&
+          (artifact?.text != null ? (
+            <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+          ) : (
+            <ArtifactEmpty>
+              Nothing is drafted for this section yet — an org admin re-runs understanding on{" "}
+              {productHref ? <Link to={productHref}>Product</Link> : "Product"}.
+            </ArtifactEmpty>
+          ))}
+
+        {section.key === "10" &&
+          (buildEvidence ? (
+            <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+              <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                <span>The build&apos;s test run</span>
+                <span aria-hidden>·</span>
+                <span>{buildEvidence.status}</span>
+                {orgId && buildEvidence.run_id && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Link to={`/orgs/${orgId}/runs/${buildEvidence.run_id}`}>Open the run</Link>
+                  </>
+                )}
+              </p>
+              {buildEvidence.report ? (
+                <Clamped>
+                  <Markdown>{buildEvidence.report}</Markdown>
+                </Clamped>
+              ) : (
+                <ArtifactEmpty>The run recorded no report.</ArtifactEmpty>
+              )}
+            </div>
+          ) : status === "waiting_for_build" ? (
+            <ArtifactEmpty>
+              No test results yet — the build produces them.{" "}
+              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+            </ArtifactEmpty>
+          ) : status === "waiting_for_pr" ? (
+            <ArtifactEmpty>
+              No test results — no pull request was given when this request opened. They arrive once a build run
+              exists for a pull request.
+            </ArtifactEmpty>
+          ) : gate ? (
+            <ArtifactEmpty>No build test run is attached to this sign-off.</ArtifactEmpty>
+          ) : null)}
+
+        {section.key === "01" && (
+          <FeatureScoreBlock
+            dossier={dossier}
+            canEdit={canAct}
+            onAction={onAction}
+            runHref={orgId && dossier.primary_run_id ? `/orgs/${orgId}/runs/${dossier.primary_run_id}` : null}
+          />
+        )}
 
         {gate && gate.status !== "pending" && resolved && (
           <p className="m-0 flex items-center gap-1.5 text-xs text-muted">
@@ -467,7 +592,9 @@ function SectionCard({
           </p>
         )}
         {section.key === "03" && !gate && status === "ratified" && (
-          <p className="m-0 text-xs text-muted">Signed off with the product manager&apos;s approval of the feature.</p>
+          <p className="m-0 text-xs text-muted">
+            There is no separate spec sign-off — the scope decision ratified this section.
+          </p>
         )}
 
         {gate && autoPayload && (
@@ -572,10 +699,12 @@ function FeatureScoreBlock({
   dossier,
   canEdit,
   onAction,
+  runHref,
 }: {
   dossier: Dossier;
   canEdit: boolean;
   onAction: () => void;
+  runHref: string | null;
 }) {
   const score: FeatureScore | null | undefined = dossier.feature_score;
   const risk: RiskScore | null | undefined = dossier.risk_score;
@@ -612,7 +741,12 @@ function FeatureScoreBlock({
   }
 
   if (!score) {
-    return <p className="m-0 text-sm text-muted">No value estimate yet. It appears once the impact check has run.</p>;
+    return (
+      <ArtifactEmpty>
+        No value estimate yet — the pass that opens the request writes it.{" "}
+        {runHref ? <Link to={runHref}>Open that run</Link> : "Preparing the request…"}
+      </ArtifactEmpty>
+    );
   }
 
   const sourceFor: Record<"impact" | "confidence" | "effort", "derived" | "human"> = {
@@ -1103,6 +1237,19 @@ function ScopePanel({
 // the derived "missing or unsigned" label. Nothing here blocks anything (ADR 0039).
 // Collapsed by default for every viewer; each item's contents render before its Sign
 // button (ADR 0113 §1).
+// spec phase-b/58 (ADR 0187 §3, VD6) + phase-b/59 (ADR 0188 §3): what is owed, readable without
+// opening the card. One list — missing documents first, then yellow conditions on a document not
+// already listed. The Evidence card and the close dialog share it; never a second copy.
+function owedEvidenceLines(required: RequiredPacketsResponse | null, dossier: Dossier): string[] {
+  const gaps = dossier.yellow?.yellow ? dossier.yellow.reasons : [];
+  const missingTypes = (required?.entries ?? []).filter((e) => e.packet === null);
+  const owedTypes = new Set(missingTypes.map((e) => e.type));
+  return [
+    ...missingTypes.map((e) => ({ type: e.type, persona: e.owing_persona, condition: "absent" as string })),
+    ...gaps.filter((r) => !owedTypes.has(r.packet_type)).map((r) => ({ type: r.packet_type, persona: r.persona, condition: r.condition as string })),
+  ].map((o) => `${evidenceLabel(o.type)}${o.persona ? ` (${personaLabel(o.persona)})` : ""} — ${EVIDENCE_GAP[o.condition] ?? o.condition}`);
+}
+
 function Evidence({
   dossier,
   packets,
@@ -1131,6 +1278,7 @@ function Evidence({
 
   const gaps = dossier.yellow?.yellow ? dossier.yellow.reasons : [];
   const missingTypes = (required?.entries ?? []).filter((e) => e.packet === null);
+  const owed = owedEvidenceLines(required, dossier);
   const unsigned = packets.filter((p) => p.producer !== "absent" && p.status === "draft").length;
 
   function afterChange() {
@@ -1190,7 +1338,7 @@ function Evidence({
   ));
 
   return (
-    <section className={CARD}>
+    <section id="evidence" className={CARD}>
       <header className={CARD_HEAD}>
         <button
           type="button"
@@ -1205,6 +1353,7 @@ function Evidence({
             {packets.length} {packets.length === 1 ? "document" : "documents"}
             {unsigned > 0 ? `, ${unsigned} waiting for a signature` : ""}
           </span>
+          {owed.length > 0 && <span className="basis-full pl-6 text-sm text-fg">Owed: {owed.join("; ")}</span>}
         </button>
         {gaps.length > 0 && (
           <Tooltip
@@ -1529,11 +1678,26 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ADR 0188 §3 / Review Note 4: the owed list is read once, when the dialog opens, and that
+  // exact list is what is shown and sent — never recomputed at submit.
+  const [owed, setOwed] = useState<string[]>([]);
+  const [acknowledged, setAcknowledged] = useState(false);
+  function openDialog() {
+    setOwed(owedEvidenceLines(null, dossier));
+    setAcknowledged(false);
+    setOpen(true);
+    fetchRequiredPackets(dossier.id)
+      .then((r) => {
+        setOwed(owedEvidenceLines(r, dossier));
+        setAcknowledged(false); // a tick applies to the list it was given beside
+      })
+      .catch(() => {});
+  }
   async function submit() {
     setBusy(true);
     setError(null);
     try {
-      await closeDossier(dossier.id, reason.trim());
+      await closeDossier(dossier.id, reason.trim(), owed, acknowledged);
       onAction();
     } catch (e) {
       setError(String(e));
@@ -1547,13 +1711,27 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
         <h2 className="m-0 text-sm font-medium text-muted">Close this request</h2>
         {!open ? (
           <div>
-            <Button variant="secondary" onClick={() => setOpen(true)}>Close without shipping…</Button>
+            <Button variant="secondary" onClick={openDialog}>Close without shipping…</Button>
           </div>
         ) : (
           <>
             <p className="m-0 text-sm text-muted">
               Every step still waiting is withdrawn and the request moves to Features as closed. This can&apos;t be undone.
             </p>
+            {owed.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-3 py-2 text-sm">
+                <span className="text-fg">Owed: {owed.join("; ")}</span>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={acknowledged}
+                    onChange={(e) => setAcknowledged(e.target.checked)}
+                  />
+                  I know these documents are missing
+                </label>
+                <a href="#evidence" className="text-accent underline">Declare an absence properly in Evidence</a>
+              </div>
+            )}
             <textarea
               className="min-h-20 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
               placeholder="Why is this being closed?"
@@ -1562,7 +1740,7 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
               aria-label="Reason for closing"
             />
             <div className="flex gap-2">
-              <Button loading={busy} disabled={!reason.trim()} onClick={submit}>Close request</Button>
+              <Button loading={busy} disabled={!reason.trim() || (owed.length > 0 && !acknowledged)} onClick={submit}>Close request</Button>
               <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
             </div>
           </>
@@ -1683,6 +1861,18 @@ export default function DossierPage() {
               </a>
             </>
           )}
+          {orgId && dossier.primary_run_id && (
+            <>
+              <span aria-hidden>·</span>
+              <Link to={`/orgs/${orgId}/runs/${dossier.primary_run_id}`}>Run details</Link>
+            </>
+          )}
+          {orgId && dossier.session_id && (
+            <>
+              <span aria-hidden>·</span>
+              <Link to={`/orgs/${orgId}/sessions/${dossier.session_id}`}>Session transcript</Link>
+            </>
+          )}
           {dossier.product_id && <RecordIncidentButton productId={dossier.product_id} />}
         </div>
         {dossier.heading_error && (
@@ -1692,9 +1882,12 @@ export default function DossierPage() {
         )}
       </header>
 
-      <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
-        <StageStrip items={featureStages(dossier)} />
-      </div>
+      {/* spec phase-b/58 (VD7): a sequenced open request shows the sequence's strip alone. */}
+      {!(dossier.request_sequence?.sequenced && dossier.status === "open") && (
+        <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
+          <StageStrip items={featureStages(dossier)} />
+        </div>
+      )}
 
       {dossier.request_sequence?.sequenced && dossier.status === "open" && (
         <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The steps ahead">
@@ -1733,6 +1926,7 @@ export default function DossierPage() {
           members={members}
           membersById={membersById}
           packets={packets}
+          orgId={orgId}
           onAction={load}
         />
       ))}

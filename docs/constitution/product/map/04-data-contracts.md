@@ -1810,6 +1810,17 @@ deterministic frontmatter (`session_digest.splice_llm_body`), re-materialises, a
 standing. `reviewed` stays false throughout (a re-draft is not a review). Prompt:
 `agent_core/prompts/session_digest/{system,user}.md` with a `<!-- prompt_version: 1 -->` marker.
 
+**The decision record (spec phase-b/59, [ADR 0188](../../../decisions/0188-the-digest-carries-a-decision-record-a-hand-close-ships-the-full-digest-and-the-close-dialog-acknowledges-missing-evidence.md) §1):**
+the digest body gains a fifth heading `## The decision record` after `Still open` — subsections *Close*
+(terminal event `shipped`/`killed by hand`, who, when, reason), *Sign-offs* (every resolved gate: verb, resolver,
+standing-in / agent-decided labels, reason for reject/kill, conditions), *Sent back* (`claims_json` meta
+`section_sent_back`), and — only when the close carried an owed list — *Owed at close* + the acknowledgment.
+Deterministic and storage-free: `_helpers._assemble_decision_record(conn, org_id, dossier, closed_by)` reads existing
+rows and `_write_session_digest_stage1` passes the dict to `render_digest(…, decision_record=None)` (optional — the
+standalone close and PATCH paths still work). `splice_llm_body` re-appends the stored block byte-identical after the LLM
+draft in both branches (`extract_decision_record`); Stage 2 reads it back from the stored digest and adds it to the input
+document as top-level `decision_record` (a string), so the input gate covers it. Prompts and `prompt_version` unchanged.
+
 The digest itself is **not** a DB blob's whole story — `db.save_session_digest`/`review_session_digest`
 write `sessions.digest_markdown` (the source of record), and `docs_bridge.materialize_session_digests`
 projects every session with a non-null digest onto `<repo>/session-digests/<id>.md` so `build_index()`

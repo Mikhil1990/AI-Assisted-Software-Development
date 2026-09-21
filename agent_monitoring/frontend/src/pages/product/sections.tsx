@@ -305,7 +305,7 @@ export function ArchitectureDescription({
         const state = sectionState(s, openGates.get(s.id));
         const isOpen = openSection === s.arc42_section;
         return (
-          <li key={s.arc42_section} className="flex flex-col gap-2.5 px-4 py-3">
+          <li key={s.arc42_section} id={`section-${s.arc42_section}`} className="flex flex-col gap-2.5 px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-fg">{sectionLabel(s.arc42_section)}</span>
               <Badge tone={state.tone}>{state.word}</Badge>

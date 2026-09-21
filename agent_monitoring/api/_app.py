@@ -4107,17 +4107,7 @@ def create_app(
 
             current_text = section["text"]
             current_version = section["version"]
-            # Split without line ends: a text with no final newline would otherwise glue
-            # its last removed and added lines into one.
-            prose_diff = "\n".join(
-                difflib.unified_diff(
-                    snap_text.splitlines(),
-                    current_text.splitlines(),
-                    fromfile=f"signed v{snap_version}",
-                    tofile=f"current v{current_version}",
-                    lineterm="",
-                )
-            )
+            prose_diff = _helpers.prose_diff(snap_text, snap_version, current_text, current_version)
             # `block_realizations` (unit D8, ADR 0093 §4) is the product-scoped
             # replacement for unit D2's dropped per-connection edge table: a block in
             # the middle, so one block may span repos. Join through
@@ -4430,6 +4420,7 @@ def create_app(
             # version stamp. The SPA renders both from here; no extra fetch.
             level_1_gates = db.find_level_1_decisions(conn, identity.org_id, dossier_id)
             from agent_monitoring import feature_score, yellow
+            bound_session = db.get_session_by_dossier_id(conn, identity.org_id, dossier_id)
             return {
                 **dossier,
                 "sections": json.loads(dossier["sections_json"]),
@@ -4456,9 +4447,11 @@ def create_app(
                 # a §11/§12 owner's "sent back" note (reason, who, when), keyed by section
                 "section_sent_back": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("section_sent_back") or {},
                 # spec phase-b/56 (ADR 0184 §4): the ADR 0049 digest — what was learned.
-                "digest_markdown": (db.get_session_by_dossier_id(conn, identity.org_id, dossier_id) or {}).get(
-                    "digest_markdown"
-                ),
+                "digest_markdown": (bound_session or {}).get("digest_markdown"),
+                # spec phase-b/58 (ADR 0187 §4): the bound session's id, for the transcript link.
+                "session_id": (bound_session or {}).get("id"),
+                # spec phase-b/58 (ADR 0187 §1/§2): where each section card's artifact lives.
+                "section_artifacts": _helpers.dossier_section_artifacts(conn, identity.org_id, dossier),
                 "required_personas": _helpers.dossier_required_personas(dossier),
                 "approvals": gate_approvals,
                 # spec phase-b/57 (ADR 0185 §8): the one source for which step is live — the page
@@ -4634,6 +4627,13 @@ def create_app(
         reason = body.reason.strip()
         if not reason:
             raise HTTPException(status_code=400, detail="A reason is required to close a request")
+        # ADR 0188 §3: the dialog requires the tick; the API only refuses a close that claims
+        # an acknowledgment it was not given. Nothing here blocks a close on missing evidence.
+        if body.owed_evidence and not body.acknowledged_missing_evidence:
+            raise HTTPException(
+                status_code=400,
+                detail="Acknowledge that the listed documents are missing to close this request",
+            )
         conn = db.get_connection(app.state.db_path)
         try:
             _helpers._require_org_admin(conn, identity, identity.org_id)
@@ -4656,15 +4656,17 @@ def create_app(
             _helpers._record_experience_entry(
                 conn, identity.org_id, db.get_dossier(conn, identity.org_id, dossier_id) or dossier,
                 event="killed", decision="kill", reason=reason,
+                extra=(
+                    {
+                        "owed_evidence": body.owed_evidence,
+                        "acknowledged_missing_evidence": body.acknowledged_missing_evidence,
+                    }
+                    if body.owed_evidence else None
+                ),
             )
-            session = db.get_session_by_dossier_id(conn, identity.org_id, dossier_id)
-            if session and not session.get("closed_at"):
-                closed_at = _now_iso()
-                db.close_session(conn, session["id"], identity.org_id, closed_at)
-                try:
-                    _helpers._write_session_digest_stage1(conn, identity.org_id, session["id"], closed_at)
-                except Exception:  # noqa: BLE001 - the digest never blocks a close
-                    _helpers.logger.exception("session digest failed closing dossier %s", dossier_id)
+            # ADR 0188 §2: a hand-close is a dossier close — the session/digest half is the
+            # approved path's own helper (Stage 1 + materialise + Stage-2 job), never a copy.
+            _helpers._close_bound_session_for_dossier(conn, app, identity.org_id, dossier, identity.user_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()
@@ -5212,9 +5214,3 @@ def create_app(
             return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
 
     return app
-
-
-def _now_iso() -> str:
-    from datetime import datetime, timezone
-
-    return datetime.now(timezone.utc).isoformat()

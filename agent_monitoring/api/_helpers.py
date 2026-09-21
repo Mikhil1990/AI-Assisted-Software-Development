@@ -265,7 +265,12 @@ class SectionSendBackRequest(BaseModel):
 
 
 class CloseDossierRequest(BaseModel):
+    """`owed_evidence` is the owed list the close dialog showed (point-in-time, ADR 0188 §3);
+    `acknowledged_missing_evidence` is the admin's tick. Recorded, never a block."""
+
     reason: str
+    acknowledged_missing_evidence: bool = False
+    owed_evidence: List[str] = []
 
 
 class Level1DecisionRequest(BaseModel):
@@ -1893,6 +1898,51 @@ def _gate_dossier(conn, approval: dict, org_id: str) -> Optional[dict]:
     if run and run.get("dossier_id"):
         return db.get_dossier(conn, org_id, run["dossier_id"])
     return db.get_dossier_by_run_id(conn, org_id, run_id)
+
+
+def prose_diff(snap_text: str, snap_version, current_text: str, current_version) -> str:
+    """Unified diff of a signed section snapshot against its current text — shared by the
+    staleness delta route and the dossier read (spec phase-b/58, ADR 0187 §2)."""
+    # Split without line ends: a text with no final newline would otherwise glue
+    # its last removed and added lines into one.
+    return "\n".join(
+        difflib.unified_diff(
+            snap_text.splitlines(),
+            current_text.splitlines(),
+            fromfile=f"signed v{snap_version}",
+            tofile=f"current v{current_version}",
+            lineterm="",
+        )
+    )
+
+
+def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
+    """Where each of the five section cards' artifact lives (spec phase-b/58, ADR 0187 §1/§2).
+    Read-only composition; §12/§11 carry the product baseline text and a delta against the
+    product's last signature. A missing row or snapshot omits fields, never fails the read."""
+    out: dict = {"01": {"source": "request"}, "03": {"source": "packet"}, "10": {"source": "build_evidence"}}
+    for key in ("12", "11"):
+        entry: dict = {"source": "baseline_section"}
+        section = db.get_baseline_section(conn, org_id, dossier["product_id"], key) if dossier.get("product_id") else None
+        if section:
+            entry["text"] = section["text"]
+            entry["version"] = section["version"]
+            entry["last_signed"] = None
+            for signed in db.list_resolved_section_ratifications(conn, org_id, section["id"]):
+                snap = signed.get("section_text_snapshot")
+                if snap is None:
+                    continue
+                snap_version = signed.get("section_snapshot_version")
+                entry["last_signed"] = {
+                    "version": snap_version,
+                    "at": signed.get("resolved_at") or signed.get("created_at"),
+                    "by": signed.get("resolved_by"),
+                }
+                if snap_version != section["version"]:
+                    entry["prose_diff"] = prose_diff(snap, snap_version, section["text"], section["version"])
+                break
+        out[key] = entry
+    return out
 
 
 def dossier_gate_approvals(conn, org_id: str, dossier: dict, approvals: List[dict]) -> List[dict]:
@@ -5639,7 +5689,97 @@ def _materialize_and_index_session_digests(repo_root: Path, sessions_with_digest
     )
 
 
-def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: str):
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _assemble_decision_record(conn, org_id: str, dossier: dict, closed_by: Optional[str] = None) -> dict:
+    """The inputs of the digest's `## The decision record` (ADR 0188 §1), read from rows that
+    already exist — no store change. `session_digest.py` stays storage-free, so the caller
+    (this function) assembles them, exactly as it does `context_jsons`."""
+    members = {}
+    for m in db.list_org_members(conn, org_id):
+        name = " ".join(x for x in (m.get("first_name"), m.get("last_name")) if x) or m.get("email")
+        members[m["user_id"]] = name
+        members[m.get("email")] = name
+
+    def who(x):
+        return members.get(x, x) if x else None
+
+    approvals = {
+        a["id"]: a
+        for a in dossier_gate_approvals(conn, org_id, dossier, db.list_approvals(conn, org_id))
+        + db.find_level_1_decisions(conn, org_id, dossier["id"])
+    }
+    # A `hold` gate stays pending (ADR 0179 §2) and is not a decision — only resolved rows.
+    resolved = sorted(
+        (a for a in approvals.values() if a["status"] != "pending"),
+        key=lambda a: a.get("resolved_at") or "",
+    )
+    gates = []
+    for a in resolved:
+        try:
+            auto = json.loads(a.get("patch_data") or "{}")
+        except (TypeError, ValueError):
+            auto = {}
+        auto = auto if isinstance(auto, dict) else {}
+        try:
+            conditions = json.loads(a["conditions"]) if a.get("conditions") else None
+        except (TypeError, ValueError):
+            conditions = [a["conditions"]]
+        gates.append({
+            "gate": a.get("type"),
+            "persona": a.get("persona"),
+            "verb": a.get("decision"),
+            "resolved_by": who(a.get("resolved_by")),
+            "resolved_at": a.get("resolved_at"),
+            "standing_in": bool(a.get("resolved_by")) and a.get("resolved_by") != a.get("assigned_to"),
+            "agent_decided": auto.get("auto") is True,
+            "agent_enabled_by": who(auto.get("enabled_by")) if auto.get("auto") is True else None,
+            "reason": a.get("reason"),
+            "conditions": conditions if isinstance(conditions, list) else None,
+        })
+
+    terminal = None
+    for e in db.list_experience_entries(conn, org_id):
+        if e["dossier_id"] == dossier["id"] and e["event"] in ("closed", "killed"):
+            if terminal is None or e["sequence"] >= terminal["sequence"]:
+                terminal = e
+    closed = None
+    payload: dict = {}
+    if terminal:
+        try:
+            payload = json.loads(terminal.get("payload_json") or "{}")
+        except (TypeError, ValueError):
+            payload = {}
+        reason = terminal.get("reason")
+        actor = closed_by
+        if terminal["event"] == "closed":
+            closing = [a for a in resolved if a.get("type") == "feature_scope" and a["status"] == "approved"]
+            if closing:
+                reason = reason or closing[-1].get("reason")
+                actor = actor or closing[-1].get("resolved_by")
+        closed = {
+            "event": "shipped" if terminal["event"] == "closed" else "killed by hand",
+            "reason": reason,
+            "by": who(actor),
+            "at": terminal.get("occurred_at"),
+        }
+
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    send_backs = [
+        {"section": sec, "reason": v.get("reason"), "by": who(v.get("by")), "at": v.get("at")}
+        for sec, v in (meta.get("section_sent_back") or {}).items()
+        if isinstance(v, dict)
+    ]
+    record = {"closed": closed, "gates": gates, "send_backs": send_backs}
+    if payload.get("owed_evidence"):
+        record["owed_evidence"] = payload["owed_evidence"]
+        record["acknowledged_missing_evidence"] = bool(payload.get("acknowledged_missing_evidence"))
+    return record
+
+
+def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: str, closed_by: Optional[str] = None):
     """Stage 1 (spec 09 task 03, D9 / ADR 0049): render the deterministic digest for a
     just-closed session and persist it. Returns `(session_row, sessions_with_digests)`;
     the caller materialises once it has a `repo_root`. Never calls a model."""
@@ -5649,7 +5789,14 @@ def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: 
     runs = db.list_session_runs(conn, session_id)
     context_jsons = [db.get_context_snapshot(conn, r["run_id"]) for r in runs]
     session = db.get_session(conn, org_id, session_id)
-    digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons)
+    decision_record = None
+    dossier = db.get_dossier(conn, org_id, session["dossier_id"]) if session.get("dossier_id") else None
+    if dossier:
+        try:
+            decision_record = _assemble_decision_record(conn, org_id, dossier, closed_by)
+        except Exception:  # noqa: BLE001 - the record never blocks the digest
+            logger.exception("decision record failed for dossier %s; digest rendered without it", dossier["id"])
+    digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons, decision_record)
     expires_at = session_digest_mod.compute_expires_at(closed_at)
     db.save_session_digest(
         conn,
@@ -5678,7 +5825,7 @@ def _close_bound_session_for_dossier(conn, app: FastAPI, org_id: str, dossier: d
     sessions_with_digests = None
     try:
         _session, sessions_with_digests = _write_session_digest_stage1(
-            conn, org_id, session["id"], closed_at
+            conn, org_id, session["id"], closed_at, closed_by=resolved_by
         )
     except Exception:
         logger.exception(

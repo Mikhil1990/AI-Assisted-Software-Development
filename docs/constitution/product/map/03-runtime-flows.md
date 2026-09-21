@@ -905,6 +905,11 @@ GET /api/dossiers/{id}/handoffs/{connection_id}  → the stored document VERBATI
   unfalsifiable.
 GET /api/dossiers/{id}  → gains `level_1` (the newest gate, or null) and `handoffs` (the stored
   documents) so the SPA renders both with no extra fetch.
+  → spec phase-b/58 (ADR 0187, additive, no store change): also `session_id` (the bound session or null)
+    and `section_artifacts` — `{"01"|"03"|"10": {source}, "12"|"11": {source:"baseline_section", text?,
+    version?, last_signed?, prose_diff?}}`, composed by `_helpers.dossier_section_artifacts` from the
+    product baseline row + the newest resolved `section_ratification` snapshot; `prose_diff` comes from
+    the one shared `_helpers.prose_diff` the delta route also calls. A missing row/snapshot omits fields.
 ```
 
 **Why the hand-off is stored, not a message.** The §05 version it was cut from must stay
@@ -1497,5 +1502,7 @@ GET /api/approvals            → each row + request {heading, kind, requested_b
 Inbox card                    → request line + "Open the request to decide" → /orgs/:org/dossiers/:id#<gate section>
 Request page                  → decides the gate (scope, sections 01/03/10, or the Decisions list) via the UNCHANGED resolve routes (ADR 0151 checks)
 closing go/no-go              → dossiers.status = 'closed' → Product → Features entry (benchmark figures + digest)
+admin hand-close (ADR 0186)    → POST /api/dossiers/{id}/close → pending gates rejected/kill + close_dossier + experience entry (+ owed/acknowledged, ADR 0188 §3)
+                                 → _close_bound_session_for_dossier: same Stage-1 digest (with `## The decision record`), materialise + index, write-session-digest job as the closing go/no-go (ADR 0188 §1/§2)
 GET /api/activity             → each row + request {dossier_id, heading, gate_type}; WorkRow / Home link to the request
 ```

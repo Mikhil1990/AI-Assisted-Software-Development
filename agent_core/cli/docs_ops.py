@@ -228,6 +228,7 @@ def cmd_write_session_digest(args: argparse.Namespace) -> int:
         input_document = sd.assemble_session_input_document(
             session, runs, context_jsons, dossier=dossier,
             closing_gate_resolved_by=closing_resolved_by,
+            decision_record=sd.extract_decision_record(session.get("digest_markdown") or ""),
         )
         _system, _user, prompt_version = sd.load_session_digest_prompt()
         computed = sd.compute_session_input_digest(input_document, prompt_version)

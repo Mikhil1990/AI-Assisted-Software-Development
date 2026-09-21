@@ -604,6 +604,20 @@ export interface Dossier {
   // spec phase-b/56 (ADR 0184 §4): the ADR 0049 digest of the bound session — null until written.
   digest_markdown?: string | null;
   heading_error?: string | null;
+  // spec phase-b/58 (ADR 0187): the bound session (transcript link) and where each section
+  // card's artifact lives. §12/§11 carry the product baseline text and a delta against the
+  // product's last signature. Both absent on older API responses.
+  session_id?: string | null;
+  section_artifacts?: Record<
+    string,
+    {
+      source: "request" | "packet" | "baseline_section" | "build_evidence";
+      text?: string;
+      version?: number;
+      last_signed?: { version: number; at: string; by: string } | null;
+      prose_diff?: string;
+    }
+  >;
   primary_run_id: string | null;
   sections: Record<string, DossierSectionStatus>;
   claims: Record<string, string>;

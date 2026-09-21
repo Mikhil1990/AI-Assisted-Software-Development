@@ -1074,11 +1074,21 @@ export function openLevel1Decision(dossierId: string): Promise<Approval> {
 }
 
 // ADR 0186: an org admin closes a request by hand without shipping it (recorded as a kill).
-export function closeDossier(dossierId: string, reason: string): Promise<Dossier> {
+// ADR 0188 §3: `owedEvidence` is the owed list the dialog showed, `acknowledged` the tick — recorded, never a block.
+export function closeDossier(
+  dossierId: string,
+  reason: string,
+  owedEvidence: string[] = [],
+  acknowledged = false,
+): Promise<Dossier> {
   return request(`/dossiers/${dossierId}/close`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reason }),
+    body: JSON.stringify({
+      reason,
+      owed_evidence: owedEvidence,
+      acknowledged_missing_evidence: acknowledged,
+    }),
   });
 }
 

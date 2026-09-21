@@ -119,8 +119,83 @@ def _open_section(contexts: List[ContextBus]) -> str:
     return "\n".join(lines) if lines else _NONE_RECORDED
 
 
-def render_digest(session: Dict, runs: List[Dict], context_jsons: List[Optional[str]]) -> str:
-    """`context_jsons` is one `agent_monitoring.db.get_context_snapshot(conn,
+_DECISION_RECORD_HEADING = "## The decision record"
+
+
+def _who(name: Optional[str]) -> str:
+    return name or "unknown"
+
+
+def _on(at: Optional[str]) -> str:
+    return f" on {at[:10]}" if at else ""
+
+
+def _close_line(closed: Optional[Dict[str, Any]]) -> str:
+    if not closed:
+        return _NONE_RECORDED
+    line = f"- {closed.get('event') or 'closed'} by {_who(closed.get('by'))}{_on(closed.get('at'))}"
+    if closed.get("reason"):
+        line += f" — {closed['reason']}"
+    return line
+
+
+def _gate_line(g: Dict[str, Any]) -> str:
+    verb = (g.get("verb") or "resolved").replace("_", " ")
+    who = _who(g.get("resolved_by"))
+    if g.get("agent_decided"):
+        label = f"Decided by an agent — turned on by {_who(g.get('agent_enabled_by'))}"
+    else:
+        label = f"Resolved by {who}" + (" — standing in for the assignee" if g.get("standing_in") else "")
+    persona = f" ({g['persona']})" if g.get("persona") else ""
+    line = f"- {verb}: {g.get('gate') or 'gate'}{persona} · {label}{_on(g.get('resolved_at'))}"
+    if g.get("reason") and g.get("verb") in ("reject", "kill"):
+        line += f" — {g['reason']}"
+    if g.get("conditions"):
+        line += "\n  - Conditions: " + "; ".join(str(c) for c in g["conditions"])
+    return line
+
+
+def _decision_record_section(record: Optional[Dict[str, Any]]) -> str:
+    """Deterministic, never model-written (ADR 0188 §1 / ADR 0006). Rendered from inputs the
+    caller assembled — this module never touches the DB. Always present; each empty
+    subsection degrades to `_none recorded_`."""
+    record = record or {}
+    gates = record.get("gates") or []
+    send_backs = record.get("send_backs") or []
+    owed = record.get("owed_evidence") or []
+    parts = [
+        f"{_DECISION_RECORD_HEADING}\n"
+        f"### Close\n{_close_line(record.get('closed'))}",
+        "### Sign-offs\n" + ("\n".join(_gate_line(g) for g in gates) if gates else _NONE_RECORDED),
+        "### Sent back\n"
+        + (
+            "\n".join(
+                f"- {sb.get('section')}: sent back by {_who(sb.get('by'))}{_on(sb.get('at'))}"
+                + (f" — {sb['reason']}" if sb.get("reason") else "")
+                for sb in send_backs
+            )
+            if send_backs
+            else _NONE_RECORDED
+        ),
+    ]
+    if owed:
+        ack = "acknowledged" if record.get("acknowledged_missing_evidence") else "not acknowledged"
+        parts.append(
+            "### Owed at close\n"
+            + "\n".join(f"- {o}" for o in owed)
+            + f"\n- Missing documents {ack} by the closer."
+        )
+    return "\n\n".join(parts) + "\n"
+
+
+def render_digest(
+    session: Dict,
+    runs: List[Dict],
+    context_jsons: List[Optional[str]],
+    decision_record: Optional[Dict[str, Any]] = None,
+) -> str:
+    """`decision_record` is optional so the other callers (standalone session close, digest
+    PATCH) keep working; None renders an all-empty record. `context_jsons` is one `agent_monitoring.db.get_context_snapshot(conn,
     run["run_id"])` result per entry in `runs`, same order — this module never touches the
     DB directly (it lives in `agent_core/`, which stays independent of `agent_monitoring/`
     storage, per the existing agent-independence contract), so callers own the fetch."""
@@ -143,7 +218,8 @@ def render_digest(session: Dict, runs: List[Dict], context_jsons: List[Optional[
         f"## What was investigated\n{_investigated_section(contexts)}\n\n"
         f"## What changed\n{_changed_section(contexts)}\n\n"
         f"## What was decided\n{_decided_section(contexts)}\n\n"
-        f"## Still open\n{_open_section(contexts)}\n"
+        f"## Still open\n{_open_section(contexts)}\n\n"
+        f"{_decision_record_section(decision_record)}"
     )
     return f"---\n{front}\n---\n\n{body}"
 
@@ -180,6 +256,7 @@ def assemble_session_input_document(
     context_jsons: List[Optional[str]],
     dossier: Optional[Dict] = None,
     closing_gate_resolved_by: Optional[str] = None,
+    decision_record: Optional[str] = None,
 ) -> Dict[str, Any]:
     """A deterministic dict describing everything the digest is drawn from — the linked
     runs' `ContextBus` result models plus the bound dossier's ratified section map and
@@ -213,6 +290,8 @@ def assemble_session_input_document(
         doc["dossier_pr_url"] = dossier.get("pr_url")
     if closing_gate_resolved_by:
         doc["closing_gate_resolved_by"] = closing_gate_resolved_by
+    if decision_record is not None:
+        doc["decision_record"] = decision_record
     return doc
 
 
@@ -223,17 +302,33 @@ def compute_session_input_digest(input_document: Dict[str, Any], prompt_version:
     return "sha256:" + hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def extract_decision_record(markdown: str) -> Optional[str]:
+    """The stored `## The decision record` block (heading to end of document), or None.
+    Stage 2 reads the record back from the persisted digest rather than re-assembling it, so
+    this module and the CLI stay storage-free (ADR 0188 §1)."""
+    idx = markdown.find(f"\n{_DECISION_RECORD_HEADING}\n")
+    return markdown[idx + 1:] if idx != -1 else None
+
+
 def splice_llm_body(existing_markdown: str, llm_body: str) -> str:
-    """Replace the digest body under the four headings with the LLM draft, keeping the
-    deterministic frontmatter block and the `# {title}` line byte-identical."""
+    """Replace the digest body under the four narrative headings with the LLM draft, keeping
+    the deterministic frontmatter block, the `# {title}` line and the `## The decision
+    record` block byte-identical (ADR 0188 §1 — the record is never model-written)."""
+    record_block = extract_decision_record(existing_markdown) or ""
+    if record_block:
+        # The draft must not carry its own copy of the record.
+        cut = llm_body.find(_DECISION_RECORD_HEADING)
+        if cut != -1:
+            llm_body = llm_body[:cut]
+        record_block = "\n" + record_block
     head, _, rest = existing_markdown.partition(_FRONTMATTER_DELIM)
     if not rest:
-        # No recognisable frontmatter delimiter — keep nothing, just the draft.
-        return llm_body.strip() + "\n"
+        # No recognisable frontmatter delimiter — keep nothing but the draft and the record.
+        return llm_body.strip() + "\n" + record_block
     front = head + _FRONTMATTER_DELIM
     first_line = rest.split("\n", 1)[0]
     h1 = f"{first_line}\n\n" if first_line.startswith("# ") else ""
-    return f"{front}{h1}{llm_body.strip()}\n"
+    return f"{front}{h1}{llm_body.strip()}\n{record_block}"
 
 
 class SessionDigestDeriver:
