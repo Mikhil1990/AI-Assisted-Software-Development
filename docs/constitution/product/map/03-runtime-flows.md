@@ -292,7 +292,7 @@ Dossier and a model recommendation resolves its gates under the standing delegat
 3. **Trigger 2 (on gate creation):** `_enqueue_auto_persona_decision` (`_helpers.py`) fires after
    every dossier persona-gate `create_approval` — **since unit D10** that is
    `_open_ratified_persona_gates` (called from `_approve_level_1_decision`, per the ratified set)
-   and `_maybe_open_closing_gate` (the closing go/no-go, Review Note 12; it also returns early while any live hand-off's merge gate has no recorded decision — `dossier_merge_gate_ledger`, spec phase-b/51 / ADR 0179, no waiver) — enqueuing the job iff a
+   (**spec phase-b/57, ADR 0185: a request with a stored `sequence` opens only its first live step here, and `_open_next_sequence_step` opens each next one on resolve / send-back — `request_sequence` is the one owner of "which step is live"; §11/§12 flips are refused 409 out of turn; no stored order = legacy, all gates at once**) and `_maybe_open_closing_gate` (the closing go/no-go, Review Note 12; on a sequenced request it waits for the sequence to be exhausted; it also returns early while any live hand-off's merge gate has no recorded decision — `dossier_merge_gate_ledger`, spec phase-b/51 / ADR 0179, no waiver) — enqueuing the job iff a
    delegation exists for that persona. Auto coverage is **unchanged in mechanism and narrowed in
    reach**: a gate opens (and so the job enqueues) only for a persona the ratified set required
    ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)).

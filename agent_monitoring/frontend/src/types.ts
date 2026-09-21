@@ -575,6 +575,21 @@ export interface MergeGateLedger {
   totals: { repos: number; merge_gate_decisions_recorded: number };
 }
 
+export type SequenceStepState = "resolved" | "live" | "upcoming" | "skipped";
+export interface SequenceStep {
+  key: string;
+  persona: string;
+  kind: string;
+  state: SequenceStepState;
+  user_ids: (string | null)[];
+  waiting_for?: string | null;
+}
+export interface RequestSequence {
+  sequenced: boolean;
+  steps: SequenceStep[];
+  live: SequenceStep | null;
+}
+
 export interface Dossier {
   id: string;
   tenant_id: string;
@@ -605,6 +620,9 @@ export interface Dossier {
   handoffs?: DossierHandoff[];
   // spec phase-b/51: absent on older API responses.
   merge_gate_ledger?: MergeGateLedger;
+  // spec phase-b/57 (ADR 0185): which step is live and what is ahead. `sequenced: false` is a
+  // request submitted before the sequence shipped — rendered exactly as before. Absent on older API responses.
+  request_sequence?: RequestSequence;
   // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what
   // Product Understanding computed (over-inclusively); `ratified` is the architect's set
   // at the level-1 gate — null until level-1 approves. Every persona gate is conditional

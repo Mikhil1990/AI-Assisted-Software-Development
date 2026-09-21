@@ -164,3 +164,5 @@ contents beside Sign, and S4's recommendations on every Inbox card. **No gate's 
 persona changes**, no migration, no backend change. Two heavier follow-ons are catalogued, not
 scheduled: a per-resource cloud plan (unit **R18**) and a plain-language layer with agent-proposed
 options (unit **A7**). Row 1's dedicated RICE screen and the Platform Admin row are not in S7.
+
+**Timing of the dossier's persona gates (spec phase-b/57, [ADR 0185](../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md)).** No gate's owner or mechanism changes, but *when* it exists does: on a request with a stored sign-off order only one human step is live at a time, each next gate opens when the previous resolves, and the request page shows the rest read-only ("Waiting for …"). No admin override exists — a stuck request is unstuck by reassigning the persona slot.

@@ -131,6 +131,12 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             context=context, work_kind=_work_kind, request_text=_request_text,
         )
 
+        # Spec phase-b/57 (ADR 0185 §2): finalize this request's sign-off order once, from the
+        # personas just proposed. Fail-open to the default order, recorded; never fails the run.
+        _order_error = _compute_and_store_signoff_order(
+            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
+        )
+
         # Spec phase-b/55 (ADR 0183 §3): the request's short heading. Fail-open, like the
         # persona pass — a failure keeps the intake fallback and never fails the run.
         _heading, _heading_error = _compute_and_store_heading(
@@ -162,6 +168,9 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _report_footer = (
             f"\n\npersona suggestion failed: {_suggestion_error} — ratify by hand"
             if _suggestion_error else ""
+        )
+        _report_footer += (
+            f"\n\nsign-off order failed: {_order_error} — the default order stands" if _order_error else ""
         )
         _report_footer += (
             f"\n\nheading failed: {_heading_error} — the fallback heading stands"
@@ -337,6 +346,68 @@ _HEADING_SYSTEM_PROMPT = (
     "You write the heading of a work request. Reply with ONLY a few words (at most 8) that "
     "name what is being asked for — no kind prefix, no quotes, no trailing full stop."
 )
+
+
+_ORDER_SYSTEM_PROMPT = (
+    "You order the human sign-offs of one work request. You get the personas that must sign, and "
+    "the request. Reply with ONLY a JSON array of those persona keys, each exactly once, in the "
+    "order they should sign — earlier sign-offs settle what later ones rely on. No other text."
+)
+
+
+def _compute_and_store_signoff_order(
+    *, org_id: str, dossier_id: str, work_kind: Optional[str], request_text: Optional[str],
+) -> Optional[str]:
+    """Spec phase-b/57 (ADR 0185 §2): an LLM pass finalizes the sign-off order for this request
+    and stores it (`sequence` in the dossier's meta claims — no migration). It orders the human
+    sign-offs **only**; the build chain after them is fixed. **Fail-open**: any failure stores the
+    default order with the reason as `sequence_error` (ADR 0183 §3's shape) and never blocks the
+    run. Returns the failure reason or None. Personas not proposed keep their default positions
+    after the ordered ones — level-1 ratification only prunes, it never re-orders.
+
+    Fewer than two proposed personas has nothing to order, so no model call is made (the
+    credentials check still runs first, so a missing key is always recorded)."""
+    from agent_monitoring.api._helpers import (
+        DEFAULT_SIGNOFF_ORDER, SIGNOFF_STEPS, dossier_required_personas, merge_dossier_meta,
+    )
+
+    conn = monitoring_db.get_connection()
+    try:
+        proposed = [
+            e["persona"] for e in dossier_required_personas(monitoring_db.get_dossier(conn, org_id, dossier_id))["proposed"]
+            if e.get("persona") in SIGNOFF_STEPS
+        ]
+    finally:
+        conn.close()
+
+    ordered: list = []
+    error: Optional[str] = None
+    try:
+        config = load_config(Path.cwd(), agent="product_understanding")
+        if not config_has_credentials(config):
+            error = "no LLM credentials configured"
+        elif len(proposed) >= 2:
+            raw = build_llm_client(config).call(
+                _ORDER_SYSTEM_PROMPT,
+                f"Kind: {work_kind}\nPersonas: {json.dumps(proposed)}\nRequest: {(request_text or '')[:4000]}",
+            )
+            match = re.search(r"\[.*?\]", raw or "", re.DOTALL)
+            candidate = json.loads(match.group(0)) if match else None
+            if not isinstance(candidate, list) or sorted(map(str, candidate)) != sorted(proposed):
+                error = "the model's order did not name each proposed persona exactly once"
+            else:
+                ordered = list(candidate)
+    except Exception as exc:  # noqa: BLE001 - never blocks dossier open
+        logger.warning("sign-off order skipped during dossier open: %s", exc)
+        error = str(exc) or type(exc).__name__
+    final = ordered + [p for p in DEFAULT_SIGNOFF_ORDER if p not in ordered]
+
+    conn = monitoring_db.get_connection()
+    try:
+        merge_dossier_meta(conn, org_id, dossier_id, {"sequence": final, "sequence_error": error})
+    finally:
+        conn.close()
+    return error
 
 
 def _compute_and_store_heading(

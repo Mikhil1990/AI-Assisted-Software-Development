@@ -1393,34 +1393,144 @@ def dossier_heading_error(dossier: Optional[dict]) -> Optional[str]:
     return split_dossier_claims((dossier or {}).get("claims_json"))[1].get("heading_error")
 
 
-# Spec phase-b/55 (ADR 0184 §1): the Sessions list's per-request line. Its stage and
-# "waiting on" mirror `featureStages` / `yourTurn` in frontend/src/pages/Dossier.tsx — the
-# same dossier, gate and claim data — so the two surfaces cannot disagree; keep them paired.
-_GATE_SECTION = {"feature_scope": "01", "feature_spec": "03", "test_coverage": "10"}
-_SECTION_ORDER = ("01", "03", "12", "11", "10")
-_SECTION_PERSONA = {
+# Spec phase-b/57 (ADR 0185): the request's sign-off sequence. This block is the ONE owner of
+# the sign-off step vocabulary and the default order; `request_sequence` is the ONE owner of
+# "which step is live". `request_summary`, the resolve paths and every surface read it — a
+# second copy of the order is the bug this spec exists to prevent.
+SEQUENCE_META_KEY = "sequence"              # stored order (list of persona keys); presence == sequenced
+SEQUENCE_ERROR_META_KEY = "sequence_error"  # why the default order stands (ADR 0183 §3 shape)
+# persona -> (kind, gate type, dossier section). `section` kind steps ratify by a plain status flip
+# and never have an approvals row (D5). §03 is never a turn: the PM's level-1 approval ratifies it.
+SIGNOFF_STEPS = {
+    "business_stakeholder": ("gate", "feature_scope", "01"),
+    "ux_designer": ("gate", UX_INTENT_GATE, None),
+    "domain_expert": ("section", None, "12"),
+    "tech_lead": ("section", None, "11"),
+    "security_compliance": ("gate", SECURITY_REVIEW_GATE, None),
+    "qa_test_owner": ("gate", "test_coverage", "10"),
+}
+DEFAULT_SIGNOFF_ORDER = tuple(SIGNOFF_STEPS)  # scope -> (ux) -> domain -> tech lead -> (security) -> tests
+_REQUEST_SECTIONS = ("01", "03", "12", "11", "10")
+_LEGACY_SECTION_PERSONA = {
     "01": "business_stakeholder", "03": "product_manager", "12": "domain_expert",
     "11": "tech_lead", "10": "qa_test_owner",
 }
-_DIRECT_RATIFY = {"11", "12"}
+_LEGACY_GATE_SECTION = {"feature_scope": "01", "feature_spec": "03", "test_coverage": "10"}
 
 
-def request_summary(dossier: dict, approvals: List[dict]) -> dict:
-    """One request as the Sessions list shows it: heading, kind, stage and who it waits on.
-    `approvals` is the org's approvals (already tenant-filtered by the caller)."""
-    claims, _meta = split_dossier_claims(dossier.get("claims_json"))
-    sections = json.loads(dossier.get("sections_json") or "{}")
-    dossier_id = dossier["id"]
-    level_1 = next(
+def stored_signoff_order(dossier: Optional[dict]) -> Optional[list]:
+    """The finalized sign-off order stored at `open-dossier` time, or None for a request
+    submitted before the sequence shipped (grandfathered — ADR 0185 §7)."""
+    order = split_dossier_claims((dossier or {}).get("claims_json"))[1].get(SEQUENCE_META_KEY)
+    if not isinstance(order, list):
+        return None
+    # a persona the stored order lacks keeps its default position at the tail, never lost
+    return [p for p in order if p in SIGNOFF_STEPS] + [p for p in DEFAULT_SIGNOFF_ORDER if p not in order]
+
+
+def _dossier_level_1(approvals: List[dict], dossier_id: str) -> Optional[dict]:
+    return next(
         (a for a in approvals
          if a["type"] == "level_1_decision"
          and (json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id)),
         None,  # `list_approvals` is newest first
     )
+
+
+def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
+    """Which step of this request is live, and what is ahead (spec phase-b/57, ADR 0185 §1).
+
+    `approvals` is the org's approvals (tenant-filtered by the caller). Returns
+    `{"sequenced", "steps", "live"}`. A step is `resolved | live | upcoming | skipped`;
+    `live` is `{key, persona, kind, state, user_ids}` or None. A dossier with no stored order is
+    **legacy** (`sequenced: False`, `steps: []`): every open gate is visible, nothing is
+    enforced, and `live` is the first open item exactly as the Sessions list always derived it."""
+    claims, _meta = split_dossier_claims(dossier.get("claims_json"))
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    dossier_id = dossier["id"]
+    level_1 = _dossier_level_1(approvals, dossier_id)
+    scope_done = bool(level_1 and level_1["status"] == "approved")
     gates = [a for a in approvals if dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"]]
+    order = stored_signoff_order(dossier)
+
+    if order is None:  # legacy: the first open item, in the pre-sequence order
+        live = None
+        if not (level_1 and level_1["status"] == "pending") and scope_done:
+            for key in _REQUEST_SECTIONS:
+                p = _LEGACY_SECTION_PERSONA[key]
+                if key in ("11", "12"):
+                    open_item, who = sections.get(key) == "pending_review", [claims.get(p)]
+                else:
+                    gate = next((g for g in gates if _LEGACY_GATE_SECTION.get(g["type"]) == key and g["status"] == "pending"), None)
+                    open_item, who = gate is not None, [gate.get("assigned_to") if gate else None, claims.get(p)]
+                if open_item:
+                    live = {"key": p, "persona": p, "kind": "legacy", "state": "live", "user_ids": who}
+                    break
+        return {"sequenced": False, "steps": [], "live": live}
+
+    rp = dossier_required_personas(dossier)
+    ratified = rp["ratified"]
+    if ratified is None:  # level-1 not ratified yet: the proposed set is what is ahead
+        in_play = {e["persona"] for e in rp["proposed"] if e.get("persona")}
+    else:
+        in_play = set(ratified)
+    level_1_resolved = ratified is not None or scope_done
+    steps = [{
+        "key": "level_1", "persona": LEVEL_1_DECISION_PERSONA, "kind": "level_1",
+        "state": "resolved" if level_1_resolved else "live",
+        "user_ids": [(level_1 or {}).get("assigned_to") or claims.get(LEVEL_1_DECISION_PERSONA)],
+    }]
+    live = steps[0] if not level_1_resolved else None
+    prev_label = "level_1"
+    for persona in order:
+        if persona not in in_play:
+            continue
+        kind, gate_type, section = SIGNOFF_STEPS[persona]
+        if ratified is not None and persona not in ratified:
+            continue
+        if section and sections.get(section) in _SECTION_RESOLVED_FOR_CLOSE:
+            resolved = True
+        elif gate_type and not section:
+            resolved = any(g["type"] == gate_type and g["status"] == "approved" for g in gates)
+        else:
+            resolved = False
+        gate = next((g for g in gates if g["type"] == gate_type and g["status"] == "pending"), None) if gate_type else None
+        step = {
+            "key": persona, "persona": persona, "kind": kind,
+            "user_ids": [gate.get("assigned_to") if gate else None, claims.get(persona)],
+            "waiting_for": None,
+        }
+        if resolved:
+            step["state"] = "resolved"
+        elif live is None and level_1_resolved:
+            step["state"] = "live"
+            live = step
+        else:
+            step["state"] = "upcoming"
+            step["waiting_for"] = prev_label
+        if step["state"] != "resolved":
+            prev_label = persona
+        steps.append(step)
+    # a not-ratified persona is skipped, never a turn (ADR 0185 §4) — shown so the page can say so
+    if ratified is not None:
+        for persona in order:
+            if persona not in ratified:
+                steps.append({"key": persona, "persona": persona, "kind": SIGNOFF_STEPS[persona][0],
+                              "state": "skipped", "user_ids": [], "waiting_for": None})
+    return {"sequenced": True, "steps": steps, "live": live}
+
+
+def request_summary(dossier: dict, approvals: List[dict]) -> dict:
+    """One request as the Sessions list shows it: heading, kind, stage and who it waits on.
+    `approvals` is the org's approvals (already tenant-filtered by the caller). "Who it waits
+    on" is `request_sequence`'s live step — the one source (spec phase-b/57)."""
+    claims, _meta = split_dossier_claims(dossier.get("claims_json"))
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    dossier_id = dossier["id"]
+    level_1 = _dossier_level_1(approvals, dossier_id)
     closed = dossier.get("status") == "closed"
     scope_done = bool(level_1 and level_1["status"] == "approved")
-    signed = sum(1 for k in _SECTION_ORDER if sections.get(k) == "ratified")
+    signed = sum(1 for k in _REQUEST_SECTIONS if sections.get(k) == "ratified")
 
     if closed:
         stage = "closed"
@@ -1442,22 +1552,10 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
         else:
             if level_1 and not scope_done:
                 note = "Sent back"
-            if scope_done:
-                for key in _SECTION_ORDER:
-                    p = _SECTION_PERSONA[key]
-                    if key in _DIRECT_RATIFY:
-                        open_item = sections.get(key) == "pending_review"
-                        who = [claims.get(p)]
-                    else:
-                        gate = next(
-                            (g for g in gates if _GATE_SECTION.get(g["type"]) == key and g["status"] == "pending"), None
-                        )
-                        open_item = gate is not None
-                        who = [gate.get("assigned_to") if gate else None, claims.get(p)]
-                    if open_item:
-                        persona, user_ids = p, who
-                        break
-            else:
+            live = request_sequence(dossier, approvals)["live"]
+            if scope_done and live:
+                persona, user_ids = live["persona"], live["user_ids"]
+            elif not scope_done:
                 user_ids = [claims.get("product_manager")]
         waiting = {"persona": persona, "user_ids": [u for u in dict.fromkeys(user_ids) if u]}
 
@@ -1470,7 +1568,7 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
         "status": dossier.get("status"),
         "stage": stage,
         "signed": signed,
-        "signed_of": len(_SECTION_ORDER),
+        "signed_of": len(_REQUEST_SECTIONS),
         "note": note,
         "waiting_on": waiting,
     }
@@ -3589,7 +3687,13 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     # resolved before the go/no-go can be the next thing to act on. `"feature_spec"` is
     # listed explicitly: no longer opened (ADR 0151 §1), but a legacy pending one still
     # holds the close until the PM resolves it (spec phase-d/30 VD5).
-    if any(
+    seq = request_sequence(dossier, db.list_approvals(conn, org_id))
+    if seq["sequenced"]:
+        # spec phase-b/57: gates open in turn, so "none pending" proves nothing — close waits
+        # until the sequence is exhausted (a not-yet-open step is still live-to-be).
+        if seq["live"] is not None:
+            return
+    elif any(
         a["status"] == "pending"
         and a["type"] in (*RATIFIED_PERSONA_APPROVAL_GATE.values(), "feature_spec")
         for a in run_approvals
@@ -3772,7 +3876,10 @@ def _approve_dossier_gate(
         prior_resolved_scope = [
             a for a in db.list_approvals(conn, org_id)
             if a["run_id"] == approval["run_id"] and a["type"] == "feature_scope"
-            and a["id"] != approval["id"] and a["status"] in ("approved", "rejected")
+            and a["id"] != approval["id"]
+            # spec phase-b/57: a sent-back opening scope gate is re-lived, so on a sequenced
+            # request a rejected row is not "the opening one already resolved"
+            and a["status"] in (("approved",) if stored_signoff_order(dossier) is not None else ("approved", "rejected"))
         ]
         # The closing go/no-go is the second feature_scope resolved on this dossier — or,
         # when `business_stakeholder` was not in the ratified set, the *only* one (§01 was
@@ -3801,6 +3908,7 @@ def _approve_dossier_gate(
         else:
             sections["01"] = "ratified"
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+            _open_next_sequence_step(conn, org_id, dossier["id"])
     else:
         sections = json.loads(dossier["sections_json"])
         # `ux_intent` (unit D10) and `security_review` (unit D17) are section-less persona
@@ -3811,6 +3919,7 @@ def _approve_dossier_gate(
         if arc42:
             sections[arc42] = "ratified"
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+        _open_next_sequence_step(conn, org_id, dossier["id"])
         _maybe_open_closing_gate(conn, org_id, dossier["id"])
 
     return db.get_approval(conn, org_id, approval["id"])
@@ -3912,8 +4021,15 @@ def _approve_profile_ratification(conn, approval: dict, org_id: str, resolved_by
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
+def _reject_dossier_gate(
+    conn, approval: dict, org_id: str, reason: str, resolved_by: str, decision: str = "reject",
+) -> dict:
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    if decision == "reject" and approval.get("run_id"):
+        # spec phase-b/57 (ADR 0185 §5): a send-back parks the sequence — the same step is live again.
+        dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"])
+        if dossier:
+            _open_next_sequence_step(conn, org_id, dossier["id"])
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -4025,30 +4141,13 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
     Review Note 7). Sections whose persona is *not* ratified are marked `not_required` so
     the close condition stays reachable (the dependency-bump path). Returns the approval
     ids opened."""
-    run_id = dossier["primary_run_id"]
-    persona_claims = dossier_persona_claims(dossier)
     ratified_set = set(ratified or [])
     opened: list = []
-    for persona, gate_type in RATIFIED_PERSONA_APPROVAL_GATE.items():
-        if persona not in ratified_set:
-            continue
-        # Gap G4b / ADR 0136 §2 (spec phase-d/29 `tasks/03`): a `test_coverage` gate
-        # carries its own dossier's Feature Build evidence, attached in ADR 0073's shape.
-        # `None` for every other gate type, and for a `test_coverage` gate with no
-        # matched build run.
-        extra_patch_data = (
-            _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
-            if gate_type == "test_coverage" else None
-        )
-        approval_id = db.create_approval(
-            conn, run_id, gate_type, dossier.get("pr_url"),
-            persona=persona, assigned_to=persona_claims.get(persona),
-            extra_patch_data=extra_patch_data,
-        )
-        # unit S6 (ADR 0053): auto coverage narrows in *reach* (only a ratified persona),
-        # not in mechanism — the same standing-delegation enqueue as before.
-        _enqueue_auto_persona_decision(conn, org_id, dossier["id"], persona, approval_id)
-        opened.append(approval_id)
+    sequenced = stored_signoff_order(dossier) is not None
+    if not sequenced:  # legacy (grandfathered): one gate per ratified persona, all at once
+        for persona in RATIFIED_PERSONA_APPROVAL_GATE:
+            if persona in ratified_set:
+                opened.append(_open_persona_gate(conn, org_id, dossier, persona))
     sections = json.loads(dossier["sections_json"])
     changed = False
     for section, persona in CONDITIONAL_SECTION_PERSONA.items():
@@ -4057,7 +4156,58 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
             changed = True
     if changed:
         db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+    if sequenced:  # spec phase-b/57: only the first live step opens; each resolve opens the next
+        opened += _open_next_sequence_step(conn, org_id, dossier["id"])
     return opened
+
+
+def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify: bool = False) -> str:
+    """Create one persona's gate row (+ standing auto-delegation enqueue). `notify` fires
+    `notify_approval_created` at the moment of opening — sequenced requests only (ADR 0185 §3)."""
+    gate_type = RATIFIED_PERSONA_APPROVAL_GATE[persona]
+    # Gap G4b / ADR 0136 §2: a `test_coverage` gate carries its dossier's Feature Build evidence.
+    extra_patch_data = (
+        _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+        if gate_type == "test_coverage" else None
+    )
+    approval_id = db.create_approval(
+        conn, dossier["primary_run_id"], gate_type, dossier.get("pr_url"),
+        persona=persona, assigned_to=dossier_persona_claims(dossier).get(persona),
+        extra_patch_data=extra_patch_data,
+    )
+    # unit S6 (ADR 0053): auto coverage decides in its turn — the row only exists in its turn.
+    _enqueue_auto_persona_decision(conn, org_id, dossier["id"], persona, approval_id)
+    if notify:
+        try:
+            from agent_monitoring.notifications import notify_approval_created
+
+            notify_approval_created(
+                gate_type, dossier["primary_run_id"], pr_url=dossier.get("pr_url") or "",
+                detail=f"Approval ID: {approval_id}", conn=conn, org_id=org_id, approval_id=approval_id,
+            )
+        except Exception:  # noqa: BLE001 - a channel outage degrades to the pull-based inbox
+            pass
+    return approval_id
+
+
+def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
+    """Spec phase-b/57 (ADR 0185 §3): open the live step's gate if it is approvals-backed and has
+    no pending row yet. Idempotent (never a double-open); a no-op for legacy requests, for the
+    level-1 step, and for §11/§12 turns (section flip, no row). Also what re-lives a sent-back step."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
+        return []
+    seq = request_sequence(dossier, db.list_approvals(conn, org_id))
+    live = seq["live"]
+    if not seq["sequenced"] or not live or live["kind"] != "gate":
+        return []
+    gate_type = RATIFIED_PERSONA_APPROVAL_GATE[live["persona"]]
+    if any(
+        a["run_id"] == dossier["primary_run_id"] and a["type"] == gate_type and a["status"] == "pending"
+        for a in db.list_approvals(conn, org_id)
+    ):
+        return []
+    return [_open_persona_gate(conn, org_id, dossier, live["persona"], notify=True)]
 
 
 def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratified: list, new_ratified: list) -> list:
@@ -4844,7 +4994,7 @@ def reject_approval(
         if not dossier:
             raise LookupError(f"No dossier found for approval {approval['id']}")
         _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
-        return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
+        return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by, decision)
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
         # Rejecting a cloud-change proposal records the plan is not sanctioned. Nothing to
         # act on externally — the draft PR (if any) is left for a human to close.

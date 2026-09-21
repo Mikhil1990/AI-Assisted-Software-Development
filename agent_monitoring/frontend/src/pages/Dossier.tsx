@@ -349,7 +349,10 @@ function SectionCard({
     run(() => assignDossierPersona(dossier.id, section.persona, userId));
   }
 
-  const canActDirectly = isDirectRatify && status === "pending_review" && canAct;
+  // spec phase-b/57 (ADR 0185): a sequenced request's §11/§12 sign-off is only decidable on its turn
+  // (an approvals-backed gate simply does not exist before it), so no control renders early.
+  const notYetLive = isNotYetLive(dossier, section.persona);
+  const canActDirectly = isDirectRatify && status === "pending_review" && canAct && !notYetLive;
   const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && canAct;
   const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
   const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
@@ -372,8 +375,9 @@ function SectionCard({
     !dossier.approvals.some((a) => a.status === "pending") &&
     (ledger?.handoffs ?? []).some((r) => r.merge_gate_state !== "decision_recorded");
   const showLedger = !!ledger && ledger.handoffs.length > 0 && (closingGateOpen || closeHeld);
+  const waitingOnEarlier = notYetLive && isDirectRatify && status === "pending_review";
   const waitingOnSomeone =
-    !canAct && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
+    !canAct && !waitingOnEarlier && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
 
   return (
     <article id={`section-${section.key}`} className={CARD}>
@@ -491,7 +495,7 @@ function SectionCard({
         {error && <p role="alert" className={ALERT}>{error}</p>}
       </div>
 
-      {(canActDirectly || (canActOnGate && gate) || waitingOnSomeone) && (
+      {(canActDirectly || (canActOnGate && gate) || waitingOnSomeone || waitingOnEarlier) && (
         <footer className={CARD_FOOT}>
           {canActDirectly && (
             <Button variant="success" loading={busy} onClick={() => run(() => ratifyDossierSection(dossier.id, section.key))}>
@@ -510,6 +514,9 @@ function SectionCard({
                   : undefined
               }
             />
+          )}
+          {waitingOnEarlier && (
+            <p className="m-0 text-sm text-muted">{waitingForLabel(dossier, section.persona)}.</p>
           )}
           {waitingOnSomeone && (
             <p className="m-0 text-sm text-muted">Waiting on the {section.personaLabel.toLowerCase()} or an org admin.</p>
@@ -1390,6 +1397,43 @@ function NextStepsHandoffs({ orgId }: { orgId: string }) {
   );
 }
 
+// spec phase-b/57 (ADR 0185): the sequence payload is the one source. A grandfathered request
+// (`sequenced: false`) has no order, so nothing is "not yet live" — it renders exactly as before.
+function sequenceStep(dossier: Dossier, persona: string) {
+  const seq = dossier.request_sequence;
+  return seq?.sequenced ? seq.steps.find((s) => s.persona === persona) : undefined;
+}
+
+function isNotYetLive(dossier: Dossier, persona: string): boolean {
+  // Mirrors the server's ratify guard: on a sequenced request only the live step decides.
+  return !!dossier.request_sequence?.sequenced && sequenceStep(dossier, persona)?.state !== "live";
+}
+
+function stepLabel(persona: string): string {
+  return persona === "product_manager" ? "Agree the scope" : `${personaLabel(persona)} sign-off`;
+}
+
+function waitingForLabel(dossier: Dossier, persona: string): string {
+  const step = sequenceStep(dossier, persona);
+  if (!step || step.state === "skipped") return "Not one of this request's sign-offs";
+  const key = step.waiting_for;
+  if (!key) return "Not yet its turn";
+  return `Waiting for ${key === "level_1" ? "the scope decision" : `the ${personaLabel(key).toLowerCase()}`}`;
+}
+
+// The whole journey of a sequenced request, from the server's order — never hidden, never re-derived.
+function sequenceStages(dossier: Dossier): StageItem[] {
+  const seq = dossier.request_sequence;
+  if (!seq?.sequenced) return [];
+  const state = { resolved: "done", live: "current", upcoming: "todo", skipped: "skipped" } as const;
+  return seq.steps.map((s) => ({
+    key: s.key,
+    label: stepLabel(s.persona),
+    state: state[s.state],
+    note: s.state === "live" ? "Waiting for a decision" : s.state === "upcoming" ? waitingForLabel(dossier, s.persona) : s.state === "skipped" ? "Not needed" : undefined,
+  }));
+}
+
 // Where the feature is, derived only from fields the dossier already carries.
 function featureStages(dossier: Dossier): StageItem[] {
   const level1 = dossier.level_1 ?? null;
@@ -1432,7 +1476,7 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
     const mine = dossier.claims[s.persona] === userId;
     const gate = findGateApproval(dossier.approvals, s.key);
     const open = DIRECT_RATIFY_SECTIONS.has(s.key)
-      ? dossier.sections[s.key] === "pending_review" && mine
+      ? dossier.sections[s.key] === "pending_review" && mine && !isNotYetLive(dossier, s.persona)
       : gate?.status === "pending" && (gate.assigned_to === userId || mine);
     if (open) items.push({ label: s.label, href: `#section-${s.key}` });
   }
@@ -1561,6 +1605,13 @@ export default function DossierPage() {
       <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
         <StageStrip items={featureStages(dossier)} />
       </div>
+
+      {dossier.request_sequence?.sequenced && dossier.status === "open" && (
+        <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The steps ahead">
+          <h2 className="m-0 mb-3 text-sm font-medium text-muted">The steps, one at a time</h2>
+          <StageStrip items={sequenceStages(dossier)} />
+        </div>
+      )}
 
       {turn.length > 0 && (
         <p className="mb-5 mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-accent/30 bg-accent-soft px-4 py-2.5 text-sm text-fg">

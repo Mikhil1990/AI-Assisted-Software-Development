@@ -20,6 +20,8 @@ developer writes the code with Claude Code, and the result comes back into the a
 the way they pause and put a decision in the right person's **Inbox** —
 never a generic queue. Work waits there until a person acts; nothing merges or deploys on its own.
 
+On a new request the sign-offs happen **one at a time**: only the step whose turn it is appears in an Inbox, and the request page lists the steps still ahead as "Waiting for …" with no buttons. When a step is signed, the next one opens.
+
 ### What kinds of request can I raise?
 
 Feature, Enhancement, Bug, Incident, Security, Tech debt, Hotfix, Compliance, or Other. Pick the

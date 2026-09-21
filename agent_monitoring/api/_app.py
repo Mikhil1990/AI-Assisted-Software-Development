@@ -4423,9 +4423,8 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Dossier not found")
             # spec phase-b/56 (ADR 0184 §2): every gate bound to this request, so the page can
             # decide them all — not only the primary run's.
-            gate_approvals = _helpers.dossier_gate_approvals(
-                conn, identity.org_id, dossier, db.list_approvals(conn, identity.org_id)
-            )
+            org_approvals = db.list_approvals(conn, identity.org_id)
+            gate_approvals = _helpers.dossier_gate_approvals(conn, identity.org_id, dossier, org_approvals)
             # unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (newest, if re-opened)
             # and — once it resolves — the per-repo hand-offs it cut, each with its §05
             # version stamp. The SPA renders both from here; no extra fetch.
@@ -4460,6 +4459,9 @@ def create_app(
                 ),
                 "required_personas": _helpers.dossier_required_personas(dossier),
                 "approvals": gate_approvals,
+                # spec phase-b/57 (ADR 0185 §8): the one source for which step is live — the page
+                # strip, "your turn" and the section controls all read it.
+                "request_sequence": _helpers.request_sequence(dossier, org_approvals),
                 "level_1": level_1_gates[0] if level_1_gates else None,
                 "handoffs": [
                     _helpers._handoff_view(p)
@@ -5047,9 +5049,17 @@ def create_app(
                 _require_assigned_or_substitute(conn, dossier, DOSSIER_SECTION_PERSONA[section], identity)
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+            # spec phase-b/57 (ADR 0185 §1): §11/§12 have no approvals row, so absence cannot protect
+            # them — a sequenced request refuses the flip until it is that step's turn.
+            seq = _helpers.request_sequence(dossier, db.list_approvals(conn, identity.org_id))
+            if seq["sequenced"]:
+                step = next((x for x in seq["steps"] if x["key"] == DOSSIER_SECTION_PERSONA[section]), None)
+                if not step or step["state"] not in ("live", "resolved"):
+                    raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
             sections = json.loads(dossier["sections_json"])
             sections[section] = "ratified"
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
+            _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
