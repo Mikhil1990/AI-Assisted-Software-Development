@@ -68,9 +68,11 @@ import type {
   Approval,
   AutoDecisionPayload,
   Dossier,
+  DossierLearning,
   DossierSectionStatus,
   FeatureScore,
   Level1Dispatch,
+  LearningEvent,
   MergeGateLedger,
   MergeGateState,
   OrgMember,
@@ -354,6 +356,107 @@ function BaselineArtifact({
   );
 }
 
+// spec phase-b/60 (ADR 0189 §3): what the request's earlier decisions said. Content, never a
+// control — a learning never disables a sign control (ADR 0039, ADR 0113 §1). Steps are keyed by
+// the sequence's own step keys (ADR 0185's one ordering source).
+const LEARNING_EVENT_LABEL: Record<LearningEvent, string> = {
+  sent_back: "Sent back",
+  approved_with_conditions: "Approved with conditions",
+  rejected: "Rejected",
+  recommendation_promoted: "Advice promoted",
+};
+const GATE_STEP: Record<string, string> = {
+  level_1_decision: "level_1",
+  feature_scope: "business_stakeholder",
+  ux_intent: "ux_designer",
+  security_review: "security_compliance",
+  test_coverage: "qa_test_owner",
+};
+const SECTION_STEP: Record<string, string> = { "12": "domain_expert", "11": "tech_lead" };
+
+// The step an entry came from (a recommendation's origin_type is its attached gate's type);
+// undefined for an origin that is not a sequence step.
+function learningStepKey(l: DossierLearning): string | undefined {
+  return l.origin_kind === "section" ? SECTION_STEP[l.origin_type] : GATE_STEP[l.origin_type];
+}
+
+function learningOrigin(l: DossierLearning): string {
+  const key = learningStepKey(l);
+  if (key === "level_1") return "the scope decision";
+  return key ? stepLabel(key) : l.origin_type.replace(/_/g, " ");
+}
+
+function LearningsList({
+  entries,
+  membersById,
+}: {
+  entries: DossierLearning[];
+  membersById: Map<string, OrgMember>;
+}) {
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+      {entries.map((l) => (
+        <li key={l.id} className="flex flex-col gap-0.5">
+          <div className="flex flex-wrap items-center gap-x-2 text-xs text-faint">
+            <span className="font-medium text-muted">{LEARNING_EVENT_LABEL[l.event] ?? l.event}</span>
+            <span aria-hidden>·</span>
+            <span>from {learningOrigin(l)}</span>
+            <span aria-hidden>·</span>
+            <span>
+              {l.author_persona ? `${personaLabel(l.author_persona)}, ` : ""}
+              {l.author_user_id ? memberName(membersById.get(l.author_user_id), l.author_user_id) : "unknown"}
+            </span>
+            <span aria-hidden>·</span>
+            <span>{formatDateTime(l.created_at)}</span>
+          </div>
+          <p className="m-0 whitespace-pre-wrap text-sm text-fg">{l.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// On a live card: only entries from steps that PRECEDE it in the request's sequence — no persona
+// filter (the §11 signer must see §12's send-back). A grandfathered request has no sequence, so
+// every entry, oldest first. Nothing renders for an empty ledger (no empty box).
+function EarlierLearnings({
+  dossier,
+  stepKey,
+  live,
+  membersById,
+}: {
+  dossier: Dossier;
+  stepKey: string;
+  live: boolean;
+  membersById: Map<string, OrgMember>;
+}) {
+  if (!live || dossier.status !== "open") return null;
+  const all = dossier.learnings ?? [];
+  const seq = dossier.request_sequence;
+  let entries = all;
+  if (seq?.sequenced) {
+    const liveIdx = seq.steps.findIndex((s) => s.key === stepKey);
+    if (liveIdx < 0) return null;
+    entries = all.filter((l) => {
+      const k = learningStepKey(l);
+      if (!k) return true; // not a sequence step (e.g. a planning question) — it came earlier
+      const i = seq.steps.findIndex((s) => s.key === k);
+      return i >= 0 && i < liveIdx;
+    });
+  }
+  if (entries.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <h4 className="m-0 text-xs font-medium text-muted">What earlier steps learned</h4>
+      <LearningsList entries={[...entries].reverse()} membersById={membersById} />
+    </div>
+  );
+}
+
+function promotedIdsOf(dossier: Dossier): Set<string> {
+  return new Set((dossier.learnings ?? []).filter((l) => l.event === "recommendation_promoted").map((l) => l.origin_id));
+}
+
 function SectionCard({
   section,
   dossier,
@@ -615,12 +718,26 @@ function SectionCard({
           </Reveal>
         )}
 
+        <EarlierLearnings
+          dossier={dossier}
+          stepKey={section.persona}
+          live={
+            dossier.request_sequence?.sequenced
+              ? sequenceStep(dossier, section.persona)?.state === "live"
+              : isDirectRatify
+                ? status === "pending_review"
+                : gate?.status === "pending"
+          }
+          membersById={membersById}
+        />
+
         {gate && (
           <RecommendationsBlock
             approval={gate}
             recommendations={dossier.recommendations?.[gate.id] ?? []}
             membersById={membersById}
             onAction={onAction}
+            promote={canAct && dossier.status === "open" ? { dossierId: dossier.id, promotedIds: promotedIdsOf(dossier) } : undefined}
           />
         )}
 
@@ -1121,6 +1238,7 @@ function ScopePanel({
               recommendations={dossier.recommendations?.[gate.id] ?? []}
               membersById={membersById}
               onAction={onAction}
+              promote={canAct && dossier.status === "open" ? { dossierId: dossier.id, promotedIds: promotedIdsOf(dossier) } : undefined}
             />
           </>
         )}
@@ -1512,16 +1630,25 @@ function RequestDecisions({
     <section id="decisions" className="mb-4 flex flex-col gap-2">
       <h2 className="m-0 text-md font-semibold text-fg">Decisions</h2>
       {pending.map((a) => (
-        <ApprovalCard
-          key={a.id}
-          approval={a}
-          mode="page"
-          canDecide={isAdmin || a.assigned_to === userId || (!!a.persona && assignedToMe.has(a.persona))}
-          onResolved={onAction}
-          members={membersById}
-          productId={null}
-          productIdFailed={false}
-        />
+        <div key={a.id} className="flex flex-col gap-2">
+          {GATE_STEP[a.type] && (
+            <EarlierLearnings
+              dossier={dossier}
+              stepKey={GATE_STEP[a.type]}
+              live={dossier.request_sequence?.sequenced ? sequenceStep(dossier, a.persona ?? "")?.state === "live" || dossier.request_sequence.live?.key === GATE_STEP[a.type] : true}
+              membersById={membersById}
+            />
+          )}
+          <ApprovalCard
+            approval={a}
+            mode="page"
+            canDecide={isAdmin || a.assigned_to === userId || (!!a.persona && assignedToMe.has(a.persona))}
+            onResolved={onAction}
+            members={membersById}
+            productId={null}
+            productIdFailed={false}
+          />
+        </div>
       ))}
     </section>
   );
@@ -1941,6 +2068,17 @@ export default function DossierPage() {
       />
 
       <OtherSignOffs dossier={dossier} membersById={membersById} />
+
+      {dossier.status === "open" && (dossier.learnings?.length ?? 0) > 0 && (
+        <section id="learnings" className={CARD}>
+          <header className={CARD_HEAD}>
+            <h2 className={CARD_TITLE}>What was learned so far</h2>
+          </header>
+          <div className={CARD_BODY}>
+            <LearningsList entries={dossier.learnings ?? []} membersById={membersById} />
+          </div>
+        </section>
+      )}
 
       <Evidence dossier={dossier} packets={packets} reloadPackets={loadPackets} onAction={load} />
 

@@ -66,7 +66,11 @@ export function AuditReport({ orgId, productId, isAdmin }: { orgId: string; prod
   const [running, setRunning] = useState(false);
 
   const load = useCallback(() => {
-    fetchAuditReports(orgId, productId).then(setReports).catch(setError);
+    // A non-array body (proxy error page, unexpected shape) reads as "no reports" rather
+    // than blanking the whole tab — same posture as FoundBlock's failed-read guard.
+    fetchAuditReports(orgId, productId)
+      .then((rs) => setReports(Array.isArray(rs) ? rs : []))
+      .catch(setError);
   }, [orgId, productId]);
   useEffect(load, [load]);
 

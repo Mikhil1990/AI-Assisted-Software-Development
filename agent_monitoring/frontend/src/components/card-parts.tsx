@@ -55,7 +55,15 @@ export function Reveal({ label, children }: { label: React.ReactNode; children: 
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="ghost" size="sm" className="self-start" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+      {/* whitespace-normal + max-w-full: a Reveal label is a sentence and must wrap on a
+          phone; the Button primitive's nowrap is for short action-button labels. */}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="max-w-full self-start whitespace-normal text-left"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
         <ChevronDown className={`size-3.5 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
         {label}
       </Button>

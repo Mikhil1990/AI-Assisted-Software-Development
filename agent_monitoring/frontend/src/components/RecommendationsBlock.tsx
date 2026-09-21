@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MessageSquare } from "lucide-react";
-import { addRecommendation, fetchRecommendations } from "../api";
+import { addRecommendation, fetchRecommendations, promoteRecommendation } from "../api";
 import { memberName } from "../members";
 import { formatDateTime } from "../format";
 import type { Approval, OrgMember, Recommendation } from "../types";
@@ -22,11 +22,15 @@ export default function RecommendationsBlock({
   recommendations,
   membersById,
   onAction,
+  promote,
 }: {
   approval: Approval;
   recommendations?: Recommendation[];
   membersById: Map<string, OrgMember>;
   onAction: () => void;
+  // spec phase-b/60 (ADR 0189 §2): only passed on the request page, and only for the attached
+  // gate's owning persona / an org admin — everyone else gets no verb (the route enforces it too).
+  promote?: { dossierId: string; promotedIds: Set<string> };
 }) {
   const [ownList, setOwnList] = useState<Recommendation[] | null>(null);
   const [draft, setDraft] = useState("");
@@ -72,6 +76,19 @@ export default function RecommendationsBlock({
     }
   }
 
+  async function handlePromote(recommendationId: string, dossierId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await promoteRecommendation(dossierId, recommendationId);
+      onAction(); // the page re-reads; no optimistic insert
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (list.length === 0 && !canRecommend) return null;
 
   return (
@@ -100,6 +117,20 @@ export default function RecommendationsBlock({
                     <span className="font-medium text-muted">{author}</span> · {formatDateTime(r.created_at)}
                   </div>
                   <div className="text-sm text-fg">{r.body}</div>
+                  {promote &&
+                    (promote.promotedIds.has(r.id) ? (
+                      <div className="text-xs text-faint">In the request&apos;s learnings</div>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 mt-0.5"
+                        disabled={busy}
+                        onClick={() => void handlePromote(r.id, promote.dossierId)}
+                      >
+                        Promote to the request&apos;s learnings
+                      </Button>
+                    ))}
                 </div>
               </div>
             );

@@ -4816,6 +4816,35 @@ def _append_answer_lines(lines: List[str], approval: dict, payload: dict) -> Non
         lines.append("")
 
 
+def _compose_dossier_learnings_file(conn, org_id: str, dossier_id: Optional[str]) -> Optional[str]:
+    """The request's learning ledger as one markdown file for a planning replay (spec
+    phase-b/60, ADR 0189 §3b), oldest first for narrative order. Each entry is a small
+    front-matter block carrying its structured origin (ids live there, never in the prose
+    line — ADR 0024) followed by the entry's own words. Composed once per enqueue into its own
+    temp dir — never merged with the `--clarifying-answers` file. No entries → `None`, no file."""
+    if not dossier_id:
+        return None
+    entries = list(reversed(db.list_dossier_learnings(conn, org_id, dossier_id)))
+    if not entries:
+        return None
+    blocks: List[str] = []
+    for e in entries:
+        blocks.append(
+            "---\n"
+            + "".join(
+                f"{k}: {e[k] if e[k] is not None else ''}\n"
+                for k in ("event", "origin_kind", "origin_type", "origin_id",
+                          "author_persona", "author_user_id", "created_at")
+            )
+            + "---\n"
+            + f"{e['text']}\n"
+        )
+    learnings_dir = Path(tempfile.mkdtemp(prefix="dossier-learnings-"))
+    path = learnings_dir / f"{dossier_id}.md"
+    path.write_text("\n".join(blocks), encoding="utf-8")
+    return str(path)
+
+
 def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     """Re-invoke planning once the **last** pending `planning_question` on `run_id`
     resolves (VD6, Review Note 5) — mirrors `_maybe_open_closing_gate`'s "no persona gate
@@ -4890,7 +4919,12 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
 
     from agent_core.orchestrator import enqueue_job
 
-    enqueue_job(replay_action, list(replay_argv) + ["--clarifying-answers", str(answers_path)], org_id)
+    argv = list(replay_argv) + ["--clarifying-answers", str(answers_path)]
+    # Only `plan` accepts the flag (the `level-2` parser has neither it nor --clarifying-answers).
+    learnings_path = _compose_dossier_learnings_file(conn, org_id, dossier_id) if replay_action == "plan" else None
+    if learnings_path:  # empty ledger: no flag, argv exactly as before (VD4)
+        argv += ["--dossier-learnings", learnings_path]
+    enqueue_job(replay_action, argv, org_id)
 
 
 def approve_approval(
@@ -5224,6 +5258,11 @@ def _regenerate_recycled_packet(
         return
     db.mark_packet_superseded(conn, org_id, packet["id"])
     argv = list(recycle_argv) + ["--recycle-of", packet["id"], "--recycle-reason", reason]
+    if recycle_action == "plan" and packet["type"] == "feature_spec" and packet.get("subject_type") == "dossier":
+        # spec phase-b/60 (ADR 0189 §3b): a planning regeneration carries the ledger too.
+        learnings_path = _compose_dossier_learnings_file(conn, org_id, packet.get("subject_id"))
+        if learnings_path:
+            argv += ["--dossier-learnings", learnings_path]
     enqueue_job(recycle_action, argv, org_id)
 
 
@@ -5259,6 +5298,40 @@ def _require_gate_resolver(conn, approval: dict, org_id: str, identity: Optional
         if not dossier:
             raise LookupError(f"No dossier found for approval {approval['id']}")
         _require_assigned_or_substitute(conn, dossier, persona, identity)
+
+
+def _record_dossier_learning(conn, org_id: str, dossier_id: str, **fields) -> None:
+    """Best-effort append to the request's learning ledger (ADR 0189 §2, VD7). A learning is
+    context, never the decision of record — a failure to write one is logged and swallowed,
+    it may never fail the send-back or resolution the human just made. Nothing reads the
+    ledger back into a gate (ADR 0039), and nothing here touches a section (ADR 0093)."""
+    try:
+        db.create_dossier_learning(conn, org_id, dossier_id, **fields)
+    except Exception:
+        logger.exception("dossier learning write failed (dossier=%s event=%s)", dossier_id, fields.get("event"))
+
+
+def _record_gate_learning(
+    conn, org_id: str, approval: dict, event: str, text: str, resolved_by: str
+) -> None:
+    """The ledger write for a dossier-bound gate resolution (`rejected` /
+    `approved_with_conditions`). A `pr_review` / `code_correction_*` gate belongs to a PR,
+    not to the request's own decisions, and writes nothing."""
+    try:
+        if approval["type"] == "pr_review" or approval["type"].startswith("code_correction"):
+            return
+        dossier = _gate_dossier(conn, approval, org_id)
+        if not dossier:
+            return
+        persona = approval.get("persona") or _gate_owner_persona(conn, approval, org_id)
+    except Exception:
+        logger.exception("dossier learning lookup failed (approval=%s)", approval.get("id"))
+        return
+    _record_dossier_learning(
+        conn, org_id, dossier["id"],
+        origin_kind="gate", origin_type=approval["type"], origin_id=approval["id"],
+        event=event, text=text, author_persona=persona, author_user_id=resolved_by,
+    )
 
 
 def resolve_approval_decision(
@@ -5304,6 +5377,11 @@ def resolve_approval_decision(
         )
         conditions_json = json.dumps(conditions) if decision == "approve_with_conditions" and conditions else None
         db.set_approval_decision(conn, approval_id, decision, conditions_json=conditions_json)
+        if conditions_json:
+            _record_gate_learning(
+                conn, org_id, approval, "approved_with_conditions",
+                "\n".join(str(c) for c in conditions), resolved_by,
+            )
         if decision == "approve_with_conditions" and conditions and packet_id:
             # Nothing verifies a condition (ADR 0102 §1 Consequences, deliberate) — this
             # only makes it visible on the packet for whoever signs next.
@@ -5373,6 +5451,8 @@ def resolve_approval_decision(
 
     reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity, decision=decision)
     db.set_approval_decision(conn, approval_id, decision)
+    if decision in ("reject", "kill"):
+        _record_gate_learning(conn, org_id, approval, "rejected", reason.strip(), resolved_by)
 
     if decision == "kill":
         # unit D18 (ADR 0112 §3, spec `tasks/01` Step 3): a `kill` whose subject is a

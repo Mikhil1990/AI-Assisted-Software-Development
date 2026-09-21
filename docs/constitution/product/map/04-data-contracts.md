@@ -1000,6 +1000,18 @@ and every existing route contract are untouched. Store helpers `create_recommend
 and as `recommendations` (`{approval_id: [...]}`) on `GET /api/dossiers/{id}`, member-open. A `POST` against
 a non-`pending` approval is `409`.
 
+**`dossier_learnings`** (added by revision `0063`, phase-b/60 unit U12 / [ADR 0189](../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md) §1)
+— a request's append-only learning ledger: `id` PK · `dossier_id` · `tenant_id` · `origin_kind` (`gate｜section｜recommendation`) ·
+`origin_type` (gate type or section key) · `origin_id` (the approvals / recommendations / dossier row it came from — a reference, never prose,
+ADR 0024) · `event` (`sent_back｜approved_with_conditions｜rejected｜recommendation_promoted`) · `text` (verbatim) · `author_persona` ·
+`author_user_id` · `created_at` · `visibility` (default `org`); index `idx_dossier_learnings_dossier (tenant_id, dossier_id)`. **No update or delete path exists.**
+Store helpers `create_dossier_learning` / `list_dossier_learnings` (newest first), both backends, re-exported from `db.py`. Written best-effort at
+resolution time (send-back route, the resolve dispatch for dossier-bound gates, the promotion route) — a failed write never fails the resolution.
+Read as `learnings` on `GET /api/dossiers/{id}`; composed into the `--dossier-learnings` file on `plan` replays (oldest first, ids in per-entry
+front-matter); and copied by `plan_submissions.submit_plan` into the `feature_spec` packet payload as `dossier_learnings`
+`[{event, text, origin_type, origin_id, author_persona, created_at}]` — an **optional** field (declared in `packet_types.py`), **absent** when the
+ledger is empty, never `null`/`[]`. `cmd_build` surfaces it in the build's task-file input. No admission change; no seventh packet type.
+
 **`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md);
 re-keyed to product scope by revision `0040`, unit D8 / [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §1/§2/§6)
 — the Baseline Object as one versioned row per arc42 section a *built* agent derives for a

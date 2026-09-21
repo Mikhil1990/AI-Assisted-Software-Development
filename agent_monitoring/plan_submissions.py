@@ -227,6 +227,16 @@ def submit_plan(
         payload["plain_summary"] = feature_spec["plain_summary"]
     if feature_spec.get("alternatives_considered"):
         payload["alternatives_considered"] = feature_spec["alternatives_considered"]
+    if subject_type == "dossier":
+        # spec phase-b/60 (ADR 0189 §3c): the request's ledger rides the payload as structured
+        # references — composed here from the rows, never client-supplied. Absent (not null/[])
+        # when there are none.
+        learnings = [
+            {k: e[k] for k in ("event", "text", "origin_type", "origin_id", "author_persona", "created_at")}
+            for e in reversed(db.list_dossier_learnings(conn, org_id, subject_id))
+        ]
+        if learnings:
+            payload["dossier_learnings"] = learnings
     if submission_key:
         payload["submission_key"] = submission_key
     if body.get("context_version"):

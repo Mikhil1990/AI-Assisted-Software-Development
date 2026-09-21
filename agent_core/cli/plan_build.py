@@ -269,6 +269,8 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     )
     if args.clarifying_answers:
         context.metadata["clarifying_answers"] = Path(args.clarifying_answers).read_text(encoding="utf-8")
+    if getattr(args, "dossier_learnings", None):
+        context.metadata["dossier_learnings"] = Path(args.dossier_learnings).read_text(encoding="utf-8")
 
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
@@ -701,7 +703,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     )
 
     try:
-        require_admitted_packet(args.packet_id, expected_type="feature_spec")
+        admitted_spec = require_admitted_packet(args.packet_id, expected_type="feature_spec")
     except PacketAdmissionError as err:
         print(format_refusal(err), file=sys.stderr)
         return 1
@@ -741,6 +743,15 @@ def cmd_build(args: argparse.Namespace) -> int:
         )
 
     task_file_content = Path(args.task_file).read_text(encoding="utf-8")
+
+    # spec phase-b/60 (ADR 0189 §3c): the request's learnings ride the admitted packet's payload;
+    # they reach the build's actual input the same way a recycle reason does — as a section of the
+    # task-file text. Context only: no admission logic, no gate, no failure branch.
+    learnings = (admitted_spec.packet.get("payload_json") or {}).get("dossier_learnings")
+    if learnings:
+        task_file_content += "\n\n--- What this request's earlier decisions learned (unit U12) ---\n" + "\n".join(
+            f"- {e.get('event')}: {e.get('text')}" for e in learnings
+        ) + "\n"
 
     # Unit D12 tasks/02 (ADR 0102 §2): a recycle re-runs Feature Build with the QA
     # reviewer's reason folded into the task file it works from — the reason must reach

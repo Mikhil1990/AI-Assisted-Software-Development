@@ -138,6 +138,9 @@
     border-radius: var(--radius-sm);
     padding: 1px 5px;
     font-size: 12px;
+    /* Resource paths and ids (`projects/1/locations/…`) are unbroken 100+ char tokens;
+       without this they push the card (and the phone page) wide. */
+    overflow-wrap: anywhere;
   }
   kbd {
     font-family: var(--font-sans);
@@ -185,6 +188,8 @@
     text-align: left;
     padding: 9px 12px;
     border-bottom: 1px solid var(--border);
+    /* Long ids in a cell must wrap, not widen the table past a phone's width. */
+    overflow-wrap: anywhere;
   }
   table:not(.unstyled) th {
     color: var(--text-faint);

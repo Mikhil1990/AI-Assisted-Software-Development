@@ -2487,6 +2487,51 @@ def list_recommendations(conn: sqlite3.Connection, approval_id: str) -> List[dic
     return [dict(row) for row in rows]
 
 
+# --- Dossier learnings (unit U12, ADR 0189) -------------------------------
+# Append-only: there is deliberately no update or delete helper for this table.
+
+_DOSSIER_LEARNING_COLUMNS = (
+    "id, dossier_id, tenant_id, origin_kind, origin_type, origin_id, event, text, "
+    "author_persona, author_user_id, created_at, visibility"
+)
+
+
+def create_dossier_learning(
+    conn: sqlite3.Connection,
+    org_id: str,
+    dossier_id: str,
+    *,
+    origin_kind: str,
+    origin_type: str,
+    origin_id: str,
+    event: str,
+    text: str,
+    author_persona: Optional[str],
+    author_user_id: Optional[str],
+    visibility: str = "org",
+) -> str:
+    """Append one learning to a request's ledger (ADR 0189 §1)."""
+    learning_id = str(uuid.uuid4())
+    conn.execute(
+        f"INSERT INTO dossier_learnings ({_DOSSIER_LEARNING_COLUMNS}) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (learning_id, dossier_id, org_id, origin_kind, origin_type, origin_id, event, text,
+         author_persona, author_user_id, _now(), visibility),
+    )
+    conn.commit()
+    return learning_id
+
+
+def list_dossier_learnings(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> List[dict]:
+    """A request's ledger, newest first."""
+    rows = conn.execute(
+        f"SELECT {_DOSSIER_LEARNING_COLUMNS} FROM dossier_learnings "
+        "WHERE tenant_id = ? AND dossier_id = ? ORDER BY created_at DESC, rowid DESC",
+        (org_id, dossier_id),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 # --- Model pass telemetry (unit R15, spec phase-b/33 tasks/01, ADR 0083 Review Note 10) --
 
 _MODEL_PASS_TELEMETRY_COLUMNS = (

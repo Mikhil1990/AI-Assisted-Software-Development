@@ -1156,6 +1156,12 @@ export function addRecommendation(
   });
 }
 
+// spec phase-b/60 (ADR 0189 §2): copy a recommendation into the request's learnings. A verb for
+// the owning persona / admin; the recommendation itself is untouched.
+export function promoteRecommendation(dossierId: string, recommendationId: string): Promise<{ id: string }> {
+  return request(`/dossiers/${dossierId}/recommendations/${recommendationId}/promote`, { method: "POST" });
+}
+
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
 }

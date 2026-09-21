@@ -301,7 +301,11 @@ window.fetch = (async (input: RequestInfo | URL) => {
     ? SECTIONS[sectionMatch[1]]
     : url.includes("/product-profile")
       ? { id: "prod-1", name: "Acme" }
-      : url.endsWith("/stats")
+      : url.match(/\/products\/[^/]+\/found$/)
+        ? { candidates: [], incidents: [] }
+        : url.match(/\/products\/[^/]+\/audit\/reports$/)
+          ? []
+          : url.endsWith("/stats")
         ? { pending_approvals: 12, total_cost_usd: 18.42 }
         : recMatch
     ? (RECOMMENDATIONS[recMatch[1]] ?? [])

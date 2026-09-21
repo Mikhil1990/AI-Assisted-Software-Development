@@ -584,6 +584,19 @@ export interface SequenceStep {
   user_ids: (string | null)[];
   waiting_for?: string | null;
 }
+export type LearningEvent = "sent_back" | "approved_with_conditions" | "rejected" | "recommendation_promoted";
+export interface DossierLearning {
+  id: string;
+  event: LearningEvent;
+  text: string;
+  origin_kind: "gate" | "section" | "recommendation";
+  origin_type: string;
+  origin_id: string;
+  author_persona: string | null;
+  author_user_id: string | null;
+  created_at: string;
+}
+
 export interface RequestSequence {
   sequenced: boolean;
   steps: SequenceStep[];
@@ -637,6 +650,9 @@ export interface Dossier {
   // spec phase-b/57 (ADR 0185): which step is live and what is ahead. `sequenced: false` is a
   // request submitted before the sequence shipped — rendered exactly as before. Absent on older API responses.
   request_sequence?: RequestSequence;
+  // spec phase-b/60 (ADR 0189): the request's append-only learning ledger, newest first.
+  // Absent on older API responses.
+  learnings?: DossierLearning[];
   // §11/§12 owner's send-back note, keyed by section key. Absent on older API responses.
   section_sent_back?: Record<string, { reason: string; by: string; at: string }>;
   // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what

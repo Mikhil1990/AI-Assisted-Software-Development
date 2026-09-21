@@ -4287,6 +4287,58 @@ def create_app(
         finally:
             conn.close()
 
+    # --- Promote a recommendation to the request's learnings (spec phase-b/60, ADR 0189 §2) ---
+    # A human verb: the owning persona of the gate the advice is attached to (or the org admin)
+    # decides this advice should reach later cards, planning re-runs and the build as context.
+    # It COPIES the body into the ledger — the recommendations row is never touched (ADR 0062),
+    # and the ledger is never read by a gate. `409` only for a closed request (a `409` on a
+    # pending attached decision would be a blocking edge in disguise — ADR 0039).
+
+    @app.post(
+        "/api/dossiers/{dossier_id}/recommendations/{recommendation_id}/promote",
+        dependencies=[Depends(require_cookie_decider)],
+    )
+    def api_promote_recommendation(
+        dossier_id: str,
+        recommendation_id: str,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            gates = _helpers.dossier_gate_approvals(
+                conn, identity.org_id, dossier, db.list_approvals(conn, identity.org_id)
+            )
+            found = None
+            for gate in gates:
+                found = next(
+                    (r for r in db.list_recommendations(conn, gate["id"]) if r["id"] == recommendation_id),
+                    None,
+                )
+                if found:
+                    approval = gate
+                    break
+            if not found:
+                raise HTTPException(status_code=404, detail="Recommendation not found on this request")
+            persona = approval.get("persona") or _helpers._gate_owner_persona(conn, approval, identity.org_id)
+            try:
+                _helpers._require_persona_or_admin(conn, identity.org_id, persona, dossier, identity)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            if dossier["status"] == "closed":
+                raise HTTPException(status_code=409, detail="This request is closed")
+            learning_id = db.create_dossier_learning(
+                conn, identity.org_id, dossier_id,
+                origin_kind="recommendation", origin_type=approval["type"], origin_id=recommendation_id,
+                event="recommendation_promoted", text=found["body"],
+                author_persona=persona, author_user_id=identity.user_id,
+            )
+            return {"id": learning_id, "event": "recommendation_promoted", "origin_id": recommendation_id}
+        finally:
+            conn.close()
+
     # --- Queue urgency (unit S5, ADR 0035 amendment) ---------------------
     # A stakeholder other than the item's assignee marks a pending decision urgent, with a
     # written reason. Not a self-declared priority field: the assignee raising their own
@@ -4452,6 +4504,15 @@ def create_app(
                 "session_id": (bound_session or {}).get("id"),
                 # spec phase-b/58 (ADR 0187 §1/§2): where each section card's artifact lives.
                 "section_artifacts": _helpers.dossier_section_artifacts(conn, identity.org_id, dossier),
+                # spec phase-b/60 (ADR 0189 §3d): the request's learning ledger, newest first — one
+                # query per read, absent on older API responses.
+                "learnings": [
+                    {k: row[k] for k in (
+                        "id", "event", "text", "origin_kind", "origin_type", "origin_id",
+                        "author_persona", "author_user_id", "created_at",
+                    )}
+                    for row in db.list_dossier_learnings(conn, identity.org_id, dossier_id)
+                ],
                 "required_personas": _helpers.dossier_required_personas(dossier),
                 "approvals": gate_approvals,
                 # spec phase-b/57 (ADR 0185 §8): the one source for which step is live — the page
@@ -5153,6 +5214,15 @@ def create_app(
             }
             claims[_helpers.DOSSIER_META_CLAIMS_KEY] = meta
             db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
+            # spec phase-b/60 (ADR 0189 §2): the same reason, written beside the meta as a ledger
+            # entry — from the same string, never copied out of the meta later. The section stays
+            # pending_review (ADR 0093).
+            _helpers._record_dossier_learning(
+                conn, identity.org_id, dossier_id,
+                origin_kind="section", origin_type=section, origin_id=dossier_id,
+                event="sent_back", text=reason,
+                author_persona=DOSSIER_SECTION_PERSONA[section], author_user_id=identity.user_id,
+            )
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()

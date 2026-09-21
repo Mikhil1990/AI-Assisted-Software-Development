@@ -462,6 +462,9 @@ def main() -> int:
         "--clarifying-answers", help="Path to a text file with answers to previously asked clarifying questions"
     )
     plan_parser.add_argument(
+        "--dossier-learnings", help="Path to a markdown file of the request's learning ledger (added by a planning replay; ADR 0189)"
+    )
+    plan_parser.add_argument(
         "--repo-path", help="Path to target repository (omit with --repo-connection-id — a job-queue invocation clones through the per-run helper, unit R19)"
     )
     plan_parser.add_argument(

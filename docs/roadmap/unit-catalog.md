@@ -97,6 +97,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U9** | [phase-b/53](../constitution/specs/phase-b/53-user-profile-display-name/spec-plan.md) | ✅ Built |
 | **U10** | [phase-b/58](../constitution/specs/phase-b/58-the-dossier-page-shows-the-work-object/spec-plan.md) | ✅ Built |
 | **U11** | [phase-b/59](../constitution/specs/phase-b/59-the-close-story-is-recorded/spec-plan.md) | ✅ Built |
+| **U12** | [phase-b/60](../constitution/specs/phase-b/60-the-dossier-learns/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1057,7 +1058,7 @@ deferrals; or a decision needs me — ask.
 
 ---
 
-### U13 — The decision ledger: Mode A/B as a product feature · `agent-context` → `frontend-ux` — **open (2026-09-20), needs U12 first; Mode A may cut it hard or defer it**
+### U13 — The decision ledger: Mode A/B as a product feature · `agent-context` → `frontend-ux` — **Mode A closed 2026-09-22 ([ADR 0190](../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)); spec [phase-b/61](../constitution/specs/phase-b/61-the-decision-ledger/spec-plan.md) decisions-closed, one grouped Mode B session, no migration**
 
 This repo develops itself through Mode A → Mode B (decisions closed into ADRs and Verified Decisions before any code; task files with measurable evaluation criteria; Review Notes naming the regressions a naive reading would ship). The product ships the *pipeline* — planning produces a `feature_spec` packet (spec_markdown, acceptance criteria, out-of-scope, alternatives-considered), "mark ready to build" signs it (ADR 0152), build consumes it — but not the *methodology*: no decisions-required structure ("what must be settled before this is buildable"), no verified-decisions ledger, no per-task decomposition with its own criteria, no review-notes concept. The gap this session kept tripping over — artifacts without decision content — is exactly what this would close for customers.
 
@@ -1166,6 +1167,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/48 Incidents versus known noise | **U8** — decisions closed, two grouped Mode B sessions |
 | phase-b/53 User profile — display name everywhere | **U9** — decisions closed, two Mode B sessions |
 | phase-b/47 Deployment write-up (§07) + Check deployment button | **R20** — re-decisions closed (ADR 0173), two Mode B tasks |
+| phase-b/61 The decision ledger | **U13** — decisions closed (ADR 0190), one grouped Mode B session |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

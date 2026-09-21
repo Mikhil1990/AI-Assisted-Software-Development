@@ -23,18 +23,22 @@ export default function FoundBlock({ orgId }: { orgId: string }) {
     };
   }, [orgId]);
 
-  if (!found || (found.candidates.length === 0 && found.incidents.length === 0)) return null;
+  // A response with a missing array must not blank the page the way an outright fetch
+  // failure doesn't (the effect's catch only sees network/HTTP errors, not shape errors).
+  const candidates = found?.candidates ?? [];
+  const incidents = found?.incidents ?? [];
+  if (candidates.length === 0 && incidents.length === 0) return null;
   return (
     <section aria-label="What was found" className="flex flex-col gap-2 rounded-md border border-border bg-surface px-3 py-2">
       <h2 className="m-0 text-md font-semibold text-fg">What was found</h2>
       <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm text-fg">
-        {found.candidates.map((s) => (
+        {candidates.map((s) => (
           <li key={s.id}>
             {s.state === "fixed" ? "Returned after a fix: " : "New in the logs: "}
             {s.masked_template}
           </li>
         ))}
-        {found.incidents.map((i) => (
+        {incidents.map((i) => (
           <li key={i.id}>
             Incident {i.incident_date}: {i.title}
           </li>
