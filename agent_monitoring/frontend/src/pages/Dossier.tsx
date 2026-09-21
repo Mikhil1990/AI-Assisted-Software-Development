@@ -28,6 +28,8 @@ import {
   fetchPackets,
   fetchRequiredPackets,
   openLevel1Decision,
+  closeDossier,
+  sendBackDossierSection,
   ratifyDossierSection,
   rejectApproval,
   rescoreFeatureScore,
@@ -317,6 +319,8 @@ function SectionCard({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sendingBack, setSendingBack] = useState(false);
+  const [backReason, setBackReason] = useState("");
 
   const status = dossier.sections[section.key];
   const assignedUserId = dossier.claims[section.persona];
@@ -352,6 +356,7 @@ function SectionCard({
   // spec phase-b/57 (ADR 0185): a sequenced request's §11/§12 sign-off is only decidable on its turn
   // (an approvals-backed gate simply does not exist before it), so no control renders early.
   const notYetLive = isNotYetLive(dossier, section.persona);
+  const sentBack = dossier.section_sent_back?.[section.key];
   const canActDirectly = isDirectRatify && status === "pending_review" && canAct && !notYetLive;
   const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && canAct;
   const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
@@ -492,6 +497,11 @@ function SectionCard({
           />
         )}
 
+        {sentBack && status === "pending_review" && (
+          <p className="m-0 text-sm text-muted">
+            Sent back by {memberName(membersById.get(sentBack.by), sentBack.by)}: {sentBack.reason}
+          </p>
+        )}
         {error && <p role="alert" className={ALERT}>{error}</p>}
       </div>
 
@@ -502,6 +512,31 @@ function SectionCard({
               <CheckCircle2 className="size-4" aria-hidden />
               Sign off
             </Button>
+          )}
+          {canActDirectly && !sendingBack && (
+            <Button variant="secondary" onClick={() => setSendingBack(true)}>Send back…</Button>
+          )}
+          {canActDirectly && sendingBack && (
+            <div className="flex w-full flex-col gap-2">
+              <textarea
+                className="min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+                placeholder="What needs to change before you can sign this?"
+                aria-label="Reason for sending back"
+                value={backReason}
+                onChange={(e) => setBackReason(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <Button
+                  variant="danger"
+                  loading={busy}
+                  disabled={!backReason.trim()}
+                  onClick={() => run(async () => { await sendBackDossierSection(dossier.id, section.key, backReason.trim()); setSendingBack(false); setBackReason(""); })}
+                >
+                  Send back
+                </Button>
+                <Button variant="secondary" onClick={() => setSendingBack(false)}>Cancel</Button>
+              </div>
+            </div>
           )}
           {canActOnGate && gate && (
             <DecisionActions
@@ -1483,6 +1518,57 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
   return items;
 }
 
+// ADR 0186: an admin can close a request by hand — for an old or stuck one that will never reach
+// its go/no-go. A reason is required; it is recorded and the request moves to Features as closed.
+function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function submit() {
+    setBusy(true);
+    setError(null);
+    try {
+      await closeDossier(dossier.id, reason.trim());
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className={CARD}>
+      <div className={`${CARD_BODY} pt-4`}>
+        <h2 className="m-0 text-sm font-medium text-muted">Close this request</h2>
+        {!open ? (
+          <div>
+            <Button variant="secondary" onClick={() => setOpen(true)}>Close without shipping…</Button>
+          </div>
+        ) : (
+          <>
+            <p className="m-0 text-sm text-muted">
+              Every step still waiting is withdrawn and the request moves to Features as closed. This can&apos;t be undone.
+            </p>
+            <textarea
+              className="min-h-20 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+              placeholder="Why is this being closed?"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-label="Reason for closing"
+            />
+            <div className="flex gap-2">
+              <Button loading={busy} disabled={!reason.trim()} onClick={submit}>Close request</Button>
+              <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+            </div>
+          </>
+        )}
+        {error && <p role="alert" className={ALERT}>{error}</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function DossierPage() {
   const { orgId, dossierId } = useParams<{ orgId: string; dossierId: string }>();
   const identity = useIdentity();
@@ -1659,6 +1745,8 @@ export default function DossierPage() {
       <OtherSignOffs dossier={dossier} membersById={membersById} />
 
       <Evidence dossier={dossier} packets={packets} reloadPackets={loadPackets} onAction={load} />
+
+      {isAdmin && dossier.status === "open" && <CloseRequest dossier={dossier} onAction={load} />}
 
       {dossier.status === "closed" && (
         <section id="learned" className={CARD}>

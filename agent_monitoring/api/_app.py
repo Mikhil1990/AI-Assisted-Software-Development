@@ -4453,6 +4453,8 @@ def create_app(
                 # predates 0062 reads through the fallback.
                 "heading": request_heading.heading_for(dossier),
                 "heading_error": _helpers.dossier_heading_error(dossier),
+                # a §11/§12 owner's "sent back" note (reason, who, when), keyed by section
+                "section_sent_back": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("section_sent_back") or {},
                 # spec phase-b/56 (ADR 0184 §4): the ADR 0049 digest — what was learned.
                 "digest_markdown": (db.get_session_by_dossier_id(conn, identity.org_id, dossier_id) or {}).get(
                     "digest_markdown"
@@ -4617,6 +4619,53 @@ def create_app(
                     )
             approval_id = _helpers.open_level_1_for_dossier(conn, identity.org_id, dossier_id)
             return db.get_approval(conn, identity.org_id, approval_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/close", dependencies=[Depends(require_cookie_decider)])
+    def api_close_dossier(
+        dossier_id: str,
+        body: _helpers.CloseDossierRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Close a request by hand without shipping it (an old or stuck one). Org admin only,
+        a reason is required, and it is recorded as a `kill` — the same terminal outcome as
+        killing its gate. Every still-pending gate on the request is withdrawn with it."""
+        reason = body.reason.strip()
+        if not reason:
+            raise HTTPException(status_code=400, detail="A reason is required to close a request")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _helpers._require_org_admin(conn, identity, identity.org_id)
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            if dossier["status"] == "closed":
+                raise HTTPException(status_code=409, detail="This request is already closed")
+            pending = {
+                a["id"]: a
+                for a in _helpers.dossier_gate_approvals(
+                    conn, identity.org_id, dossier, db.list_approvals(conn, identity.org_id)
+                ) + db.find_level_1_decisions(conn, identity.org_id, dossier_id)
+                if a["status"] == "pending"
+            }
+            for approval_id in pending:
+                db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=identity.user_id)
+                db.set_approval_decision(conn, approval_id, "kill")
+            db.close_dossier(conn, identity.org_id, dossier_id)
+            _helpers._record_experience_entry(
+                conn, identity.org_id, db.get_dossier(conn, identity.org_id, dossier_id) or dossier,
+                event="killed", decision="kill", reason=reason,
+            )
+            session = db.get_session_by_dossier_id(conn, identity.org_id, dossier_id)
+            if session and not session.get("closed_at"):
+                closed_at = _now_iso()
+                db.close_session(conn, session["id"], identity.org_id, closed_at)
+                try:
+                    _helpers._write_session_digest_stage1(conn, identity.org_id, session["id"], closed_at)
+                except Exception:  # noqa: BLE001 - the digest never blocks a close
+                    _helpers.logger.exception("session digest failed closing dossier %s", dossier_id)
+            return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()
 
@@ -5061,6 +5110,47 @@ def create_app(
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
             _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
+            return db.get_dossier(conn, identity.org_id, dossier_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/sections/{section}/send-back", dependencies=[Depends(require_cookie_decider)])
+    def api_send_back_dossier_section(
+        dossier_id: str,
+        section: str,
+        body: _helpers.SectionSendBackRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """The other half of a §11/§12 decision: the owner declines to sign and says why. The section
+        stays `pending_review` (nothing advances) and the reason is recorded on the request for
+        whoever owns the content — a sign-off you cannot refuse is not a decision (ADR 0162)."""
+        if section not in DOSSIER_RATIFIABLE_SECTIONS:
+            raise HTTPException(status_code=422, detail=f"Section '{section}' has no direct sign-off")
+        reason = body.reason.strip()
+        if not reason:
+            raise HTTPException(status_code=400, detail="A reason is required to send a sign-off back")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _require_assigned_or_substitute(conn, dossier, DOSSIER_SECTION_PERSONA[section], identity)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            if json.loads(dossier["sections_json"]).get(section) != "pending_review":
+                raise HTTPException(status_code=409, detail="This sign-off is not waiting for a decision")
+            seq = _helpers.request_sequence(dossier, db.list_approvals(conn, identity.org_id))
+            if seq["sequenced"]:
+                step = next((x for x in seq["steps"] if x["key"] == DOSSIER_SECTION_PERSONA[section]), None)
+                if not step or step["state"] != "live":
+                    raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
+            claims, meta = _helpers.split_dossier_claims(dossier["claims_json"])
+            meta.setdefault("section_sent_back", {})[section] = {
+                "reason": reason, "by": identity.user_id, "at": _now_iso(),
+            }
+            claims[_helpers.DOSSIER_META_CLAIMS_KEY] = meta
+            db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()

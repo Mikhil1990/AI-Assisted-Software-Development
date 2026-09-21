@@ -623,6 +623,8 @@ export interface Dossier {
   // spec phase-b/57 (ADR 0185): which step is live and what is ahead. `sequenced: false` is a
   // request submitted before the sequence shipped — rendered exactly as before. Absent on older API responses.
   request_sequence?: RequestSequence;
+  // §11/§12 owner's send-back note, keyed by section key. Absent on older API responses.
+  section_sent_back?: Record<string, { reason: string; by: string; at: string }>;
   // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what
   // Product Understanding computed (over-inclusively); `ratified` is the architect's set
   // at the level-1 gate — null until level-1 approves. Every persona gate is conditional

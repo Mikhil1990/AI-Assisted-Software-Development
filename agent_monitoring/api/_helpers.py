@@ -260,6 +260,14 @@ class AssignPersonaRequest(BaseModel):
     user_id: str
 
 
+class SectionSendBackRequest(BaseModel):
+    reason: str
+
+
+class CloseDossierRequest(BaseModel):
+    reason: str
+
+
 class Level1DecisionRequest(BaseModel):
     """POST /api/dossiers/{id}/level-1 body (unit D8, ADR 0094 §2). **Empty is legal**
     (spec phase-b/54, ADR 0182 §1): the join's feature description is always the dossier's

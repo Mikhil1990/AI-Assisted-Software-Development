@@ -1073,6 +1073,15 @@ export function openLevel1Decision(dossierId: string): Promise<Approval> {
   });
 }
 
+// ADR 0186: an org admin closes a request by hand without shipping it (recorded as a kill).
+export function closeDossier(dossierId: string, reason: string): Promise<Dossier> {
+  return request(`/dossiers/${dossierId}/close`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+}
+
 // unit D8 (ADR 0094 §3): the stored per-repo hand-off, returned verbatim with its §05
 // version stamp. 404 until the level-1 gate resolves.
 export function fetchDossierHandoff(
@@ -1139,6 +1148,14 @@ export function addRecommendation(
 
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
+}
+
+export function sendBackDossierSection(dossierId: string, section: string, reason: string): Promise<Dossier> {
+  return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/send-back`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
 }
 
 // unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`

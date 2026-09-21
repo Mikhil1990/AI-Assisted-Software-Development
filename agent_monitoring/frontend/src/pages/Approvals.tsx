@@ -1034,8 +1034,9 @@ export function ApprovalCard({
       {/* The decision bar sticks to the bottom of the viewport while the card is on screen,
           so a long plan or diff never pushes the verbs out of reach. */}
       {!approval.resolved_at && requestBound && approval.request && (
-        <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
-          <UiButton asChild size="sm">
+        // ADR 0186: the link is a way in to the full request; the buttons below stay in place — except the scope decision, which is ratified on the page.
+        <footer className={canDecide && approval.type !== "level_1_decision" ? "border-t border-border bg-surface px-5 py-3" : "sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3"}>
+          <UiButton asChild variant="secondary" size="sm">
             <Link to={requestPath(identity.org_id, approval.request.dossier_id, approval.type)} className="no-underline hover:no-underline">
               Open the request to decide
               <ArrowRight className="size-3.5" aria-hidden />
@@ -1044,7 +1045,7 @@ export function ApprovalCard({
         </footer>
       )}
 
-      {!approval.resolved_at && !requestBound && canDecide && (
+      {!approval.resolved_at && canDecide && approval.type !== "level_1_decision" && (
         <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
           <DecisionActions
             approval={approval}
