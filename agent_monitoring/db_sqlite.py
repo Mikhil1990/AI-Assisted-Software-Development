@@ -335,8 +335,12 @@ def create_approval(
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
     extra_patch_data: Optional[dict] = None,
+    tenant_id: Optional[str] = None,
 ) -> str:
-    """`extra_patch_data` (gap G4b, [ADR 0136] §2) attaches evidence to the gate in
+    """`tenant_id` overrides the run-derived tenant — a gate opened before its run exists
+    (ADR 0185 amendment, step zero) must not insert a NULL tenant.
+
+    `extra_patch_data` (gap G4b, [ADR 0136] §2) attaches evidence to the gate in
     exactly the shape `create_section_ratification_approval` already uses for unit D4
     ([ADR 0073]): a property of the sign-off act, never of any section's text. Today the
     only caller passing it is `_open_ratified_persona_gates`, attaching a Feature Build's
@@ -352,7 +356,7 @@ def create_approval(
         (
             approval_id, run_id, type_, pr_url,
             json.dumps(extra_patch_data) if extra_patch_data else None,
-            _now(), _run_tenant_id(conn, run_id), persona, assigned_to,
+            _now(), tenant_id or _run_tenant_id(conn, run_id), persona, assigned_to,
         ),
     )
     conn.commit()

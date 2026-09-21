@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-128 entries, 11469 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+128 entries, 11473 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-21 | [Review follow-up: level-1 stays summary+link in the Inbox; §11/§12 can be sent back on the reque](#2026-09-21-review-follow-up-level-1-stays-summarylink-in-the-inbox-1112-can-be-sent-back-on-the-request-page-adr-0186-amended-stream-frontend-ux) | 11604–11610 |
+| 2026-09-21 | [Step zero: level-1 approve waits for the open-dossier pass (the 15:17 `approvals.tenant_id` 500)](#2026-09-21-step-zero-level-1-approve-waits-for-the-open-dossier-pass-the-1517-approvalstenantid-500-stream-frontend-ux) | 11604–11614 |
 | 2026-09-21 | [Review follow-up: level-1 stays summary+link in the Inbox; §11/§12 can be sent back on the reque](#2026-09-21-review-follow-up-level-1-stays-summarylink-in-the-inbox-1112-can-be-sent-back-on-the-request-page-adr-0186-amended-stream-frontend-ux) | 11589–11603 |
 | 2026-09-21 | [Inbox in-place decisions restored + admin "close this request" (ADR 0186) — stream `frontend-ux`](#2026-09-21-inbox-in-place-decisions-restored-admin-close-this-request-adr-0186-stream-frontend-ux) | 11572–11588 |
 | 2026-09-21 | [phase-b/57 Session B: tasks/03 (SPA surfaces + close-out) — stream `frontend-ux`](#2026-09-21-phase-b57-session-b-tasks03-spa-surfaces-close-out-stream-frontend-ux) | 11539–11571 |
@@ -11601,10 +11601,14 @@ Product manager's Inbox: the pending level-1 card has the link and no Approve, o
 **Not verified:** a send-back does not re-notify anyone or reopen §03 — it is a recorded refusal, the owner of the content acts on it out of band;
 if the product owner wants it to route back to a person, that is a new decision.
 
-## 2026-09-21 — Review follow-up: level-1 stays summary+link in the Inbox; §11/§12 can be sent back on the request page (ADR 0186 amended) — stream `frontend-ux`
+## 2026-09-21 — Step zero: level-1 approve waits for the open-dossier pass (the 15:17 `approvals.tenant_id` 500) — stream `frontend-ux`
 
-**Built.** `Approvals.tsx`: `level_1_decision` cards show summary + "Open the request to decide" only (closes the blind-approve edge); every other gate keeps in-place buttons. `POST /api/dossiers/{id}/sections/{section}/send-back` (§11/§12, reason required, owner-or-admin, live-step guard on sequenced requests; section stays `pending_review`, note in dossier meta `section_sent_back`, returned by `GET /api/dossiers/{id}`); `Dossier.tsx` SectionCard "Send back…" with reason + the note, shown only on the live step like Sign off. Gate-backed cards already had reject via `DecisionActions`. ADR 0186 amended in place (same day, unreleased).
+**Cause.** A scope approve before the `open-dossier` job landed opened a gate with `primary_run_id` NULL; `create_approval` derived `tenant_id` from that run → NULL → `IntegrityError` (500, partial state committed). Suite never exercised the timing.
 
-**Signals (scratch DB, real server, Chromium):** blank reason 400; not-live 409; wrong persona 403; domain expert sees Sign off + Send back…, sending back shows the note and Sign off remains; non-live tech lead sees no Send back but sees the note; PM Inbox: pending level-1 card has the link and no Approve, other gate cards have both. `tsc` clean.
+**Built.** (1) ADR 0185 dated amendment: the order has a step zero (the open-dossier pass). (2) `_approve_level_1_decision` refuses `409` "still being prepared" when `dossiers.primary_run_id` is unset, before any write. (3) `db.create_approval` gains optional `tenant_id` (sqlite + postgres, shape-identical); `_open_persona_gate` and the closing gate pass `org_id`. (4) `Dossier.tsx`: scope card shows "Preparing the request…" instead of Approve/Send back; "Agree the scope" hidden from *your turn*; strip note reads the same. Page already polls every 3s, so buttons appear when the run lands. (5) Removed the duplicated review-follow-up log entry above. (6) Backlog row: Activity label "on a repository not chosen yet". Docs: map/05 (approve row), workflows/02 (row 2), approval-model.
 
-**Not verified:** a send-back re-notifies no one and reopens nothing — it is a recorded refusal; routing it back to a person would be a new decision.
+**Signals.** Scratch test (deleted after): approve before run → 409 with the message, approval still `pending`; after `set_dossier_primary_run_id` → 200; `create_approval(..., tenant_id="local")` with no runs row → tenant `local`. `tsc --noEmit` clean. `pytest`: 689 passed, 12 skipped before → 689 passed, 12 skipped after (one existing fixture, `test_packets.py::test_level_1_approve_cuts_repo_handoff…`, now sets `primary_run_id` — the guard was right, the fixture predated step zero). Rollup `--check` exit 0.
+
+**Not verified.** No browser run of the "Preparing the request…" card (tsc only). Postgres mirror not run against a live DB. Hosted stuck 15:18 request not inspected — the local proddb snapshot shows `dossiers` empty, so a fresh `agent-cli proddb --keep-db` fetch is needed; walk-forward vs ADR 0186 admin close is left for the user. A hard-failing open-dossier job leaves scope undecidable (admin close is the escape); anything more is a product decision.
+
+**Next starts:** inspect the 15:18 request; browser-check the card.

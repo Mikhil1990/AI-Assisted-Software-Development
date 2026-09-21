@@ -3723,7 +3723,7 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     signer = "business_stakeholder" if "business_stakeholder" in ratified else LEVEL_1_DECISION_PERSONA
     closing_gate_id = db.create_approval(
         conn, run_id, "feature_scope", None,
-        persona=signer, assigned_to=persona_claims.get(signer),
+        persona=signer, assigned_to=persona_claims.get(signer), tenant_id=org_id,
     )
     # unit S6 trigger 2 (Review Note 12): if the closing signer is on auto, resolve it
     # from a model recommendation like the opening one. `product_manager` is not a covered
@@ -4181,7 +4181,7 @@ def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify
     approval_id = db.create_approval(
         conn, dossier["primary_run_id"], gate_type, dossier.get("pr_url"),
         persona=persona, assigned_to=dossier_persona_claims(dossier).get(persona),
-        extra_patch_data=extra_patch_data,
+        extra_patch_data=extra_patch_data, tenant_id=org_id,
     )
     # unit S6 (ADR 0053): auto coverage decides in its turn — the row only exists in its turn.
     _enqueue_auto_persona_decision(conn, org_id, dossier["id"], persona, approval_id)
@@ -4299,6 +4299,11 @@ def _approve_level_1_decision(
     dossier = _level_1_dossier(conn, approval, org_id)
     _require_level_1_eligible_or_substitute(conn, dossier, identity)
     _require_not_requester(dossier, identity)
+    # ADR 0185 amendment (step zero): the open-dossier pass lands before scope is decidable.
+    if not dossier["primary_run_id"]:
+        raise ValueError(
+            "This request is still being prepared — the stakeholder suggestions have not landed yet"
+        )
     dispatch = json.loads(approval["patch_data"] or "{}").get("dispatch") or {}
 
     # unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): a corrected kind is

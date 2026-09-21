@@ -200,3 +200,12 @@ says *what the signer is told* about the material in front of them.
 
 Amends nothing; **narrows the reach of ADR 0151's silence** — its checks were always about *who*;
 this decision adds the missing *when*, and records that the two together are the whole rule.
+
+## Amendment 2026-09-21 — step zero
+
+The order (§2) gains a **step zero**: the `open-dossier` pass. A gate is not decidable before its
+predecessor, machine or human — so the level-1 scope decision is refused (409, "still being
+prepared") until that pass has landed (`dossiers.primary_run_id` is set). The level-1 gate row still
+opens at submission (ADR 0182 §1); only the *decision* waits. Found when a scope approve before the
+pass landed 500'd on `approvals.tenant_id`; `create_approval` also now takes an explicit tenant so it
+no longer depends on the run row existing.

@@ -1035,7 +1035,10 @@ function ScopePanel({
 
       {gate && dispatch && pending && (
         <footer className={CARD_FOOT}>
-          {!canResolve ? (
+          {!dossier.primary_run_id ? (
+            // ADR 0185 amendment (step zero): scope is not decidable until the open-dossier pass lands.
+            <p className="m-0 text-sm text-muted">Preparing the request…</p>
+          ) : !canResolve ? (
             <p className="m-0 text-sm text-muted">{waitingMessage}</p>
           ) : sendingBack ? (
             <div className="flex flex-col gap-2">
@@ -1482,7 +1485,7 @@ function featureStages(dossier: Dossier): StageItem[] {
       key: "scope",
       label: "Scope agreed",
       state: scopeDone ? "done" : level1?.status === "pending" ? "current" : level1 ? "failed" : "todo",
-      note: level1?.status === "pending" ? "Waiting for a decision" : level1 && !scopeDone ? "Sent back" : undefined,
+      note: level1?.status === "pending" ? (dossier.primary_run_id ? "Waiting for a decision" : "Preparing the request…") : level1 && !scopeDone ? "Sent back" : undefined,
     },
     {
       key: "signoffs",
@@ -1503,6 +1506,7 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
   const level1 = dossier.level_1;
   if (
     level1?.status === "pending" &&
+    !!dossier.primary_run_id &&
     (level1.assigned_to === userId || LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === userId))
   ) {
     items.push({ label: "Agree the scope", href: "#scope" });

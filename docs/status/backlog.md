@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-4 entries, 243 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 244 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 259–260 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 259–261 |
 | 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 219–258 |
 | 2026-08-28 | [(entry)](#2026-08-28) | 207–218 |
 | 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 67–206 |
@@ -258,3 +258,4 @@ any open decision in passing · renumber existing specs (map them instead) · re
 
 ### 2026-08-27
 - [x] (meta) Establish the four streams, the queue, and the app = docs-lane rule — CLAUDE.md §10, [ADR 0029](../decisions/0029-app-sessions-restricted-to-docs-lane.md).
+- [ ] (frontend-ux) **Activity label "on a repository not chosen yet"** (queued 2026-09-21) — a phase-b/49 artifact: requests are product-scoped and the job has no repo, so the in-flight row (`components/WorkRow.tsx`) should name the product instead.

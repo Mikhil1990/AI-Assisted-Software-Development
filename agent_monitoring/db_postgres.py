@@ -356,11 +356,12 @@ def create_approval(
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
     extra_patch_data: Optional[dict] = None,
+    tenant_id: Optional[str] = None,
 ) -> str:
-    """`extra_patch_data` — see db_sqlite.py's version of this function for the full
+    """`tenant_id` overrides the run-derived tenant — see db_sqlite.py. `extra_patch_data` — see db_sqlite.py's version of this function for the full
     rationale (gap G4b / ADR 0136 §2, ADR 0073's attach shape), unchanged here."""
     approval_id = str(uuid.uuid4())
-    tenant_id = _run_tenant_id(conn, run_id)
+    tenant_id = tenant_id or _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """

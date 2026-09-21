@@ -121,6 +121,7 @@ def test_level_1_approve_cuts_repo_handoff_packet_and_route_shape_unchanged(clie
             path="src/", source="test",
         )
         db.create_dossier(conn, "dos-1", "local", profile["id"], None)
+        db.set_dossier_primary_run_id(conn, "local", "dos-1", "run-open")  # step zero landed
         db.set_org_role(conn, "local", SEED_USER_ID, "admin")
     finally:
         conn.close()
