@@ -31,6 +31,11 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
     { key: "alternatives_considered", label: PACKET_CONTENTS.alternativesLabel },
     { key: "acceptance_criteria", label: "Acceptance criteria" },
     { key: "out_of_scope", label: "Out of scope" },
+    // unit U13 (ADR 0190 §1/§3): the decision ledger — verified first, then what is still open.
+    // Optional payload keys, so a packet without them skips both (never an empty block); the
+    // open rows are content in front of the Sign control, never a gate on it.
+    { key: "decisions_verified", label: PACKET_CONTENTS.decisionsVerifiedLabel },
+    { key: "decisions_required", label: PACKET_CONTENTS.decisionsRequiredLabel },
   ],
   ux_intent: [
     { key: "summary", label: "Summary" },

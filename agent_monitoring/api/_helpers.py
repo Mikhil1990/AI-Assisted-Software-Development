@@ -4811,7 +4811,8 @@ def _append_answer_lines(lines: List[str], approval: dict, payload: dict) -> Non
     answers = payload.get("answers") or []
     for i, q in enumerate(payload.get("questions") or []):
         answer = answers[i] if i < len(answers) else "(no answer recorded)"
-        lines.append(f"[{persona_label}] Q: {q.get('question')}")
+        # unit U13: the approval id rides the label so a re-draft can cite this answer.
+        lines.append(f"[{persona_label} · {approval['id']}] Q: {q.get('question')}")
         lines.append(f"A: {answer}")
         lines.append("")
 

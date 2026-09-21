@@ -410,6 +410,9 @@ export function ApprovalCard({
   // produced none — the absence is stated plainly (below), never silently blank.
   let plainSummary: string | undefined;
   let alternativesConsidered: { alternative: string; why_not: string }[] = [];
+  // unit U13 (ADR 0190 §3): the decision ledger, shown above the Mark ready control; absent on legacy plans.
+  let decisionsVerified: Record<string, string>[] = [];
+  let decisionsRequired: Record<string, string>[] = [];
   if (isFeatureSpecBuild && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
@@ -421,6 +424,8 @@ export function ApprovalCard({
       alternativesConsidered = Array.isArray(data.alternatives_considered)
         ? data.alternatives_considered
         : [];
+      decisionsVerified = Array.isArray(data.decisions_verified) ? data.decisions_verified : [];
+      decisionsRequired = Array.isArray(data.decisions_required) ? data.decisions_required : [];
     } catch {
       // patch_data wasn't valid JSON — leave the spec viewer empty rather than crash
     }
@@ -648,6 +653,25 @@ export function ApprovalCard({
                 </Clamped>
               </div>
             </section>
+          )}
+          {[
+            [PACKET_CONTENTS.decisionsVerifiedLabel, decisionsVerified],
+            [PACKET_CONTENTS.decisionsRequiredLabel, decisionsRequired],
+          ].map(([label, rows]) =>
+            (rows as Record<string, string>[]).length > 0 ? (
+              <section key={label as string} className="flex flex-col gap-1">
+                <SubHeading>{label as string}</SubHeading>
+                <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg">
+                  {(rows as Record<string, string>[]).map((r, i) => (
+                    <li key={i}>
+                      {Object.entries(r)
+                        .map(([k, v]) => `${humaniseKey(k)}: ${v}`)
+                        .join(" · ")}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null,
           )}
           {(taskFileContent || repoRoot) && (
             <Reveal label="Build notes">

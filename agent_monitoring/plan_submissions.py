@@ -148,6 +148,15 @@ def _open_planning_question_gates(
         )
 
 
+def _ledger_rows(rows, keys: tuple) -> list:
+    """Decision-ledger rows reduced to exactly `keys` (string values); anything malformed is dropped."""
+    return [
+        {k: str(r[k]) for k in keys}
+        for r in (rows if isinstance(rows, list) else [])
+        if isinstance(r, dict) and all(r.get(k) for k in keys)
+    ]
+
+
 def submit_plan(
     conn,
     org_id: str,
@@ -227,6 +236,26 @@ def submit_plan(
         payload["plain_summary"] = feature_spec["plain_summary"]
     if feature_spec.get("alternatives_considered"):
         payload["alternatives_considered"] = feature_spec["alternatives_considered"]
+    # unit U13 (ADR 0190 §1/§2): the decision ledger, kept to its declared row shapes and
+    # omitted, never []/null, when empty. An open row of the packet this one supersedes that
+    # the re-draft neither lists nor closes is carried forward — a row only leaves the open
+    # set by being cited closed (Review Note 3); the old packet itself is never edited.
+    open_rows = _ledger_rows(feature_spec.get("decisions_required"), ("question", "owner_persona", "why_blocks"))
+    closed_rows = _ledger_rows(
+        feature_spec.get("decisions_verified"), ("question", "answer", "closed_by_persona", "origin_id"),
+    )
+    if body.get("supersedes_packet_id"):
+        prior = db.get_packet(conn, org_id, body["supersedes_packet_id"]) or {}
+        seen = {r["question"] for r in open_rows + closed_rows}
+        open_rows += [
+            r for r in _ledger_rows((prior.get("payload_json") or {}).get("decisions_required"),
+                                    ("question", "owner_persona", "why_blocks"))
+            if r["question"] not in seen
+        ]
+    if open_rows:
+        payload["decisions_required"] = open_rows
+    if closed_rows:
+        payload["decisions_verified"] = closed_rows
     if subject_type == "dossier":
         # spec phase-b/60 (ADR 0189 §3c): the request's ledger rides the payload as structured
         # references — composed here from the rows, never client-supplied. Absent (not null/[])
@@ -293,6 +322,11 @@ def submit_plan(
     }
     if payload.get("plain_summary"):
         approval_payload["plain_summary"] = payload["plain_summary"]
+    # unit U13 (ADR 0190 §3): the mark-ready card reads this copy, so the ledger rides it too
+    # — display only, nothing on the resolve path reads it (ADR 0039).
+    for _k in ("decisions_verified", "decisions_required"):
+        if payload.get(_k):
+            approval_payload[_k] = payload[_k]
     if payload.get("alternatives_considered"):
         approval_payload["alternatives_considered"] = payload["alternatives_considered"]
 

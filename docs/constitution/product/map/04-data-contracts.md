@@ -1012,6 +1012,14 @@ front-matter); and copied by `plan_submissions.submit_plan` into the `feature_sp
 `[{event, text, origin_type, origin_id, author_persona, created_at}]` — an **optional** field (declared in `packet_types.py`), **absent** when the
 ledger is empty, never `null`/`[]`. `cmd_build` surfaces it in the build's task-file input. No admission change; no seventh packet type.
 
+**Decision ledger on `feature_spec` (unit U13, phase-b/61, [ADR 0190](../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md), 2026-09-22).**
+Two more **optional** payload keys, declared in `packet_types.py`, omitted (never `null`/`[]`) when empty, no migration: `decisions_required`
+`[{question, owner_persona, why_blocks}]` and `decisions_verified` `[{question, answer, closed_by_persona, origin_id}]`. Planning (`feature_planning`) emits the
+open rows and *cites* closures; `resolve_decision_claims` builds each verified row from the recorded answer it cites (`[persona · approval-id]` labels in the
+`--clarifying-answers` file, or a learning's `origin_id`) — an uncited/unfound citation stays open. `submit_plan` validates row shapes, carries a superseded packet's
+uncited open rows forward, and copies both keys onto the `feature_spec_build` approval's `patch_data` for display. Nothing on the resolve path reads them
+(ADR 0039); no `dossier_learnings` write; no admission change.
+
 **`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md);
 re-keyed to product scope by revision `0040`, unit D8 / [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §1/§2/§6)
 — the Baseline Object as one versioned row per arc42 section a *built* agent derives for a

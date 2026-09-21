@@ -1,7 +1,6 @@
 # Spec Plan: The decision ledger — what must be settled before build, recorded on the spec the signer signs
 
-**Status:** `decisions closed 2026-09-22; ready to schedule` · unit U13 · one grouped Mode B
-session (tasks 01 → 02), no migration
+**Status:** `built` · 2026-09-22 · unit U13 · decisions closed 2026-09-22 (ADR 0190); tasks/01–02 built and verified in one grouped session, no migration
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
 **Unit:** U13 — [roadmap/unit-catalog.md](../../../../roadmap/unit-catalog.md) · **Stream:** `agent-context` → `frontend-ux`

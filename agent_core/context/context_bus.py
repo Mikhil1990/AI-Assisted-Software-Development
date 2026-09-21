@@ -163,6 +163,12 @@ class FeaturePlanResult(BaseModel):
     # Both stay empty for a legacy response carrying neither heading (Review Note 1).
     plain_summary: str = ""
     alternatives: List[Dict[str, str]] = Field(default_factory=list)
+    # unit U13 (ADR 0190 §1/§2): the model's open rows ({question, owner_persona, why_blocks})
+    # and the ids it cites as closing a row ({question, origin_id}). The closed rows'
+    # answer/persona are never model output — plan_build resolves them from the recorded
+    # answers (Review Note 3).
+    decisions_required: List[Dict[str, str]] = Field(default_factory=list)
+    decisions_closed_claims: List[Dict[str, str]] = Field(default_factory=list)
     raw_output: str = ""
 
 

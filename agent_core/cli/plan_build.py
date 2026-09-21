@@ -10,7 +10,7 @@ from typing import Dict, List, Optional
 from agent_core.context.context_bus import ContextBus
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
-from agent_core.agents.feature_planning import FeaturePlanningAgent
+from agent_core.agents.feature_planning import FeaturePlanningAgent, resolve_decision_claims
 from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
 from agent_monitoring import db as monitoring_db
@@ -512,6 +512,19 @@ def _run_feature_planning(
             feature_spec_payload["plain_summary"] = result.plain_summary
         if result.alternatives:
             feature_spec_payload["alternatives_considered"] = result.alternatives
+        # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
+        # resolved from the recorded answers the model cited — its own words never become an
+        # answer, and a citation that resolves to nothing stays an open row (Review Note 3).
+        verified_rows, unresolved_rows = resolve_decision_claims(
+            result.decisions_closed_claims,
+            context.metadata.get("clarifying_answers") or "",
+            context.metadata.get("dossier_learnings") or "",
+        )
+        open_rows = list(result.decisions_required) + unresolved_rows
+        if open_rows:
+            feature_spec_payload["decisions_required"] = open_rows
+        if verified_rows:
+            feature_spec_payload["decisions_verified"] = verified_rows
 
         submission_body: Dict = {"feature_spec": feature_spec_payload, "task_file": task_file_text}
         if subject_type == "dossier":

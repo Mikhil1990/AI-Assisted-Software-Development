@@ -1120,6 +1120,11 @@ the section-03 `SectionRow` renders the latest non-superseded `feature_spec` pac
 (highest `version` among `status !== "superseded"`) through the same `PacketContents`, or
 "No spec has been produced for this feature yet."
 
+**The decision ledger is read before Sign (unit U13, [ADR 0190](../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md), 2026-09-22).**
+`FIELD_MAP.feature_spec` gains `decisions_verified` ("Verified decisions") then `decisions_required` ("Decisions required before build"), labels in
+`copy.ts` `PACKET_CONTENTS`; skip-on-absent, so legacy packets render unchanged. The mark-ready card (`Approvals.tsx`, fed by the approval's `patch_data`, not the
+packet) renders the same two lists between "The plan" and the footer. Display only: **Mark ready to build is never disabled or gated by a row.**
+
 **The summary leads (unit A7, [ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
 §1/§2/§3, `tasks/04`, 2026-09-12).** `plain_summary` is `FIELD_MAP`'s first entry on
 `feature_spec`/`deployment_view`; existing fields keep their order after it, and

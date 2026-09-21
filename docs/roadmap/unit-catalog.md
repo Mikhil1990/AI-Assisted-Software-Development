@@ -98,6 +98,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U10** | [phase-b/58](../constitution/specs/phase-b/58-the-dossier-page-shows-the-work-object/spec-plan.md) | ✅ Built |
 | **U11** | [phase-b/59](../constitution/specs/phase-b/59-the-close-story-is-recorded/spec-plan.md) | ✅ Built |
 | **U12** | [phase-b/60](../constitution/specs/phase-b/60-the-dossier-learns/spec-plan.md) | ✅ Built |
+| **U13** | [phase-b/61](../constitution/specs/phase-b/61-the-decision-ledger/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 

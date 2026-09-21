@@ -89,7 +89,13 @@ PACKET_TYPES: dict = {
         # unit A7 (ADR 0114 §1/§4, VD1, VD4, VD10): the plain-language summary and the
         # rejected alternatives Feature Planning emits in the same call. Optional and
         # omitted, never "" / [], when the agent produced nothing.
-        optional_fields=("out_of_scope", "plain_summary", "alternatives_considered", "dossier_learnings"),
+        # unit U13 (ADR 0190 §1): the decision ledger — two payload-only keys, omitted when
+        # empty. `decisions_required` rows are {question, owner_persona, why_blocks};
+        # `decisions_verified` rows are {question, answer, closed_by_persona, origin_id}.
+        optional_fields=(
+            "out_of_scope", "plain_summary", "alternatives_considered", "dossier_learnings",
+            "decisions_required", "decisions_verified",
+        ),
         producer_persona_or_agent="feature_planning",
         consumer="feature_build",
         subject_type="dossier",

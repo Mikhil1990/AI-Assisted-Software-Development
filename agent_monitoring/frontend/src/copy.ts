@@ -364,6 +364,9 @@ export const PACKET_CONTENTS = {
   plainSummaryLabel: "Plain-language summary",
   noSummaryProduced: "No summary was written. The detail below is the whole thing.",
   alternativesLabel: "Alternatives considered",
+  // unit U13 (ADR 0190 §1/§3): the decision ledger on a `feature_spec` packet.
+  decisionsVerifiedLabel: "Verified decisions",
+  decisionsRequiredLabel: "Decisions required before build",
 } as const;
 
 /**

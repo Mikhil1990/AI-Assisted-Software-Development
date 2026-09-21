@@ -1,7 +1,7 @@
 import logging
 import re
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
@@ -74,6 +74,17 @@ Rules:
   <zero to three approaches you seriously considered and did not choose, one per line
   as "- <alternative> — why not: <reason>". Omit this heading entirely when there were
   none — do not invent one to fill it.>
+  ## Decisions required
+  <questions that must be settled by a person before this plan is buildable, one per line
+  as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
+  entirely when nothing is open — do not invent one. Keep a question here until a
+  recorded answer settles it.>
+  ## Decisions verified
+  <questions the "Prior clarifying answers" section already settles, one per line as
+  "- <question> — closed by: <id>", where <id> is copied exactly from a `[persona · <id>]`
+  answer label or an `origin_id:` line in that section. Cite only an id that appears
+  there; never paraphrase the answer — it is quoted from the record. Omit this heading
+  entirely when none apply.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope>
   ## Task File
@@ -127,6 +138,19 @@ PLAIN_SUMMARY_RE = re.compile(r"##\s*Plain-language summary\s*\n(.*?)(?=\n##\s|\
 ALTERNATIVES_RE = re.compile(r"##\s*Alternatives considered\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _ALTERNATIVE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why not:\s*(.+)$", re.IGNORECASE)
 
+# unit U13 (ADR 0190 §1/§2): the decision ledger's two Format B headings, also before
+# `## Spec Plan`. Bounded by the next `##`; searched only in the text ahead of the spec so a
+# heading the spec plan itself contains is never read as the ledger.
+DECISIONS_REQUIRED_RE = re.compile(r"##\s*Decisions required\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+DECISIONS_VERIFIED_RE = re.compile(r"##\s*Decisions verified\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_DECISION_REQUIRED_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+?)\s*—\s*blocks:\s*(.+)$", re.IGNORECASE)
+_DECISION_CLOSED_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*closed by:\s*(\S+)\s*$", re.IGNORECASE)
+# The recorded answers the model may cite, as `_append_answer_lines` (the approval id rides
+# the label) and `_compose_dossier_learnings_file` (front-matter `origin_id`) write them.
+_ANSWER_BLOCK_RE = re.compile(r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:.*?\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL)
+_LEARNING_BLOCK_RE = re.compile(r"^---\n((?:[a-z_]+:.*\n)+)---\n(.*?)(?=^---\n[a-z_]+:|\Z)", re.MULTILINE | re.DOTALL)
+UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answers, so this stays open."
+
 # unit D16 (ADR 0108 §1, VD3): the closed vocabulary a clarifying question's persona tag
 # may name — row 2 (product intent) and row 3 (business rule / edge case) of
 # hitl-decision-model.md. Mirrors compute_required_personas's discipline
@@ -166,18 +190,85 @@ def _parse_alternatives(block: str) -> List[dict]:
     return alternatives
 
 
+def _parse_decisions(head: str) -> tuple:
+    """Open rows and closure claims from the text ahead of `## Spec Plan`. A malformed line
+    is skipped with a warning, never fatal (the alternatives discipline)."""
+    required: List[dict] = []
+    claims: List[dict] = []
+    req = DECISIONS_REQUIRED_RE.search(head)
+    for line in (req.group(1).splitlines() if req else []):
+        line = line.strip()
+        if not line:
+            continue
+        m = _DECISION_REQUIRED_LINE_RE.match(line)
+        if not m:
+            logger.warning("feature_planning._parse_plan_output: malformed 'Decisions required' line skipped: %r", line)
+            continue
+        required.append({
+            "question": m.group(2).strip(),
+            "owner_persona": (m.group(1) or "").strip() or "unassigned",
+            "why_blocks": m.group(3).strip(),
+        })
+    ver = DECISIONS_VERIFIED_RE.search(head)
+    for line in (ver.group(1).splitlines() if ver else []):
+        line = line.strip()
+        if not line:
+            continue
+        m = _DECISION_CLOSED_LINE_RE.match(line)
+        if not m:
+            logger.warning("feature_planning._parse_plan_output: malformed 'Decisions verified' line skipped: %r", line)
+            continue
+        claims.append({"question": m.group(1).strip(), "origin_id": m.group(2).strip()})
+    return required, claims
+
+
+def resolve_decision_claims(claims: List[dict], answers_text: str, learnings_text: str) -> tuple:
+    """Turn the model's closure claims into `decisions_verified` rows (unit U13, ADR 0190 §2,
+    Review Note 3): the answer, its persona and the origin id come from the recorded answer
+    the claim cites — never from the model. A claim whose id is not in the record is not a
+    closure; it comes back as an open row instead. Returns (verified, still_open)."""
+    recorded: Dict[str, tuple] = {}
+    for m in _ANSWER_BLOCK_RE.finditer(answers_text or ""):
+        recorded.setdefault(m.group(2), (m.group(3).strip(), m.group(1).strip()))
+    for m in _LEARNING_BLOCK_RE.finditer(learnings_text or ""):
+        meta = dict(
+            (k.strip(), v.strip()) for k, _, v in (ln.partition(":") for ln in m.group(1).splitlines())
+        )
+        if meta.get("origin_id"):
+            recorded.setdefault(meta["origin_id"], (m.group(2).strip(), meta.get("author_persona", "")))
+    verified: List[dict] = []
+    still_open: List[dict] = []
+    for claim in claims:
+        hit = recorded.get(claim["origin_id"])
+        if hit and hit[0]:
+            verified.append({
+                "question": claim["question"], "answer": hit[0],
+                "closed_by_persona": hit[1] or "unassigned", "origin_id": claim["origin_id"],
+            })
+        else:
+            still_open.append({
+                "question": claim["question"], "owner_persona": "unassigned",
+                "why_blocks": UNRESOLVED_CITATION_WHY,
+            })
+    return verified, still_open
+
+
 def _parse_plan_output(text: str) -> FeaturePlanResult:
     spec_match = SPEC_RE.search(text)
     task_match = TASK_RE.search(text)
     if spec_match or task_match:
         summary_match = PLAIN_SUMMARY_RE.search(text)
         alt_match = ALTERNATIVES_RE.search(text)
+        head = text[: spec_match.start()] if spec_match else text
+        required, claims = _parse_decisions(head)
         return FeaturePlanResult(
             status="planned",
             spec_plan=spec_match.group(1).strip() if spec_match else "",
             task_file=task_match.group(1).strip() if task_match else "",
             plain_summary=summary_match.group(1).strip() if summary_match else "",
             alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
+            decisions_required=required,
+            decisions_closed_claims=claims,
             raw_output=text,
         )
 
@@ -288,6 +379,10 @@ class FeaturePlanningAgent(BaseAgent):
         pu_context_json = context.product_understanding.render_for_prompt()
         rules_text = "\n".join(context.product_understanding.rules) if context.product_understanding.rules else self._full_rules_fallback(context)
         clarifying_answers = context.metadata.get("clarifying_answers") or "(none)"
+        # unit U13: the request's learnings are prompt-visible so a decision row can cite one
+        # (their front-matter carries the `origin_id`); no ledger → the section is unchanged.
+        if context.metadata.get("dossier_learnings"):
+            clarifying_answers += "\n\n" + context.metadata["dossier_learnings"]
         # Same rendering the Change Impact prompt uses for this field, so a planner and a
         # reviewer read an incident the same way (G1.1, ADR 0122 §5).
         past_incidents = (
