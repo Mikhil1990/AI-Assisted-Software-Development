@@ -102,11 +102,15 @@ org-level role slot (Settings → Org roles). **A decision needs a browser sessi
    `security_review` ✅.
    - **Built (session D, tasks/05, VD11):** `level-2`, `plan` and `open-dossier` clone a per-run
      checkout through `agent_core/cli/_clone.py::per_run_checkout` — never `/app` — deleted on exit
-     including when the job raises (ADR 0015 never-at-rest). A replay or recycle whose stashed argv
+     including when the job raises (ADR 0015 never-at-rest). **Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+     the ADR 0015 amendment):** the git objects such a checkout is cloned from may rest in a
+     per-connection mirror for at most 24 h — the job's own checkout is still a throwaway, deleted
+     on exit; any cache miss or failure falls back to the fresh clone. A replay or recycle whose stashed argv
      names only a local `--repo-path` (a pre-R19 native run) is refused with a reason, never run
-     against `/app`. **decided-not-built:** `audit`, `sre-digest`, `infra-audit`, `pipeline-audit`
+     against `/app`. `audit`'s hosted path (`--repo-connection-id`, no `--repo-path`) also clones
+     through the helper; **decided-not-built:** `sre-digest`, `infra-audit`, `pipeline-audit`
      still default to `--repo-path "."` when invoked with no path — no enqueue site in this codebase
-     fires them that way today, but nothing yet routes them through the same helper either.
+     fires them that way today, and nothing yet routes them through the same helper either.
    - **Built (session F, tasks/07, VD13/VD15):** only the persona who owns the workflow (or the
      admin substitute) may draft its steps (ADR 0149 §4, ADR 0151 §3) — `POST
      /api/runtime/plan-submissions` checks the `feature_spec` packet's owner (the Tech Lead) before
@@ -192,7 +196,12 @@ today's machinery, including the local/hosted choice this replaces, is in
 2. **Read — on our servers.** Onboarding clones the repository into a sandboxed, per-run clone and
    wipes it afterwards; no durable copy of source is kept
    ([ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), as amended) ✅
-   for a hosted connection. **decided-not-built:** this is the only path. Today a local connection
+   for a hosted connection. **Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+   the ADR 0015 amendment):** the repo-reading jobs that follow (plan, level-2, audit,
+   open-dossier's PR path) may draw each throwaway checkout from a per-connection mirror whose git
+   objects rest for at most 24 h — objects only, never a working tree, never a credential, deleted
+   at disconnect; the reads themselves still run against a per-run throwaway, deleted on exit.
+   **decided-not-built:** this is the only path. Today a local connection
    hands the admin an `agent-cli onboard` command instead.
 3. **Build from the reads — on our servers.** The codebase map (built per run, not stored), the
    verbatim documentation mirror, the repository profile, the product-scoped baseline sections

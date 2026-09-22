@@ -1656,6 +1656,18 @@ def delete_repo_connection(
         "DELETE FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ?",
         (connection_id, org_id),
     )
+    # unit R22 (ADR 0193 §3): the connection's per-connection clone-cache entry is
+    # deleted with the connection, beside the doc_mirror_files rows (ADR 0075's
+    # delete-on-disconnect precedent). Best-effort and guarded: a missing entry is not
+    # an error, and no cache condition may ever fail the disconnect. Lazy import —
+    # agent_core.cli._clone imports this package's router, so a top-level import here
+    # would be circular.
+    try:
+        from agent_core.cli import _clone
+
+        _clone.delete_cache_entry(org_id, connection_id)
+    except Exception:
+        pass
     # unit U3 (ADR 0139 VD3): a connection is never edited, only removed and re-added —
     # everything learned from it is cleared, scoped to this connection alone.
     if product_id is not None:

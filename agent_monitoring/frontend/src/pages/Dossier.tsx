@@ -518,7 +518,12 @@ function SectionCard({
   // (an approvals-backed gate simply does not exist before it), so no control renders early.
   const notYetLive = isNotYetLive(dossier, section.persona);
   const sentBack = dossier.section_sent_back?.[section.key];
-  const canActDirectly = isDirectRatify && status === "pending_review" && canAct && !notYetLive;
+  // unit U14 (ADR 0192 §4, VD4b): an in-flight no-PR dossier opened before this unit can
+  // still have §11 parked at `waiting_for_pr` — §11 alone accepts that status too, so its
+  // sign-off is not stranded. Every other direct-ratify section keeps `pending_review`-only.
+  const sectionIsLive =
+    status === "pending_review" || (section.key === "11" && status === "waiting_for_pr");
+  const canActDirectly = isDirectRatify && sectionIsLive && canAct && !notYetLive;
   const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && canAct;
   const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
   const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
@@ -541,6 +546,13 @@ function SectionCard({
     !dossier.approvals.some((a) => a.status === "pending") &&
     (ledger?.handoffs ?? []).some((r) => r.merge_gate_state !== "decision_recorded");
   const showLedger = !!ledger && ledger.handoffs.length > 0 && (closingGateOpen || closeHeld);
+  // unit U14 (ADR 0192 §1, VD1): the RICE block is go/no-go advice — it renders only at the
+  // closing `feature_scope` gate (§01 pending, status NOT `pending_review` — covers
+  // `ratified` and the PM-fallback `not_required`, Review Note 2) or on the closed record.
+  // Never while §01 is `pending_review` (the intake gate, sequenced or legacy alike).
+  const showFeatureScore =
+    section.key === "01" &&
+    ((gate?.status === "pending" && status !== "pending_review") || dossier.status === "closed");
   // spec phase-b/58 (ADR 0187): the artifact this card's step acts on, and the links to where
   // it was produced. A link renders only when its id exists (Review Note 8).
   const artifact = dossier.section_artifacts?.[section.key];
@@ -552,7 +564,7 @@ function SectionCard({
     ) : null;
   const buildEvidence =
     section.key === "10" && gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined;
-  const waitingOnEarlier = notYetLive && isDirectRatify && status === "pending_review";
+  const waitingOnEarlier = notYetLive && isDirectRatify && sectionIsLive;
   const waitingOnSomeone =
     !canAct && !waitingOnEarlier && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
 
@@ -643,6 +655,21 @@ function SectionCard({
             </ArtifactEmpty>
           ))}
 
+        {/* unit U14 (ADR 0192 §1/§3, VD7, Review Note 9): while §01 is pending_review the
+            card carries the product's own §01 words plus honest framing — never a number,
+            never an input, on a PR and a no-PR request alike. */}
+        {section.key === "01" && status === "pending_review" && (
+          <>
+            {artifact?.text != null && (
+              <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+            )}
+            <ArtifactEmpty>
+              The value estimate is completed when the final go/no-go opens, where it is decided.
+              {sessionLink && <> Follow the work in {sessionLink}.</>}
+            </ArtifactEmpty>
+          </>
+        )}
+
         {section.key === "10" &&
           (buildEvidence ? (
             <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
@@ -679,7 +706,7 @@ function SectionCard({
             <ArtifactEmpty>No build test run is attached to this sign-off.</ArtifactEmpty>
           ) : null)}
 
-        {section.key === "01" && (
+        {showFeatureScore && (
           <FeatureScoreBlock
             dossier={dossier}
             canEdit={canAct}
@@ -943,6 +970,11 @@ function FeatureScoreBlock({
         <p className="m-0 text-xs text-muted">
           Risk (scored separately): blast radius {risk.blast_radius}, severity {risk.severity_score} {risk.severity_label}
         </p>
+      )}
+      {/* unit U14 (ADR 0192 §1, VD6, Review Note 8): a no-PR request's Impact has no
+          PR-diff basis to derive from — say so honestly, only when nobody set it by hand. */}
+      {!dossier.pr_url && sourceFor.impact === "derived" && (
+        <p className="m-0 text-xs text-muted">Impact has no PR-diff basis to derive from — set it yourself.</p>
       )}
       {error && <p role="alert" className={ALERT}>{error}</p>}
     </section>
@@ -1790,8 +1822,13 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
   for (const s of SECTIONS) {
     const mine = dossier.claims[s.persona] === userId;
     const gate = findGateApproval(dossier.approvals, s.key);
+    // unit U14 (ADR 0192 §4, VD4b): §11 alone also counts as open from `waiting_for_pr`
+    // (an in-flight no-PR dossier's leftover status) — mirrors `sectionIsLive` above.
+    const sectionLive =
+      dossier.sections[s.key] === "pending_review" ||
+      (s.key === "11" && dossier.sections[s.key] === "waiting_for_pr");
     const open = DIRECT_RATIFY_SECTIONS.has(s.key)
-      ? dossier.sections[s.key] === "pending_review" && mine && !isNotYetLive(dossier, s.persona)
+      ? sectionLive && mine && !isNotYetLive(dossier, s.persona)
       : gate?.status === "pending" && (gate.assigned_to === userId || mine);
     if (open) items.push({ label: s.label, href: `#section-${s.key}` });
   }

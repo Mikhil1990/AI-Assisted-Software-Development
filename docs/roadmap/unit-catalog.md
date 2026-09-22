@@ -80,6 +80,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R19** | [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md) | ✅ Built |
 | **R20** | [phase-b/47](../constitution/specs/phase-b/47-deployment-write-up-and-check-button/spec-plan.md) | ✅ Built |
 | **R21** | [phase-b/62](../constitution/specs/phase-b/62-the-hosted-workers-internal-admission-credential/spec-plan.md) | 🟡 Partial |
+| **R22** | [phase-b/64](../constitution/specs/phase-b/64-the-per-connection-clone-cache/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -100,6 +101,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U11** | [phase-b/59](../constitution/specs/phase-b/59-the-close-story-is-recorded/spec-plan.md) | ✅ Built |
 | **U12** | [phase-b/60](../constitution/specs/phase-b/60-the-dossier-learns/spec-plan.md) | ✅ Built |
 | **U13** | [phase-b/61](../constitution/specs/phase-b/61-the-decision-ledger/spec-plan.md) | ✅ Built |
+| **U14** | [phase-b/63](../constitution/specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -129,6 +131,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
 | **R20** | The "How it is deployed" write-up (§07) and the Check deployment button — **re-decided 2026-09-19: reuse `infra-audit --report-baseline`** (it already reads the cloud and posts §07) rather than a new ontology questionnaire: one hosted "Read the cloud" press on the Product tab runs both reads from the stored grant, proposes pipeline triggers in the findings, and posts one product-scoped §07 (`sre_ops` ratification is the confirm); the view-only **Check deployment** button reads the stored findings — merged → the run of the PR's `merge_commit_sha`, else "not merged yet", branch fallback, passed / failed / still running / no run found — nothing triggered, no poller. **No ontology v4, no migration. Spec [phase-b/47](../constitution/specs/phase-b/47-deployment-write-up-and-check-button/spec-plan.md), re-decisions closed 2026-09-19 ([ADR 0173](../decisions/0173-baseline-section-07-is-the-infra-audit-report-reused-and-extended-and-the-deployment-button-reads-the-stored-findings.md), superseding [0172](../decisions/0172-baseline-section-07-is-a-cloud-read-human-confirmed-write-up-rendered-by-code-and-deployment-checking-is-view-only.md) §1–§3)** — two task files, the owner may run both in one session. | Mode B | `deployment` |
 | **R19** | **ADR 0149's code work — decisions closed 2026-09-17, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md), nothing built.** [ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removes the company-wide `deployment_model` and the per-repo `execution_mode`: our servers do all repo reading and non-code work against a per-run clone, and code is written only by a developer's Claude Code, which submits to the app. Its three deferred items are closed by [ADR 0151](../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) (one owning persona per step; only it or the admin acts; a token never decides), [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) (one pinned context read, plan submissions, ready work pulled) and [ADR 0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) (servers never merge, push, apply a patch or run customer commands; the App reads and comments only). **Done when** the spec's seven task files are built and verified (six sessions A–F, one migration in C) — prompts in § *Session prompts — unit R19 `phase-d/30`* above. Until this lands, the help pages and `architecture/07` describe the old local/hosted choice, marked with a pointer here. | Mode B | `deployment` |
+| **R22** | The per-connection clone cache — one shared, TTL-bound (24 h), fetch-refreshed checkout per repo connection behind `per_run_checkout`, instead of a fresh clone per job. **Spec [phase-b/64](../constitution/specs/phase-b/64-the-per-connection-clone-cache/spec-plan.md), decisions closed 2026-09-26 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md) — the ADR 0015 amendment)** — two task files, sessions A–B, no migration. | Mode B | `deployment` |
 | **D19** | **The Architect's sections are captured from real records — decisions closed 2026-09-17, no spec yet, nothing built.** §1–§3 are closed in [ADR 0154](../decisions/0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md) — read it; do not re-ask them. **Done when** (1) a product whose mirror holds decision records gets an `observed` §09 listing exactly those records, and a product with none gets no §09 row; (2) closing a dossier whose signed record states a constraint change opens one Architect `section_ratification` request for that section, and closing one that states none opens nothing; (3) a pending proposal never delays or reopens the dossier's close. **Depends on** R19 `tasks/01` (the org-scoped Architect slot). Next: a synthesis session for ADR 0154 §4's implementation-shape items, then task files — prompt in § *Session prompt — unit D19* above. | Mode A (task synthesis), then Mode B | `agent-context` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
@@ -367,6 +370,26 @@ Mode A closed 2026-09-19 ([ADR 0172](../decisions/0172-baseline-section-07-is-a-
 | **Sessions** | two tasks, `tasks/01` → `tasks/02`, no migration; the owner may run both in one sitting — `tasks/01`'s Evaluation Criteria verified in full first |
 | **Out of scope** | anything that deploys/merges/re-runs/approves; the `cloud_change` gate removal (item 1); merge detection, webhooks, pollers; re-checking cloud pieces on a press; the ontology (any bump, any field) |
 | **Needs first** | a connected test cloud (the real-credential check cannot be faked — workflow test A8 is the live acceptance); test baseline at re-synthesis: `691 passed, 12 skipped` |
+
+### R22 — The per-connection clone cache · `deployment` — **decisions closed 2026-09-26 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md)); spec [phase-b/64](../constitution/specs/phase-b/64-the-per-connection-clone-cache/spec-plan.md) decisions-closed, two sessions A–B, no migration**
+
+One shared, TTL-bound (24 h), fetch-refreshed checkout per repo connection, behind the one R19 helper
+(`agent_core/cli/_clone.py::per_run_checkout`), so a hosted repo-reading job stops paying a full
+network clone every run. Every job still gets its own per-run throwaway work tree, deleted on exit —
+the cache holds **git objects only**, never a working tree, never a credential, evicted on use (no
+poller, ADR 0068's stance extended to the worker), at `/home/data/clone-cache/` on the App Service's
+already-paid persistent `/home` mount. ADR 0193 amends ADR 0015's at-rest rule and **does not amend
+ADR 0149 §1** (owner-confirmed 2026-09-26). The fresh per-run clone stays intact as the fallback on
+every path — a job whose cache is missing, corrupt, locked or expired still succeeds exactly as today.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/64](../constitution/specs/phase-b/64-the-per-connection-clone-cache/spec-plan.md) · `decisions-closed` 2026-09-26 · VD1–VD7 · 8 Review Notes |
+| **ADR** | [0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md) — amends [0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); builds on 0149 §1, 0070 §1–§3, 0079, 0067, 0068; ADR 0033 noted (pulled forward by the owner — observed production cost, not speculative) |
+| **Migrations** | **none** — cache state is on-disk only (mtimes, lock files); the DB knows nothing of the cache (VD7) |
+| **Sessions** | two tasks, `tasks/01` (the cache behind `per_run_checkout`) → `tasks/02` (disconnect eviction + docs reconcile); the fresh-clone fallback is an Evaluation Criterion on both |
+| **Out of scope** | the dossier's no-PR opening pass (ADR 0176 — clones nothing, stays that way); the `onboard-clone-` onboarding path (runs once per connection); wiring `sre-digest`/`infra-audit`/`pipeline-audit` through the helper (left open by R19's session D, its own session); R21 `tasks/03`'s deploy ordering |
+| **Needs first** | R21 `tasks/03`'s image deploy to land first (no file collision; this unit rides a later deploy); test baseline at Mode A close: `689 passed, 12 skipped` |
 
 ### X1 — The connect-repo experience · `stakeholder-sync` — **spec built 2026-09-14 (sessions A, B, C); X1 itself NOT achieved — awaits a real external org**
 Spec [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md),
@@ -1152,6 +1175,30 @@ object and shrink this unit to the packet schema; or a decision needs me — ask
 
 ---
 
+### U14 — The RICE estimate is go/no-go advice · `frontend-ux` — **Mode A closed 2026-09-22 ([ADR 0192](../decisions/0192-the-rice-value-estimate-is-gonogo-advice-it-renders-only-at-the-closing-gonogo-never-at-intake.md)); spec [phase-b/63](../constitution/specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md) decisions-closed, one grouped Mode B session, no migration**
+
+The advisory RICE block rendered at the `feature_scope` intake gate — the Business Stakeholder's
+FIRST decision — where every derived input is at its floor (no spec packet, no PR diff, no packets;
+only Reach is human). Owner-bound: no RICE number at intake; the estimate renders complete at the
+closing go/no-go (the second `feature_scope` gate, on the §01 card) with the Reach entry moved
+there; the pre-go/no-go §01 card shows the product-scoped §01 baseline text inline instead of a
+number. Found on the way, fixed: §11's `waiting_for_pr` on a no-PR request wedged the Tech Lead's
+sequence step with no verb — the closing go/no-go was unreachable for green-field requests.
+ADR 0102's advisory/no-threshold rule and ADR 0039's surface-never-enforce boundary stand unamended.
+Additive on U10's built page; repo-cloning for intake context and the 24-hr clone-cache idea are out
+of scope.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/63](../constitution/specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md) · `decisions closed 2026-09-22; ready to schedule` · one grouped session (`tasks/01` server → `tasks/02` SPA) |
+| **ADR** | [0192](../decisions/0192-the-rice-value-estimate-is-gonogo-advice-it-renders-only-at-the-closing-gonogo-never-at-intake.md) — narrowly supersedes [ADR 0187](../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)'s rejected alternative (§01 baseline text on the §01 card); ADR 0102/0039 untouched |
+| **Migrations** | **none** — `feature_scores` exists and is versioned (0046); verified, not assumed |
+| **Sessions** | one grouped Mode B session: `tasks/01` (closing-gate rescore hook, `section_artifacts["01"]` baseline read, §11 no-PR lifecycle) → `tasks/02` (the §01 render condition, the go/no-go estimate block, the intake card's baseline + honest copy) |
+| **Out of scope** | repo cloning in the opening pass; the 24-hr clone-cache idea (separate unit, later); any RICE threshold, any blocking edge; U10's shipped cards/deltas/provenance (added to, not reworked) |
+| **Needs first** | nothing — independently startable |
+
+---
+
 ## Spec mapping — unbuilt specs only
 
 **Every spec in [specs/README.md](../constitution/specs/README.md) maps to a unit; built specs are
@@ -1170,6 +1217,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/53 User profile — display name everywhere | **U9** — decisions closed, two Mode B sessions |
 | phase-b/47 Deployment write-up (§07) + Check deployment button | **R20** — re-decisions closed (ADR 0173), two Mode B tasks |
 | phase-b/61 The decision ledger | **U13** — decisions closed (ADR 0190), one grouped Mode B session |
+| phase-b/63 The RICE estimate is go/no-go advice | **U14** — decisions closed (ADR 0192), one grouped Mode B session |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

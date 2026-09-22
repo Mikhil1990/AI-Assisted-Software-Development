@@ -591,6 +591,62 @@ class RepoOnboarder:
             if askpass_path is not None and askpass_path.exists():
                 askpass_path.unlink()
 
+    def _git_fetch(
+        self,
+        repo_dir: Path,
+        remote_url: str,
+        refspec: str,
+        credential: Optional[Tuple[str, str]] = None,
+        *,
+        prune: bool = False,
+        depth: Optional[int] = None,
+    ) -> None:
+        """Unit R22 (ADR 0193 / ADR 0070 §1): the one credential-injected fetch operation,
+        reused by the clone cache's mirror create, its TTL refresh, and any future
+        on-demand extra-ref fetch into a throwaway clone — never a second credential path
+        beside `_clone`'s. `repo_dir` may be a bare store or a working checkout; `git -C
+        <repo_dir> fetch` works against either. The secret is injected through the same
+        `GIT_ASKPASS` helper `_clone` uses — never in argv, never in the URL, never left in
+        `repo_dir`'s config (the caller is responsible for pointing `origin` at the
+        tokenless URL, exactly as `_clone` does). Unit R22 Review Note 2: `repo_dir` may be
+        the **persisted mirror** on the `/home` cache mount — the askpass helper is always
+        written under the system temp dir, never beside `repo_dir`, so nothing executable
+        ever touches the cache root even transiently."""
+        env = os.environ.copy()
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        secret = credential[1] if credential else None
+        secrets = [secret] if secret else ()
+        fetch_url = remote_url
+        askpass_path: Optional[Path] = None
+
+        if credential is not None and remote_url.startswith("https://"):
+            username, secret = credential
+            secrets = [secret]
+            fetch_url = f"https://{username}@{remote_url[len('https://'):]}"
+            askpass_path = Path(tempfile.gettempdir()) / f".git-askpass-fetch-{os.getpid()}-{id(refspec)}"
+            askpass_path.write_text('#!/bin/sh\nprintf "%s" "$GIT_ASKPASS_SECRET"\n', encoding="utf-8")
+            askpass_path.chmod(askpass_path.stat().st_mode | stat.S_IXUSR)
+            env["GIT_ASKPASS"] = str(askpass_path)
+            env["GIT_ASKPASS_SECRET"] = secret
+
+        argv = ["git", "-C", str(repo_dir), "fetch"]
+        if prune:
+            argv.append("--prune")
+        if depth is not None:
+            argv.extend(["--depth", str(depth)])
+        argv.extend([fetch_url, refspec])
+
+        try:
+            result = subprocess.run(argv, capture_output=True, text=True, env=env)
+            if result.returncode != 0:
+                detail = redact_git_output(result.stderr or result.stdout, secrets)
+                raise RepoOnboarderError(
+                    f"Failed to fetch {redact_git_output(remote_url, secrets)}: {detail}"
+                )
+        finally:
+            if askpass_path is not None and askpass_path.exists():
+                askpass_path.unlink()
+
     def _generate_map(self, clone_dir: Path, scan_root: str, *, throwaway: bool = True) -> Path:
         output_map_path = clone_dir / "codebase-map.json"
         try:

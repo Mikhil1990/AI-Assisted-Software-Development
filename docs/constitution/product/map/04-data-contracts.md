@@ -965,14 +965,22 @@ untouched by this unit. `agent_monitoring.feature_score.rescore` (deterministic 
 Effort from the dossier's `feature_spec` packet's task-breakdown shape, Confidence from the same
 packet-provenance signals `yellow.py` reads (without importing `yellow`), and Impact partly from
 `BlastRadiusScore`; it runs once automatically at dossier-open (`agent_core/cli/dossier.py`, right
-where CIA's blast radius is computed) and again on demand via `POST
-/api/dossiers/{id}/feature-score/rescore`. `agent_monitoring.feature_score.edit_feature_score` backs
+where CIA's blast radius is computed), again on demand via `POST
+/api/dossiers/{id}/feature-score/rescore`, and — since spec [phase-b/63](../../specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md)
+(unit U14, [ADR 0192](../../../decisions/0192-the-rice-value-estimate-is-gonogo-advice-it-renders-only-at-the-closing-gonogo-never-at-intake.md)
+§2) — a third time in `_maybe_open_closing_gate` (`created_by="system:closing_gate"`), the version
+the go/no-go card reads; this is also what guarantees a no-PR request (whose only prior trigger,
+the dossier-open one, never fires — CIA doesn't run without a PR) has a score row by go/no-go time.
+`agent_monitoring.feature_score.edit_feature_score` backs
 `PATCH /api/dossiers/{id}/feature-score` (any subset of `reach｜impact｜confidence｜effort`).
 `GET /api/dossiers/{id}/feature-score` and `GET /api/dossiers/{id}` both return
 `agent_monitoring.feature_score.as_response(latest)` — always the two top-level keys
 `feature_score` and `risk_score`, never blended (Review Note 8). **No threshold anywhere reads
-`rice`** — it is rendered, never gated on (ADR 0039); shown at `feature_scope` (business_stakeholder),
-never `level_1_decision` (VD7).
+`rice`** — it is rendered, never gated on (ADR 0039); shown at `feature_scope`
+(business_stakeholder), never `level_1_decision` (VD7). **Since spec phase-b/63 (ADR 0192 §1):**
+the SPA renders the block only at the *closing* `feature_scope` gate (§01 not `pending_review`) or
+on a closed dossier — never at the opening/intake `feature_scope` gate, where every input would be
+at its floor. `Dossier.tsx`'s `showFeatureScore` const is the render condition (map/05).
 
 **`dossier_persona_delegations`** (added by revision `0020`, phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §2)
 — one row per `(dossier_id, persona)` (composite PK), the standing "this persona is on **auto** for

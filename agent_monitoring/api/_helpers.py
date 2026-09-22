@@ -1916,32 +1916,43 @@ def prose_diff(snap_text: str, snap_version, current_text: str, current_version)
     )
 
 
+def _merge_baseline_fields(conn, org_id: str, dossier: dict, key: str, entry: dict) -> dict:
+    """Adds `text`/`version`/`last_signed`/`prose_diff` to `entry` from the product's `key`
+    baseline row, when one exists — the read `dossier_section_artifacts` shares across §01
+    (unit U14, ADR 0192 §3) and §12/§11 (spec phase-b/58, ADR 0187 §1/§2). No row / no
+    product_id: `entry` is returned unchanged — fields omitted, never `null`-filled."""
+    section = db.get_baseline_section(conn, org_id, dossier["product_id"], key) if dossier.get("product_id") else None
+    if not section:
+        return entry
+    entry["text"] = section["text"]
+    entry["version"] = section["version"]
+    entry["last_signed"] = None
+    for signed in db.list_resolved_section_ratifications(conn, org_id, section["id"]):
+        snap = signed.get("section_text_snapshot")
+        if snap is None:
+            continue
+        snap_version = signed.get("section_snapshot_version")
+        entry["last_signed"] = {
+            "version": snap_version,
+            "at": signed.get("resolved_at") or signed.get("created_at"),
+            "by": signed.get("resolved_by"),
+        }
+        if snap_version != section["version"]:
+            entry["prose_diff"] = prose_diff(snap, snap_version, section["text"], section["version"])
+        break
+    return entry
+
+
 def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     """Where each of the five section cards' artifact lives (spec phase-b/58, ADR 0187 §1/§2).
     Read-only composition; §12/§11 carry the product baseline text and a delta against the
-    product's last signature. A missing row or snapshot omits fields, never fails the read."""
+    product's last signature. §01 gains the same baseline text (unit U14, ADR 0192 §3) but
+    keeps `source: "request"` — it is not a direct-ratify baseline section like §11/§12. A
+    missing row or snapshot omits fields, never fails the read."""
     out: dict = {"01": {"source": "request"}, "03": {"source": "packet"}, "10": {"source": "build_evidence"}}
     for key in ("12", "11"):
-        entry: dict = {"source": "baseline_section"}
-        section = db.get_baseline_section(conn, org_id, dossier["product_id"], key) if dossier.get("product_id") else None
-        if section:
-            entry["text"] = section["text"]
-            entry["version"] = section["version"]
-            entry["last_signed"] = None
-            for signed in db.list_resolved_section_ratifications(conn, org_id, section["id"]):
-                snap = signed.get("section_text_snapshot")
-                if snap is None:
-                    continue
-                snap_version = signed.get("section_snapshot_version")
-                entry["last_signed"] = {
-                    "version": snap_version,
-                    "at": signed.get("resolved_at") or signed.get("created_at"),
-                    "by": signed.get("resolved_by"),
-                }
-                if snap_version != section["version"]:
-                    entry["prose_diff"] = prose_diff(snap, snap_version, section["text"], section["version"])
-                break
-        out[key] = entry
+        out[key] = _merge_baseline_fields(conn, org_id, dossier, key, {"source": "baseline_section"})
+    out["01"] = _merge_baseline_fields(conn, org_id, dossier, "01", out["01"])
     return out
 
 
@@ -3775,6 +3786,15 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         conn, run_id, "feature_scope", None,
         persona=signer, assigned_to=persona_claims.get(signer), tenant_id=org_id,
     )
+    # unit U14 (ADR 0192 §2): the version the closing go/no-go reads — every input at its
+    # most-real by now, and the guarantee that a no-PR request has a score row by go/no-go
+    # time. A scoring failure must not strand the gate that was just opened.
+    try:
+        from agent_monitoring import feature_score
+
+        feature_score.rescore(conn, org_id, dossier_id, created_by="system:closing_gate")
+    except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the gate-open
+        logger.exception("closing-gate rescore failed for dossier %s", dossier_id)
     # unit S6 trigger 2 (Review Note 12): if the closing signer is on auto, resolve it
     # from a model recommendation like the opening one. `product_manager` is not a covered
     # persona (ADR 0151), so the fallback path is always human — this is a no-op then.

@@ -5161,6 +5161,15 @@ def create_app(
                 _require_assigned_or_substitute(conn, dossier, DOSSIER_SECTION_PERSONA[section], identity)
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+            sections = json.loads(dossier["sections_json"])
+            # unit U14 (ADR 0192 §4, Review Note 3): only a live section can be signed —
+            # §11 alone also accepts `waiting_for_pr` (the no-PR-lifecycle leftover status on
+            # an in-flight dossier opened before this unit); every other ratifiable section
+            # keeps `pending_review`-only, so §12's "sign before the content exists" hole
+            # never reopens.
+            current_status = sections.get(section)
+            if current_status != "pending_review" and not (section == "11" and current_status == "waiting_for_pr"):
+                raise HTTPException(status_code=409, detail=f"Section '{section}' is not ready to sign")
             # spec phase-b/57 (ADR 0185 §1): §11/§12 have no approvals row, so absence cannot protect
             # them — a sequenced request refuses the flip until it is that step's turn.
             seq = _helpers.request_sequence(dossier, db.list_approvals(conn, identity.org_id))
@@ -5168,7 +5177,6 @@ def create_app(
                 step = next((x for x in seq["steps"] if x["key"] == DOSSIER_SECTION_PERSONA[section]), None)
                 if not step or step["state"] not in ("live", "resolved"):
                     raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
-            sections = json.loads(dossier["sections_json"])
             sections[section] = "ratified"
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
             _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)

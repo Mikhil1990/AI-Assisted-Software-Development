@@ -19,7 +19,10 @@ our servers do every non-code step; the code is written only by a developer's Cl
 **submits** — approving, sending back and deciding happen only in the app.
 **Unit R19 (spec [phase-d/30](../../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md))
 is built** (all seven task files, 2026-09-17), so this cycle reads as built end-to-end: hosted
-repo-reading jobs run against a **per-run clone** (`agent_core/cli/_clone.py::per_run_checkout`),
+repo-reading jobs run against a **per-run clone** (`agent_core/cli/_clone.py::per_run_checkout`
+— since unit R22, [ADR 0193](../../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+cloned from a per-connection cache mirror whose git objects may rest ≤24 h; each job's work tree
+is still a throwaway deleted on exit),
 approving the spec **queues nothing**, and no hosted code-generation path exists. The old broken
 behavior the audit caught (the app queueing a `build` against `/app`) is **gone, not marked** —
 this document records today's code, and the audit's finding numbers survive only where residue

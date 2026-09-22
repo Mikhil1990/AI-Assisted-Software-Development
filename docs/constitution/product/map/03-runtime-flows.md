@@ -88,7 +88,7 @@ The flow deliberately **stops mid-feature** and resumes inside the web app.
 8. `context.feature_build: FeatureBuildResult` → `finish_run_record`
 
 **R4b — Level-2, the per-repo planning session (unit D13, ADR 0103 §5, spec phase-d/22 `tasks/04`):**
-`_approve_level_1_decision` (R15 below), after cutting each newly-signed `repo_handoff` packet, enqueues one `agent-cli level-2 --handoff-packet-id <id> --repo-connection-id <repo>` job per repo — no `--repo-path` (unit R19 tasks/05, VD11) — a repo skipped because its hand-off already existed enqueues nothing (a re-approve creates zero additional packets and zero additional jobs). `cmd_level_2`: `require_admitted_packet(handoff_id, expected_type="repo_handoff", repo_connection_id=<this repo>)` — keyed on the connection, so repo A refuses repo B's packet (`wrong_addressee`) — then, with no `--repo-path` given, clones the connection's repo through `agent_core/cli/_clone.py::per_run_checkout(admitted.packet["tenant_id"], repo_connection_id)` (never `/app`, deleted on exit) — then runs **F2** Incident Learning and plans (via the shared `_run_feature_planning` helper R4 step 3–4 also calls) against the hand-off's `slice`/`seam_contracts`, not the whole feature description, and writes **that repo's own** `draft` `feature_spec` (`repo_connection_ids=[<repo>]`), opening the identical `feature_spec_build` gate a human signs — the per-repo build then admits it through R4 step 5 unchanged, no new branch. Also runnable directly with an explicit `--repo-path` (ADR 0031 — a command, not a skill-only path, VD10).
+`_approve_level_1_decision` (R15 below), after cutting each newly-signed `repo_handoff` packet, enqueues one `agent-cli level-2 --handoff-packet-id <id> --repo-connection-id <repo>` job per repo — no `--repo-path` (unit R19 tasks/05, VD11) — a repo skipped because its hand-off already existed enqueues nothing (a re-approve creates zero additional packets and zero additional jobs). `cmd_level_2`: `require_admitted_packet(handoff_id, expected_type="repo_handoff", repo_connection_id=<this repo>)` — keyed on the connection, so repo A refuses repo B's packet (`wrong_addressee`) — then, with no `--repo-path` given, clones the connection's repo through `agent_core/cli/_clone.py::per_run_checkout(admitted.packet["tenant_id"], repo_connection_id)` (never `/app`, deleted on exit — **unit R22, [ADR 0193](../../../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md):** the checkout is cloned from the connection's cache mirror, hit/miss/refresh/fallback, objects at rest ≤24 h, never a credential, any failure falls back to the fresh clone) — then runs **F2** Incident Learning and plans (via the shared `_run_feature_planning` helper R4 step 3–4 also calls) against the hand-off's `slice`/`seam_contracts`, not the whole feature description, and writes **that repo's own** `draft` `feature_spec` (`repo_connection_ids=[<repo>]`), opening the identical `feature_spec_build` gate a human signs — the per-repo build then admits it through R4 step 5 unchanged, no new branch. Also runnable directly with an explicit `--repo-path` (ADR 0031 — a command, not a skill-only path, VD10).
 
 **Native (plugin) variant:** `agent-cli plan-context` emits the same context as JSON with **no LLM
 call**; the calling Claude Code session does the reasoning and calls `agent-cli apply-patch`. This
@@ -152,7 +152,7 @@ The summary:
 |---|---|---|---|---|---|
 | GitHub PR `opened`/`synchronize`/`reopened` | `GitHubWebhookHandler` | GitHub HMAC `X-Hub-Signature-256` | repo full-name / installation id (`TenantRegistry`, in-memory) | `impact-pr` job | ↓ (below) |
 | GitHub `push` to a branch | `GitHubWebhookHandler._handle_push` | same | *(deferred to worker)* — enqueues under `_webhook` sentinel | one `reindex-push` fan-out job → per-connection `onboard-repo` reindex **for a `hosted` connection**; for a `local` connection (default, unit X3 / ADR 0070 §4) no job — `onboarding_state.awaiting_runtime=true` instead, surfaced by `GET .../onboarding` | R8 reindex |
-| ADO Boards work-item → trigger state | `AdoBoardsWebhookHandler` | HTTP Basic header | ADO project (`lookup_by_ado_project`, in-memory) | `plan --from-ticket` job (work-item ref, not body) | Feature Planning — the worker's `plan --from-ticket` **produces** a `draft` `feature_intent` packet (`customer_upload`, `ado:<key>`, never signed — unit D13 / [ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §3) then plans; the feature reads **yellow** until a Business Stakeholder signs. **Unit R19 tasks/05 (VD11):** the tenant's cached `repo_connection_ids` (parallel to `repos` on the same tenant-config fetch — no live DB query in the request path, ADR 0059/0060) must resolve to **exactly one** connected repo or the handler returns `ignored`, zero jobs; resolved, the argv carries `--repo-connection-id`/`--org-id` and `cmd_plan` clones through `per_run_checkout`, never `/app` |
+| ADO Boards work-item → trigger state | `AdoBoardsWebhookHandler` | HTTP Basic header | ADO project (`lookup_by_ado_project`, in-memory) | `plan --from-ticket` job (work-item ref, not body) | Feature Planning — the worker's `plan --from-ticket` **produces** a `draft` `feature_intent` packet (`customer_upload`, `ado:<key>`, never signed — unit D13 / [ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §3) then plans; the feature reads **yellow** until a Business Stakeholder signs. **Unit R19 tasks/05 (VD11):** the tenant's cached `repo_connection_ids` (parallel to `repos` on the same tenant-config fetch — no live DB query in the request path, ADR 0059/0060) must resolve to **exactly one** connected repo or the handler returns `ignored`, zero jobs; resolved, the argv carries `--repo-connection-id`/`--org-id` and `cmd_plan` clones through `per_run_checkout`, never `/app` (**unit R22, [ADR 0193](../../../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md):** hit/miss/refresh/fallback against the connection's cache mirror, objects at rest ≤24 h, never a credential, fresh-clone fallback intact) |
 
 All three call `adapters/_webhook_queue.py::enqueue_webhook_job` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)).
 When `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` are set (catcher standalone in a customer's
@@ -298,6 +298,11 @@ Dossier and a model recommendation resolves its gates under the standing delegat
    ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)).
    The runtime `_enqueue_auto_decision_if_delegated` (`cli/dossier.py`) was removed with the
    dossier-creation gate opening.
+4. **Spec phase-b/63 (unit U14, ADR 0192 §2):** `_maybe_open_closing_gate` also calls
+   `feature_score.rescore(conn, org_id, dossier_id, created_by="system:closing_gate")` right after
+   the closing `feature_scope` approval is created — one `feature_scores` INSERT, exception-guarded
+   (`logger.exception`, surfaced-not-blocking, never fails the gate-open). This is the version the
+   go/no-go card reads; it also guarantees a no-PR request has a score row by go/no-go time.
 4. `JobWorkerPool` runs `agent-cli auto-persona-decision --dossier-id --persona --org-id --approval-id`
    (`cmd_auto_persona_decision`). It loads the gate's context — the product baseline §01 for
    `feature_scope`, §01+§03 for `feature_spec`, and for `test_coverage` **that gate's own
@@ -906,10 +911,16 @@ GET /api/dossiers/{id}/handoffs/{connection_id}  → the stored document VERBATI
 GET /api/dossiers/{id}  → gains `level_1` (the newest gate, or null) and `handoffs` (the stored
   documents) so the SPA renders both with no extra fetch.
   → spec phase-b/58 (ADR 0187, additive, no store change): also `session_id` (the bound session or null)
-    and `section_artifacts` — `{"01"|"03"|"10": {source}, "12"|"11": {source:"baseline_section", text?,
-    version?, last_signed?, prose_diff?}}`, composed by `_helpers.dossier_section_artifacts` from the
-    product baseline row + the newest resolved `section_ratification` snapshot; `prose_diff` comes from
-    the one shared `_helpers.prose_diff` the delta route also calls. A missing row/snapshot omits fields.
+    and `section_artifacts` — `{"03"|"10": {source}, "01": {source:"request", text?, version?,
+    last_signed?, prose_diff?}, "12"|"11": {source:"baseline_section", text?, version?, last_signed?,
+    prose_diff?}}`, composed by `_helpers.dossier_section_artifacts` from the product baseline row +
+    the newest resolved `section_ratification` snapshot; `prose_diff` comes from the one shared
+    `_helpers.prose_diff` the delta route also calls. A missing row/snapshot omits fields.
+    → spec phase-b/63 (unit U14, ADR 0192 §3): `"01"` gained the same baseline-field composition as
+      `"12"`/`"11"` (via the shared `_merge_baseline_fields` helper) — `source` stays `"request"`,
+      never `"baseline_section"`, since §01 is not a direct-ratify section. The §01 card renders this
+      only while the section is `pending_review` (the intake card); at the closing go/no-go the card
+      switches to the RICE estimate block instead (see also `feature_score`/`risk_score` below).
 ```
 
 **Why the hand-off is stored, not a message.** The §05 version it was cut from must stay
@@ -1482,7 +1493,7 @@ tree/questions UI).
 ## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9
 
 1. An org admin clicks **Run audit** on the Product Overview tab → `POST /api/orgs/{org}/products/{product}/audit` (`_require_org_admin`) → `_helpers.enqueue_audit_job` inserts one `jobs` row (`action="audit"`, argv `--org-id --repo-connection-id --product-id`) per repo connection. Never through `POST /api/jobs` / `ALLOWED_HTTP_JOB_ACTIONS`; nothing is scheduled.
-2. The worker runs `agent-cli audit …` → `cmd_audit` → `per_run_checkout(org, connection)` — every checker reads only the yielded clone; documents come from the doc mirror, baseline text from `baseline_sections` (map/01 F18).
+2. The worker runs `agent-cli audit …` → `cmd_audit` → `per_run_checkout(org, connection)` — every checker reads only the yielded clone; documents come from the doc mirror, baseline text from `baseline_sections` (map/01 F18). **Unit R22, [ADR 0193](../../../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md):** the checkout is cloned from the connection's cache mirror (hit/miss/refresh/fallback, objects at rest ≤24 h, never a credential, fresh-clone fallback intact) and is still a throwaway deleted on exit.
 3. Two class-B LLM calls (cached extraction, ranked narration), evidence rule in code, then one `audit_reports` row `kind="critical_promises"` + a run record visible in Activity.
 4. Any member reads: `GET …/audit/reports[/{id}]` → the report screen (limits line, delta, ranked cited findings) and `?format=markdown`; Home links the newest report once per viewer. **Nothing fires from the report** — no schedule, no trigger, no work request; a human raises work by hand.
 

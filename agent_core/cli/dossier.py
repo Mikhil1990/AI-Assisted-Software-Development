@@ -178,15 +178,20 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         )
 
         if not pr_ref:
-            state["11"] = "waiting_for_pr"
+            # unit U14 (ADR 0192 §4): §11's text is product-scoped from mirrored incidents
+            # (ADR 0136 §1) — nothing about it needs a PR, so it opens `pending_review` like
+            # §12 rather than parking at `waiting_for_pr` forever. §10's build evidence
+            # genuinely needs a PR, so it keeps waiting.
+            state["11"] = "pending_review"
             state["10"] = "waiting_for_pr"
             persist_state(state)
             finish_run_record(
                 run_record.run_id, status="succeeded", context=context,
                 report=(
                     _report_header
-                    + "No PR given: sections 01/03/12 are read from the product's stored, "
-                    "product-scoped rows (no repository was cloned); 11/10 waiting for a PR."
+                    + "No PR given: sections 01/03/11/12 are read from the product's stored, "
+                    "product-scoped rows (no repository was cloned); 10 waits for a PR's build "
+                    "evidence."
                     + _report_footer
                 ),
             )

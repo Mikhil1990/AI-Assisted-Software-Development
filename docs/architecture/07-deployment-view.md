@@ -19,12 +19,17 @@ original posture — no hosted agent runs against a durable clone.
 > yourself. **Session D (`tasks/05`, 2026-09-17) built the shared clone helper**,
 > `agent_core/cli/_clone.py::per_run_checkout(org_id, repo_connection_id)` — a context manager
 > that clones into `tempfile.mkdtemp()` and `shutil.rmtree`s it on exit, including when the block
-> raises (ADR 0015's never-at-rest rule, the one part ADR 0149 does not amend). `level-2`, `plan`
-> (given `--repo-connection-id`) and `open-dossier` clone through it; a replay or recycle whose
+> raises (ADR 0015's never-at-rest rule — the one part ADR 0149 does not amend — itself amended by
+> [ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+> unit R22: the worker may keep one per-connection git object store at rest for at most 24 h as the
+> source these throwaway checkouts are cloned from; each job still gets its own work tree, deleted
+> on exit, and any cache failure falls back to this exact fresh-clone path). `level-2`, `plan`
+> (given `--repo-connection-id`) and `open-dossier` clone through it; `audit`'s hosted path does
+> too (`--repo-connection-id`, no `--repo-path`); a replay or recycle whose
 > stashed argv names only a local `--repo-path` (a pre-R19 native run) is refused with a reason
 > rather than run against `/app`; the ADO webhook resolves a repo connection before enqueuing and
 > returns `ignored` when the ticket's org has no single connected repo to clone. **Not yet
-> wired to the same helper:** `audit`, `sre-digest`, `infra-audit`, `pipeline-audit` still default
+> wired to the same helper:** `sre-digest`, `infra-audit`, `pipeline-audit` still default
 > to `--repo-path "."` when given no path — no enqueue site in this codebase fires them that way
 > today, so nothing currently runs them against `/app`, but they don't yet share the helper
 > either. Sessions E–F of the same unit still owe the runtime-context read and plan submission —
@@ -137,7 +142,18 @@ multi-tenancy.
   no documented workaround). Reverted the same day (`docs/status/agent-context.md` § 2026-09-16
   supersession entry); the cbm store stays under `HOME=/root` in the ephemeral container layer, so
   a restart still discards every connected repo's indexed graph and the next onboard pays a full
-  clone + index again. Revisit only if upstream ships an override or an SMB exception.
+  clone + index again. Revisit only if upstream ships an override or an SMB exception. **The
+  per-connection clone cache joins the DB on `/home` (unit R22,
+  [ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+  2026-09-26):** a bare, shallow git object store per repo connection under
+  `/home/data/clone-cache/<org_id>/<connection_id>/` (override: `AGENT_PLATFORM_CLONE_CACHE_DIR`) —
+  objects only, never a working tree, never a credential; 24 h TTL, fetch-refreshed on use, evicted
+  on use (LRU, ≤2 GiB / ≤20 entries) and deleted at disconnect. No new storage resource: it rides
+  the B1's existing 10 GB `/home` quota alongside the DB and logs. **git-on-SMB is the named risk**
+  — the same Azure Files mount whose synthesised ownership the cbm check refused, but git has no
+  such ownership check; only the object store rests there, while work trees, askpass helpers and
+  anything needing `chmod` stay in `/tmp`. A slow or degraded mount degrades to the fresh-clone
+  fallback, never to job failure.
 - **Startup**: `docker-entrypoint.sh` starts `sshd`, then runs `codebase-memory-mcp daemon start` to
   keep **one warm cbm daemon** before exec'ing uvicorn (2026-09-16). Without it every `cli` call
   starts a throwaway daemon, which on the B1 takes ~25 s of the 30 s a client gets to be accepted and
