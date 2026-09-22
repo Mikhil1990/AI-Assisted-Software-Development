@@ -82,7 +82,11 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
     <section className={CARD}>
       <header className={CARD_HEAD}>
         <RotateCcw className="size-4 text-muted" aria-hidden />
-        <h2 className={`${CARD_TITLE} flex-1`}>How often finished features came back</h2>
+        {/* grow (basis auto), not flex-1 (basis 0): a basis-0 title never pushes the window
+            text to its own line, so on a phone the window keeps its width and starves the
+            title into a narrow column. With basis auto the window wraps below it instead;
+            desktop pixels are unchanged (both still fit on one line and the title grows). */}
+        <h2 className={`${CARD_TITLE} grow`}>How often finished features came back</h2>
         <span className="text-xs text-muted">{benchmark.window}</span>
       </header>
       <div className={CARD_BODY}>

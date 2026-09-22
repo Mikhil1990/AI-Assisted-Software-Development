@@ -73,15 +73,21 @@ function AgentTile({
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-1">
-      <div className="flex items-start gap-3">
-        <AgentAvatar action={agent.name} />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h3 className="m-0 text-md font-semibold leading-tight text-fg">
-            <Link to={`/orgs/${identity.org_id}/agents/${agent.name}`} className="no-underline hover:underline">
-              {name}
-            </Link>
-          </h3>
-          {does && <p className="m-0 text-sm text-muted">{does}</p>}
+      {/* Icon + identity are one group so the group (not the description alone) competes
+          with the on/off note for width: below 640px the group takes a full line and the
+          note wraps below it, instead of the note (shrink-0) starving the description into
+          a ~10-character column. Desktop pixels are unchanged. */}
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 items-start gap-3 max-sm:basis-full">
+          <AgentAvatar action={agent.name} />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h3 className="m-0 text-md font-semibold leading-tight text-fg">
+              <Link to={`/orgs/${identity.org_id}/agents/${agent.name}`} className="no-underline hover:underline">
+                {name}
+              </Link>
+            </h3>
+            {does && <p className="m-0 text-sm text-muted">{does}</p>}
+          </div>
         </div>
         {/* Turning an agent off is org configuration, so it is admin-only (ADR 0166, amending
             ADR 0045's scope list). A member sees the state in words, with no dead control.

@@ -191,6 +191,13 @@
     /* Long ids in a cell must wrap, not widen the table past a phone's width. */
     overflow-wrap: anywhere;
   }
+  /* A header keeps its min-content width: `anywhere` lets the column collapse below the
+     text ("Term" rendering as "Ter / m") because it shrinks the column's min-content to
+     one character. `break-word` still breaks a too-long header as a last resort without
+     ever letting the layout assume it can. */
+  table:not(.unstyled) th {
+    overflow-wrap: break-word;
+  }
   table:not(.unstyled) th {
     color: var(--text-faint);
     font-weight: 500;
