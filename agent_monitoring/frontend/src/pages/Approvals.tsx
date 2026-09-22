@@ -892,6 +892,9 @@ export function ApprovalCard({
                             key={j}
                             size="sm"
                             variant="secondary"
+                            // Long option texts ("Each person's own timezone") must wrap at
+                            // 320px, where the Button primitive's nowrap would overflow.
+                            className="whitespace-normal"
                             onClick={() => {
                               const next = [...answerDraft];
                               next[i] = opt.text;

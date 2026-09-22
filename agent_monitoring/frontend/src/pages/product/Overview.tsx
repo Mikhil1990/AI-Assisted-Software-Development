@@ -44,17 +44,22 @@ function NextStepCard({
   const allDone = journey.stages.every((s) => s.state === "done");
   if (!stage) {
     return (
+      // Icon and text share one group so the text can never be squeezed between the icon
+      // and the button (a phone-width flex row starves a flex-1 column): the button wraps
+      // to its own full-width line below 640px instead.
       <section className={`${CARD} flex flex-wrap items-center gap-4 p-5`}>
-        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-success-soft text-success" aria-hidden>
-          <CheckCircle2 className="size-5" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <h2 className={CARD_TITLE}>{allDone ? "All five steps are done" : "Nothing to do right now"}</h2>
-          <p className={LINE}>
-            {allDone ? "Everything we know about your product is written and signed." : "The next step is waiting on something earlier."}
-          </p>
+        <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:basis-full">
+          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-success-soft text-success" aria-hidden>
+            <CheckCircle2 className="size-5" />
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <h2 className={CARD_TITLE}>{allDone ? "All five steps are done" : "Nothing to do right now"}</h2>
+            <p className={LINE}>
+              {allDone ? "Everything we know about your product is written and signed." : "The next step is waiting on something earlier."}
+            </p>
+          </div>
         </div>
-        <Button onClick={() => onOpenTab(allDone ? "writeup" : "setup")}>
+        <Button className="max-sm:w-full" onClick={() => onOpenTab(allDone ? "writeup" : "setup")}>
           {allDone ? "Read the full write-up" : "Open setup"}
           <ArrowRight className="size-4" aria-hidden />
         </Button>
@@ -65,17 +70,19 @@ function NextStepCard({
   const Icon = marker.icon;
   return (
     <section className={`${CARD} flex flex-wrap items-center gap-4 p-5`}>
-      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-fg" aria-hidden>
-        <Icon className="size-5" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-xs font-medium text-muted">
-          Next · step {index + 1} of {journey.stages.length} · {marker.word}
+      <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:basis-full">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-fg" aria-hidden>
+          <Icon className="size-5" />
         </span>
-        <h2 className={CARD_TITLE}>{stage.label}</h2>
-        <p className={LINE}>{stage.detail}</p>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-xs font-medium text-muted">
+            Next · step {index + 1} of {journey.stages.length} · {marker.word}
+          </span>
+          <h2 className={CARD_TITLE}>{stage.label}</h2>
+          <p className={LINE}>{stage.detail}</p>
+        </div>
       </div>
-      <Button onClick={() => onOpenStep(stage.key)}>
+      <Button className="max-sm:w-full" onClick={() => onOpenStep(stage.key)}>
         Open this step
         <ArrowRight className="size-4" aria-hidden />
       </Button>

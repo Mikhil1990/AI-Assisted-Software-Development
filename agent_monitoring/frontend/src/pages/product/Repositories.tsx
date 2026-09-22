@@ -108,10 +108,13 @@ function RepoCard({
           <GitBranch className="size-4" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className={CARD_TITLE}>{repoLabel(r.remote_url)}</h3>
+          {/* break-words: a long repo name must wrap, not paint over the badges (the
+              flex-1 column can shrink below the text's width while the badges keep
+              theirs). The badges then take a full line of their own below 640px. */}
+          <h3 className={`${CARD_TITLE} break-words`}>{repoLabel(r.remote_url)}</h3>
           <span className="text-xs text-muted">{r.provider}</span>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 max-sm:basis-full max-sm:pl-11">
           {unfinished ? (
             <StateBadge label="Install not finished" tone="danger" />
           ) : (

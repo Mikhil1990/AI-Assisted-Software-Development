@@ -81,7 +81,10 @@ export default function RunDetail() {
               <span>· by {run.initiated_by ?? "unknown"}</span>
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          {/* Full line of its own below 640px: pinned top-right it squeezes the title
+              into a narrow column (basis-full makes this row wrap, like the badges on a
+              repository card). */}
+          <div className="flex shrink-0 items-center gap-1.5 max-sm:basis-full">
             <Button asChild size="sm" variant="ghost">
               <a href={`vscode://agent-platform.agent-platform-change-impact/openRun?runId=${run.run_id}`} className="no-underline hover:no-underline">
                 <ExternalLink className="size-3.5" aria-hidden /> Open in IDE
