@@ -1495,6 +1495,46 @@ tree/questions UI).
 
 
 
+## R25 — The hosted worker's internal admission credential (unit R21) ✅ — [ADR 0191](../../../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md)
+
+**Note the number clash:** this flow's number (R25) is this file's own flow-numbering sequence — it
+has no relation to the unit-catalog's unit id **R21**, which this flow implements. Flow numbers here
+and unit numbers in `unit-catalog.md` are two independent sequences that happen to share a letter.
+
+1. `JobWorkerPool._run_job` (`agent_core/orchestrator.py:233-260`) resolves `job_org_id =
+   job["tenant_id"]`, then calls `auth.resolve_internal_credential(conn, job_org_id)` — lazy mint
+   (missing/never-minted) or lazy rotation (expired or within 7 days) in one function, immediate
+   cutover on rotation (the old hash is revoked before the new row is inserted) — and injects the
+   plaintext into the subprocess `job_env` as `AGENT_PLATFORM_PAT`, alongside
+   `AGENT_PLATFORM_HOSTED_WORKER=1`. Resolution failure: the reason is logged and written to the job
+   row's `error` column (advisory — `complete_job` overwrites it on completion), and the job starts
+   without the variable — one code path.
+2. The hosted job (e.g. `agent-cli level-2`) calls `require_admitted_packet`
+   (`agent_core/packet_admission.py`), which reads `AGENT_PLATFORM_PAT` from its own environment
+   exactly as it always has — it does not know or care whether the value is a human's PAT or the
+   platform's internal one. It calls `GET /api/packets/{packet_id}` with that bearer.
+3. `get_identity` (`agent_monitoring/api/_helpers.py:5515`) tries the cookie branch, then the bearer
+   (`api_tokens`) branch, then — new — hashes the bearer and looks it up in
+   `internal_service_credentials`. A match resolves `Identity(org_id=row.org_id, user_id=None,
+   auth_source="internal")`, but **only** for `GET /api/packets/{packet_id}` — every other path with
+   this credential is a flat `403` (`_INTERNAL_CREDENTIAL_ALLOWED_PATH`), enforced before any route
+   handler runs.
+4. Missing or expired credential (no PAT reaches `require_admitted_packet`, or the hosted app
+   rejects a stale one): the refusal, gated on `AGENT_PLATFORM_HOSTED_WORKER=1`, names the required
+   packet type, that the packet is signed and waiting (true by construction — a hosted job's
+   `packet_id` only ever comes from a hand-off cut at signing), that the platform's internal
+   credential for this org failed, and that the fix is platform-side — re-dispatch via a fresh
+   `POST /api/jobs` with the original argv. It never suggests minting a personal token on this path.
+5. `agent-cli doctor`, run with `AGENT_PLATFORM_HOSTED_WORKER=1` set, reports per-org credential
+   liveness (`live` / `expiring in N days` / `missing`) via `db.list_all_orgs` +
+   `db.get_internal_service_credential_by_org`, then probes the hosted app with one resolved
+   credential (`hosted_client.probe_hosted`, unchanged). Without the marker, `doctor`'s output is
+   unaffected — the developer-machine PAT check stays exactly as it is.
+
+**Not verified this session:** a live deploy against the production App Service, or a real
+signed-packet round trip through it — both are `tasks/03` (spec phase-b/62, a separate session, not
+started). Everything above is verified against a local `TestClient` and a scratch SQLite DB.
+
 ## G13 — Every request-bound gate is decided on the request page ✅ — [ADR 0184](../../../decisions/0184-a-request-can-be-found-followed-and-decided-sessions-live-inbox-decides-on-the-page-features-archive.md) §2–§5 (spec phase-b/56)
 
 ```

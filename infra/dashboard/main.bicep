@@ -200,6 +200,13 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
           name: 'GITHUB_APP_CLIENT_SECRET'
           value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=github-app-client-secret)'
         }
+        {
+          // unit R21 (ADR 0191 §2): the server-side key that encrypts the hosted worker's
+          // per-org internal admission credential at rest. agent_monitoring/auth.py::
+          // _internal_credential_fernet resolves this env var first.
+          name: 'INTERNAL_CREDENTIAL_ENCRYPTION_KEY'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=internal-credential-encryption-key)'
+        }
       ]
     }
   }

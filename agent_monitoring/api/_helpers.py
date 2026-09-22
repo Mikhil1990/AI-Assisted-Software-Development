@@ -5513,10 +5513,13 @@ def _check_csrf(identity: Identity, provided: Optional[str]) -> None:
 
 
 def get_identity(request: Request) -> Identity:
-    """The one auth dependency for every `/api/*` route (phase-b/12). Two extractors —
-    a session cookie or an `Authorization: Bearer` PAT — both resolving to the same
-    (user, org) shape; `auth_source` only gates CSRF enforcement. There is no
-    unauthenticated path: a request with neither credential is a 401.
+    """The one auth dependency for every `/api/*` route (phase-b/12). Three extractors —
+    a session cookie, an `Authorization: Bearer` human PAT, or (ADR 0191, unit R21) a
+    platform-minted internal service credential — the first two resolving to the same
+    (user, org) shape; `auth_source` only gates CSRF enforcement. The third resolves to
+    `user_id=None` — a token that satisfies no persona or membership check by
+    construction, never a decider (ADR 0191 §1, ADR 0151). There is no unauthenticated
+    path: a request with none of the three credentials is a 401.
 
     Hoisted to module scope (not a closure over `create_app`) so the test suite can
     target this exact callable in `app.dependency_overrides[get_identity]` (VD2).
@@ -5574,7 +5577,41 @@ def get_identity(request: Request) -> Identity:
         if identity is not None:
             return identity
 
+        # Third extractor branch (ADR 0191, unit R21): a platform-minted, per-org
+        # internal credential — never a person's. `user_id=None` by construction:
+        # there is no user to attribute, and every persona/membership/gate check
+        # guards on `identity.user_id and ...`, so this identity fails all of them
+        # closed rather than silently satisfying one (spec phase-b/62 Review Note 1).
+        try:
+            conn = db.get_connection(db_path)
+            try:
+                cred_row = db.get_internal_service_credential_by_hash(conn, token_hash)
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001 — fail closed, same posture as the bearer branch
+            raise HTTPException(status_code=503, detail="Cannot verify credential") from exc
+        if cred_row is not None:
+            if request.method != "GET" or not _INTERNAL_CREDENTIAL_ALLOWED_PATH.match(request.url.path):
+                # Scoped by construction (ADR 0191 §1): the internal credential
+                # reaches only the packet-read GET the hosted worker's own admission
+                # call makes — never a decision route, never a list/browse route.
+                raise HTTPException(
+                    status_code=403,
+                    detail="The platform's internal admission credential cannot read this route (ADR 0191 §1)",
+                )
+            return Identity(
+                org_id=cred_row["org_id"],
+                user_id=None,
+                email=None,
+                auth_source="internal",
+            )
+
     raise HTTPException(status_code=401, detail="Authentication required")
+
+
+# The one route the hosted worker's admission read calls (ADR 0191 §1; enumerated in
+# map/05-surface-map.md). Any other path with an internal credential is refused above.
+_INTERNAL_CREDENTIAL_ALLOWED_PATH = re.compile(r"^/api/packets/[^/]+$")
 
 
 def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:

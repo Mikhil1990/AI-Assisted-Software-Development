@@ -118,6 +118,23 @@ def require_admitted_packet(
         # No PAT is a species of "unreachable": the check cannot run, and ADR 0101 §2
         # gives it no offline pass. The API URL always resolves (a default hosted
         # instance, or an explicit override) — the PAT is the one thing that can't be.
+        if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+            # ADR 0191 §6 (unit R21): a hosted job never lacks a PAT because a human
+            # forgot to set one — the platform's own internal credential failed to
+            # resolve at dispatch. The packet this job needs is signed and waiting
+            # (a hosted job is only ever given a `packet_id` from a hand-off cut at
+            # signing, ADR 0103 §5) — the fix is platform-side, never "mint a PAT".
+            raise PacketAdmissionError(
+                reason=REFUSAL_UNREACHABLE,
+                expected_type=expected_type,
+                detail=(
+                    f"this job needs a signed {expected_type!r} packet ({packet_id!r}), "
+                    "which is signed and waiting, but the platform's internal admission "
+                    "credential for this org could not be resolved. The route through is "
+                    "platform-side: once the credential resolves, re-dispatch this job "
+                    "with a fresh POST /api/jobs carrying its original argv (ADR 0191 §6)."
+                ),
+            )
         raise PacketAdmissionError(
             reason=REFUSAL_UNREACHABLE,
             expected_type=expected_type,
@@ -134,6 +151,22 @@ def require_admitted_packet(
     try:
         packet = fetch(packet_id, api_url=api_url, pat=pat)
     except HostedClientError as exc:
+        if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+            # ADR 0191 §6: a transport failure here on a hosted job (e.g. a rejected
+            # bearer — the credential was resolved but is stale/revoked) gets the same
+            # platform-side diagnosis as the no-PAT branch above, never "sign it".
+            raise PacketAdmissionError(
+                reason=REFUSAL_UNREACHABLE,
+                expected_type=expected_type,
+                detail=(
+                    f"this job needs a signed {expected_type!r} packet ({packet_id!r}), "
+                    "which is signed and waiting, but the platform's internal admission "
+                    f"credential for this org did not verify against the hosted app: {exc}. "
+                    "The route through is platform-side: once the credential resolves, "
+                    "re-dispatch this job with a fresh POST /api/jobs carrying its "
+                    "original argv (ADR 0191 §6)."
+                ),
+            ) from exc
         raise PacketAdmissionError(
             reason=REFUSAL_UNREACHABLE,
             expected_type=expected_type,
@@ -236,6 +269,16 @@ def _resolve_assignment(
             f"the hosted app names the current assignee."
         )
     if not (api_url and pat):
+        if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+            # ADR 0191 §6: on a hosted job, "no credentials" is the platform's internal
+            # credential failing to resolve, not a human's PAT to go mint — the primary
+            # `err.detail` line already carries that diagnosis; this stays consistent
+            # with it rather than repeating the developer-facing wording below.
+            return (
+                f"assignee: not resolved here — the platform's internal admission "
+                f"credential for this org did not resolve. {persona} owns it on "
+                f"dossier {err.subject_id}; its Required Inputs panel names the current assignee."
+            )
         return (
             f"assignee: not resolved here (no hosted credentials). {persona} owns it on "
             f"dossier {err.subject_id}; its Required Inputs panel names the current assignee."

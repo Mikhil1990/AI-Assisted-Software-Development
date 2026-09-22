@@ -354,6 +354,52 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         checks.append(("pending spool lines", True, f"{spool_dir} does not exist yet — nothing spooled"))
 
+    # ADR 0191 §7 (unit R21): under the hosted-worker marker, report per-org internal
+    # credential liveness — developer-mode doctor (above) is unaffected; a developer
+    # machine never sets AGENT_PLATFORM_HOSTED_WORKER.
+    if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+        from datetime import datetime, timedelta, timezone
+
+        from agent_monitoring import auth as monitoring_auth
+
+        conn = monitoring_db.get_connection()
+        try:
+            orgs = monitoring_db.list_all_orgs(conn)
+            now = datetime.now(timezone.utc)
+            for org in orgs:
+                cred = monitoring_db.get_internal_service_credential_by_org(conn, org["id"])
+                if cred is None:
+                    checks.append((f"internal credential (org {org['id']})", False, "missing"))
+                    continue
+                expires_at = datetime.fromisoformat(cred["expires_at"])
+                remaining = expires_at - now
+                if remaining <= timedelta(0):
+                    checks.append((f"internal credential (org {org['id']})", False, "expired"))
+                elif remaining <= timedelta(seconds=monitoring_auth.INTERNAL_CREDENTIAL_ROTATION_WINDOW_SECONDS):
+                    checks.append((
+                        f"internal credential (org {org['id']})", True,
+                        f"expiring in {remaining.days} day(s) — will lazily rotate at next dispatch",
+                    ))
+                else:
+                    checks.append((f"internal credential (org {org['id']})", True, f"live, expires {cred['expires_at']}"))
+
+            if orgs:
+                probe_org = orgs[0]
+                try:
+                    probe_pat = monitoring_auth.resolve_internal_credential(conn, probe_org["id"])
+                    from agent_core.hosted_client import probe_hosted
+
+                    reachable, authenticated, detail = probe_hosted(api_url=api_url, pat=probe_pat)
+                    checks.append((
+                        "hosted-worker credential probe",
+                        reachable and authenticated,
+                        f"org {probe_org['id']}: {detail}",
+                    ))
+                except Exception as exc:  # noqa: BLE001 — the probe result is diagnostic
+                    checks.append(("hosted-worker credential probe", False, str(exc)))
+        finally:
+            conn.close()
+
     width = max(len(name) for name, _, _ in checks)
     all_ok = True
     for name, ok, detail in checks:

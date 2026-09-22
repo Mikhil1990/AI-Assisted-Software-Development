@@ -1431,6 +1431,15 @@ def get_org(conn, org_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def list_all_orgs(conn) -> List[dict]:
+    """Every org, platform-wide — used by `doctor`'s hosted-worker credential check
+    (ADR 0191 §7), not by any tenant-scoped route."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM orgs ORDER BY created_at")
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
 def update_org_name(conn, org_id: str, name: str) -> bool:
     with conn.cursor() as cur:
         cur.execute("UPDATE orgs SET name = %s WHERE id = %s", (name, org_id))
@@ -4465,6 +4474,62 @@ def revoke_api_token(conn, user_id: str, token_id: str) -> bool:
         changed = cur.rowcount > 0
     conn.commit()
     return changed
+
+
+# --- Internal service credentials (ADR 0191, unit R21) ----------------------
+
+def create_internal_service_credential(
+    conn,
+    cred_id: str,
+    org_id: str,
+    name: str,
+    token_hash: str,
+    token_encrypted: str,
+    prefix: str,
+    expires_at: str,
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO internal_service_credentials
+                (id, org_id, name, token_hash, token_encrypted, prefix, created_at, expires_at, rotated_at, revoked_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL)
+            """,
+            (cred_id, org_id, name, token_hash, token_encrypted, prefix, _now(), expires_at),
+        )
+    conn.commit()
+
+
+def get_internal_service_credential_by_org(conn, org_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM internal_service_credentials WHERE org_id = %s AND revoked_at IS NULL",
+            (org_id,),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_internal_service_credential_by_hash(conn, token_hash: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM internal_service_credentials
+            WHERE token_hash = %s AND revoked_at IS NULL AND expires_at > %s
+            """,
+            (token_hash, _now()),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def revoke_internal_service_credential(conn, cred_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE internal_service_credentials SET revoked_at = %s WHERE id = %s AND revoked_at IS NULL",
+            (_now(), cred_id),
+        )
+    conn.commit()
 
 
 # --- Notification preferences + delivery ledger (Phase D spec 08, task 01) -

@@ -579,8 +579,12 @@ def _post_or_spool_profile_answer(
 
     With no PAT and an `org_id` (the hosted worker), the answer is stored directly through
     the route's own `ingest_profile_answer` (ADR 0131); a rejected answer is logged and
-    returns `None` — never spooled, since nothing in the container would flush it."""
-    have_creds = bool(api_url and pat)
+    returns `None` — never spooled, since nothing in the container would flush it. Since
+    unit R21 (ADR 0191), "hosted worker" is detected by the explicit
+    `AGENT_PLATFORM_HOSTED_WORKER` marker, not credential absence — the worker's env now
+    always carries some `AGENT_PLATFORM_PAT` value (the internal, packet-admission-scoped
+    credential), which cannot authenticate this route."""
+    have_creds = bool(api_url and pat) and os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") != "1"
     if not have_creds and org_id:
         from agent_monitoring.api._helpers import ingest_profile_answer
 
@@ -970,7 +974,10 @@ def _discover_and_report_docs_mirror(
 
     api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
-    have_creds = bool(api_url and pat)
+    # ADR 0191 (unit R21): a hosted job's env now always carries some AGENT_PLATFORM_PAT
+    # value (the internal, packet-admission-scoped credential), which cannot authenticate
+    # this route — "hosted worker" is the explicit marker, not credential absence.
+    have_creds = bool(api_url and pat) and os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") != "1"
 
     if not have_creds and org_id:
         from agent_monitoring.api._helpers import ingest_doc_mirror_files

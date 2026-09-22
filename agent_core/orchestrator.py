@@ -249,6 +249,24 @@ class JobWorkerPool:
                 # customer's repo — the one marker `open_draft_pr` checks to refuse a
                 # hosted PR. Never set on a developer's own `agent-cli` invocation.
                 job_env = {**os.environ, "AGENT_PLATFORM_HOSTED_WORKER": "1"}
+                # ADR 0191 §4 (unit R21): inject this org's platform-minted internal
+                # admission credential at the same seam, per job, at dispatch — never a
+                # human's PAT. One code path on failure: log it, record the reason on the
+                # job row (advisory only — `complete_job` overwrites `error` on
+                # completion), and start the job without the variable. A job whose action
+                # never calls `require_admitted_packet` is unaffected; a gated one refuses
+                # with the full ADR 0191 §6 diagnosis instead of crashing here.
+                try:
+                    from agent_monitoring import auth as monitoring_auth
+
+                    job_env["AGENT_PLATFORM_PAT"] = monitoring_auth.resolve_internal_credential(
+                        conn, job_org_id
+                    )
+                except Exception as exc:  # noqa: BLE001 — dispatch must not crash on this
+                    reason = f"internal admission credential could not be resolved: {exc}"
+                    logger.warning("Job %s (org %s): %s", job_id, job_org_id, reason)
+                    conn.execute("UPDATE jobs SET error = ? WHERE job_id = ?", (reason, job_id))
+                    conn.commit()
                 proc = subprocess.Popen(
                     cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=job_env
                 )

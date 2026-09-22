@@ -1483,6 +1483,13 @@ def get_org(conn: sqlite3.Connection, org_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def list_all_orgs(conn: sqlite3.Connection) -> List[dict]:
+    """Every org, platform-wide — used by `doctor`'s hosted-worker credential check
+    (ADR 0191 §7), not by any tenant-scoped route."""
+    rows = conn.execute("SELECT * FROM orgs ORDER BY created_at").fetchall()
+    return [dict(row) for row in rows]
+
+
 def update_org_name(conn: sqlite3.Connection, org_id: str, name: str) -> bool:
     cur = conn.execute("UPDATE orgs SET name = ? WHERE id = ?", (name, org_id))
     conn.commit()
@@ -4567,6 +4574,56 @@ def revoke_api_token(conn: sqlite3.Connection, user_id: str, token_id: str) -> b
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+# --- Internal service credentials (ADR 0191, unit R21) ----------------------
+
+def create_internal_service_credential(
+    conn: sqlite3.Connection,
+    cred_id: str,
+    org_id: str,
+    name: str,
+    token_hash: str,
+    token_encrypted: str,
+    prefix: str,
+    expires_at: str,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO internal_service_credentials
+            (id, org_id, name, token_hash, token_encrypted, prefix, created_at, expires_at, rotated_at, revoked_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL)
+        """,
+        (cred_id, org_id, name, token_hash, token_encrypted, prefix, _now(), expires_at),
+    )
+    conn.commit()
+
+
+def get_internal_service_credential_by_org(conn: sqlite3.Connection, org_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM internal_service_credentials WHERE org_id = ? AND revoked_at IS NULL",
+        (org_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def get_internal_service_credential_by_hash(conn: sqlite3.Connection, token_hash: str) -> Optional[dict]:
+    row = conn.execute(
+        """
+        SELECT * FROM internal_service_credentials
+        WHERE token_hash = ? AND revoked_at IS NULL AND expires_at > ?
+        """,
+        (token_hash, _now()),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def revoke_internal_service_credential(conn: sqlite3.Connection, cred_id: str) -> None:
+    conn.execute(
+        "UPDATE internal_service_credentials SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL",
+        (_now(), cred_id),
+    )
+    conn.commit()
 
 
 # --- Notification preferences + delivery ledger (Phase D spec 08, task 01) -

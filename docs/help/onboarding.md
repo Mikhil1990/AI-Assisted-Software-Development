@@ -1067,6 +1067,9 @@ install it, carries the full prerequisites and the version-pinning rules.
 
 - **`AGENT_PLATFORM_PAT`** — you have to create this yourself, signed in, from
   **Settings → Advanced → API tokens**. It's per-user, so nothing can do this step on your behalf.
+  (This variable name is also how the platform's own hosted worker carries its internal,
+  per-org admission credential — but that one is minted and injected automatically, only inside a
+  hosted job's own environment, and never appears in Settings or on your machine.)
 - **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
   that gets you the plugin in the first place.
 - **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to

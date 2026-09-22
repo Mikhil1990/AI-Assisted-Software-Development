@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import secrets as _secrets
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -30,6 +31,7 @@ from pathlib import Path
 from typing import Optional
 
 import jwt
+from cryptography.fernet import Fernet
 
 from agent_core.secrets import default_resolver
 
@@ -39,6 +41,13 @@ SESSION_COOKIE_NAME = "agent_platform_session"
 CSRF_COOKIE_NAME = "agent_platform_csrf"
 SESSION_TTL_SECONDS = 8 * 3600
 API_TOKEN_PREFIX = "agtp_"
+
+# Internal service credential (ADR 0191, unit R21) — a platform-owned, per-org bearer
+# credential, distinct from a human's PAT. Prefix chosen so logs and prefixes never
+# collide with API_TOKEN_PREFIX above.
+INTERNAL_CREDENTIAL_PREFIX = "vgi_"
+INTERNAL_CREDENTIAL_LIFETIME_SECONDS = 90 * 24 * 3600
+INTERNAL_CREDENTIAL_ROTATION_WINDOW_SECONDS = 7 * 24 * 3600
 
 
 class AuthConfigError(RuntimeError):
@@ -66,7 +75,7 @@ class Identity:
     org_id: Optional[str]
     user_id: Optional[str]
     email: Optional[str]
-    auth_source: str  # "cookie" | "bearer"
+    auth_source: str  # "cookie" | "bearer" | "internal" (ADR 0191 — never decides, no user)
     csrf: Optional[str] = None
 
 
@@ -340,6 +349,61 @@ def generate_api_token() -> "tuple[str, str, str]":
 
 def new_csrf_token() -> str:
     return _secrets.token_urlsafe(24)
+
+
+# --- Internal service credential (ADR 0191, unit R21) ------------------------
+
+def _internal_credential_fernet() -> Fernet:
+    key = default_resolver().resolve(
+        "internal-credential-encryption-key", env_var="INTERNAL_CREDENTIAL_ENCRYPTION_KEY"
+    )
+    if not key:
+        raise AuthConfigError(
+            "INTERNAL_CREDENTIAL_ENCRYPTION_KEY is not set — the hosted worker's internal "
+            "admission credential cannot be minted or decrypted without it (ADR 0191 §2)."
+        )
+    return Fernet(key.encode("utf-8") if isinstance(key, str) else key)
+
+
+def generate_internal_credential(org_id: str) -> "tuple[str, str, str, str]":
+    """Mint a new platform-owned internal credential for `org_id` (ADR 0191 §1-§2).
+
+    Returns `(plaintext, prefix, token_hash, token_encrypted)`. Unlike an external PAT
+    (`generate_api_token`, hash-only), the platform must be able to present this
+    credential's plaintext again later — `token_encrypted` (Fernet) is what makes that
+    possible, at the accepted risk ADR 0191 §2 names."""
+    plaintext = INTERNAL_CREDENTIAL_PREFIX + _secrets.token_urlsafe(32)
+    prefix = plaintext[: len(INTERNAL_CREDENTIAL_PREFIX) + 8]
+    token_hash = hash_api_token(plaintext)
+    token_encrypted = _internal_credential_fernet().encrypt(plaintext.encode("utf-8")).decode("utf-8")
+    return plaintext, prefix, token_hash, token_encrypted
+
+
+def resolve_internal_credential(conn, org_id: str) -> str:
+    """The orchestrator's one call at dispatch (ADR 0191 §3-§5): lazy mint (the backfill
+    for an org that predates this change) and lazy, proactive rotation (missing, expired,
+    or within 7 days of the 90-day expiry) are the same code path — there is no separate
+    backfill mechanism. Revokes the old row (if any) **before** inserting the new one, so
+    a crash between the two leaves zero live rows (self-heals at the next call) rather
+    than two — immediate cutover, no grace window (VD3)."""
+    from agent_monitoring import db
+
+    now = datetime.now(timezone.utc)
+    existing = db.get_internal_service_credential_by_org(conn, org_id)
+    if existing:
+        expires_at = datetime.fromisoformat(existing["expires_at"])
+        if expires_at - now > timedelta(seconds=INTERNAL_CREDENTIAL_ROTATION_WINDOW_SECONDS):
+            return _internal_credential_fernet().decrypt(
+                existing["token_encrypted"].encode("utf-8")
+            ).decode("utf-8")
+        db.revoke_internal_service_credential(conn, existing["id"])
+
+    plaintext, prefix, token_hash, token_encrypted = generate_internal_credential(org_id)
+    expires_at_str = (now + timedelta(seconds=INTERNAL_CREDENTIAL_LIFETIME_SECONDS)).isoformat()
+    db.create_internal_service_credential(
+        conn, str(uuid.uuid4()), org_id, "hosted-worker", token_hash, token_encrypted, prefix, expires_at_str,
+    )
+    return plaintext
 
 
 # --- Founder link (unit P8, ADR 0091, spec phase-b/36 tasks/02) -------------

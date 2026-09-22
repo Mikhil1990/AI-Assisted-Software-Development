@@ -59,6 +59,13 @@ gate it:
 | `AGENT_PLATFORM_API_URL` | Base URL of the hosted app, e.g. `https://app.vyomgrid.com` |
 | `AGENT_PLATFORM_PAT` | A revocable personal access token minted from the web app's Settings screen (same credential class as the VS Code extension, [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)) |
 
+**This row describes a developer's own machine only.** Since unit R21
+([ADR 0191](../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md)),
+`AGENT_PLATFORM_PAT` names **two different credentials** depending on who sets it: a developer's own
+human token here, or — inside a hosted job's subprocess environment only, injected by
+`JobWorkerPool._run_job` at dispatch, never set by hand — the platform's own internal, per-org
+admission credential. Nobody mints the second one through Settings; it never appears there.
+
 Both unset ⇒ native runs spool locally to `~/.agent-platform/spool/runs.jsonl` and never reach the
 backend (the developer has not opted in — no warning). With them set, reporting is **fail-open**: any
 network/auth failure appends the record to that spool and the skill still exits `0`; the next
@@ -170,6 +177,7 @@ multi-tenancy.
   | `github-app-id` | The VyomGrid GitHub App's numeric id (`4939544`, slug `vyomgrid-sdlc`). Not itself secret — stored beside the key so both resolve the same way. **A platform value, not per-tenant** ([ADR 0127](../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md) §1). Added 2026-09-14 (unit X1); the original App (id `4932891`, slug `vyomgrid`) was flagged by GitHub before install and was deleted 2026-09-14 — this secret now holds its replacement's id. | App Service setting `GITHUB_APP_ID` → `agent_core/git_credentials.py::_github_adapter` via `SecretResolver` (env var first) |
   | `github-app-private-key` | The VyomGrid GitHub App's private key, PEM as GitHub issued it (PKCS#1 `BEGIN RSA PRIVATE KEY`; PyJWT signs RS256 with it as-is). Mints a short-lived, repository-scoped installation token for **every customer that installs the App** — **the highest-value secret in this vault** (ADR 0127 §3). Replaced 2026-09-14 for the `vyomgrid-sdlc` App (the flagged `vyomgrid` App's key is no longer valid — that App was deleted). | App Service setting `GITHUB_APP_PRIVATE_KEY` → same path as above |
   | `github-app-client-secret` | The GitHub App's OAuth client secret. Used only by the install callback to swap GitHub's one-time `code` for a user token and confirm the installation belongs to the person installing ([ADR 0128](../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md) §1) — without it anyone could type another customer's installation id into the callback. The user token is never stored. Supersedes session A's "client secret deliberately not stored" (2026-09-14, unit X1 `tasks/03`). | App Service setting `GITHUB_APP_CLIENT_SECRET` → `agent_monitoring/api/_app.py::github_install_callback` via `SecretResolver` |
+  | `internal-credential-encryption-key` | Server-side Fernet key that encrypts the hosted worker's platform-minted, per-org internal admission credential at rest ([ADR 0191](../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md) §2). Added 2026-09-22 (unit R21). | App Service setting `INTERNAL_CREDENTIAL_ENCRYPTION_KEY` → `agent_monitoring/auth.py::_internal_credential_fernet` via `SecretResolver` |
 
   The App Service's system-assigned managed identity holds `get`/`list` access; no other
   principal has standing access by default — a deploy session that needs to rotate a secret

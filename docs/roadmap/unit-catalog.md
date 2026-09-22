@@ -79,6 +79,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R17** | [phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md) | ✅ Built |
 | **R19** | [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md) | ✅ Built |
 | **R20** | [phase-b/47](../constitution/specs/phase-b/47-deployment-write-up-and-check-button/spec-plan.md) | ✅ Built |
+| **R21** | [phase-b/62](../constitution/specs/phase-b/62-the-hosted-workers-internal-admission-credential/spec-plan.md) | 🟡 Partial |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |

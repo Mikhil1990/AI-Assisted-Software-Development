@@ -1560,6 +1560,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`; `GITHUB_APP_SLUG`, `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` (unit X1) | App auth + webhook signature. `GITHUB_APP_ID`/`GITHUB_APP_PRIVATE_KEY` are VyomGrid platform secrets (Key Vault references on the App Service), with the org's own secret store as the fallback — `SecretResolver` env-var-then-store ([ADR 0127](../../../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md) §1). The last three serve only the install flow ([ADR 0128](../../../decisions/0128-the-install-callback-proves-the-installation-belongs-to-the-caller-through-github-user-authorization.md)): the slug builds the install URL (unset → start route `503`); client id + secret (`github-app-client-secret` via `SecretResolver`) prove ownership in the callback (unset → `github_app_not_configured` `503`). Slug and client id are identifiers, not secrets |
 | **ADO Boards** | `ADO_PAT` (via `SecretResolver`), `ADO_WEBHOOK_AUTH_HEADER`, `ADO_TRIGGER_STATE` (default `"Ready for Spec"`) | `ado_boards.get_ticket` credential (worker); `AdoBoardsWebhookHandler`'s full Basic `Authorization` value to compare + its trigger state (D2) — phase-2/03 task 02, `ADO_WEBHOOK_AUTH_HEADER` wired into the per-cloud route by phase-b/19 `tasks/02` |
 | **Webhook catcher → hosted enqueue** | `AGENT_PLATFORM_API_URL`, `AGENT_PLATFORM_PAT` | when set, `adapters/_webhook_queue.enqueue_webhook_job` `POST`s `/api/jobs` (bearer PAT) instead of a local DB write — the catcher runs standalone with no DB ([ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)). Same two vars `agent-cli report-run`/`report-baseline` already use |
+| **Internal service credential** | `INTERNAL_CREDENTIAL_ENCRYPTION_KEY` | unit R21, [ADR 0191](../../../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md) §2 — the Fernet key `auth.resolve_internal_credential` uses to encrypt/decrypt each org's internal admission credential at rest. Platform-wide (no `tenant_env`), resolved via `default_resolver()`, same Key Vault channel as `GITHUB_APP_PRIVATE_KEY`. **`AGENT_PLATFORM_PAT` is now two credentials sharing one variable name**: a developer's own human PAT on their machine, or — inside a hosted job's subprocess environment only, injected by the orchestrator, never set by hand — this org's internal credential |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
 | **Notification links** | `AGENT_MONITORING_APP_BASE_URL` | deep link appended to an email/Slack notification body — phase-d/08 D6 |
 | **Cloud grant issuer** — ✅ *built, unit R12 (`tasks/01`), live on `app.vyomgrid.com`* | `AGENT_CLOUD_ISSUER_URL`, plus the signing-key secret names resolved through `SecretResolver` | the OIDC issuer a customer's cloud trusts — **AWS and GCP only** ([ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1 as amended by [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md), [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`). More than one key must be publishable at once — rotation overlaps (publish before signing, retire after expiry) or every connected customer breaks at once |
@@ -1901,6 +1902,35 @@ passes the filter but matches no `repo_connections` row is **not** filtered out 
 one `reindex-push` job that then exits 0 with "nothing to reindex" (the resolution is worker-side).
 
 > **Note:** the argv cells are exercised by `tests/cloud_deployment/test_{github,ado_boards}_webhook.py`.
+
+---
+
+### The internal service credential — a third, scoped auth class (unit R21, [ADR 0191](../../../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md), built 2026-09-22)
+
+Not a sibling of "Deliberately unauthenticated routes" above — this caller **is** authenticated,
+just not as a cookie or a human's PAT. `get_identity` (`agent_monitoring/api/_helpers.py:5515`)
+resolves a bearer whose hash matches a live `internal_service_credentials` row to
+`Identity(org_id=..., user_id=None, auth_source="internal")`. This identity reaches **exactly one
+route**, enforced at the identity layer itself (`_INTERNAL_CREDENTIAL_ALLOWED_PATH`, a regex on
+`request.url.path`, not left to downstream checks): `GET /api/packets/{packet_id}` — the one call
+the hosted worker's own `require_admitted_packet` makes. Every other path with this credential is a
+flat `403` before any route handler runs, including reads like `GET /api/approvals` that a human's
+PAT may use freely. `user_id=None` by construction also means every persona/membership/gate check
+this identity might otherwise reach degrades to its own `403`, never a `500` (verified:
+`_require_assigned_or_substitute` guards every comparison on `identity.user_id and ...`).
+
+Minted per org by `auth.resolve_internal_credential` (lazy mint = the backfill, lazy rotation at
+90-day expiry minus a 7-day window, immediate cutover — no grace window), stored with both a
+`token_hash` (the same `hash_api_token` the human-PAT bearer branch uses) and a Fernet-encrypted
+`token_encrypted` (the platform must re-present the plaintext, unlike a human's hash-only PAT — the
+retrievable-at-rest risk is named and accepted in ADR 0191 §2). Injected into a job's subprocess
+environment as `AGENT_PLATFORM_PAT` by the orchestrator (`agent_core/orchestrator.py:233-260`) at
+dispatch, per job — `require_admitted_packet` itself is unchanged; only the value a hosted job sees
+differs from a developer's own PAT.
+
+**Env var (added to §5 below):** `INTERNAL_CREDENTIAL_ENCRYPTION_KEY` — the Fernet key, sourced via
+`agent_core.secrets.default_resolver()`, platform-wide (no `tenant_env`), same secret channel as
+`GITHUB_APP_PRIVATE_KEY`.
 
 ---
 

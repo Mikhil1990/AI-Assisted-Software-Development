@@ -198,12 +198,17 @@ def _post_or_spool_baseline(
     raises for a transport/auth/5xx failure — the spool is the retry mechanism (ADR 0044
     style). Shared by `agent-cli report-baseline` and `derive_and_report_baseline_section`.
 
-    With no PAT and an `org_id`, the caller is the hosted worker (DB access, no PAT by
-    design): the section is stored **directly** through the same `ingest_baseline_section`
-    the route calls, and a failure raises — a spool inside the container is never flushed
-    (ADR 0131).
+    With no PAT and an `org_id`, the caller is the hosted worker (DB access): the section
+    is stored **directly** through the same `ingest_baseline_section` the route calls, and
+    a failure raises — a spool inside the container is never flushed (ADR 0131). Since unit
+    R21 (ADR 0191) a hosted job's env always carries *some* `AGENT_PLATFORM_PAT` value (the
+    platform's own internal, packet-admission-scoped credential) — that credential cannot
+    authenticate this route (it is restricted to one GET), so "hosted worker" is detected
+    by the explicit `AGENT_PLATFORM_HOSTED_WORKER` marker now, never by credential absence
+    alone.
     """
-    have_creds = bool(api_url and pat)
+    is_hosted_worker = os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1"
+    have_creds = bool(api_url and pat) and not is_hosted_worker
     if not have_creds and org_id:
         from agent_monitoring import db as monitoring_db
         from agent_monitoring.api._helpers import ingest_baseline_section
