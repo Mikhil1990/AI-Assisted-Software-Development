@@ -49,9 +49,9 @@ _PLUS_RE = re.compile(r"^\+\+\+ b/(.+)$")
 
 def changed_paths_in_patch(patch: str) -> List[str]:
     """Every changed file path named in a unified diff — deterministic, I/O-free. Reads
-    `diff --git a/… b/…` headers, falling back to `+++ b/…` lines, the same text-parse
-    approach `agent_core.cli.plan_build._derive_test_cases_from_patch` (unit D13) uses on
-    the same `result.patch` string. Order preserved, duplicates removed."""
+    `diff --git a/… b/…` headers, falling back to `+++ b/…` lines, the same
+    `result.patch` string the QE agent's test-layout context also reads (unit U17).
+    Order preserved, duplicates removed."""
     paths: List[str] = []
     for line in (patch or "").splitlines():
         m = _DIFF_GIT_RE.match(line)

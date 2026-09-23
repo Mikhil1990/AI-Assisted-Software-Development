@@ -57,8 +57,10 @@ import {
   FEATURE_BRIEF,
   humaniseKey,
   PACKET_CONTENTS,
+  PLANNING_QUESTION_TITLE_BY_STAGE,
   personaLabel,
   SECTION_RATIFICATION,
+  TEST_PLAN,
   UI_REVIEW,
   PLAN_READY,
 } from "../copy";
@@ -253,7 +255,6 @@ export function ApprovalCard({
   const isSectionRatification = approval.type === "section_ratification";
   const isSeamChange = approval.type === "seam_change";
   const isDriftCheck = approval.type === "drift_check";
-  const isPlanningQuestion = approval.type === "planning_question";
   // unit D17 (ADR 0109 §1): a section-less persona gate, `ux_intent`'s shape — the
   // Security / Compliance sign-off on the feature's non-negotiable constraints.
   const isSecurityReview = approval.type === "security_review";
@@ -340,10 +341,22 @@ export function ApprovalCard({
     pr_number?: number;
     report?: string;
   } | null = null;
+  // unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker —
+  // a second key beside build_evidence on the same patch_data, never a second gate.
+  let testPlan: {
+    packet_id?: string;
+    status?: string;
+    produced_by?: string;
+    cases?: { name?: string; description?: string; source?: string }[];
+    coverage_notes?: string | null;
+    plain_summary?: string | null;
+    test_plan_error?: string;
+  } | null = null;
   if (isTestCoverage && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       buildEvidence = data.build_evidence ?? null;
+      testPlan = data.test_plan ?? null;
     } catch {
       // patch_data wasn't valid JSON — render no evidence panel rather than crash
     }
@@ -452,6 +465,10 @@ export function ApprovalCard({
   // the answers in the same order.
   // unit A7 (ADR 0114 §4, VD9): `options` is additive and optional — a legacy question
   // (no option lines in the model's response) carries no `options` key at all.
+  // unit U16 (ADR 0197 §6, VD7): the thread is now data-driven, not type-keyed — any
+  // approval whose `patch_data.questions` is a non-empty array carries the thread. `stage`
+  // names the producing stage (`plan`/`level-2`); a row with no `stage` key (legacy) reads
+  // as `plan`, matching the backend's own default (agent_monitoring/plan_submissions.py).
   let pqQuestions: {
     question: string;
     persona?: string | null;
@@ -459,16 +476,19 @@ export function ApprovalCard({
   }[] = [];
   let pqRound = 1;
   let pqAnswers: string[] = [];
-  if (isPlanningQuestion && approval.patch_data) {
+  let pqStage = "plan";
+  if (approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       pqQuestions = Array.isArray(data.questions) ? data.questions : [];
       pqRound = typeof data.round === "number" ? data.round : 1;
       pqAnswers = Array.isArray(data.answers) ? data.answers : [];
+      pqStage = typeof data.stage === "string" ? data.stage : "plan";
     } catch {
       // patch_data wasn't valid JSON — leave the thread empty rather than crash
     }
   }
+  const hasQuestionThread = pqQuestions.length > 0;
   const [answerDraft, setAnswerDraft] = useState<string[]>(() => pqQuestions.map(() => ""));
 
   let uiReviewPaths: string[] = [];
@@ -527,10 +547,12 @@ export function ApprovalCard({
   }
 
 
-  const title = APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
+  const title = hasQuestionThread
+    ? PLANNING_QUESTION_TITLE_BY_STAGE[pqStage] ?? PLANNING_QUESTION_TITLE_BY_STAGE.plan
+    : APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
   const icon = isPatch
     ? <FileWarning size={15} />
-    : isFeatureSpecBuild || isSeamChange || isDriftCheck || isPlanningQuestion || isSecurityReview || isCloudChange
+    : isFeatureSpecBuild || isSeamChange || isDriftCheck || hasQuestionThread || isSecurityReview || isCloudChange
       ? <ShieldQuestion size={15} />
       : <GitPullRequest size={15} />;
 
@@ -630,7 +652,7 @@ export function ApprovalCard({
               Urgent
             </Badge>
           )}
-          {isPlanningQuestion && pqRound > 1 && <Badge tone="neutral">Round {pqRound}</Badge>}
+          {hasQuestionThread && pqRound > 1 && <Badge tone="neutral">Round {pqRound}</Badge>}
           {!approval.resolved_at && approval.decision === "hold" && (
             <Badge tone="neutral">On hold</Badge>
           )}
@@ -680,6 +702,52 @@ export function ApprovalCard({
             <span className="text-muted">The build run recorded no report text.</span>
           )}
         </Reveal>
+      )}
+
+      {/* unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, rendered verbatim —
+          or, on a failed draft, the visible marker. Never a persona-keyed branch (ADR
+          0113 §4's one-card rule) — every signer sees the same panel. */}
+      {isTestCoverage && testPlan?.test_plan_error && (
+        <p className="m-0 flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-sm text-fg">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
+          <span>
+            <strong>{TEST_PLAN.errorPrefix}</strong> {testPlan.test_plan_error}
+            <br />
+            {TEST_PLAN.errorNote}
+          </span>
+        </p>
+      )}
+      {isTestCoverage && testPlan && !testPlan.test_plan_error && (
+        <Reveal label={TEST_PLAN.panelLabel}>
+          {testPlan.plain_summary && <p className="m-0 mb-2 text-sm">{testPlan.plain_summary}</p>}
+          {testPlan.coverage_notes && (
+            <p className="m-0 mb-2 text-sm">
+              <strong>{TEST_PLAN.coverageNotesLabel}:</strong> {testPlan.coverage_notes}
+            </p>
+          )}
+          {testPlan.cases && testPlan.cases.length > 0 && (
+            <div className="text-sm">
+              <strong>{TEST_PLAN.casesLabel}</strong>
+              <ul className="m-0 mt-1 list-disc pl-5">
+                {testPlan.cases.map((c, i) => (
+                  <li key={i}>
+                    <strong>{c.name}</strong>
+                    {c.description ? ` — ${c.description}` : ""}
+                    {c.source ? (
+                      <span className="text-muted">
+                        {" "}
+                        ({TEST_PLAN.caseSourceLabel}: {c.source})
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Reveal>
+      )}
+      {isTestCoverage && !testPlan && (
+        <p className="m-0 text-sm text-muted">{TEST_PLAN.noneYet}</p>
       )}
 
       {/* unit S7 (ADR 0113 §5/VD8): the artifact this card asks a person to sign, shown
@@ -951,7 +1019,7 @@ export function ApprovalCard({
         </div>
       )}
 
-      {isPlanningQuestion && (
+      {hasQuestionThread && (
         // `round n` is context only — no governor, no threshold (ADR 0108). The verbs'
         // meanings live on the buttons and the disabled-approve tooltip, not a paragraph.
         <div className="flex flex-col gap-3">
@@ -1277,7 +1345,7 @@ export function ApprovalCard({
             reasonPlaceholder={
               isDriftCheck
                 ? "Say what's wrong."
-                : isPlanningQuestion
+                : hasQuestionThread
                   ? "Your reason is used as the answer, and planning continues."
                   : isUiReview
                     ? "Your reason is posted on the draft, which stays unmerged."
@@ -1285,13 +1353,13 @@ export function ApprovalCard({
                       ? CLOUD_CHANGE.reasonHint
                       : undefined
             }
-            hideRecycle={isPlanningQuestion || isUiReview}
-            answers={isPlanningQuestion ? answerDraft : undefined}
+            hideRecycle={hasQuestionThread || isUiReview}
+            answers={hasQuestionThread ? answerDraft : undefined}
             approveBlocked={
-              isPlanningQuestion &&
+              hasQuestionThread &&
               (pqQuestions.length === 0 || answerDraft.some((a) => !a.trim()))
             }
-            approveBlockedHint={isPlanningQuestion ? "Answer every question first." : undefined}
+            approveBlockedHint={hasQuestionThread ? "Answer every question first." : undefined}
             approveUnavailable={
               ratificationVersionMismatch
                 ? {

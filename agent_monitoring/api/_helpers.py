@@ -1950,6 +1950,11 @@ def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     keeps `source: "request"` — it is not a direct-ratify baseline section like §11/§12. A
     missing row or snapshot omits fields, never fails the read."""
     out: dict = {"01": {"source": "request"}, "03": {"source": "packet"}, "10": {"source": "build_evidence"}}
+    # unit U17 (ADR 0200/0201): §10 also carries the QE agent's drafted test_plan (or its
+    # failure marker), same read `_test_coverage_test_plan` gives the gate's own card.
+    test_plan = _test_coverage_test_plan(conn, org_id, dossier)
+    if test_plan:
+        out["10"]["test_plan"] = test_plan
     for key in ("12", "11"):
         out[key] = _merge_baseline_fields(conn, org_id, dossier, key, {"source": "baseline_section"})
     out["01"] = _merge_baseline_fields(conn, org_id, dossier, "01", out["01"])
@@ -4213,6 +4218,62 @@ def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> O
     }
 
 
+def _test_coverage_test_plan(conn, org_id: str, dossier: dict) -> Optional[dict]:
+    """unit U17 ([ADR 0200](../../../docs/decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)/
+    [ADR 0201](../../../docs/decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)):
+    the QE agent's drafted `test_plan` — or its failure marker — for a `test_coverage`
+    gate's card. Read-only composition; writes nothing (the same discipline
+    `_test_coverage_build_evidence` above uses).
+
+    Reads the dossier's current `test_plan` packet (draft or signed) first. When none
+    exists, falls back to the matching Feature Build run's `test_plan_error` (same run
+    `_test_coverage_build_evidence` looks up, by PR number) — so a failed draft still
+    surfaces its marker on the card even though it wrote no packet. Returns `None` when
+    there is neither a packet nor a recorded error (the gate predates unit U17, or the
+    matching build has not run yet) — the card then states plainly that nothing was
+    drafted, rather than rendering an empty object."""
+    packets = db.list_packets(
+        conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="test_plan",
+    )
+    current = packets[-1] if packets else None
+    if current:
+        payload = current.get("payload_json") or {}
+        return {
+            "packet_id": current["id"],
+            "status": current["status"],
+            "produced_by": current.get("produced_by"),
+            "cases": payload.get("cases") or [],
+            "coverage_notes": payload.get("coverage_notes"),
+            "plain_summary": payload.get("plain_summary"),
+        }
+    if not dossier.get("pr_url"):
+        return None
+    from agent_core.integrations.github_pr import parse_pr_url
+
+    try:
+        pr_number = parse_pr_url(dossier["pr_url"]).number
+    except ValueError:
+        return None
+    run = next(
+        (
+            r for r in db.list_runs(conn, org_id, status="succeeded", limit=200)
+            if r.get("action") == "build" and r.get("pr_number") == pr_number
+        ),
+        None,
+    )
+    if run is None:
+        return None
+    try:
+        raw = db.get_context_snapshot(conn, run["run_id"])
+        build = (json.loads(raw) if raw else {}).get("feature_build") or {}
+    except Exception:  # noqa: BLE001 - display evidence, never a reason to block a gate
+        return None
+    error = build.get("test_plan_error") if isinstance(build, dict) else None
+    if not error:
+        return None
+    return {"test_plan_error": error}
+
+
 def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: list) -> list:
     """Open one gate per persona in `ratified` (unit D10, ADR 0100 §3). **Reached only
     from `_approve_level_1_decision`** — the persona-set pass never self-applies (spec
@@ -4248,6 +4309,12 @@ def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify
         _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
         if gate_type == "test_coverage" else None
     )
+    # unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker,
+    # rides beside build_evidence — a second key on the same dict, never a second gate.
+    if gate_type == "test_coverage":
+        test_plan = _test_coverage_test_plan(conn, org_id, dossier)
+        if test_plan:
+            extra_patch_data = dict(extra_patch_data or {}, test_plan=test_plan)
     approval_id = db.create_approval(
         conn, dossier["primary_run_id"], gate_type, dossier.get("pr_url"),
         persona=persona, assigned_to=dossier_persona_claims(dossier).get(persona),

@@ -835,7 +835,14 @@ unpins Product's vertical step list.
     control: §12/§11 the product baseline text (`section_artifacts`) led by an open-by-default
     "what changed since last signed" diff (never gates), §10 the live gate's `patch_data.build_evidence`
     report + run link, §03 the spec packet; every empty state names its actor and links its producer or
-    says why there is none. The collapsed Evidence header leads with an *Owed:* list (missing documents
+    says why there is none. **Unit U17 (ADR 0200/0201, 2026-09-23):** §10 also renders the QE agent's
+    drafted `patch_data.test_plan` — a plain panel (`TEST_PLAN.panelLabel`) listing `plain_summary`,
+    `coverage_notes` and each case (name/description/source), read the same way as `build_evidence`
+    and never persona-branched (ADR 0113 §4's one-card rule); a `test_plan_error` renders as a plain
+    `Test plan NOT drafted: …` note instead of the panel; neither present yet renders a stated "none
+    drafted" fallback. Four render groups total for §10 now: build evidence, test plan, test-plan
+    error, and the "not yet" fallbacks. `Approvals.tsx`'s `test_coverage` card renders the identical
+    shape off the same `patch_data` keys. The collapsed Evidence header leads with an *Owed:* list (missing documents
     first, then yellow conditions on other documents, `EVIDENCE_GAP` wording). §03's ratified line now
     states the consequence. Product's review-step list gained `id="section-<key>"` anchors.
   - A *Your turn* strip listing the viewer's own open items (their level-1 or section
@@ -1242,6 +1249,18 @@ VD11) and `answers` / `approveBlocked` (the answers ride `approve`/`approve_with
 approve control is disabled until every field is filled, so the server-side `422` is a guarantee, not
 the primary UX — Review Note 4). The reject path is spelled out on the card: a rejection's reason
 becomes the answer of record and planning re-runs; `kill` abandons the run.
+
+**The thread is data-driven, not type-keyed (unit U16, [ADR 0197](../../../decisions/0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md)
+§6, VD7, spec phase-b/66 `tasks/03`, 2026-09-23).** `Approvals.tsx`'s `isPlanningQuestion`
+(`approval.type === "planning_question"`) is now `hasQuestionThread` — true when the parsed
+`patch_data.questions` is a non-empty array, computed the same way for every approval type
+(a card of any other type simply parses no `questions` and stays unaffected). The headline
+(`copy.ts`'s `PLANNING_QUESTION_TITLE_BY_STAGE`) is looked up by the payload's `stage`
+(`"plan"`/`"level-2"`, default `"plan"`) rather than a single fixed string — the two live
+stages read identically today (personas.py's own routing table comment), so this is
+plumbing for a future stage's wording, not a visible change yet. `hideRecycle`/`answers`/
+`approveBlocked`/the round badge/the reason placeholder all follow the same renamed flag,
+unchanged in behaviour.
 
 **Answer options (unit A7, [ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
 §4/VD9, `tasks/04`, 2026-09-12).** When a question's `patch_data` entry carries `options`,

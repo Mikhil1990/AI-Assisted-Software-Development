@@ -103,7 +103,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U13** | [phase-b/61](../constitution/specs/phase-b/61-the-decision-ledger/spec-plan.md) | ✅ Built |
 | **U14** | [phase-b/63](../constitution/specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md) | ✅ Built |
 | **U15** | [phase-b/65](../constitution/specs/phase-b/65-the-feature-brief/spec-plan.md) | ✅ Built |
-| **U16** | [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) | 🟡 Decisions closed |
+| **U16** | [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) | ✅ Built |
+| **U17** | [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1265,6 +1266,40 @@ discipline backed by the structural guards, never a purpose classifier.
 
 ---
 
+### U17 — The QE agent: the test plan is drafted by an agent that reasons about tests, not by a regex · `agent-context` — **Mode A closed 2026-09-23 ([ADR 0200](../decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md), [ADR 0201](../decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)); spec [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md) decisions-closed, two grouped Mode B sessions, no migration**
+
+The one gate whose artifact no agent reasoned about: `test_plan`'s `cases` were derived by a regex
+over the diff's added lines (`plan_build.py:77`), and the `qa_test_owner` — a covered-auto persona
+— could sign (or auto-approve) a plan nobody thought about. The owner's requirement — *the agents
+own their artifacts* — and the owner's pre-session ruling: **a new, seventh QE agent** (the vision
+catalog names no QA/testing agent to build toward; the persona vocabulary stays `qa_test_owner`).
+The QE agent (`agent_core/agents/qa_engineering.py`, class `QeAgent`) makes **one class-D call**
+at Feature Build's self-check — the same call site the regex occupied, `producer_call_site`
+unchanged — reading the admitted spec payload, the diff, the Feature Brief and a deterministic
+test-layout listing, and drafts the **existing** `test_plan` type (envelope frozen, ADR 0099 §3):
+`cases` each naming the spec section it tests, real `coverage_notes`, and a `plain_summary`
+(ADR 0114 §2's row amended by name — the call it said was missing now exists). Drafting-only: it
+never executes anything and never resolves its own gate. A failed derivation **fails open with a
+visible marker** (`test_plan_error`, ADR 0183 §3's shape) and **the regex is deleted — a silent
+fallback is the named wrong answer**; VD9's merge-gate refusal is the unconditional backstop. Auto
+coverage never approves a model-drafted plan (ADR 0053 amended by name — the
+machine-agrees-with-machine pattern the HITL model exists to prevent). The QE run appends to the
+Feature Brief in the same call (ADR 0195's contract — the row phase-b/65 parked); its questions
+flow through the routing row phase-b/66 parked. Recycle machinery is unchanged — the replayed
+build re-runs the QE draft. Mode A also audited every other gate artifact (spec VD10): every
+gate's artifact now has an agent or an honest deterministic reason behind it.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md) · `decisions closed 2026-09-23; ready to schedule` · two grouped sessions (A: `tasks/01` → B: `tasks/02`) |
+| **ADRs** | [0200](../decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md) (the seventh agent, its call site, what it produces, recycle) · [0201](../decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md) (fail-open marker, regex deleted, auto refusal) |
+| **Migrations** | **none** — the envelope is frozen; `optional_fields` widens by the ADR 0114 payload-key precedent |
+| **Sessions** | A: `tasks/01` (the QeAgent + the drafting call replacing the regex + the failure contract + the brief append) → B: `tasks/02` (the routing row, the auto refusal, the card render) |
+| **Out of scope** | the admission boundary and merge-gate order (ADR 0103 §4); a new packet type; any QE execution surface; frontend beyond the `test_coverage` card render; a HITL-doc row (the agent opens no gate of its own) |
+| **Needs first** | nothing — independently startable (U15's append mechanism and U16's routing table are built) |
+
+---
+
 ## Spec mapping — unbuilt specs only
 
 **Every spec in [specs/README.md](../constitution/specs/README.md) maps to a unit; built specs are
@@ -1285,6 +1320,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/61 The decision ledger | **U13** — decisions closed (ADR 0190), one grouped Mode B session |
 | phase-b/63 The RICE estimate is go/no-go advice | **U14** — decisions closed (ADR 0192), one grouped Mode B session |
 | phase-b/66 The gate question, generalised | **U16** — decisions closed (ADRs 0197–0199), two grouped Mode B sessions |
+| phase-b/67 The QE agent drafts the test plan | **U17** — decisions closed (ADRs 0200–0201), two grouped Mode B sessions |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

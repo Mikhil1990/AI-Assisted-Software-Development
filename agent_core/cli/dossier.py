@@ -683,6 +683,30 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
             }))
             return 0
 
+        # unit U17 (ADR 0201 §2): auto coverage never signs a model-drafted test plan.
+        # `qa_test_owner`'s `test_coverage` gate is the ratifying act for the dossier's
+        # `test_plan` packet; if the QE agent is the one that drafted the plan currently
+        # on file (`produced_by == "qe"`, still `draft`), the standing delegation does not
+        # cover it — a human must read and sign it. Fail-closed like the rest of this job:
+        # a lookup error also leaves the gate pending, never approves on a guess.
+        if args.persona == "qa_test_owner" and approval["type"] == "test_coverage":
+            try:
+                test_plan_packets = monitoring_db.list_packets(
+                    conn, org_id, subject_type="dossier", subject_id=args.dossier_id,
+                    type="test_plan",
+                )
+                current = test_plan_packets[-1] if test_plan_packets else None
+            except Exception as exc:  # noqa: BLE001 — fail-closed, never approve on a lookup error
+                logger.error("auto-persona-decision test_plan lookup failed: %s", exc)
+                print(json.dumps({"skipped": "could not read the dossier's test_plan packet"}))
+                return 0
+            if current and current.get("status") == "draft" and current.get("produced_by") == "qe":
+                print(json.dumps({
+                    "skipped": "model-drafted test plan awaits its human signer",
+                    "packet_id": current["id"],
+                }))
+                return 0
+
         try:
             verdict, rationale, model_id = _auto_persona_recommendation(
                 conn, org_id, dossier, approval, args.persona, deleg.get("model_ref")

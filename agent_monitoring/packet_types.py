@@ -121,12 +121,15 @@ PACKET_TYPES: dict = {
     "test_plan": PacketTypeSpec(
         type="test_plan",
         required_fields=("cases",),
-        optional_fields=("coverage_notes",),
+        # unit U17 (ADR 0200 §2): `plain_summary` joins `coverage_notes` — the ADR 0114
+        # payload-key precedent, nothing more (no new required field, no new type).
+        optional_fields=("coverage_notes", "plain_summary"),
         producer_persona_or_agent="qa_test_owner",
         consumer="feature_build_merge_gate",
         subject_type="dossier",
-        # unit D13 tasks/03 (ADR 0103 §4, VD9): Feature Build's self-check DRAFTS it
-        # from the tests the diff actually adds; only a human signature admits it.
+        # unit U17 (ADR 0200 §3): the QE agent drafts it, runtime-side, in the build's
+        # self-check (replacing the regex that used to derive it from the diff); only a
+        # human signature admits it.
         producer_call_site="agent_core.cli.plan_build.cmd_build",
         # The QA merge gate — admitted immediately before `feature_build_pr` opens,
         # never at Step 0 (VD8, Review Note 4), through the same whole-set loop

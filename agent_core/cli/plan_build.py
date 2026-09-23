@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -12,6 +11,7 @@ from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.feature_planning import FeaturePlanningAgent, resolve_decision_claims
 from agent_core.agents.feature_build import FeatureBuildAgent
+from agent_core.agents.qa_engineering import QeAgent, QeDraftError, list_test_layout
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
@@ -72,47 +72,6 @@ def _create_ticket_feature_intent(
         payload_json=payload,
         status="draft",
     )
-
-
-def _derive_test_cases_from_patch(patch: str) -> list:
-    """The `cases` list the `test_plan` registry shape requires (unit D13, ADR 0103 §4,
-    VD9), derived from the test functions the build's diff **actually adds** — not a
-    restatement of the task file. Language-agnostic best effort: added `def test_*`,
-    `it(...)` / `test(...)` / `describe(...)`, and `[Fact]`/`[Test]`-style methods.
-    Always non-empty — if nothing matched, one case pointing at the diff, so the packet
-    still carries a reviewable shape."""
-    added = "\n".join(
-        line[1:]
-        for line in patch.splitlines()
-        if line.startswith("+") and not line.startswith("+++")
-    )
-    names: list = []
-    for m in re.finditer(r"def\s+(test_\w+)", added):
-        names.append(m.group(1))
-    for m in re.finditer(r"\b(?:it|test|describe)\(\s*[\"'`]([^\"'`]+)", added):
-        names.append(m.group(1))
-    for m in re.finditer(r"(?:public|void|func|fn)\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{", added):
-        names.append(m.group(1))
-    seen = [n for n in dict.fromkeys(names) if n]
-    if not seen:
-        return [
-            {
-                "name": "tests included in the implementation diff",
-                "description": (
-                    "Feature Build wrote the tests inline in the patch; the draft PR "
-                    "diff is the authoritative list."
-                ),
-                "source": "feature_build self-check (diff had no recognisable test-name pattern)",
-            }
-        ]
-    return [
-        {
-            "name": n,
-            "description": f"Exercised by `{n}`, added in this build's diff.",
-            "source": "feature_build self-check — derived from the diff",
-        }
-        for n in seen
-    ]
 
 
 def spec_approval_summary(feature_request: str) -> str:
@@ -888,6 +847,104 @@ def cmd_build(args: argparse.Namespace) -> int:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
 
+    if result.status == "proposed" and result.pr_url:
+        # unit U17 (ADR 0200 §3): the QE agent drafts the `test_plan`, replacing the
+        # regex that used to derive `cases` from the diff. Same conditions, same guards
+        # as before — only when `qa_test_owner` is ratified and this run produced a
+        # diff (Review Note 4), same skip-if-exists / recycle asymmetry (Review Note 1).
+        # Moved ahead of `finish_run_record` (below) so a failed draft's
+        # `test_plan_error` lands in the persisted run snapshot.
+        if qa_ratified and result.patch:
+            conn = monitoring_db.get_connection()
+            try:
+                will_write = bool(recycle_of) or not monitoring_db.list_packets(
+                    conn, run_record.tenant_id, subject_type="dossier",
+                    subject_id=dossier_id, type="test_plan",
+                )
+            finally:
+                conn.close()
+            if will_write:
+                try:
+                    org_id = admitted_spec.packet.get("tenant_id") or run_record.tenant_id
+                    conn = monitoring_db.get_connection()
+                    try:
+                        brief = monitoring_db.get_dossier_feature_brief(conn, org_id, dossier_id)
+                    finally:
+                        conn.close()
+                    qe_agent = QeAgent(build_llm_client(load_config(repo_root, agent="qa_engineering")))
+                    draft = qe_agent.draft(
+                        spec_payload=admitted_spec.packet.get("payload_json"),
+                        patch=result.patch,
+                        brief_text=brief,
+                        test_layout=list_test_layout(repo_root),
+                    )
+                    context.accumulate_llm_usage(draft.get("_usage"))
+                    test_plan_payload = {
+                        "cases": draft["cases"],
+                        "coverage_notes": draft["coverage_notes"],
+                        "plain_summary": draft["plain_summary"],
+                        # Unit D12 tasks/02: stashed regardless of path, so a future
+                        # recycle of this packet has something to replay.
+                        "_recycle_action": "build",
+                        "_recycle_argv": build_recycle_argv,
+                    }
+                    conn = monitoring_db.get_connection()
+                    try:
+                        if recycle_of:
+                            # A recycle always writes the superseding version, even if
+                            # (in principle) another test_plan already exists for this
+                            # subject — the skip-if-exists guard is for the non-recycle
+                            # path only.
+                            monitoring_db.supersede_packet(
+                                conn, run_record.tenant_id, recycle_of,
+                                payload_json=test_plan_payload, producer="agent", produced_by="qe",
+                            )
+                        else:
+                            monitoring_db.create_packet(
+                                conn,
+                                run_record.tenant_id,
+                                type="test_plan",
+                                producer="agent",
+                                produced_by="qe",
+                                subject_type="dossier",
+                                subject_id=dossier_id,
+                                payload_json=test_plan_payload,
+                                status="draft",
+                            )
+                    finally:
+                        conn.close()
+
+                    # unit U17 (ADR 0195 §1 same-call contract, spec Step 5): one brief
+                    # append, best-effort — never a second ledger, never blocks the draft.
+                    try:
+                        brief_note = draft["coverage_notes"]
+                        if draft.get("question"):
+                            brief_note += f" Question for the signer: {draft['question']}"
+                        conn = monitoring_db.get_connection()
+                        try:
+                            monitoring_db.append_dossier_feature_brief(
+                                conn, org_id, dossier_id,
+                                {"gate": "test_coverage", "text": brief_note},
+                            )
+                        finally:
+                            conn.close()
+                    except Exception as e:  # noqa: BLE001 - fail-open (ADR 0194 §2)
+                        logger.warning(f"QE agent: feature brief append failed: {e}")
+                except Exception as e:
+                    # ADR 0201 §1: fail open — no packet, a visible sibling marker, never
+                    # a silent regex fallback. The merge gate's admission check below is
+                    # the unconditional backstop; this branch adds no new blocking state.
+                    result.test_plan_error = f"{type(e).__name__}: {e}"
+                    print(f"\n--- Test plan NOT drafted: {result.test_plan_error} ---\n")
+                    if result.pr_url:
+                        from agent_core.integrations.github_pr import append_pr_body_note
+
+                        append_pr_body_note(
+                            result.pr_url,
+                            f"Test plan NOT drafted: {result.test_plan_error}",
+                            cwd=repo_root,
+                        )
+
     exit_code = 0 if result.status in ("dry_run", "proposed", "no_patch_proposed") else 1
     finish_run_record(
         run_record.run_id,
@@ -897,53 +954,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     )
     if result.status == "proposed" and result.pr_url:
         from agent_monitoring.notifications import notify_approval_created
-
-        # unit D13 (ADR 0103 §4, VD9): Feature Build's self-check DRAFTS a `test_plan`
-        # from the tests the build actually wrote — `producer='agent'`, never signed
-        # here. Only when `qa_test_owner` is ratified and this run produced a diff (the
-        # check is not at Step 0 — Review Note 4). Skipped if a `test_plan` already
-        # exists for the subject, so a sign-then-re-run does not stack drafts.
-        if qa_ratified and result.patch:
-            conn = monitoring_db.get_connection()
-            try:
-                test_plan_payload = {
-                    "cases": _derive_test_cases_from_patch(result.patch),
-                    "coverage_notes": (
-                        "Drafted by Feature Build's self-check from the tests in "
-                        "the diff (ADR 0103 §4, VD9). A human with the "
-                        "qa_test_owner slot signs it — or replaces it — before "
-                        "the merge gate opens."
-                    ),
-                    # Unit D12 tasks/02: stashed regardless of path, so a future recycle
-                    # of this packet has something to replay.
-                    "_recycle_action": "build",
-                    "_recycle_argv": build_recycle_argv,
-                }
-                if recycle_of:
-                    # A recycle always writes the superseding version, even if (in
-                    # principle) another test_plan already exists for this subject — the
-                    # skip-if-exists guard below is for the non-recycle path only.
-                    monitoring_db.supersede_packet(
-                        conn, run_record.tenant_id, recycle_of,
-                        payload_json=test_plan_payload, producer="agent", produced_by="feature_build",
-                    )
-                elif not monitoring_db.list_packets(
-                    conn, run_record.tenant_id, subject_type="dossier",
-                    subject_id=dossier_id, type="test_plan",
-                ):
-                    monitoring_db.create_packet(
-                        conn,
-                        run_record.tenant_id,
-                        type="test_plan",
-                        producer="agent",
-                        produced_by="feature_build",
-                        subject_type="dossier",
-                        subject_id=dossier_id,
-                        payload_json=test_plan_payload,
-                        status="draft",
-                    )
-            finally:
-                conn.close()
 
         # unit D13 (ADR 0103 §4, VD8): the QA merge gate IS this `feature_build_pr`
         # approval. Immediately before it is created, and only when `qa_test_owner` is

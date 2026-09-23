@@ -629,6 +629,17 @@ export interface Dossier {
       version?: number;
       last_signed?: { version: number; at: string; by: string } | null;
       prose_diff?: string;
+      // unit U17 (ADR 0200/0201): on §10, the QE agent's drafted test_plan — or its
+      // failure marker — beside the build evidence. Absent when neither exists yet.
+      test_plan?: {
+        packet_id?: string;
+        status?: string;
+        produced_by?: string;
+        cases?: { name?: string; description?: string; source?: string }[];
+        coverage_notes?: string | null;
+        plain_summary?: string | null;
+        test_plan_error?: string;
+      };
     }
   >;
   primary_run_id: string | null;

@@ -119,6 +119,17 @@ export const APPROVAL_TITLE: Record<string, string> = {
 export const APPROVAL_TITLE_DEFAULT = "This needs your decision";
 
 /**
+ * `planning_question` headline, by the stage that opened it (unit U16, ADR 0197 §6). A
+ * stage with no entry here — including a legacy row with no `stage` key at all — falls
+ * back to the `plan`-stage copy. The two live stages read identically today: ADR 0197 §2's
+ * routing table distinguishes them for persona/kind permissioning, not phrasing.
+ */
+export const PLANNING_QUESTION_TITLE_BY_STAGE: Record<string, string> = {
+  plan: APPROVAL_TITLE.planning_question,
+  "level-2": APPROVAL_TITLE.planning_question,
+};
+
+/**
  * The six decision verbs. `label` is the button; `consequence` is a visible sentence
  * beside it, in the future tense — these were `title=` tooltips, which are unreachable on
  * touch and unreliable under a screen reader, so the semantics of four of the six verbs
@@ -367,6 +378,21 @@ export const PACKET_CONTENTS = {
   // unit U13 (ADR 0190 §1/§3): the decision ledger on a `feature_spec` packet.
   decisionsVerifiedLabel: "Verified decisions",
   decisionsRequiredLabel: "Decisions required before build",
+} as const;
+
+/**
+ * unit U17 (ADR 0200/0201): the QE agent's drafted `test_plan` — or its failure marker —
+ * on the `test_coverage` gate's own card and the request page's §10 view.
+ */
+export const TEST_PLAN = {
+  panelLabel: "Test plan drafted by the QE agent",
+  coverageNotesLabel: "Coverage notes",
+  casesLabel: "Cases",
+  caseSourceLabel: "Tests",
+  errorPrefix: "Test plan NOT drafted:",
+  errorNote:
+    "The QE agent could not draft a test plan for this build. Sign this gate from your own read of the diff.",
+  noneYet: "No test plan has been drafted yet for this build.",
 } as const;
 
 /**

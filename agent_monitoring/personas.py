@@ -189,6 +189,13 @@ _GATE_QUESTION_FULL_ROW: Dict[str, frozenset] = {
 GATE_QUESTION_ROUTING: Dict[str, Dict[str, frozenset]] = {
     "plan": dict(_GATE_QUESTION_FULL_ROW),
     "level-2": dict(_GATE_QUESTION_FULL_ROW),
+    # unit U17 (ADR 0200/0201, 2026-09-23): the QE agent runs inside `cmd_build`
+    # ("build" is that action's stage key), and drafting-only means it never opens a
+    # gate of its own — this row exists only to admit the `[qa_test_owner|test_adequacy]`
+    # tag vocabulary on a question the QE agent records into the Feature Brief, not to
+    # give `build` a new gate-opening path. No other persona/kind is admitted at this
+    # stage.
+    "build": {"qa_test_owner": frozenset({"test_adequacy"})},
 }
 
 

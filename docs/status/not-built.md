@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-6 of 132 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+5 of 133 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -16,7 +16,6 @@
 | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | R1 | 🟡 Partial | Mode A closed ([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md) one-function-per-cloud + [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) catcher-only-in-customer-cloud + VD1–VD4). **`tasks/01`–`02` implemented** — contract table `map/05` §6.1, manifest `webhook-bundle.json`, `map/03`/`phase-1/07` reconciled (`01`); `agent-cli package-webhook --cloud azure｜gcp｜aws`, the per-cloud ADO route on all three entry points, `enqueue_webhook_job` → `POST /api/jobs` via `hosted_client.post_job` (`02`); pytest 161, no new tests (K7). **`tasks/03` is the only step left** — live deploy against real cloud credentials + a signed-webhook `200` check, a separate session; it flips this line to `built`. |
 | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) | U6 | 🟡 Decisions closed | decisions closed 2026-09-18; ready to schedule · one session, tasks 01 → 02, no migration |
 | [phase-b/62](../constitution/specs/phase-b/62-the-hosted-workers-internal-admission-credential/spec-plan.md) | R21 | 🟡 Partial | decisions closed 2026-09-22 ([ADR 0191](../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md), all seven decisions VD1–VD7). **`tasks/01`+`02` built** this session — credential store + migration `0064` (`01`); orchestrator injection, refusal wording, `doctor` check, docs (`02`); no new tests (K7). **`tasks/03` is the only step left** — a live deploy against the production App Service + re-dispatch of the four originally-failed jobs, a separate session; it flips this line to `built`. Stream `deployment`. |
-| [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) | U16 | 🟡 Decisions closed | decisions closed 2026-09-23 (ADRs 0197–0199 — widen in place + routing table with kind tags; replay/brief-join/auto-coverage; purposeful questions framed in the feature's own record); ready to schedule · two grouped sessions (tasks/01 → 02, then tasks/03), no migration |
 
 <!-- END GENERATED: spec-status -->
 

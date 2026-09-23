@@ -1,6 +1,6 @@
 # Spec Plan: The gate question, generalised — any gate's producing agent can ask the right persona, routed by kind, through the existing card
 
-**Status:** `decisions-closed` · 2026-09-23 · unit U16 · decisions closed 2026-09-23 (ADRs 0197–0199 — widen in place + routing table with kind tags; replay/brief-join/auto-coverage; purposeful questions framed in the feature's own record); ready to schedule · two grouped sessions (tasks/01 → 02, then tasks/03), no migration
+**Status:** `built` · 2026-09-23 · unit U16 · tests 689 passed, 12 skipped · both grouped sessions done — tasks/01+02 (backend: routing table, replay/refusal, brief join) then tasks/03 (SPA: `isPlanningQuestion` → data-driven `hasQuestionThread`, per-stage headline lookup); no migration
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
 **Unit:** U16 — [roadmap/unit-catalog.md](../../../../roadmap/unit-catalog.md) · **Stream:** `agent-context` → `frontend-ux`

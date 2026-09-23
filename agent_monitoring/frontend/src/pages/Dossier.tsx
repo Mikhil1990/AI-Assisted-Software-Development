@@ -52,6 +52,7 @@ import {
   FEATURE_BRIEF,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
+  TEST_PLAN,
   humaniseKey,
   personaLabel,
 } from "../copy";
@@ -106,6 +107,16 @@ const LEVEL_1_ELIGIBLE_PERSONAS = ["product_manager"];
 
 // The card anatomy the Inbox uses (ADR 0162): header, content, then a footer for the verbs.
 type BuildEvidence = { run_id?: string; status?: string; pr_number?: number; report?: string };
+// unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker.
+type TestPlanArtifact = {
+  packet_id?: string;
+  status?: string;
+  produced_by?: string;
+  cases?: { name?: string; description?: string; source?: string }[];
+  coverage_notes?: string | null;
+  plain_summary?: string | null;
+  test_plan_error?: string;
+};
 
 const CARD = "mb-4 rounded-lg border border-border bg-surface shadow-1";
 const CARD_HEAD = "flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-3 pt-4";
@@ -640,6 +651,13 @@ function SectionCard({
     ) : null;
   const buildEvidence =
     section.key === "10" && gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined;
+  // unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker —
+  // read off the gate's own patch_data first (the live copy), falling back to the
+  // section artifact's copy (the same read that seeds it, kept in sync by the server).
+  const testPlan =
+    section.key === "10"
+      ? (gate ? safeParse<{ test_plan?: TestPlanArtifact }>(gate.patch_data)?.test_plan : undefined) ?? artifact?.test_plan
+      : undefined;
   const waitingOnEarlier = notYetLive && isDirectRatify && sectionIsLive;
   const waitingOnSomeone =
     !canAct && !waitingOnEarlier && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
@@ -791,6 +809,44 @@ function SectionCard({
           ) : gate ? (
             <ArtifactEmpty>No build test run is attached to this sign-off.</ArtifactEmpty>
           ) : null)}
+
+        {/* unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure
+            marker — beside the build evidence above, never merged into it. Never a
+            persona-keyed branch (ADR 0113 §4's one-card rule). */}
+        {section.key === "10" && testPlan?.test_plan_error && (
+          <ArtifactEmpty>
+            {TEST_PLAN.errorPrefix} {testPlan.test_plan_error}
+            <br />
+            {TEST_PLAN.errorNote}
+          </ArtifactEmpty>
+        )}
+        {section.key === "10" && testPlan && !testPlan.test_plan_error && (
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+            <p className="m-0 text-xs font-medium text-muted">{TEST_PLAN.panelLabel}</p>
+            {testPlan.plain_summary && <p className="m-0 text-sm">{testPlan.plain_summary}</p>}
+            {testPlan.coverage_notes && (
+              <p className="m-0 text-sm">
+                <strong>{TEST_PLAN.coverageNotesLabel}:</strong> {testPlan.coverage_notes}
+              </p>
+            )}
+            {testPlan.cases && testPlan.cases.length > 0 && (
+              <ul className="m-0 list-disc pl-5 text-sm">
+                {testPlan.cases.map((c, i) => (
+                  <li key={i}>
+                    <strong>{c.name}</strong>
+                    {c.description ? ` — ${c.description}` : ""}
+                    {c.source ? (
+                      <span className="text-muted">
+                        {" "}
+                        ({TEST_PLAN.caseSourceLabel}: {c.source})
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {showFeatureScore && (
           <FeatureScoreBlock

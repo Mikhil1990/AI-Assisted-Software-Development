@@ -197,6 +197,40 @@ def open_draft_pr(
     return {"branch": branch, "pr_url": out.strip(), "draft": True}
 
 
+def append_pr_body_note(pr_url: str, note: str, cwd: Optional[Path] = None) -> bool:
+    """Best-effort: append `note` as its own line to an already-open PR's body (unit U17,
+    ADR 0201 §1 — the `test_plan_error` marker reaching a PR that opened before the
+    failing pass ran). `gh pr view --json body` then `gh pr edit --body`; any failure
+    (network, `gh` missing, PR gone) is swallowed and logged — this never blocks or fails
+    the caller, which has already opened the PR by the time this runs."""
+    try:
+        pr_ref = parse_pr_url(pr_url)
+    except ValueError as e:
+        logger.warning("append_pr_body_note: could not parse PR url %s: %s", pr_url, e)
+        return False
+    try:
+        code, out, err = _run_gh(
+            ["pr", "view", str(pr_ref.number), "--repo", pr_ref.full_name, "--json", "body"],
+            cwd=cwd,
+        )
+        if code != 0:
+            logger.warning("append_pr_body_note: gh pr view failed: %s", err or out)
+            return False
+        body = (json.loads(out).get("body") or "").rstrip()
+        new_body = f"{body}\n\n{note}\n" if body else f"{note}\n"
+        code, out, err = _run_gh(
+            ["pr", "edit", str(pr_ref.number), "--repo", pr_ref.full_name, "--body", new_body],
+            cwd=cwd,
+        )
+        if code != 0:
+            logger.warning("append_pr_body_note: gh pr edit failed: %s", err or out)
+            return False
+        return True
+    except Exception as e:  # noqa: BLE001 - best-effort, never fatal
+        logger.warning("append_pr_body_note: unexpected failure: %s", e)
+        return False
+
+
 def resolve_local_repo_path(
     pr_ref: PullRequestRef, repo_path: Optional[Path] = None, search_roots: Optional[List[Path]] = None
 ) -> Optional[Path]:
