@@ -8,6 +8,7 @@ from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_wor
 from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
+from agent_core.cli.qe_draft import cmd_qe_draft
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
@@ -206,6 +207,28 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     audit_parser.set_defaults(func=cmd_audit)
+
+    qe_draft_parser = subparsers.add_parser(
+        "qe-draft",
+        help="Hosted QE draft job: draft a dossier's test_plan from its reported build (unit U18, ADR 0202)",
+    )
+    qe_draft_parser.add_argument("--org-id", required=True, help="Org whose brain, dossier and connections are read")
+    qe_draft_parser.add_argument("--dossier-id", required=True, help="Dossier whose test_plan is drafted")
+    qe_draft_parser.add_argument("--run-id", required=True, help="The reported build run this draft is triggered from")
+    qe_draft_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    qe_draft_parser.add_argument(
+        "--recycle-of",
+        help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'test_plan' packet this run supersedes "
+        "on a recycle. Set by the recycle job enqueue, not by hand.",
+    )
+    qe_draft_parser.add_argument(
+        "--recycle-reason",
+        help="The QA reviewer's reason for the recycle (unit D12 tasks/02), recorded but not yet "
+        "folded into the draft's own input (unit U18 leaves that open).",
+    )
+    qe_draft_parser.set_defaults(func=cmd_qe_draft)
 
     infra_audit_parser = subparsers.add_parser(
         "infra-audit",

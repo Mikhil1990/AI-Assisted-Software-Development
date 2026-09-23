@@ -229,12 +229,6 @@ class FeatureBuildResult(BaseModel):
     # the second case, carrying the exception text. Defaulted and never required, so old
     # snapshots still deserialize (map/04 § Rules).
     self_check_error: str = ""
-    # unit U17 (ADR 0201 §1): a SIBLING of `self_check_error`, never merged into it
-    # (spec Review Note 2 — the self-check can fail while the QE draft succeeds and
-    # vice versa; one string would lose which pass failed). Non-empty exactly when the
-    # QE agent's drafting call raised or returned a malformed reply — no `test_plan`
-    # packet was written for this run.
-    test_plan_error: str = ""
 
 
 class ContextBus(BaseModel):

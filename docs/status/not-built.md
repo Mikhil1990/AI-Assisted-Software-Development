@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-5 of 133 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+8 of 137 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -16,6 +16,9 @@
 | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | R1 | 🟡 Partial | Mode A closed ([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md) one-function-per-cloud + [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) catcher-only-in-customer-cloud + VD1–VD4). **`tasks/01`–`02` implemented** — contract table `map/05` §6.1, manifest `webhook-bundle.json`, `map/03`/`phase-1/07` reconciled (`01`); `agent-cli package-webhook --cloud azure｜gcp｜aws`, the per-cloud ADO route on all three entry points, `enqueue_webhook_job` → `POST /api/jobs` via `hosted_client.post_job` (`02`); pytest 161, no new tests (K7). **`tasks/03` is the only step left** — live deploy against real cloud credentials + a signed-webhook `200` check, a separate session; it flips this line to `built`. |
 | [phase-b/45](../constitution/specs/phase-b/45-corpus-fact-proposals/spec-plan.md) | U6 | 🟡 Decisions closed | decisions closed 2026-09-18; ready to schedule · one session, tasks 01 → 02, no migration |
 | [phase-b/62](../constitution/specs/phase-b/62-the-hosted-workers-internal-admission-credential/spec-plan.md) | R21 | 🟡 Partial | decisions closed 2026-09-22 ([ADR 0191](../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md), all seven decisions VD1–VD7). **`tasks/01`+`02` built** this session — credential store + migration `0064` (`01`); orchestrator injection, refusal wording, `doctor` check, docs (`02`); no new tests (K7). **`tasks/03` is the only step left** — a live deploy against the production App Service + re-dispatch of the four originally-failed jobs, a separate session; it flips this line to `built`. Stream `deployment`. |
+| [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) | U19 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`), no migration · ADRs [0203](../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) |
+| [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | U20 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · two sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03` live verification), no migration · [ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md) |
+| [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) | U21 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · two sessions (A: `tasks/01`, SPA only, can ship alone; B: `tasks/02`, after U18 is built), no migration · [ADR 0208](../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) |
 
 <!-- END GENERATED: spec-status -->
 

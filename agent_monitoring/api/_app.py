@@ -2414,7 +2414,37 @@ def create_app(
             finally:
                 conn.close()
 
-        return {"run_id": record.run_id}
+        response: dict = {"run_id": record.run_id}
+
+        # unit U18 (ADR 0202 §1, VD1): a succeeded feature-build report with a PR and a
+        # dossier that ratifies qa_test_owner queues the hosted QE draft. Enqueue only —
+        # no GitHub call, no clone, no model call in this request (ADR 0059).
+        if body.action in _helpers.FEATURE_BUILD_ACTIONS and body.status == "succeeded" and body.pr_number:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                dossier_id = body.dossier_id
+                if dossier_id is None and body.packet_id is not None:
+                    packet = db.get_packet(conn, identity.org_id, body.packet_id)
+                    if packet and packet.get("subject_type") == "dossier":
+                        dossier_id = packet.get("subject_id")
+                dossier = db.get_dossier(conn, identity.org_id, dossier_id) if dossier_id else None
+                if dossier is None:
+                    response["qe_draft"] = "no dossier named on this report"
+                elif "qa_test_owner" not in (_helpers.dossier_required_personas(dossier)["ratified"] or []):
+                    response["qe_draft"] = "this dossier does not ratify qa_test_owner"
+                else:
+                    try:
+                        response["qe_draft_job_id"] = _helpers.enqueue_qe_draft_job(
+                            conn, identity.org_id, dossier_id, record.run_id,
+                            identity.email or identity.user_id,
+                        )
+                    except Exception as exc:  # noqa: BLE001 - never fail the ingest on an enqueue error
+                        _helpers.logger.warning("qe-draft enqueue failed for run %s: %s", record.run_id, exc)
+                        response["qe_draft"] = f"enqueue failed: {exc}"
+            finally:
+                conn.close()
+
+        return response
 
     @app.post("/api/cloud-proposals", status_code=201)
     def api_ingest_cloud_proposal(

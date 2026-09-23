@@ -105,6 +105,10 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U15** | [phase-b/65](../constitution/specs/phase-b/65-the-feature-brief/spec-plan.md) | ✅ Built |
 | **U16** | [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) | ✅ Built |
 | **U17** | [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md) | ✅ Built |
+| **U18** | [phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md) | ✅ Built |
+| **U19** | [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) | 🟡 Decisions closed |
+| **U20** | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | 🟡 Decisions closed |
+| **U21** | [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1298,6 +1302,80 @@ gate's artifact now has an agent or an honest deterministic reason behind it.
 | **Out of scope** | the admission boundary and merge-gate order (ADR 0103 §4); a new packet type; any QE execution surface; frontend beyond the `test_coverage` card render; a HITL-doc row (the agent opens no gate of its own) |
 | **Needs first** | nothing — independently startable (U15's append mechanism and U16's routing table are built) |
 
+### U18 — The test plan is drafted where the build is reported · `agent-context` — **Mode A closed 2026-09-24 ([ADR 0202](../decisions/0202-the-test-plan-is-drafted-by-a-hosted-job-when-a-builds-pr-is-reported-never-inside-the-developers-build-command.md)); spec [phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md) decisions-closed, one Mode B session, no migration**
+
+The U17 review (2026-09-24) found the QE agent never runs on the product's real path: it lived
+inside `agent-cli build`, which the hosted app never runs and the Claude Code `feature-build` skill
+never calls, so the QA owner's card waited for a draft that never came. The owner's ruling: **the
+app writes it.** When a Claude Code build reports its PR, the hosted app queues one `qe-draft` job
+that reads the PR diff, the signed spec, the brief and the test layout, drafts the test plan under
+the job's own org, and records any failure on its run row for the card to show. `cmd_build` stops
+drafting; there is one path. The same spec fixes the rest of the review findings (F2, F3, F6).
+
+| | |
+|---|---|
+| **Spec** | [phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md) · one session (`tasks/01` → `tasks/02`) |
+| **ADRs** | [ADR 0202](../decisions/0202-the-test-plan-is-drafted-by-a-hosted-job-when-a-builds-pr-is-reported-never-inside-the-developers-build-command.md) (amends 0200 §3) |
+| **Migrations** | none — one new job action, `qe-draft` |
+| **Needs first** | nothing — U17 is built |
+
+### U19 — Questions reach the right person, in their own words, when the work needs them · `agent-context` → `frontend-ux` — **Mode A closed 2026-09-24 ([ADR 0203](../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[ADR 0206](../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md)); spec [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) decisions-closed, three Mode B sessions, no migration**
+
+A business stakeholder was shown technical questions they could do nothing with, and questions were
+front-loaded into planning. Now: every question is worded in its answerer's own register (business
+personas never see code terms); any stage can ask any stakeholder when the answer changes what it
+produces next, and only a blocking question pauses its own work; the brief's "decisions this
+feature needs" become routed questions (one channel); a Claude Code session can ask mid-build
+(`agent-cli ask`) and learns the answers at its next start; and a focused dialog opens on the
+person's next visit, one question at a time. Notifications (email/Slack) are parked.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) · A: `tasks/01` → `tasks/02`; B: `tasks/03`; C (`frontend-ux`): `tasks/04` |
+| **ADRs** | [ADR 0203](../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md) (amends 0199) · [ADR 0204](../decisions/0204-questions-are-asked-when-the-work-needs-them-from-any-stage-to-any-stakeholder-and-only-a-blocking-question-pauses-its-work.md) (amends 0197 §2, spec 67 VD12) · [ADR 0205](../decisions/0205-a-question-reaches-its-person-as-a-focused-dialog-that-opens-on-their-next-visit-one-question-at-a-time.md) (supersedes 0197 §6's "no new modal") · [ADR 0206](../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) (amends 0194) |
+| **Migrations** | none — the asker rides in the approval's `patch_data` |
+| **Needs first** | nothing — U16 is built; independent of U18 |
+
+### U20 — The QA sign-off check on the PR · `deployment` — **Mode A closed 2026-09-24 ([ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md)); spec [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) decisions-closed, two sessions (the second is live), no migration**
+
+A PR built in Claude Code could merge before QA signed its test plan. Now the hosted draft opens a
+GitHub check, *VyomGrid · QA sign-off*, on the PR; signing the test plan turns it green and a
+send-back marks it "action required". The customer makes it required in their own branch
+protection (a one-time step in the help docs), and only features that go through QA get it. The
+App gains one permission, Checks: write, which the live installation must accept.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) · A: `tasks/01` → `tasks/02`; B (live): `tasks/03`, which flips the Status to built |
+| **ADRs** | [ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md) (amends 0153 §1; corrects 0201 §1) |
+| **Migrations** | none — check-run ids in dossier meta |
+| **Needs first** | **U18** (the `qe-draft` job opens the check) |
+
+### U21 — A feature's risks are filled in as its spec develops · `agent-context` (session A `frontend-ux`) — **Mode A closed 2026-09-24 ([ADR 0208](../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md)); spec [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) decisions-closed, two sessions, no migration**
+
+A feature's Risks card was empty and told the reader to ask an admin to re-run understanding, which
+does nothing. Now the card shows three layers: the product's incidents, risks found while writing
+the spec (from the planning call), and risks found after the build (from the hosted QE call), each
+with an honest empty text. Feature risks never write into the product's §11.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) · A (`frontend-ux`): `tasks/01`, can ship alone; B: `tasks/02` |
+| **ADRs** | [ADR 0208](../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) |
+| **Migrations** | none |
+| **Needs first** | session A: nothing · session B: **U18** |
+
+### U22 — Requests as a product feature · `agent-context` — **not specced (named 2026-09-24, [ADR 0209](../decisions/0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md))**
+
+We now run our own work as requests: one objective with a done-scenario in the owner's words,
+every owner statement captured verbatim and read back before any decision closes, and a handover
+through files between an evidence worker, a decider and a builder. Our customers should be able to
+run their work the same way inside the product: open a request, see their statements and where each
+one landed, confirm the read-back in one step, and close the request only when they have seen the
+scenario working. Nothing here is decided. It starts with Mode A (under a request of its own) once
+request 01 has closed and ADR 0209 §6's model-per-role numbers exist, so the product copies a
+process that has been shown to work, not one still being tuned.
+
 ---
 
 ## Spec mapping — unbuilt specs only
@@ -1321,6 +1399,10 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/63 The RICE estimate is go/no-go advice | **U14** — decisions closed (ADR 0192), one grouped Mode B session |
 | phase-b/66 The gate question, generalised | **U16** — decisions closed (ADRs 0197–0199), two grouped Mode B sessions |
 | phase-b/67 The QE agent drafts the test plan | **U17** — decisions closed (ADRs 0200–0201), two grouped Mode B sessions |
+| phase-b/68 The test plan is drafted where the build is reported | **U18** — decisions closed (ADR 0202), one Mode B session |
+| phase-b/69 Questions reach the right person when the work needs them | **U19** — decisions closed (ADRs 0203–0206), three Mode B sessions |
+| phase-b/70 The QA sign-off check on the PR | **U20** — decisions closed (ADR 0207), two sessions (second is live); needs U18 |
+| phase-b/71 A feature's risks are filled in as its spec develops | **U21** — decisions closed (ADR 0208), two sessions; session B needs U18 |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

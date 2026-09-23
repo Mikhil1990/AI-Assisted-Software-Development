@@ -24,11 +24,14 @@ def start_run_record(
     storage_path: Optional[Path] = None,
     sqlite_path: Optional[Path] = None,
     initiated_by: Optional[str] = None,
+    dossier_id: Optional[str] = None,
 ) -> AgentRunRecord:
     """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine). ADR 0149
     (unit R19): there is no more deployment-mode switch to stamp — every caller here is
     an `agent-cli`-driven run, and `AgentRunRecord.deployment_model` defaults to
-    `"native"` (ADR 0107 §1/§2)."""
+    `"native"` (ADR 0107 §1/§2). `dossier_id` (unit U18, ADR 0202 §2 VD6) joins this run
+    to its dossier for a hosted job whose action has no other work-request field, e.g.
+    `qe-draft`."""
     engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
     record = engine.start_run(
         tenant_id=tenant_id,
@@ -36,6 +39,7 @@ def start_run_record(
         pr_number=pr_number,
         action=action,
         initiated_by=initiated_by,
+        dossier_id=dossier_id,
     )
     print(f"{RUN_ID_MARKER_PREFIX}{record.run_id}", file=sys.stderr, flush=True)
     return record

@@ -1,0 +1,17 @@
+## Feature spec
+
+{{SPEC_PAYLOAD}}
+
+## Diff proposed by Feature Build
+
+{{PATCH}}
+
+## Feature Brief so far
+
+{{BRIEF}}
+
+## Existing test layout in this repository
+
+{{TEST_LAYOUT}}
+
+Draft the test plan per your system instructions.

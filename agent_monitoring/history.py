@@ -65,6 +65,7 @@ class AgentHistoryEngine:
         pr_number: int,
         action: str,
         initiated_by: Optional[str] = None,
+        dossier_id: Optional[str] = None,
     ) -> AgentRunRecord:
         record = AgentRunRecord(
             run_id=str(uuid.uuid4()),
@@ -75,6 +76,7 @@ class AgentHistoryEngine:
             status="running",
             started_at=datetime.now(timezone.utc).isoformat(),
             initiated_by=initiated_by,
+            dossier_id=dossier_id,
         )
         self._append(record)
         self._write_sqlite_start(record)

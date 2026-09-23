@@ -2,14 +2,17 @@
 
 Replaces the regex `agent_core.cli.plan_build` used to derive a `test_plan` packet's
 `cases` from the added lines of a diff — that function is deleted by this unit, no
-fallback branch. One class-D model call, made at Feature Build's self-check, reads the
-admitted feature-spec payload, the build's own patch, the dossier's Feature Brief, and a
-deterministic listing of the repo's existing test layout, and drafts the plan a human
-`qa_test_owner` signs (ADR 0200 §3-4: drafting-only, the human always ratifies).
+fallback branch. One class-D model call, made by the hosted `qe-draft` job when a
+feature build is reported (unit U18, ADR 0202 — moved out of Feature Build's own
+self-check), reads the admitted feature-spec payload, the build's PR diff, the
+dossier's Feature Brief, and a deterministic listing of the repo's existing test
+layout, and drafts the plan a human `qa_test_owner` signs (ADR 0200 §3-4:
+drafting-only, the human always ratifies).
 
 A malformed or empty reply raises `QeDraftError` at this module (ADR 0122 §4's posture,
-VD8) — the caller (`cmd_build`) decides fail-open: no packet, a `test_plan_error`
-marker, never a silent regex fallback (ADR 0201 §1).
+VD8) — the caller (`agent_core.cli.qe_draft.cmd_qe_draft`) decides fail-open: no
+packet, the run's own `error` field carries the marker, never a silent regex fallback
+(ADR 0201 §1, amended ADR 0202 §4).
 """
 
 import json
@@ -19,11 +22,13 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from agent_monitoring.personas import GATE_QUESTION_RULES_TEXT
+
 logger = logging.getLogger(__name__)
 
 # The agent's behavioural rules — the single authored copy (ADR 0106). No plugin skill
-# renders this today (the QE agent runs only inside `cmd_build`'s self-check, never as a
-# standalone native step) — kept as a module constant so a future render target has one
+# renders this today (the QE agent runs only inside the hosted `qe-draft` job, never as a
+# coding-tool step) — kept as a module constant so a future render target has one
 # place to point at, matching feature_build.py's SHARED_RULES convention.
 SHARED_RULES = """- Every case you draft must name the spec section or acceptance criterion it tests — a case that cannot name what it tests is not a test plan, it is a guess.
 - You draft; you never execute anything and never propose an executable test command. Test-run evidence comes from the build's own sandbox run, not from you.
@@ -41,6 +46,7 @@ plan a human `qa_test_owner` will sign before the change can merge.
 
 Rules:
 {SHARED_RULES}
+{GATE_QUESTION_RULES_TEXT}
 
 Reply with a single JSON object, either as a fenced ```json code block or bare, with
 this exact shape:
@@ -83,8 +89,9 @@ _TEST_LAYOUT_CAP = 200
 
 class QeDraftError(RuntimeError):
     """Raised on an empty, malformed, or shape-invalid QE reply (ADR 0122 §4's posture,
-    spec decision 8). The caller — `cmd_build` — decides fail-open; this module never
-    manufactures a fake case to make a bad reply look whole."""
+    spec decision 8). The caller — `agent_core.cli.qe_draft.cmd_qe_draft` — decides
+    fail-open; this module never manufactures a fake case to make a bad reply look
+    whole."""
 
 
 def list_test_layout(repo_path: Path) -> List[str]:
@@ -134,8 +141,8 @@ def _render_brief(brief_text: Any) -> str:
 
 class QeAgent:
     """Not a `BaseAgent`: it has no `ContextBus`-shaped `execute(context)` entry point
-    (VD4 — it runs inline inside `cmd_build`'s self-check block, not as a pipeline step
-    with its own context slot). `draft(...)` is the one public call."""
+    (VD4 — it runs inline inside the hosted `qe-draft` job, not as a pipeline step with
+    its own context slot). `draft(...)` is the one public call."""
 
     def __init__(self, llm_client, prompt_dir: Optional[Path] = None):
         if llm_client is None:

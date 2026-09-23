@@ -1,7 +1,8 @@
 # Block: QE Agent
 
 *Level 3 of [../05-building-block-view.md](../05-building-block-view.md). Code:
-`agent_core/agents/qa_engineering.py`, called from `agent_core/cli/plan_build.py::cmd_build`.*
+`agent_core/agents/qa_engineering.py`, called from `agent_core/cli/qe_draft.py::cmd_qe_draft`
+(the hosted `qe-draft` job).*
 
 ## Purpose
 
@@ -9,14 +10,20 @@ Draft the `test_plan` packet's `cases`/`coverage_notes`/`plain_summary` a human 
 signs before a build can merge — replacing the regex `_derive_test_cases_from_patch`, which never
 reasoned about the diff at all. Unit U17 ([spec phase-b/67](../../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md),
 [ADR 0200](../../decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)/
-[ADR 0201](../../decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)).
+[ADR 0201](../../decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)),
+moved out of `cmd_build`'s self-check by unit U18 ([spec phase-b/68](../../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md),
+[ADR 0202](../../decisions/0202-the-test-plan-is-drafted-by-a-hosted-job-when-a-builds-pr-is-reported-never-inside-the-developers-build-command.md)).
 
 ## Trigger
 
-Not a CLI command and not a Claude Code skill — `QeAgent` is **not** a `BaseAgent` and has no
-`ContextBus`-shaped `execute(context)` entry point. It runs inline inside `cmd_build`'s self-check
-block, only when `qa_test_owner` is ratified on the dossier, the build produced a patch, and no
-`test_plan` packet for the subject already exists (a sign-then-re-run never stacks drafts).
+Not a CLI command run by a developer and not a Claude Code skill — `QeAgent` is **not** a
+`BaseAgent` and has no `ContextBus`-shaped `execute(context)` entry point. It runs inline inside
+the hosted `qe-draft` job (`agent_core/cli/qe_draft.py::cmd_qe_draft`), queued by `POST /api/runs`
+when a `build`/`feature-build` report succeeds with a PR and the reporting dossier ratifies
+`qa_test_owner` — never inside the developer's own `agent-cli build` invocation (ADR 0202 §3, the
+finding was that self-check kept writing under a local, unhosted tenant on every real feature).
+The job skips drafting when a `draft`/`signed` `test_plan` for the dossier already exists (a
+sign-then-re-run never stacks drafts).
 
 ## Inputs — `QeAgent.draft(spec_payload, patch, brief_text, test_layout)`
 
@@ -38,19 +45,21 @@ invalid JSON, empty `cases`, a case missing `name`/`description`/`source`, empty
 or empty `plain_summary` (spec decision 8, ADR 0122 §4's posture: the client raises, the caller
 decides fail-open).
 
-## Caller behaviour — `cmd_build`
+## Caller behaviour — `cmd_qe_draft`
 
 - **Success:** writes/supersedes one `test_plan` packet (`producer="agent"`, `produced_by="qe"`,
-  `status="draft"`) and appends one entry to the dossier's Feature Brief
-  (`{"gate": "test_coverage", "text": ...}`), wrapped in try/except with `logger.warning` — never
-  blocks a build that already succeeded.
-- **Failure:** writes **no** packet, sets `FeatureBuildResult.test_plan_error` (a sibling of
-  `self_check_error`, never merged), prints `Test plan NOT drafted: <reason>`, and best-effort
-  rewrites the already-open PR's body via `integrations/github_pr.append_pr_body_note` (failure
-  there is logged only, never fatal).
-- Either way, the **VD9 merge-gate backstop is unconditional**: `_admit_ratified_set(dossier_id,
-  only_types=("test_plan",))` still requires a **signed** `test_plan` before `feature_build_pr` is
-  created — a failed draft leaves the gate exactly as owed as an absent one always was.
+  `status="draft"`, stashing `_recycle_action="qe-draft"`/`_recycle_argv` for a future R19 recycle)
+  and appends one entry to the dossier's Feature Brief (`{"gate": "test_coverage", "text": ...}`).
+  Finishes the job's own run `succeeded`.
+- **Failure:** writes **no** packet — any refusal before the draft call (no ratified repo
+  connection matches the run, no signed `feature_spec`, no GitHub credential) or a raised
+  `QeDraftError` from the call itself finishes the job's run `failed` with an `error` string
+  (the fail-open marker `_test_coverage_test_plan` reads back, joined on `dossier_id` — never a
+  PR-number join), and prints `Error: test plan NOT drafted: <reason>`.
+- Either way, the **VD9 merge-gate backstop is unconditional** and lives in `cmd_build`, unmoved:
+  `_admit_ratified_set(dossier_id, only_types=("test_plan",))` still requires a **signed**
+  `test_plan` before `feature_build_pr` is created — a failed draft leaves the gate exactly as
+  owed as an absent one always was.
 
 ## Boundary
 

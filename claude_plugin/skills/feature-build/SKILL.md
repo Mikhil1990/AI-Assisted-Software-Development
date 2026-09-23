@@ -84,7 +84,10 @@ otherwise. It **never** demands `test_plan`, even when `qa_test_owner` is ratifi
 any tests yet at Step 0; demanding it here would deadlock every dossier that ratifies QA).
 That check runs later, in `agent-cli build --dossier-id`, immediately before its
 `feature_build_pr` gate opens — this native skill path has no such gate (Step 4 above is a
-conversational confirmation, not a DB approval), so it has nothing to hold that check.
+conversational confirmation, not a DB approval), so it has nothing to hold that check. The
+`test_plan` itself is drafted by a hosted job **after** `report-run` ingests this build's
+succeeded, PR-carrying run — never inside this conversation or `agent-cli build` (unit U18,
+ADR 0202) — so there is nothing for this skill to trigger or wait on.
 
 ## Step 1 — gather context (deterministic, no LLM call)
 

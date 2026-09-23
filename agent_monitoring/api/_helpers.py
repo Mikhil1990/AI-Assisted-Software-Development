@@ -3285,6 +3285,29 @@ def enqueue_audit_job(conn, org_id: str, repo: dict, product_id: str, initiated_
     )
 
 
+def enqueue_qe_draft_job(conn, org_id: str, dossier_id: str, run_id: str, initiated_by: str) -> str:
+    """Queue one QE draft for a dossier's reported build (unit U18, ADR 0202 §1/§2). Shaped
+    like `enqueue_audit_job` — a hosted job, never `ALLOWED_HTTP_JOB_ACTIONS`. The worker
+    runs `agent-cli qe-draft`, which reads the dossier's ratified repo connection, the PR
+    diff, the admitted spec and the composed brief. A run still queued for the same
+    dossier + run is reused, not duplicated."""
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "qe-draft":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if (
+            "--dossier-id" in argv and argv[argv.index("--dossier-id") + 1:][:1] == [dossier_id]
+            and "--run-id" in argv and argv[argv.index("--run-id") + 1:][:1] == [run_id]
+        ):
+            return job["job_id"]
+    argv = ["--org-id", org_id, "--dossier-id", dossier_id, "--run-id", run_id]
+    return db.create_job(
+        conn, org_id, action="qe-draft", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
+    )
+
 
 def enqueue_read_cloud_job(conn, org_id: str, product_id: str, initiated_by: str) -> str:
     """Queue the hosted §07 run behind the Product tab's **Read the cloud** button (unit
@@ -4219,19 +4242,19 @@ def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> O
 
 
 def _test_coverage_test_plan(conn, org_id: str, dossier: dict) -> Optional[dict]:
-    """unit U17 ([ADR 0200](../../../docs/decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)/
+    """unit U18 ([ADR 0202](../../../docs/decisions/0202-the-test-plan-is-drafted-by-a-hosted-job-when-a-builds-pr-is-reported-never-inside-the-developers-build-command.md)
+    §4, amending [ADR 0200](../../../docs/decisions/0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)/
     [ADR 0201](../../../docs/decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)):
     the QE agent's drafted `test_plan` — or its failure marker — for a `test_coverage`
     gate's card. Read-only composition; writes nothing (the same discipline
     `_test_coverage_build_evidence` above uses).
 
     Reads the dossier's current `test_plan` packet (draft or signed) first. When none
-    exists, falls back to the matching Feature Build run's `test_plan_error` (same run
-    `_test_coverage_build_evidence` looks up, by PR number) — so a failed draft still
-    surfaces its marker on the card even though it wrote no packet. Returns `None` when
-    there is neither a packet nor a recorded error (the gate predates unit U17, or the
-    matching build has not run yet) — the card then states plainly that nothing was
-    drafted, rather than rendering an empty object."""
+    exists, falls back to the newest `qe-draft` **run for this dossier** (joined by
+    `dossier_id`, never a PR-number join — F7): a `failed` run's `error` surfaces as the
+    marker even though it wrote no packet. Returns `None` when there is neither a packet
+    nor a failed run (the gate predates the job, or it has not run yet) — the card then
+    states plainly that nothing was drafted, rather than rendering an empty object."""
     packets = db.list_packets(
         conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="test_plan",
     )
@@ -4246,32 +4269,16 @@ def _test_coverage_test_plan(conn, org_id: str, dossier: dict) -> Optional[dict]
             "coverage_notes": payload.get("coverage_notes"),
             "plain_summary": payload.get("plain_summary"),
         }
-    if not dossier.get("pr_url"):
-        return None
-    from agent_core.integrations.github_pr import parse_pr_url
-
-    try:
-        pr_number = parse_pr_url(dossier["pr_url"]).number
-    except ValueError:
-        return None
     run = next(
         (
-            r for r in db.list_runs(conn, org_id, status="succeeded", limit=200)
-            if r.get("action") == "build" and r.get("pr_number") == pr_number
+            r for r in db.list_runs(conn, org_id, limit=200)
+            if r.get("action") == "qe-draft" and r.get("dossier_id") == dossier["id"]
         ),
         None,
     )
-    if run is None:
+    if run is None or run.get("status") != "failed" or not run.get("error"):
         return None
-    try:
-        raw = db.get_context_snapshot(conn, run["run_id"])
-        build = (json.loads(raw) if raw else {}).get("feature_build") or {}
-    except Exception:  # noqa: BLE001 - display evidence, never a reason to block a gate
-        return None
-    error = build.get("test_plan_error") if isinstance(build, dict) else None
-    if not error:
-        return None
-    return {"test_plan_error": error}
+    return {"test_plan_error": run["error"]}
 
 
 def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: list) -> list:

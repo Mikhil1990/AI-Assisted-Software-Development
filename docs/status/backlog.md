@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 244 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 252 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 259–261 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 219–258 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 207–218 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 67–206 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 267–269 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 227–266 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 215–226 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 67–214 |
 
 <!-- END GENERATED: log-index -->
 
@@ -195,6 +195,14 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
 - [ ] (agent-context) **`spec_status_rollup.py --check` exits 1 on phase-b/44** ("Status line is not
       in the machine-readable form") — pre-existing, from a different session's work in commit
       `3d93b07`. Noted during the ADR 0161 review; not this session's to fix.
+- [ ] (agent-context) **Run records are written under a hardcoded `"local"` tenant** in
+      `cli/impact.py:72`, `cli/review.py:63`, `cli/pipeline.py:127,536`, `cli/infra.py:140,662,702,725`
+      and `cli/plan_build.py:664` (`plan_build.py:251` already prefers `--org-id`). On a hosted job
+      these rows land outside the org that ran them. Raised by the U17 review (2026-09-24); the QE
+      half is fixed by U18 ([spec phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md)),
+      the rest is here. **Check production data first** (`uv run agent-cli proddb`: count rows with
+      `tenant_id='local'` per table and action) to size the exposure and decide whether existing
+      rows need re-keying, before changing any call site. `/tech-change`.
 - [x] (frontend-ux) ~~**One product-vision link (ADR 0138, `/tech-change`).**~~ — **done 2026-09-16**
       as part of unit U3 `tasks/05` (Step 7). `Product.tsx::ProductVisionLinks` renders exactly one
       link, with no repo URL beside it, at any repo count — verified in a browser against a

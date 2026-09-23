@@ -80,6 +80,17 @@ AGENTS: list[AgentRules] = [
         REPO / "agent_core" / "agents" / "feature_build.py",
         REPO / "claude_plugin" / "skills" / "feature-build" / "SKILL.md",
     ),
+    # unit U18 (spec phase-b/68 tasks/02, F3): the QE agent runs only inside the hosted
+    # `qe-draft` job — no plugin skill — so its render target is the prompt-override file
+    # itself, not a SKILL.md. Carries GATE_QUESTION_RULES_TEXT too (ADR 0199 Consequences:
+    # "future producers inherit the rule for free" through this same rendered block).
+    AgentRules(
+        "qa_engineering",
+        REPO / "agent_core" / "agents" / "qa_engineering.py",
+        REPO / "agent_core" / "prompts" / "test_plan" / "system.md",
+        extra_source=REPO / "agent_monitoring" / "personas.py",
+        extra_const="GATE_QUESTION_RULES_TEXT",
+    ),
 ]
 
 # The six skills that do NO native reasoning step (ADR 0106 §5 / spec Review Note 7):
