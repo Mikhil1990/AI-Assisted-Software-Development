@@ -12,6 +12,7 @@ from typing import Optional
 from agent_monitoring import db, packet_types
 from agent_monitoring.api._helpers import (
     SECTION_ACCOUNTABLE_PERSONA,
+    _compose_feature_brief_log,
     _handoff_view,
     dossier_required_personas,
     required_packet_types_for_personas,
@@ -199,11 +200,18 @@ def build_runtime_context(
         )
         handoff = _handoff_view(handoff_packets[0]) if handoff_packets else None
 
+        # unit U15 (ADR 0196 §3): the brief rides the bundle verbatim, never re-derived —
+        # the same row `GET /api/dossiers/{id}` reads. `None` when intake has not drafted
+        # one yet. The composed log joins the same three sources that route reads.
+        feature_brief = db.get_dossier_feature_brief(conn, org_id, dossier_id)
+
         result["dossier"] = {
             "id": dossier_id,
             "sections": dossier_sections,
             "required_packets": {"state": required_state, "entries": required_entries},
             "handoff": handoff,
+            "feature_brief": feature_brief,
+            "feature_brief_log": _compose_feature_brief_log(conn, org_id, dossier_row),
         }
 
         for s in dossier_sections:
@@ -214,6 +222,8 @@ def build_runtime_context(
             version_items.append(
                 ["handoff", repo_connection_id, handoff["section_05_version"]]
             )
+        if feature_brief is not None:
+            version_items.append(["feature_brief", dossier_id, feature_brief.get("version")])
 
     result["context_version"] = _context_version(version_items)
     return result

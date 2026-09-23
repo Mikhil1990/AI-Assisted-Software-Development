@@ -30,7 +30,8 @@ _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 REQUIRED_PERSONA_VOCABULARY = frozenset(_PERSONAS)
 
 _REQUIRED_PERSONAS_SYSTEM_PROMPT = """You are the Product Understanding Agent deciding \
-WHICH PERSONAS a proposed feature requires as reviewers.
+WHICH PERSONAS a proposed feature requires as reviewers, and drafting the FEATURE BRIEF \
+— the shared context every persona will read at the gates that follow.
 
 You are given only documents: the feature description, the org's product profile, its \
 mirrored product docs, the repo profile, and — when the requester supplied them — their \
@@ -53,7 +54,24 @@ Return a single JSON object, nothing else:
        "confidence_note": "<'clear' or a one-line note on why this was a marginal call>"}
     ],
     "over_inclusive": <true|false>,
-    "over_inclusive_note": "<if over_inclusive: which personas were the marginal calls; else null>"
+    "over_inclusive_note": "<if over_inclusive: which personas were the marginal calls; else null>",
+    "brief": {
+      "meaning": "<a few sentences: what this feature means, from a product expert's point of view>",
+      "touches": {
+        "block_keys": ["<architecture block keys this feature likely touches>"],
+        "seam_keys": ["<seam keys this feature likely touches>"],
+        "repos": ["<repos this feature likely touches>"],
+        "note": "<one line: why these — never a duplicate of the reasons above>"
+      },
+      "decisions_needed": [
+        {"question": "<a decision the requester or PM needs to make>",
+         "options": ["<only when genuinely choosing between named options>"],
+         "for": "requester|product_manager"}
+      ],
+      "sources": [
+        {"arc42_section": "<section number you read>", "version_read": <its version, if given>}
+      ]
+    }
   }
 
 Allowed persona values (use no others): business_stakeholder, product_manager, \
@@ -70,6 +88,11 @@ need nobody — return "required_personas": [] with "over_inclusive": false.
 - "ux_designer" and "product_manager" are DISTINCT personas held by distinct people. A \
 feature that changes a user-facing flow needs ux_designer; do not fold them together.
 - Ground every "reason" in the documents you were given.
+- The brief's "touches" names keys and one line of why — it is never a substitute for the \
+computed dispatch a human will see beside it; do not restate what a computed join already \
+says. "decisions_needed" carries "options" only where you are genuinely offering a choice \
+— never pad it with a false-choice list. Ground "meaning" and every "sources" entry in the \
+documents you were given, never invent a section or a version.
 """
 
 # The three org/repo documents come first and the per-feature blocks last, deliberately.
@@ -410,9 +433,16 @@ class ProductUnderstandingAgent(BaseAgent):
         `agent_monitoring/api/_helpers` from nowhere (module-graph edge table).
 
         Returns ``{"required_personas": [{"persona", "reason", "confidence_note"}],
-        "over_inclusive": bool, "over_inclusive_note": Optional[str]}``. ``required_personas``
-        is always an explicit list — an empty one is a legal answer (a dependency bump may
-        need nobody) and is returned with ``over_inclusive=False``, never as ``None``.
+        "over_inclusive": bool, "over_inclusive_note": Optional[str], "brief": Optional[dict],
+        "brief_error": Optional[str]}``. ``required_personas`` is always an explicit list — an
+        empty one is a legal answer (a dependency bump may need nobody) and is returned with
+        ``over_inclusive=False``, never as ``None``.
+
+        Unit U15 (ADR 0194 §2): the same call also drafts the FEATURE BRIEF — ``brief`` is the
+        draft (``meaning``, ``touches``, ``decisions_needed``, ``sources``) or ``None`` on any
+        failure, with ``brief_error`` naming why. The two halves of the reply are parsed and
+        may fail **independently** — a malformed brief never discards a well-formed persona
+        set, and vice versa (spec phase-b/65 Review Note 2).
 
         The set is **carried, not applied**: it is returned for `tasks/06` to ride in the
         level-1 dispatch payload and ratify at the existing `level_1_decision` gate.
@@ -423,6 +453,8 @@ class ProductUnderstandingAgent(BaseAgent):
             "required_personas": [],
             "over_inclusive": False,
             "over_inclusive_note": None,
+            "brief": None,
+            "brief_error": None,
         }
         if self.llm_client is None:
             raise ValueError(
@@ -481,8 +513,57 @@ class ProductUnderstandingAgent(BaseAgent):
 
         over_inclusive = bool(obj.get("over_inclusive")) and bool(cleaned)
         note = obj.get("over_inclusive_note")
+
+        # unit U15 (ADR 0194 §2): the brief half parses independently of the persona-set
+        # half above — a malformed brief must never discard a valid persona set, and a
+        # malformed persona set must never skip the brief. Each half fails open on its own.
+        brief: Optional[Dict[str, Any]] = None
+        brief_error: Optional[str] = None
+        try:
+            raw_brief = obj.get("brief")
+            if raw_brief is None:
+                brief_error = "the model returned no brief"
+            elif not isinstance(raw_brief, dict):
+                brief_error = "the brief was not a JSON object"
+            else:
+                touches = raw_brief.get("touches") if isinstance(raw_brief.get("touches"), dict) else {}
+                brief = {
+                    "meaning": str(raw_brief.get("meaning") or "").strip(),
+                    "touches": {
+                        "block_keys": [str(v) for v in (touches.get("block_keys") or [])],
+                        "seam_keys": [str(v) for v in (touches.get("seam_keys") or [])],
+                        "repos": [str(v) for v in (touches.get("repos") or [])],
+                        "note": str(touches.get("note") or "").strip(),
+                    },
+                    "decisions_needed": [
+                        {
+                            "question": str((d or {}).get("question") or "").strip(),
+                            **({"options": [str(o) for o in d["options"]]} if isinstance(d, dict) and d.get("options") else {}),
+                            "for": (d or {}).get("for") if (d or {}).get("for") in ("requester", "product_manager") else "requester",
+                        }
+                        for d in (raw_brief.get("decisions_needed") or [])
+                        if isinstance(d, dict) and str(d.get("question") or "").strip()
+                    ],
+                    "sources": [
+                        {
+                            "arc42_section": str((s or {}).get("arc42_section") or "").strip(),
+                            "version_read": (s or {}).get("version_read"),
+                        }
+                        for s in (raw_brief.get("sources") or [])
+                        if isinstance(s, dict) and str(s.get("arc42_section") or "").strip()
+                    ],
+                }
+                if not brief["meaning"]:
+                    brief = None
+                    brief_error = "the brief had no meaning section"
+        except Exception as exc:  # noqa: BLE001 - the brief half must never raise
+            brief = None
+            brief_error = str(exc) or type(exc).__name__
+
         return {
             "required_personas": cleaned,
             "over_inclusive": over_inclusive,
             "over_inclusive_note": (str(note).strip() if over_inclusive and note else None),
+            "brief": brief,
+            "brief_error": brief_error,
         }

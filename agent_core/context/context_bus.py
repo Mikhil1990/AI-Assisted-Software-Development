@@ -149,11 +149,15 @@ class GuardrailWriteResult(BaseModel):
 class FeaturePlanResult(BaseModel):
     status: str  # needs_clarification | planned
     # unit D16 (ADR 0108 §1): each entry is {"question": str, "persona": Optional[str]},
-    # persona one of feature_planning.QUESTION_PERSONA_VOCABULARY or None (untagged /
+    # persona one of agent_monitoring.personas.GATE_QUESTION_PERSONAS or None (untagged /
     # out-of-vocabulary — routed by the assignment fallback chain, never dropped).
+    # unit U16 (ADR 0197 §3): an entry MAY additionally carry "kind": str, one of
+    # agent_monitoring.personas.QUESTION_KIND_OWNERS, present only when the model's
+    # `[persona|kind]` tag parsed cleanly for BOTH parts — omitted, never None, otherwise
+    # (the A7 omit-when-empty pattern below).
     # unit A7 (ADR 0114 §4, VD9): an entry MAY additionally carry "options": a list of
     # {"text": str, "recommended": bool} — hence Dict[str, Any], not Dict[str, Optional[str]].
-    # A question with no option lines keeps exactly {"question", "persona"} — no "options" key.
+    # A question with no option lines and no kind keeps exactly {"question", "persona"}.
     questions: List[Dict[str, Any]] = Field(default_factory=list)
     spec_plan: str = ""
     task_file: str = ""

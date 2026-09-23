@@ -1928,6 +1928,68 @@ def update_dossier_work_kind(conn: sqlite3.Connection, org_id: str, dossier_id: 
     return cur.rowcount > 0
 
 
+def get_dossier_feature_brief(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> Optional[dict]:
+    """unit U15 (ADR 0194 §1): the living, dossier-scoped context document. A missing row
+    or a corrupt column is never an error into a render — both return `None`."""
+    row = conn.execute(
+        "SELECT feature_brief_json FROM dossiers WHERE id = ? AND tenant_id = ?",
+        (dossier_id, org_id),
+    ).fetchone()
+    if not row or not row["feature_brief_json"]:
+        return None
+    try:
+        return json.loads(row["feature_brief_json"])
+    except (TypeError, ValueError):
+        return None
+
+
+def set_dossier_feature_brief(conn: sqlite3.Connection, org_id: str, dossier_id: str, brief: dict) -> bool:
+    """unit U15 (ADR 0194 §1): the intake draft write (v1). Later gates append through
+    `append_dossier_feature_brief` — this setter is never called after intake."""
+    cur = conn.execute(
+        "UPDATE dossiers SET feature_brief_json = ? WHERE id = ? AND tenant_id = ?",
+        (json.dumps(brief), dossier_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def append_dossier_feature_brief(
+    conn: sqlite3.Connection, org_id: str, dossier_id: str, entry: dict
+) -> Optional[dict]:
+    """unit U15 (ADR 0195 §1): a guarded read-modify-write. Refuses a missing brief (an
+    intake failure is not healed by a later append — returns `None` without writing);
+    bumps `version`, stamps `appended_at` when absent, appends `entry` to `appends[]`.
+    Structurally rare concurrent writers (ADR 0185: one live step per request) — insurance,
+    not enforcement — so a lost race retries once against the freshly-read row, then
+    surfaces `None` rather than blocking or raising into the caller's resolve path."""
+    for _attempt in range(2):
+        row = conn.execute(
+            "SELECT feature_brief_json FROM dossiers WHERE id = ? AND tenant_id = ?",
+            (dossier_id, org_id),
+        ).fetchone()
+        raw = row["feature_brief_json"] if row else None
+        if not raw:
+            return None
+        try:
+            brief = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+        brief["version"] = int(brief.get("version") or 1) + 1
+        entry = dict(entry)
+        entry.setdefault("appended_at", _now())
+        brief.setdefault("appends", []).append(entry)
+        cur = conn.execute(
+            "UPDATE dossiers SET feature_brief_json = ? "
+            "WHERE id = ? AND tenant_id = ? AND feature_brief_json = ?",
+            (json.dumps(brief), dossier_id, org_id, raw),
+        )
+        conn.commit()
+        if cur.rowcount > 0:
+            return brief
+    return None
+
+
 def close_dossier(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> bool:
     cur = conn.execute(
         "UPDATE dossiers SET status = 'closed', closed_at = ? WHERE id = ? AND tenant_id = ?",

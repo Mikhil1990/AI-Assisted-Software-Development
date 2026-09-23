@@ -13,6 +13,14 @@ them), and this file's previous version (a *different* 8 — it carried `develop
 which the code has had since D8/D10/R7). Adding a persona is now one edit, here, and
 every runtime list picks it up.
 
+**Unit U16** ([ADR 0197](../decisions/0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md)
+§2/§5): `agent_monitoring/personas.py::GATE_QUESTION_ROUTING`/`QUESTION_KIND_OWNERS` is the
+machine-checked transcription of this table's **Owns** column into a per-gate persona
+routing table — a producing agent's clarifying question is tagged `[persona|kind]` and
+validated against it at open time. Import-time invariants enforce "every persona has
+their own types of questions" (no cross-domain asking) — a bad row crashes the module at
+import rather than silently mis-routing.
+
 No decision routes to a generic "human" or "approver" — every approval type states which
 persona it belongs to. Exact routing per pipeline stage:
 [hitl-decision-model.md](hitl-decision-model.md). Historical per-persona dashboard

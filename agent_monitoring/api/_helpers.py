@@ -4380,7 +4380,9 @@ def _approve_level_1_decision(
     # written back to `dossiers.work_kind` directly — it never re-runs
     # `compute_required_personas` (ADR 0015), exactly like an edited persona set already
     # does not re-run the LLM pass that proposed it.
+    _kind_corrected_to = None
     if work_kind and work_kind != dossier.get("work_kind"):
+        _kind_corrected_to = work_kind
         _record_work_kind_correction(conn, org_id, dossier, work_kind, resolved_by)
         dossier = db.get_dossier(conn, org_id, dossier["id"])
 
@@ -4519,6 +4521,27 @@ def _approve_level_1_decision(
         "ratified_by": resolved_by,
         "history": history,
     }})
+
+    # unit U15 (ADR 0195 §1): level-1 stays LLM-free — a deterministic sentence built
+    # from this resolution's own data, never a model call. Best-effort: it must never
+    # fail or delay the approval it follows, and it reads no `feature_brief_json` before
+    # or after (spec phase-b/65 Review Note 8).
+    try:
+        _persona_names = ", ".join(
+            personas.PERSONAS[p].display_name if p in personas.PERSONAS else p for p in new_ratified
+        ) or "nobody"
+        _brief_entry_text = f"Level-1 approved by {resolved_by}: sign-offs ratified for {_persona_names}"
+        if _kind_corrected_to:
+            _brief_entry_text += f"; kind corrected to {_kind_corrected_to}"
+        if effective_repos:
+            _brief_entry_text += f"; repos: {', '.join(effective_repos)}"
+        db.append_dossier_feature_brief(
+            conn, org_id, dossier["id"],
+            {"gate": "level_1_decision", "text": _brief_entry_text},
+        )
+    except Exception:  # noqa: BLE001 - the brief append never fails the approval
+        pass
+
     # ADR 0151 §1 (spec phase-d/30 VD5): the PM's level-1 approval is §03's ratification,
     # whatever the ratified set — there is no separate `feature_spec` gate any more.
     dossier = db.get_dossier(conn, org_id, dossier["id"])  # re-read: sections/meta moved
@@ -4741,6 +4764,35 @@ def _argv_value(argv: List[str], flag: str) -> Optional[str]:
     return None
 
 
+def _append_gate_question_brief(
+    conn, org_id: str, approval: dict, payload: dict, answers: List[str], *, verb: str, resolved_by: str,
+) -> None:
+    """unit U16 (ADR 0198 §2): one best-effort deterministic entry per gate-question
+    resolution, through the SAME `append_dossier_feature_brief` mechanism unit U15 built —
+    never a parallel ledger (ADR 0066). Composed from the resolution's own strings — no
+    model call, no paraphrase. Follows the `_record_gate_learning` best-effort shape: a
+    failed append is logged and swallowed, never fails the resolution (ADR 0195 §3)."""
+    dossier_id = payload.get("dossier_id")
+    if not dossier_id:
+        return
+    try:
+        stage = payload.get("stage", "plan")
+        persona = approval.get("persona") or "unassigned"
+        lines = [
+            f"Gate question ({stage}, round {payload.get('round')}) {verb} by "
+            f"{resolved_by} for {persona}:"
+        ]
+        for i, q in enumerate(payload.get("questions") or []):
+            answer = answers[i] if i < len(answers) else (answers[0] if answers else "(no answer recorded)")
+            lines.append(f"Q: {q.get('question')}")
+            lines.append(f"A: {answer}")
+        db.append_dossier_feature_brief(
+            conn, org_id, dossier_id, {"gate": "gate_question", "text": "\n".join(lines)},
+        )
+    except Exception:  # noqa: BLE001 - the brief append never fails the resolution
+        logger.warning("gate-question brief append failed for dossier %s", dossier_id, exc_info=True)
+
+
 def _approve_planning_question(
     conn, approval: dict, org_id: str, resolved_by: str, answers: Optional[List[str]],
 ) -> dict:
@@ -4763,6 +4815,9 @@ def _approve_planning_question(
     payload["answers"] = list(answers)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    _append_gate_question_brief(
+        conn, org_id, approval, payload, list(answers), verb="approved", resolved_by=resolved_by,
+    )
     sibling_runs = _resolve_duplicate_questions(
         conn, org_id, approval, list(answers), status="approved", reason=None, resolved_by=resolved_by,
     )
@@ -4816,6 +4871,9 @@ def _reject_planning_question(
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     if approval["run_id"]:
         db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+    _append_gate_question_brief(
+        conn, org_id, approval, payload, [reason], verb=decision, resolved_by=resolved_by,
+    )
     if decision == "reject":
         sibling_runs = _resolve_duplicate_questions(
             conn, org_id, approval, [reason], status="rejected", reason=reason, resolved_by=resolved_by,
@@ -4835,6 +4893,76 @@ def _append_answer_lines(lines: List[str], approval: dict, payload: dict) -> Non
         lines.append(f"[{persona_label} · {approval['id']}] Q: {q.get('question')}")
         lines.append(f"A: {answer}")
         lines.append("")
+
+
+def _compose_feature_brief_log(conn, org_id: str, dossier: dict) -> List[dict]:
+    """The "what happened so far" log for a dossier's feature brief (unit U15, ADR 0195
+    §1) — composed at read time from three existing sources, never stored as a fourth
+    copy (Review Note 3 / Verified Decision 5): the brief's own `appends[]` (written by
+    the same call that drafted the artifact it documents), the request's
+    `dossier_learnings` ledger (ADR 0189, unit U12 — unchanged, joined not duplicated),
+    and every resolved dossier gate's own decision/resolver/reason read straight off the
+    `approvals` row. Each of the three sources is read independently; one failing
+    degrades to the other two with a rendered notice rather than an empty, silent log —
+    this function writes nothing anywhere.
+
+    Each entry: `{"origin": "brief"|"learning"|"approval", "text", "at", "gate"?
+    "resolved_by"?}` sorted by `at`, stable for equal timestamps (source order below,
+    then list order) so a repeated call renders the same order."""
+    entries: List[dict] = []
+    degraded: List[str] = []
+
+    try:
+        brief = (dossier or {}).get("feature_brief") or db.get_dossier_feature_brief(conn, org_id, dossier["id"])
+        for a in (brief or {}).get("appends") or []:
+            entries.append({
+                "origin": "brief",
+                "gate": a.get("gate"),
+                "text": a.get("text") or "",
+                "at": a.get("appended_at") or "",
+            })
+    except Exception:  # noqa: BLE001 - one source's failure never empties the whole log
+        logger.warning("feature brief log: could not read appends for dossier %s", dossier.get("id"), exc_info=True)
+        degraded.append("the brief's own entries could not be read")
+
+    try:
+        for e in db.list_dossier_learnings(conn, org_id, dossier["id"]):
+            entries.append({
+                "origin": "learning",
+                "gate": e.get("origin_type"),
+                "text": e.get("text") or "",
+                "at": e.get("created_at") or "",
+            })
+    except Exception:  # noqa: BLE001
+        logger.warning("feature brief log: could not read dossier_learnings for dossier %s", dossier.get("id"), exc_info=True)
+        degraded.append("the request's learning ledger could not be read")
+
+    try:
+        for a in dossier_gate_approvals(conn, org_id, dossier, db.list_approvals(conn, org_id)):
+            if a.get("status") not in ("approved", "rejected", "withdrawn"):
+                continue
+            reason = a.get("reason") or a.get("conditions") or ""
+            text = f"{a.get('type')} {a.get('decision') or a.get('status')}" + (f" — {reason}" if reason else "")
+            entries.append({
+                "origin": "approval",
+                "gate": a.get("type"),
+                "text": text,
+                "at": a.get("resolved_at") or a.get("created_at") or "",
+                "resolved_by": a.get("resolved_by"),
+            })
+    except Exception:  # noqa: BLE001
+        logger.warning("feature brief log: could not read resolved approvals for dossier %s", dossier.get("id"), exc_info=True)
+        degraded.append("resolved gate decisions could not be read")
+
+    entries.sort(key=lambda e: e.get("at") or "")
+    if degraded:
+        entries.append({
+            "origin": "notice",
+            "gate": None,
+            "text": "This log is incomplete: " + "; ".join(degraded) + ".",
+            "at": "",
+        })
+    return entries
 
 
 def _compose_dossier_learnings_file(conn, org_id: str, dossier_id: Optional[str]) -> Optional[str]:
@@ -4873,7 +5001,17 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     the run contributes its questions and answers to one `--clarifying-answers` file
     (VD8: rounds are unbounded, so this fires again on any later round exactly the same
     way); the replay argv is the one `tasks/01` stashed, used verbatim — never
-    reconstructed (mirrors `_regenerate_recycled_packet`'s refusal to guess)."""
+    reconstructed (mirrors `_regenerate_recycled_packet`'s refusal to guess).
+
+    unit U16 (ADR 0198 §2): a resolved row with **no** stashed replay action/argv at all
+    is now a legitimate shape, not corruption — the producer had no re-run path, and the
+    answer already reached it as context via `_append_gate_question_brief` at resolution.
+    Such a row still contributes its answers to the drain file below (harmless — the file
+    is only used if something *does* enqueue), but resume only fires when at least one
+    resolved row on the run stashed a replay (`had_replayable`); otherwise the resolution
+    stands alone and this returns without writing a file or enqueueing anything. This is
+    distinct from the R19 local-`--repo-path` refusal a few lines down, which stays
+    corruption and keeps its behaviour verbatim — the two failure modes are not merged."""
     if not run_id:
         return
     run_approvals = [a for a in db.list_approvals(conn, org_id) if a["run_id"] == run_id]
@@ -4889,22 +5027,22 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     seen: set = set()
     dossier_id: Optional[str] = None
     trigger_approval_id: Optional[str] = None
+    had_replayable = False
     for a in sorted(resolved, key=lambda r: r["created_at"]):
         payload = json.loads(a["patch_data"] or "{}")
         action = payload.get("planning_replay_action")
         argv = payload.get("planning_replay_argv")
-        if not action or not argv:
-            raise ValueError(
-                f"planning_question approval {a['id']!r} has no recorded replay "
-                "action/argv and cannot resume planning — it predates unit D16, or was "
-                "corrupted"
-            )
-        replay_action = replay_action or action
-        replay_argv = replay_argv or argv
-        trigger_approval_id = a["id"]
+        if action and argv:
+            had_replayable = True
+            replay_action = replay_action or action
+            replay_argv = replay_argv or argv
+            trigger_approval_id = a["id"]
         dossier_id = dossier_id or payload.get("dossier_id")
         seen.add(a["id"])
         _append_answer_lines(lines, a, payload)
+
+    if not had_replayable:
+        return
 
     # ADR 0177 §3 (spec phase-b/50 VD8): every replay carries the dossier's prior answers,
     # not just this run's — sibling repos plan one feature from one answer set. Only

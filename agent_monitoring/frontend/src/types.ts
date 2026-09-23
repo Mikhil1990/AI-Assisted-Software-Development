@@ -677,6 +677,47 @@ export interface Dossier {
   work_kind?: WorkKind | null;
   request_text?: string | null;
   requested_by?: string | null;
+  // unit U15 (ADR 0194 §1, ADR 0196 §3): the living, dossier-scoped context document
+  // drafted at intake and appended by later gates. `null` when intake has not drafted one
+  // yet or the pass failed — `feature_brief_error` names why. Never signed, never
+  // blocking (surfaced only, ADR 0039).
+  feature_brief?: FeatureBrief | null;
+  feature_brief_error?: string | null;
+  // unit U15 (ADR 0195 §1): the composed "what happened so far" log — the brief's own
+  // appends joined with the request's learning ledger and resolved gate decisions, in
+  // timestamp order. A degraded read appends one "notice" entry rather than going silently
+  // empty. Absent on older API responses.
+  feature_brief_log?: FeatureBriefLogEntry[];
+}
+
+// unit U15 (ADR 0195 §1): one row of the composed log, read-only — nothing here is a
+// control. `origin` picks which of the three joined sources this entry came from;
+// "notice" is a degraded-read notice, not a fourth source.
+export interface FeatureBriefLogEntry {
+  origin: "brief" | "learning" | "approval" | "notice";
+  gate: string | null;
+  text: string;
+  at: string;
+  resolved_by?: string | null;
+}
+
+// unit U15 (ADR 0194 §1): the shape drafted by the intake persona pass and appended by
+// later gates. `touches` names keys the dispatch already computes — a join at render
+// time, never a duplicate list.
+export interface FeatureBrief {
+  version: number;
+  drafted_at: string;
+  drafted_run_id: string | null;
+  meaning: string;
+  touches: {
+    block_keys: string[];
+    seam_keys: string[];
+    repos: string[];
+    note: string;
+  };
+  decisions_needed: { question: string; options?: string[]; for: "requester" | "product_manager" }[];
+  sources: { arc42_section: string; version_read: number | null }[];
+  appends: { gate: string; text: string; appended_at: string }[];
 }
 
 // unit D15 (ADR 0104 §2, VD4): the closed work-kind vocabulary — mirrors

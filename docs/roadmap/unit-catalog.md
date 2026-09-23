@@ -102,6 +102,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U12** | [phase-b/60](../constitution/specs/phase-b/60-the-dossier-learns/spec-plan.md) | ✅ Built |
 | **U13** | [phase-b/61](../constitution/specs/phase-b/61-the-decision-ledger/spec-plan.md) | ✅ Built |
 | **U14** | [phase-b/63](../constitution/specs/phase-b/63-the-rice-estimate-is-go-no-go-advice/spec-plan.md) | ✅ Built |
+| **U15** | [phase-b/65](../constitution/specs/phase-b/65-the-feature-brief/spec-plan.md) | ✅ Built |
+| **U16** | [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1199,6 +1201,70 @@ of scope.
 
 ---
 
+### U15 — The Feature Brief: one living context document at every human gate · `agent-context` → `frontend-ux` — **Mode A closed 2026-09-23 ([ADR 0194](../decisions/0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md), [ADR 0195](../decisions/0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md), [ADR 0196](../decisions/0196-the-feature-brief-is-rendered-versioned-and-pinned-never-signed-never-blocking.md)); spec [phase-b/65](../constitution/specs/phase-b/65-the-feature-brief/spec-plan.md) decisions-closed, two grouped Mode B sessions, one migration**
+
+A Feature Brief is drafted at intake by widening the persona pass's own class-A call (ADR 0114
+economy — no second call): what this feature means from a product-expert's view, the block/seam
+keys it likely touches (joined to the level-1 dispatch at render, never copied), the feature
+decisions the requester/PM need to make, and the baseline-section versions it drew from
+(staleness surfaced, ADR 0039). Every gate's producing call appends — same-call prose where a
+producing call exists (plan/level-2 via `submit_plan`), deterministic resolve-time records
+everywhere else; the "what happened so far" log is composed at read time from the brief's
+appends + `dossier_learnings` (ADR 0189) + the resolved approvals — the brief joins the U12/U13
+ledgers, never duplicates them (ADR 0066's drift guard). Stored as one JSON column on `dossiers`
+(migration `0065`); never a packet (ADR 0099 §3's six types stand), never signed (ADR 0035 —
+`observed`-grade context, version surfaced never enforced), never read by any resolve path.
+Renders: the level-1 card finally shows the stored dispatch + brief + staleness; the dossier's
+§01/§03 cards lead with the brief while keeping `BaselineArtifact` (ADR 0187 addition, not
+replacement); every gate card gains the log. The brief enters the runtime bundle's dossier half
+and its `context_version` (ADR 0152 §1 amended on the record).
+
+| | |
+|---|---|
+| **Spec** | [phase-b/65](../constitution/specs/phase-b/65-the-feature-brief/spec-plan.md) · `decisions closed 2026-09-23; ready to schedule` · two grouped sessions (`tasks/01` → `02`, then `03` → `04`) |
+| **ADRs** | [0194](../decisions/0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md) (identity/storage/producer) · [0195](../decisions/0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md) (appends + ledger boundary) · [0196](../decisions/0196-the-feature-brief-is-rendered-versioned-and-pinned-never-signed-never-blocking.md) (rendering/version/bundle) |
+| **Migrations** | **one** — `0065_dossier_feature_brief` (one nullable `feature_brief_json` column on `dossiers`, both backends) |
+| **Sessions** | A: `tasks/01` (migration + helpers + intake producer) → `tasks/02` (level-1 append + card) · B: `tasks/03` (submit_plan appends + composition + bundle) → `tasks/04` (dossier cards + log) |
+| **Out of scope** | the QA/`test_plan` same-call append (Session 3's QA agent — open row in the spec); generalising `planning_question` and the per-gate persona routing table (Session 2); a seventh packet type; any resolve-path read of the brief |
+| **Needs first** | nothing — independently startable (U12/U13 are boundaries to keep, not code to change) |
+
+---
+
+### U16 — The gate question, generalised: any gate's producing agent can ask the right persona, routed by kind · `agent-context` → `frontend-ux` — **Mode A closed 2026-09-23 ([ADR 0197](../decisions/0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md), [ADR 0198](../decisions/0198-a-gate-question-answer-replays-when-the-producer-can-re-run-and-appends-to-the-brief-when-it-cannot-and-auto-coverage-never-answers-a-question.md), [ADR 0199](../decisions/0199-a-gate-question-is-purposeful-and-framed-in-the-features-own-record-never-asked-for-its-own-sake.md)); spec [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) decisions-closed, two grouped Mode B sessions, no migration**
+
+Unit D16's routed question (`planning_question`, ADR 0108) widens in place — the stored type
+string never changes, no migration — so **any gate's producing agent** (the six-agent roster, no
+new agents) can ask the right persona a question with options through the existing approval-card
+question thread. The owner's routing rule (2026-09-23): *every persona has their own types of
+questions — no generalisation* — encoded as a per-question **kind tag** (`[persona|kind]`,
+seven kinds mapped one-to-one to `personas.md`'s owned domains) validated against a per-stage
+routing table at open time (422, never a silent mis-route) and at import time (a bad row crashes
+the module, the `SECTION_ACCOUNTABLE_PERSONA` transcription discipline); technical questions can
+never land on a non-technical persona, business questions never on QE. One vocabulary home:
+`GATE_QUESTION_ROUTING` in `agent_monitoring/personas.py`, next to `PERSONAS` — the parser and
+the rendered prompt both read from it. One live row today (the `plan`/`level-2` planning
+stages, all eight personas, each their own kinds); every other stage has no producer hook point
+(recorded as such — the QA row lands with Session 3's QA-agent spec). Answers replay when the
+producer can re-run (the `_maybe_resume_planning` contract, R19 refusal verbatim) and append to
+the Feature Brief when it cannot — the same append mechanism U15 built, never a parallel ledger
+(ADR 0066). Auto coverage never answers a question: a persona with a pending gate question is
+not auto-resolvable (ADR 0053 amended by name). And the owner's purpose rule (ADR 0199): a
+question is framed in the feature's own accumulated record — the digest every producer already
+reads in the bundle (prior answers, `dossier_learnings`, the brief + composed log) — and asked
+only when the answer changes what the gate produces (settled? inferable? purposeful?); prompt
+discipline backed by the structural guards, never a purpose classifier.
+
+| | |
+|---|---|
+| **Spec** | [phase-b/66](../constitution/specs/phase-b/66-the-gate-question-generalised/spec-plan.md) · `decisions closed 2026-09-23; ready to schedule` · two grouped sessions (`tasks/01` → `02`, then `tasks/03`) |
+| **ADRs** | [0197](../decisions/0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md) (widen in place, routing table, kind tags, one vocabulary home) · [0198](../decisions/0198-a-gate-question-answer-replays-when-the-producer-can-re-run-and-appends-to-the-brief-when-it-cannot-and-auto-coverage-never-answers-a-question.md) (replay/refusal, the brief join, auto coverage) · [0199](../decisions/0199-a-gate-question-is-purposeful-and-framed-in-the-features-own-record-never-asked-for-its-own-sake.md) (purposeful questions framed in the feature's own record) |
+| **Migrations** | **none** — the type string and stash keys keep their names; a `stage` payload key defaults to `plan`, nothing backfilled |
+| **Sessions** | A: `tasks/01` (routing table + kind tag + rendered prompt) → `tasks/02` (open-time 422, resolution brief append, auto refusal, narrowed stash guard) · B: `tasks/03` (the data-driven card thread + per-stage copy) |
+| **Out of scope** | the QA producer hook point and its `test_coverage` routing row (Session 3's QA-agent spec — `test_plan` today is a regex, `plan_build.py:75`); level-1 (LLM-free, ADR 0094 — never); a seventh packet type; any new modal |
+| **Needs first** | nothing — independently startable (U15's brief append is the integration point and is built) |
+
+---
+
 ## Spec mapping — unbuilt specs only
 
 **Every spec in [specs/README.md](../constitution/specs/README.md) maps to a unit; built specs are
@@ -1218,6 +1284,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/47 Deployment write-up (§07) + Check deployment button | **R20** — re-decisions closed (ADR 0173), two Mode B tasks |
 | phase-b/61 The decision ledger | **U13** — decisions closed (ADR 0190), one grouped Mode B session |
 | phase-b/63 The RICE estimate is go/no-go advice | **U14** — decisions closed (ADR 0192), one grouped Mode B session |
+| phase-b/66 The gate question, generalised | **U16** — decisions closed (ADRs 0197–0199), two grouped Mode B sessions |
 
 **Units with no existing spec:** **X2**, **R18**, **A11** (**A11** is Mode A first — the spec is its
 Mode A's output, under `phase-b/` unless its Mode A says otherwise). **R19**'s Mode A wrote `phase-d/30`.

@@ -116,33 +116,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         state["12"] = "pending_review"
         persist_state(state)
 
-        # unit D10 (ADR 0100 §1): over-inclusive required-persona set for the architect to
-        # ratify at the level-1 gate. Best-effort; opens no gate.
-        _feature_desc = " — ".join(
-            p for p in (
-                pr_metadata.get("title"),
-                repo_label,
-                pr_url or None,
-                ("touches: " + ", ".join(modified_files[:30])) if modified_files else None,
-            ) if p
-        ) or repo_label
-        _suggestion_error = _compute_and_store_required_personas(
-            org_id=org_id, dossier_id=dossier_id, feature_description=_feature_desc,
-            context=context, work_kind=_work_kind, request_text=_request_text,
-        )
-
-        # Spec phase-b/57 (ADR 0185 §2): finalize this request's sign-off order once, from the
-        # personas just proposed. Fail-open to the default order, recorded; never fails the run.
-        _order_error = _compute_and_store_signoff_order(
-            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
-        )
-
-        # Spec phase-b/55 (ADR 0183 §3): the request's short heading. Fail-open, like the
-        # persona pass — a failure keeps the intake fallback and never fails the run.
-        _heading, _heading_error = _compute_and_store_heading(
-            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
-        )
-
+        # unit U15 (ADR 0194 §1): the brief's `drafted_run_id` names the run that drafted
+        # it, so the run record starts here — before the fail-open passes below, which is
+        # otherwise a no-op reordering (nothing between here and its old position at the
+        # bottom of this block depends on run ordering).
         run_record = start_run_record(
             tenant_id=org_id,
             repo=repo_label,
@@ -160,6 +137,35 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         finally:
             conn.close()
 
+        # unit D10 (ADR 0100 §1): over-inclusive required-persona set for the architect to
+        # ratify at the level-1 gate. Best-effort; opens no gate. unit U15 (ADR 0194 §2):
+        # the same call also drafts the feature brief.
+        _feature_desc = " — ".join(
+            p for p in (
+                pr_metadata.get("title"),
+                repo_label,
+                pr_url or None,
+                ("touches: " + ", ".join(modified_files[:30])) if modified_files else None,
+            ) if p
+        ) or repo_label
+        _suggestion_error, _brief_error = _compute_and_store_required_personas(
+            org_id=org_id, dossier_id=dossier_id, feature_description=_feature_desc,
+            context=context, work_kind=_work_kind, request_text=_request_text,
+            run_id=run_record.run_id,
+        )
+
+        # Spec phase-b/57 (ADR 0185 §2): finalize this request's sign-off order once, from the
+        # personas just proposed. Fail-open to the default order, recorded; never fails the run.
+        _order_error = _compute_and_store_signoff_order(
+            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
+        )
+
+        # Spec phase-b/55 (ADR 0183 §3): the request's short heading. Fail-open, like the
+        # persona pass — a failure keeps the intake fallback and never fails the run.
+        _heading, _heading_error = _compute_and_store_heading(
+            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
+        )
+
         # Spec phase-b/54 (ADR 0182 §3): the report opens with the request it is for.
         _report_header = f"Request ({_work_kind}): {_request_text}"
         if pr_url:
@@ -175,6 +181,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _report_footer += (
             f"\n\nheading failed: {_heading_error} — the fallback heading stands"
             if _heading_error else (f"\n\nheading: {_heading} (written by the model)" if _heading else "")
+        )
+        _report_footer += (
+            f"\n\nfeature brief failed: {_brief_error} — the brief stays absent"
+            if _brief_error else ""
         )
 
         if not pr_ref:
@@ -263,7 +273,8 @@ def _compute_and_store_required_personas(
     context: ContextBus,
     work_kind: Optional[str] = None,
     request_text: Optional[str] = None,
-) -> Optional[str]:
+    run_id: Optional[str] = None,
+) -> Tuple[Optional[str], Optional[str]]:
     """unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set (Product
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
     the existing `level_1_decision` gate.
@@ -273,22 +284,31 @@ def _compute_and_store_required_personas(
     every connection's stored repo profile — never one connection's slice.
 
     **Best-effort**: a missing model or a transport error leaves an empty proposed set and
-    never blocks opening the dossier. It opens **no** gate itself. Returns the failure
-    reason (also stored as `suggestion_error`, spec phase-b/54 ADR 0182 §3) or None.
+    never blocks opening the dossier. It opens **no** gate itself. Returns
+    ``(suggestion_error, brief_error)`` (also stored as `suggestion_error`/`brief_error`,
+    spec phase-b/54 ADR 0182 §3 / spec phase-b/65 ADR 0194 §2).
 
-    ``work_kind``/``request_text`` (D15, ADR 0104) are seeds for the prompt, never a rule."""
+    ``work_kind``/``request_text`` (D15, ADR 0104) are seeds for the prompt, never a rule.
+
+    unit U15 (ADR 0194 §2): the same call also drafts the FEATURE BRIEF — its half of the
+    reply is parsed and stored **independently** of the persona set above; a malformed
+    brief never discards a well-formed persona set, and vice versa (spec phase-b/65 Review
+    Note 2). ``run_id`` names the run that drafted it, stored as `drafted_run_id`."""
     from agent_core.agents.product_import import _load_product_inputs
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
-    from agent_monitoring.api._helpers import store_dossier_proposed_personas
+    from agent_monitoring.api._helpers import merge_dossier_meta, store_dossier_proposed_personas
 
     proposed: list = []
     over_inclusive = False
     note = None
     suggestion_error: Optional[str] = None
+    brief: Optional[dict] = None
+    brief_error: Optional[str] = None
     try:
         config = load_config(Path.cwd(), agent="product_understanding")
         if not config_has_credentials(config):
             suggestion_error = "no LLM credentials configured"
+            brief_error = "no LLM credentials configured"
         else:
             conn = monitoring_db.get_connection()
             try:
@@ -320,9 +340,13 @@ def _compute_and_store_required_personas(
             proposed = result["required_personas"]
             over_inclusive = result["over_inclusive"]
             note = result["over_inclusive_note"]
+            brief = result.get("brief")
+            brief_error = result.get("brief_error")
     except Exception as exc:  # noqa: BLE001 - never blocks dossier open
         logger.warning("required-persona computation skipped during dossier open: %s", exc)
         suggestion_error = str(exc) or type(exc).__name__
+        if brief_error is None:
+            brief_error = suggestion_error
 
     conn = monitoring_db.get_connection()
     try:
@@ -342,9 +366,28 @@ def _compute_and_store_required_personas(
                 "suggestion_error": suggestion_error,
             },
         )
+        # unit U15 (ADR 0194 §2): stored independently of the persona set above — a
+        # failure here never touches `proposed`/`over_inclusive`/`suggestion_error`.
+        if brief is not None:
+            from datetime import datetime, timezone
+
+            monitoring_db.set_dossier_feature_brief(
+                conn, org_id, dossier_id,
+                {
+                    "version": 1,
+                    "drafted_at": datetime.now(timezone.utc).isoformat(),
+                    "drafted_run_id": run_id,
+                    "meaning": brief["meaning"],
+                    "touches": brief["touches"],
+                    "decisions_needed": brief["decisions_needed"],
+                    "sources": brief["sources"],
+                    "appends": [],
+                },
+            )
+        merge_dossier_meta(conn, org_id, dossier_id, {"brief_error": brief_error})
     finally:
         conn.close()
-    return suggestion_error
+    return suggestion_error, brief_error
 
 
 _HEADING_SYSTEM_PROMPT = (
@@ -613,6 +656,31 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
         }.get(args.persona)
         if not deleg:
             print(json.dumps({"skipped": "auto delegation no longer set"}))
+            return 0
+
+        # unit U16 (ADR 0198 §3): a persona with a pending gate question on this dossier
+        # is not auto-resolvable while it is pending — a model answering the question on
+        # the human's behalf is a materially different act than a model ratifying an
+        # artifact under the standing delegation, which is all ADR 0053 §3 ever covered.
+        # Checked at resolution time (not only at enqueue), since a question can open
+        # after this job was queued. Fail-closed like the rest of this job: the covered
+        # gate stays pending for a human.
+        pending_question = next(
+            (
+                q for q in monitoring_db.find_planning_question_approvals(
+                    conn, org_id, dossier_id=args.dossier_id,
+                )
+                if q["status"] == "pending"
+                and q.get("persona") == args.persona
+                and (json.loads(q.get("patch_data") or "{}") or {}).get("questions")
+            ),
+            None,
+        )
+        if pending_question:
+            print(json.dumps({
+                "skipped": "pending gate question for persona",
+                "approval_id": pending_question["id"],
+            }))
             return 0
 
         try:

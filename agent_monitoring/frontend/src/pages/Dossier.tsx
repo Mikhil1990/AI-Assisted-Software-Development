@@ -49,6 +49,7 @@ import { memberName, memberNameForEmail } from "../members";
 import {
   ARC42_SECTION_LABEL,
   DOSSIER_SECTION_LABEL,
+  FEATURE_BRIEF,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
   humaniseKey,
@@ -57,7 +58,7 @@ import {
 import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
-import { ApprovalCard } from "./Approvals";
+import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
 import { stripFrontmatter } from "./Sessions";
 import Markdown from "../components/Markdown";
 import { SECTION_GATE_TYPES } from "../requestLinks";
@@ -70,6 +71,7 @@ import type {
   Dossier,
   DossierLearning,
   DossierSectionStatus,
+  FeatureBrief,
   FeatureScore,
   Level1Dispatch,
   LearningEvent,
@@ -356,6 +358,75 @@ function BaselineArtifact({
   );
 }
 
+// unit U15 (ADR 0194 §1, ADR 0196 §2): the feature's own scope, leading §01/§03 above the
+// unchanged `BaselineArtifact` below it — never in place of it (Review Note 4). Absent
+// brief and no error: renders nothing extra, so a pre-migration dossier's card stays
+// byte-identical to today's (ADR 0187 §3, Review Note 3 of tasks/04). `dispatch` is the
+// level-1 gate's own already-joined block/seam names (never re-derived, Review Note 5) —
+// a touched key with no match there falls back to a humanised label, never the raw key.
+function FeatureBriefLead({
+  brief,
+  briefError,
+  sectionArtifacts,
+  dispatch,
+}: {
+  brief: FeatureBrief | null | undefined;
+  briefError: string | null | undefined;
+  sectionArtifacts: Dossier["section_artifacts"];
+  dispatch: Level1Dispatch | null;
+}) {
+  if (!brief) {
+    return briefError ? <ArtifactEmpty>{`${FEATURE_BRIEF.briefFailed} ${briefError}`}</ArtifactEmpty> : null;
+  }
+  const blockName = (key: string) => dispatch?.blocks?.find((b) => b.block_key === key)?.name ?? humaniseKey(key);
+  const touched = [
+    ...brief.touches.block_keys.map(blockName),
+    ...brief.touches.seam_keys.map(humaniseKey),
+    ...brief.touches.repos,
+  ];
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+        <span>{FEATURE_BRIEF.leadHeading(brief.version)}</span>
+        <span aria-hidden>·</span>
+        <span>{FEATURE_BRIEF.leadDraftedBy}, {formatDateTime(brief.drafted_at)}</span>
+      </p>
+      <p className="m-0 text-sm leading-relaxed text-fg">{brief.meaning}</p>
+      {touched.length > 0 && (
+        <p className="m-0 text-xs text-muted">Touches: {touched.join(", ")}</p>
+      )}
+      <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.decisionsHeading}</p>
+      {brief.decisions_needed.length === 0 ? (
+        <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.decisionsNone}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {brief.decisions_needed.map((d, i) => (
+            <li key={i} className="text-sm text-fg">
+              {d.question}
+              {d.options && d.options.length > 0 && <span className="text-muted"> ({d.options.join(" / ")})</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {brief.sources.length > 0 && (
+        <p className="m-0 text-xs text-muted">
+          {brief.sources.map((s, i) => {
+            const current = sectionArtifacts?.[s.arc42_section];
+            const stale = current?.version != null && s.version_read != null && current.version !== s.version_read;
+            return (
+              <span key={i}>
+                {i > 0 && "; "}
+                {ARC42_SECTION_LABEL[s.arc42_section] ?? `Section ${s.arc42_section}`}
+                {stale ? ` moved since (read v${s.version_read}, now v${current!.version})` : " unchanged since it was read"}
+              </span>
+            );
+          })}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // spec phase-b/60 (ADR 0189 §3): what the request's earlier decisions said. Content, never a
 // control — a learning never disables a sign control (ADR 0039, ADR 0113 §1). Steps are keyed by
 // the sequence's own step keys (ADR 0185's one ordering source).
@@ -557,6 +628,11 @@ function SectionCard({
   // it was produced. A link renders only when its id exists (Review Note 8).
   const artifact = dossier.section_artifacts?.[section.key];
   const isBaselineSection = section.key === "12" || section.key === "11";
+  // unit U15 (ADR 0196 §2): §01/§03's brief lead joins the level-1 gate's own already-computed
+  // dispatch for block/seam names — the same source `ScopePanel` reads, never re-derived.
+  const briefDispatch = dossier.level_1
+    ? safeParse<{ dispatch: Level1Dispatch }>(dossier.level_1.patch_data)?.dispatch ?? null
+    : null;
   const productHref = orgId ? `/orgs/${orgId}/product?tab=setup&step=review#section-${section.key}` : null;
   const sessionLink =
     orgId && dossier.session_id ? (
@@ -631,6 +707,16 @@ function SectionCard({
       </header>
 
       <div className={CARD_BODY}>
+        {(section.key === "01" || section.key === "03") && (
+          <FeatureBriefLead
+            brief={dossier.feature_brief}
+            briefError={dossier.feature_brief_error}
+            sectionArtifacts={dossier.section_artifacts}
+            dispatch={briefDispatch}
+          />
+        )}
+        <FeatureBriefLogView entries={dossier.feature_brief_log} />
+
         {section.key === "03" &&
           (specPacket ? (
             <div className="rounded-md border border-border bg-surface-sunken px-4 py-3">
@@ -1671,6 +1757,7 @@ function RequestDecisions({
               membersById={membersById}
             />
           )}
+          <FeatureBriefLogView entries={dossier.feature_brief_log} />
           <ApprovalCard
             approval={a}
             mode="page"

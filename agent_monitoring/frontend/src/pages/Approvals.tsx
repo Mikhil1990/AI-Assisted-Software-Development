@@ -20,6 +20,7 @@ import {
 import {
   ensureOrgProductProfile,
   fetchApprovals,
+  fetchDossier,
   fetchOrgMembers,
   fetchProductBaselineSection,
   raiseUrgency,
@@ -53,6 +54,7 @@ import {
   CLOUD_CHANGE,
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
+  FEATURE_BRIEF,
   humaniseKey,
   PACKET_CONTENTS,
   personaLabel,
@@ -60,7 +62,7 @@ import {
   UI_REVIEW,
   PLAN_READY,
 } from "../copy";
-import type { Approval, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
+import type { Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, UiReviewEvidence } from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
@@ -159,6 +161,56 @@ function RequestLine({
   );
 }
 
+// unit U15 (ADR 0195 §1, ADR 0196 §2): the "what happened so far" log — one shared
+// component, used identically by `Dossier.tsx`'s section/decision cards and this file's
+// `ApprovalCard` (Inbox and request-page alike, ADR 0113 §4: no persona branch here).
+// Display only: nothing here is a control, and a degraded read still renders every entry
+// it could read plus one honest notice, never an empty silent box (ADR 0187 §3).
+const LOG_ORIGIN_LABEL: Record<FeatureBriefLogEntry["origin"], string> = {
+  brief: "Planning",
+  learning: "Earlier decision",
+  approval: "Gate resolved",
+  notice: "Note",
+};
+
+export function FeatureBriefLogView({ entries }: { entries: FeatureBriefLogEntry[] | undefined }) {
+  const rows = (entries ?? []).filter((e) => e.origin !== "notice");
+  const notice = (entries ?? []).find((e) => e.origin === "notice");
+  if (rows.length === 0 && !notice) return null;
+  return (
+    <section className="flex flex-col gap-1.5 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <SubHeading>{FEATURE_BRIEF.logHeading}</SubHeading>
+      {notice && <p className="m-0 text-xs text-warning">{notice.text}</p>}
+      {rows.length === 0 ? (
+        <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.logEmpty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {rows.map((e, i) => (
+            <li key={i} className="flex flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 text-xs text-faint">
+                <span className="font-medium text-muted">{LOG_ORIGIN_LABEL[e.origin]}</span>
+                {e.gate && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>{humaniseKey(e.gate)}</span>
+                  </>
+                )}
+                {e.at && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>{formatDateTime(e.at)}</span>
+                  </>
+                )}
+              </div>
+              <p className="m-0 whitespace-pre-wrap text-sm text-fg">{e.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function ApprovalCard({
   approval,
   onResolved,
@@ -229,6 +281,16 @@ export function ApprovalCard({
       work_kind?: string | null;
       requested_by?: string | null;
       required_personas?: { proposed?: { persona: string; reason: string }[]; suggestion_error?: string | null };
+      note?: string | null;
+      blocks?: { block_key: string; name?: string | null; purpose?: string | null }[];
+      seams?: {
+        seam_key: string;
+        contract_kind?: string | null;
+        identifier?: string | null;
+        consumers_state?: string | null;
+        consumers_message?: string | null;
+      }[];
+      repos?: string[];
     };
   } = {};
   if (isLevel1 && approval.patch_data) {
@@ -239,6 +301,30 @@ export function ApprovalCard({
       // unreadable payload — the request line says so and still links
     }
   }
+  // unit U15 (ADR 0194 §1, ADR 0195 §1, ADR 0196 §2/§3): the brief, its sources'
+  // staleness (level-1 only), and the composed "what happened so far" log (every
+  // request-bound gate) all ride the dossier the approval already names — one fetch,
+  // the same shape `Dossier.tsx` makes. Kept on `level1DossierId`/`level1Dossier` (not
+  // renamed) to keep this diff to the fetch's scope, not its name. Inbox-only: the
+  // request page already holds this same dossier and passes its own `feature_brief_log`
+  // down instead (`RequestDecisions` in `Dossier.tsx`) — fetching it again here in
+  // "page" mode would be the second copy Review Note 3 forbids.
+  const level1DossierId = mode === "inbox" ? approval.request?.dossier_id ?? null : null;
+  const [level1Dossier, setLevel1Dossier] = useState<Dossier | null>(null);
+  useEffect(() => {
+    if (!level1DossierId) return;
+    let cancelled = false;
+    fetchDossier(level1DossierId)
+      .then((d) => {
+        if (!cancelled) setLevel1Dossier(d);
+      })
+      .catch(() => {
+        // unreadable — the card falls back to the honest "brief appears once…" empty state
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [level1DossierId]);
   const requestBound = mode === "inbox" && !!approval.request;
   let payloadUnreadable = false;
   if (approval.patch_data) {
@@ -968,8 +1054,117 @@ export function ApprovalCard({
               </ul>
             )}
           </section>
+
+          {/* unit U15 (ADR 0194 §1, ADR 0196 §2): the feature's own scope, in place of
+              the PM signing "the scope" without seeing it. One card for every viewer —
+              no persona-keyed branch anywhere below (ADR 0113 §4). */}
+          <section className="flex flex-col gap-1">
+            <SubHeading>{FEATURE_BRIEF.briefHeading}</SubHeading>
+            {level1Dossier?.feature_brief ? (
+              <>
+                <p className="m-0 text-xs text-muted">
+                  {FEATURE_BRIEF.briefVersion(level1Dossier.feature_brief.version)} —{" "}
+                  {FEATURE_BRIEF.briefDraftedBy}, {formatDateTime(level1Dossier.feature_brief.drafted_at)}
+                </p>
+                <p className="m-0 text-sm leading-relaxed text-fg">{level1Dossier.feature_brief.meaning}</p>
+                <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.decisionsHeading}</p>
+                {level1Dossier.feature_brief.decisions_needed.length === 0 ? (
+                  <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.decisionsNone}</p>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+                    {level1Dossier.feature_brief.decisions_needed.map((d, i) => (
+                      <li key={i} className="text-fg">
+                        {d.question}
+                        {d.options && d.options.length > 0 && (
+                          <span className="text-muted"> — {d.options.join(", ")}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            ) : (
+              <p className="m-0 text-sm text-muted">
+                {level1Dossier?.feature_brief_error
+                  ? `${FEATURE_BRIEF.briefFailed} ${level1Dossier.feature_brief_error}`
+                  : FEATURE_BRIEF.briefAbsent}
+              </p>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-1">
+            <SubHeading>{FEATURE_BRIEF.dispatchHeading}</SubHeading>
+            {level1.dispatch.note && <p className="m-0 text-xs text-muted">{level1.dispatch.note}</p>}
+            {(level1.dispatch.blocks?.length ?? 0) === 0 &&
+            (level1.dispatch.seams?.length ?? 0) === 0 &&
+            (level1.dispatch.repos?.length ?? 0) === 0 ? (
+              <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.dispatchNone}</p>
+            ) : (
+              <>
+                {(level1.dispatch.blocks?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchBlocksHeading}</p>
+                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+                      {level1.dispatch.blocks!.map((b) => (
+                        <li key={b.block_key} className="text-fg">
+                          {b.name ?? b.block_key}
+                          {b.purpose && <span className="text-muted"> — {b.purpose}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {(level1.dispatch.seams?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchSeamsHeading}</p>
+                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+                      {level1.dispatch.seams!.map((s) => (
+                        <li key={s.seam_key} className="text-fg">
+                          {s.identifier ?? s.seam_key}
+                          {s.contract_kind && <span className="text-muted"> ({s.contract_kind})</span>}
+                          {s.consumers_state === "unknown" && (
+                            <span className="text-warning"> — {s.consumers_message ?? FEATURE_BRIEF.unknownConsumers}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {(level1.dispatch.repos?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchReposHeading}</p>
+                    <p className="m-0 text-sm text-fg">{level1.dispatch.repos!.join(", ")}</p>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-1">
+            <SubHeading>{FEATURE_BRIEF.stalenessHeading}</SubHeading>
+            {(level1Dossier?.feature_brief?.sources.length ?? 0) === 0 ? (
+              <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.stalenessNone}</p>
+            ) : (
+              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
+                {level1Dossier!.feature_brief!.sources.map((s, i) => {
+                  const current = level1Dossier?.section_artifacts?.[s.arc42_section];
+                  return (
+                    <li key={i} className="text-muted">
+                      §{s.arc42_section}: drawn from v{s.version_read ?? "?"}
+                      {current?.version != null && `; now v${current.version}`}
+                      {current?.last_signed && `, last signed by ${current.last_signed.by}`}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       )}
+
+      {/* unit U15 (ADR 0196 §2): level-1 carries its own brief/dispatch/staleness above —
+          the log rides underneath every OTHER dossier-bound gate. */}
+      {!isLevel1 && level1DossierId && <FeatureBriefLogView entries={level1Dossier?.feature_brief_log} />}
 
       {isUiReview && (
         // Approving is the only thing that creates the `feature_build_pr` merge gate;

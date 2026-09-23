@@ -3073,6 +3073,67 @@ def update_dossier_work_kind(conn, org_id: str, dossier_id: str, work_kind: str)
     return changed
 
 
+def get_dossier_feature_brief(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    """unit U15 (ADR 0194 §1) — mirrors `db_sqlite.get_dossier_feature_brief` (ADR 0007)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT feature_brief_json FROM dossiers WHERE id = %s AND tenant_id = %s",
+            (dossier_id, org_id),
+        )
+        row = cur.fetchone()
+    if not row or not row["feature_brief_json"]:
+        return None
+    try:
+        return json.loads(row["feature_brief_json"])
+    except (TypeError, ValueError):
+        return None
+
+
+def set_dossier_feature_brief(conn, org_id: str, dossier_id: str, brief: dict) -> bool:
+    """unit U15 (ADR 0194 §1) — mirrors `db_sqlite.set_dossier_feature_brief` (ADR 0007)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET feature_brief_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(brief), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def append_dossier_feature_brief(conn, org_id: str, dossier_id: str, entry: dict) -> Optional[dict]:
+    """unit U15 (ADR 0195 §1) — mirrors `db_sqlite.append_dossier_feature_brief` (ADR 0007)."""
+    for _attempt in range(2):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT feature_brief_json FROM dossiers WHERE id = %s AND tenant_id = %s",
+                (dossier_id, org_id),
+            )
+            row = cur.fetchone()
+        raw = row["feature_brief_json"] if row else None
+        if not raw:
+            return None
+        try:
+            brief = json.loads(raw)
+        except (TypeError, ValueError):
+            return None
+        brief["version"] = int(brief.get("version") or 1) + 1
+        entry = dict(entry)
+        entry.setdefault("appended_at", _now())
+        brief.setdefault("appends", []).append(entry)
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE dossiers SET feature_brief_json = %s "
+                "WHERE id = %s AND tenant_id = %s AND feature_brief_json = %s",
+                (json.dumps(brief), dossier_id, org_id, raw),
+            )
+            changed = cur.rowcount > 0
+        conn.commit()
+        if changed:
+            return brief
+    return None
+
+
 def close_dossier(conn, org_id: str, dossier_id: str) -> bool:
     with conn.cursor() as cur:
         cur.execute(

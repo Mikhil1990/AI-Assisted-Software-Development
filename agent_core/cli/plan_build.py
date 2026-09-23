@@ -330,6 +330,7 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         subject_type=subject_type, subject_id=subject_id,
         recycle_of=recycle_of, recycle_producer_action="plan", recycle_producer_argv=plan_recycle_argv,
         supersedes_packet_id=getattr(args, "supersedes_packet_id", None),
+        stage="plan",
     )
 
 
@@ -347,6 +348,8 @@ def _run_feature_planning(
     recycle_producer_action: Optional[str] = None,
     recycle_producer_argv: Optional[List[str]] = None,
     supersedes_packet_id: Optional[str] = None,
+    handoff_packet_id: Optional[str] = None,
+    stage: str = "plan",
 ) -> int:
     """Run Feature Planning against an already-built `ContextBus` and an open run record,
     write `spec.md` / `task.md`, and submit the drafted plan through the one shared
@@ -367,7 +370,16 @@ def _run_feature_planning(
     when a developer is manually resubmitting a plan sent back by the Tech Lead (unit R19
     tasks/07, ADR 0152 §6, `--supersedes-packet-id`), both name the packet being
     regenerated — the new packet supersedes it instead of being created fresh. The two
-    never arrive together; either becomes `submit_plan`'s single `supersedes_packet_id`."""
+    never arrive together; either becomes `submit_plan`'s single `supersedes_packet_id`.
+
+    `handoff_packet_id` (unit U15, ADR 0195 §1), given only by `cmd_level_2`, is carried on
+    `submission_body` so the feature-brief append names which repo hand-off this per-repo
+    plan came from — display text only, nothing reads it back.
+
+    `stage` (unit U16, ADR 0197 §2) names the producing stage — `"plan"` from `cmd_plan`,
+    `"level-2"` from `cmd_level_2` — written onto any clarifying-question payload this
+    call submits, so `GATE_QUESTION_ROUTING` validates against the row that actually
+    produced the question."""
     ticket_key = getattr(args, "ticket_key", None)
     ticket_url = getattr(args, "ticket_url", None)
     ticket_provider = getattr(args, "ticket_provider", None)
@@ -441,6 +453,7 @@ def _run_feature_planning(
                         "questions": result.questions,
                         "replay_action": recycle_producer_action,
                         "replay_argv": recycle_producer_argv,
+                        "stage": stage,
                     })
                 except Exception as exc:  # noqa: BLE001 - hosted_client.HostedClientError, or a submit_plan error
                     finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
@@ -538,6 +551,8 @@ def _run_feature_planning(
             submission_body["run_id"] = subject_id
         if repo_connection_ids:
             submission_body["repo_connection_id"] = repo_connection_ids[0]
+        if handoff_packet_id:
+            submission_body["handoff_packet_id"] = handoff_packet_id
         if recycle_producer_action and recycle_producer_argv:
             # Unit D12 tasks/02: stashed on every feature_spec packet, recycle or not, so
             # a *future* recycle of this one has something to replay.
@@ -698,6 +713,8 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         subject_type="dossier", subject_id=dossier_id,
         repo_connection_ids=[args.repo_connection_id],
         recycle_of=recycle_of, recycle_producer_action="level-2", recycle_producer_argv=level2_recycle_argv,
+        handoff_packet_id=args.handoff_packet_id,
+        stage="level-2",
     )
 
 

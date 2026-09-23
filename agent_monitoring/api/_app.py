@@ -4514,6 +4514,14 @@ def create_app(
                     for row in db.list_dossier_learnings(conn, identity.org_id, dossier_id)
                 ],
                 "required_personas": _helpers.dossier_required_personas(dossier),
+                # unit U15 (ADR 0194 §1, ADR 0196 §3): the living, dossier-scoped context
+                # document — `None` when intake has not drafted one yet or the pass
+                # failed (`meta.brief_error` names why). Never signed, never blocking.
+                "feature_brief": db.get_dossier_feature_brief(conn, identity.org_id, dossier_id),
+                "feature_brief_error": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("brief_error"),
+                # unit U15 (ADR 0195 §1): the composed "what happened so far" log — read-time
+                # join of the brief's appends, the learning ledger, and resolved gate decisions.
+                "feature_brief_log": _helpers._compose_feature_brief_log(conn, identity.org_id, dossier),
                 "approvals": gate_approvals,
                 # spec phase-b/57 (ADR 0185 §8): the one source for which step is live — the page
                 # strip, "your turn" and the section controls all read it.

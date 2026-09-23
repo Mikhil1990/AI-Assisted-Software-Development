@@ -7,8 +7,13 @@ A plan submitted from the app and one submitted by Claude Code create the exact 
 never two copies (ADR 0149 §3).
 """
 import json
+import logging
 import re
 from typing import Dict, List, Optional
+
+from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
 
 from agent_monitoring import db
 from agent_monitoring.api._helpers import (
@@ -20,6 +25,7 @@ from agent_monitoring.api._helpers import (
     dossier_required_personas,
 )
 from agent_monitoring.notifications import notify_approval_created
+from agent_monitoring.personas import GATE_QUESTION_ROUTING, QUESTION_KIND_OWNERS
 
 
 def _subject(body: dict):
@@ -58,17 +64,26 @@ def _normalize_question_text(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", (text or "").casefold()).split())
 
 
-def _link_duplicate_questions(open_rows: List[dict], persona_questions: List[dict]) -> Optional[dict]:
+def _link_duplicate_questions(
+    open_rows: List[dict], persona_questions: List[dict], stage: str,
+) -> Optional[dict]:
     """The open `planning_question` approval on the same dossier whose questions equal
     **every** question of this group (normalized), as `{duplicates_approval_id,
     duplicates_question_index}` — one source index per new question, so its answers can be
     copied across. Anything short of a full match links nothing (conservative: copying an
-    answer to a question that was not asked would be worse than asking twice)."""
+    answer to a question that was not asked would be worse than asking twice).
+
+    unit U16 (ADR 0197 §4): identity now joins `stage` — questions can exist at more than
+    one producing stage, and text+persona alone could cross-link two different stages'
+    questions. A stored row with no `stage` key (a legacy row) is read as `"plan"`."""
     wanted = [_normalize_question_text(q.get("question")) for q in persona_questions]
     for row in open_rows:
+        row_payload = json.loads(row["patch_data"] or "{}")
+        if row_payload.get("stage", "plan") != stage:
+            continue
         theirs = [
             _normalize_question_text(q.get("question"))
-            for q in (json.loads(row["patch_data"] or "{}").get("questions") or [])
+            for q in (row_payload.get("questions") or [])
         ]
         if wanted and all(w and w in theirs for w in wanted):
             return {
@@ -87,19 +102,48 @@ def _open_planning_question_gates(
     *,
     replay_action: Optional[str],
     replay_argv: Optional[List[str]],
+    stage: str,
 ) -> None:
-    """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9) — moved here from `plan_build.py`
-    (unit R19 tasks/07, VD13), not copied: this is the only place a `planning_question`
-    gate opens. One approval per **distinct persona present** among `questions` — never
-    one for all of them, never one per question (VD2). Assignment follows the same
-    fallback `_maybe_open_closing_gate` already runs (VD4): the ratified persona's own
-    claim; else an eligible `level_1_decision` signer's claim (`LEVEL_1_ELIGIBLE_PERSONAS`);
-    else unassigned, for an org admin to resolve as tier-1b substitute. `approvals.persona`
-    always records the *question's* target persona (which may be unset), never the
-    fallback signer. `replay_action`/`replay_argv` are stashed on `patch_data` verbatim."""
+    """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9), widened by unit U16 (ADR 0197) — moved
+    here from `plan_build.py` (unit R19 tasks/07, VD13), not copied: this is the only
+    place a `planning_question` (in prose, "gate question") gate opens. One approval per
+    **distinct persona present** among `questions` — never one for all of them, never one
+    per question (VD2).
+
+    unit U16 (ADR 0197 §3): before any gate opens, every question whose persona AND kind
+    are both present is validated as a `(stage, persona, kind)` triple against
+    `GATE_QUESTION_ROUTING` — a triple the stage's row does not admit raises a 422
+    **before** any approval row is created (an out-of-vocabulary persona or kind never
+    reaches here; that degraded to unset at parse time). `stage` is written onto every
+    question payload.
+
+    Assignment follows the same fallback `_maybe_open_closing_gate` already runs (VD4),
+    narrowed by kind first (ADR 0197 §3): a persona-unset question whose kind survived
+    picks its assignee from the kind's owners' claims at this stage before falling
+    through; a kind-less question keeps the full existing chain unchanged — the ratified
+    persona's own claim; else an eligible `level_1_decision` signer's claim
+    (`LEVEL_1_ELIGIBLE_PERSONAS`); else unassigned, for an org admin to resolve as tier-1b
+    substitute. `approvals.persona` always records the *question's* target persona (which
+    may be unset), never the fallback signer. `replay_action`/`replay_argv` are stashed on
+    `patch_data` verbatim."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     persona_claims = dossier_persona_claims(dossier)
     ratified = set(dossier_required_personas(dossier)["ratified"] or [])
+
+    routing_row = GATE_QUESTION_ROUTING.get(stage, {})
+    for q in questions:
+        persona, kind = q.get("persona"), q.get("kind")
+        if not persona or not kind:
+            continue
+        if kind not in routing_row.get(persona, frozenset()):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"a gate question naming (stage={stage!r}, persona={persona!r}, "
+                    f"kind={kind!r}) is not admitted by this stage's routing row — "
+                    "refusing rather than mis-routing the question"
+                ),
+            )
 
     # VD8: the round is surfaced, never capped — one more than the highest round already
     # opened for this dossier (across every earlier run of this same gate).
@@ -125,7 +169,21 @@ def _open_planning_question_gates(
         assigned_to = None
         if persona and persona in ratified and persona_claims.get(persona):
             assigned_to = persona_claims[persona]
-        else:
+        elif not persona:
+            # unit U16 (ADR 0197 §3): a persona-unset group narrows by kind before the
+            # existing chain — every question in the group shares the same (unset)
+            # persona, but may carry different kinds; try each in the group's own order.
+            for q in persona_questions:
+                kind = q.get("kind")
+                if not kind:
+                    continue
+                for candidate in sorted(QUESTION_KIND_OWNERS.get(kind, frozenset())):
+                    if candidate in ratified and persona_claims.get(candidate):
+                        assigned_to = persona_claims[candidate]
+                        break
+                if assigned_to:
+                    break
+        if not assigned_to:
             for candidate in LEVEL_1_ELIGIBLE_PERSONAS:
                 if persona_claims.get(candidate):
                     assigned_to = persona_claims[candidate]
@@ -133,12 +191,13 @@ def _open_planning_question_gates(
         payload = {
             "dossier_id": dossier_id,
             "round": round_number,
+            "stage": stage,
             "questions": persona_questions,
             # namespaced distinct from D12's `_recycle_action`/`_recycle_argv`.
             "planning_replay_action": replay_action,
             "planning_replay_argv": list(replay_argv or []),
         }
-        payload.update(_link_duplicate_questions(open_rows, persona_questions) or {})
+        payload.update(_link_duplicate_questions(open_rows, persona_questions, stage) or {})
         approval_id = db.create_planning_question_approval(
             conn, run_id, json.dumps(payload), persona=persona, assigned_to=assigned_to,
             tenant_id=org_id,
@@ -155,6 +214,36 @@ def _ledger_rows(rows, keys: tuple) -> list:
         for r in (rows if isinstance(rows, list) else [])
         if isinstance(r, dict) and all(r.get(k) for k in keys)
     ]
+
+
+def _compose_feature_brief_entry_text(
+    conn, org_id: str, dossier_id: str, payload: dict,
+    repo_connection_id: Optional[str], handoff_packet_id: Optional[str],
+) -> str:
+    """The prose for a planning/level-2 feature-brief append (unit U15, ADR 0195 §1) —
+    written from the same strings `submit_plan` already composed for the packet, never a
+    second summarization pass. Names what the plan decides, one line per still-open
+    decision, and — for a level-2 entry — which repo and which hand-off it plans against.
+    A resubmission after an answered round of `planning_question` gates names the round
+    (ADR 0108 VD8: rounds are surfaced, unbounded), derived from the dossier's own
+    resolved rows rather than threaded through the submission body."""
+    lines = [payload.get("summary") or "A plan was drafted."]
+    if repo_connection_id:
+        lines[0] = f"{lines[0]} (repo {repo_connection_id}"
+        lines[0] += f", from hand-off {handoff_packet_id})" if handoff_packet_id else ")"
+    for row in payload.get("decisions_required") or []:
+        lines.append(f"Open: {row.get('question')}")
+    try:
+        resolved_rounds = [
+            (json.loads(a["patch_data"] or "{}") or {}).get("round") or 0
+            for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id)
+            if a["status"] in ("approved", "rejected")
+        ]
+    except Exception:  # noqa: BLE001 - best-effort context, never blocks the append
+        resolved_rounds = []
+    if resolved_rounds:
+        lines.append(f"Resubmitted after round {max(resolved_rounds)} of clarifying questions.")
+    return "\n".join(lines)
 
 
 def submit_plan(
@@ -218,10 +307,13 @@ def submit_plan(
 
     questions = body.get("questions")
     if questions:
+        # unit U16 (ADR 0197 §2): the producing stage, not the resolved approval type —
+        # absent means "plan" (the only producer before this unit, no backfill).
         _open_planning_question_gates(
             conn, org_id, run_id, subject_id, questions,
             replay_action=body.get("replay_action"),
             replay_argv=body.get("replay_argv") or [],
+            stage=body.get("stage", "plan"),
         )
         return {"packet_id": None, "approval_id": None, "idempotent": False, "questions": True}
 
@@ -301,6 +393,30 @@ def submit_plan(
             subject_type=subject_type, subject_id=subject_id, payload_json=payload,
             repo_connection_ids=repo_connection_ids, status="draft",
         )
+
+    if subject_type == "dossier":
+        # unit U15 (ADR 0195 §1): one append, from this same call's own strings — never a
+        # second summarization pass, never a second write path. Best-effort: a failure here
+        # never fails the plan submission itself (ADR 0194 §2's fail-open contract extends
+        # to every writer of the brief, not just the intake producer).
+        try:
+            entry = {
+                "gate": "level_2" if repo_connection_id else "feature_spec",
+                "text": _compose_feature_brief_entry_text(
+                    conn, org_id, subject_id, payload,
+                    repo_connection_id, body.get("handoff_packet_id"),
+                ),
+                "packet_id": feature_spec_packet["id"],
+            }
+            if run_id:
+                entry["run_id"] = run_id
+            if repo_connection_id:
+                entry["repo_connection_id"] = repo_connection_id
+            if body.get("handoff_packet_id"):
+                entry["handoff_packet_id"] = body["handoff_packet_id"]
+            db.append_dossier_feature_brief(conn, org_id, subject_id, entry)
+        except Exception:  # noqa: BLE001 - fail-open (ADR 0194 §2)
+            logger.warning("feature brief append failed for dossier %s", subject_id, exc_info=True)
 
     # ADR 0151 §1 (spec phase-d/30 VD7): the plan is the Tech Lead's to mark ready — the
     # dossier's Tech Lead claim, else the org `tech_lead` slot, else the earliest admin as

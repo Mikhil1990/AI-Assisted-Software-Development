@@ -47,6 +47,12 @@ class AgentRules:
     agent: str  # the agent module stem, e.g. "change_impact"
     module: Path  # agent_core/agents/<agent>.py — holds SHARED_RULES
     skill: Path  # claude_plugin/skills/<skill>/SKILL.md — holds the generated block
+    # unit U16 (ADR 0197 §5): a second literal-string constant to append after
+    # SHARED_RULES — same no-import, ast-only discipline, so the rendered block matches
+    # what the agent's DEFAULT_SYSTEM_PROMPT actually assembles at runtime (it imports
+    # `extra_const` from `extra_source` directly; this script never does).
+    extra_source: Path | None = None
+    extra_const: str = ""
 
 
 # The registry IS the authority on which agents carry a shared rules block (ADR 0106 §5):
@@ -66,6 +72,8 @@ AGENTS: list[AgentRules] = [
         "feature_planning",
         REPO / "agent_core" / "agents" / "feature_planning.py",
         REPO / "claude_plugin" / "skills" / "feature-planning" / "SKILL.md",
+        extra_source=REPO / "agent_monitoring" / "personas.py",
+        extra_const="GATE_QUESTION_RULES_TEXT",
     ),
     AgentRules(
         "feature_build",
@@ -105,22 +113,22 @@ class RenderError(Exception):
     """A drift, a missing marker pair, an empty rules block, or a completeness failure."""
 
 
-def extract_shared_rules(module: Path) -> str:
-    """Return ``SHARED_RULES`` from an agent module, read with ``ast`` — never imported."""
+def extract_shared_rules(module: Path, const_name: str = "SHARED_RULES") -> str:
+    """Return ``const_name`` from a module, read with ``ast`` — never imported."""
     tree = ast.parse(module.read_text(encoding="utf-8"), filename=str(module))
     for node in tree.body:
         if not isinstance(node, ast.Assign):
             continue
-        if not any(isinstance(t, ast.Name) and t.id == "SHARED_RULES" for t in node.targets):
+        if not any(isinstance(t, ast.Name) and t.id == const_name for t in node.targets):
             continue
         try:
             value = ast.literal_eval(node.value)
         except ValueError as exc:  # not a literal
-            raise RenderError(f"{module}: SHARED_RULES is not a string literal ({exc})") from exc
+            raise RenderError(f"{module}: {const_name} is not a string literal ({exc})") from exc
         if not isinstance(value, str):
-            raise RenderError(f"{module}: SHARED_RULES is {type(value).__name__}, not str")
+            raise RenderError(f"{module}: {const_name} is {type(value).__name__}, not str")
         return value.strip("\n")
-    raise RenderError(f"{module}: no module-level SHARED_RULES assignment")
+    raise RenderError(f"{module}: no module-level {const_name} assignment")
 
 
 def guard_rules(agent: str, rules: str) -> None:
@@ -210,6 +218,9 @@ def run(write: bool) -> int:
     for a in AGENTS:
         try:
             rules = extract_shared_rules(a.module)
+            if a.extra_source is not None:
+                extra = extract_shared_rules(a.extra_source, a.extra_const)
+                rules = f"{rules}\n\n{extra}"
             guard_rules(a.agent, rules)
         except RenderError as exc:
             problems.append(str(exc))

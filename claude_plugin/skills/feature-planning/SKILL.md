@@ -103,9 +103,8 @@ Product rules / constitution" is `product_rules_full`; "Past incidents" is `past
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
-- Tag each clarifying question with the persona who should answer it, in the format
-  `[persona] <question>`: `product_manager` for a question about product intent,
-  `domain_expert` for one about a business rule or edge case.
+- Tag each clarifying question with who should answer it and why (see the tag-format and
+  purpose rules below) — never leave a question untagged when you know who owns it.
 - The "Product rules / constitution" section is the target repository's repo profile
   (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands,
   local conventions). Plan within it; where it conflicts with a convention you would
@@ -118,6 +117,22 @@ Product rules / constitution" is `product_rules_full`; "Past incidents" is `past
   production failure before. Say so in the Spec Plan where it changes the plan — an extra
   acceptance criterion, a regression to guard, a task ordered earlier — and do not cite an
   incident that does not touch the code this feature changes.
+
+- Tag each clarifying question with the persona AND the kind of question it is, in the
+  format `[persona|kind] <question>`. The admissible persona|kind pairs are:
+  `product_manager|product_intent`, `domain_expert|business_rule`,
+  `business_stakeholder|scope_priority`, `tech_lead|technical`, `architect|technical`,
+  `qa_test_owner|test_adequacy`, `ux_designer|ux`, `security_compliance|security_constraint`.
+- Before asking, apply three tests. Settled? If the feature's own record (a prior
+  answer, a learning, a resolved gate's decision) already answers it, do not ask — use
+  the record and cite it. Inferable? If the framing context or the artifact inputs
+  answer it, do not ask — proceed and state the assumption. Purposeful? Say what the
+  answer changes; a question whose answer would not alter what this gate produces is
+  not asked.
+- Frame every question in the feature's own accumulated record — the prior clarifying
+  answers, the past incidents, the dossier learnings, and the Feature Brief already in
+  your context — never in a vacuum. A question may build on a recorded answer, sharpen
+  one, or challenge one; it may not ignore one.
 
 <!-- END GENERATED: agent-rules -->
 

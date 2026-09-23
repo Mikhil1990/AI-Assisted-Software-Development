@@ -313,16 +313,14 @@ target persona** among the questions (`FeaturePlanningAgent` tags each; vocabula
 `{product_manager, domain_expert}`, an untagged question keeps `persona=NULL`). `persona` records the
 *question's* target; `assigned_to` is resolved down VD4's chain — the ratified persona's
 `dossiers.claims_json` claim → a `level_1_decision`-eligible signer's claim → `NULL` (org-admin
-substitute). `patch_data` carries `{round, questions: [{question, persona, options?}], planning_replay_action,
-planning_replay_argv, answers?: [...]}` — `answers` (one per question, same order) is written on
-resolve. Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
+substitute). `patch_data` carries `{round, stage, questions: [{question, persona, kind?, options?}], planning_replay_action, planning_replay_argv, answers?: [...]}` — `stage` (`"plan"`|`"level-2"`, unit U16, absent on a legacy row = `"plan"`, never backfilled) is the producing command; `answers` (one per question, same order) is written on resolve. Before any row is created, a question whose persona AND kind are both present is validated as `(stage, persona, kind)` against `agent_monitoring.personas.GATE_QUESTION_ROUTING[stage]` — a triple the row does not admit raises `422` and creates nothing (`_open_planning_question_gates`). Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
 or `POST /api/approvals/{id}/decision`: `approve`/`approve_with_conditions` record the answers,
 `reject` records `[reason]` as the answer of record and re-runs planning, `kill` abandons the run,
 **`recycle` → 422** (VD11). When the run's **last** pending `planning_question` resolves,
 `_maybe_resume_planning` writes the merged Q&A to `feature-plans/clarifying-answers/<run_id>.md` and
 re-enqueues `plan … --clarifying-answers <file>` via `agent_core.orchestrator.enqueue_job`. Rounds
 are surfaced (`patch_data.round`, one past the highest already opened for the dossier), never capped
-(VD8). Store helpers `create_planning_question_approval` / `find_planning_question_approvals`.
+(VD8). Every `approve`/`reject` also appends one deterministic entry to the dossier's Feature Brief (unit U16, `_append_gate_question_brief` — the same `append_dossier_feature_brief` mechanism unit U15 built, never a parallel ledger); a resolved row with no stashed replay action/argv is a legitimate no-re-run shape — `_maybe_resume_planning` enqueues nothing unless at least one resolved row on the run stashed a replay, and the local-`--repo-path` refusal is unchanged. Store helpers `create_planning_question_approval` / `find_planning_question_approvals`.
 
 **Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
 §4, spec [phase-3/07](../../specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
@@ -773,9 +771,37 @@ fixed keys `01`/`03`/`12`/`11`/`10` per D5's arc42-section scope, each `unstarte
 when there's no PR yet or no matching Feature Build run found; **unit D10 ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3)** adds `not_required` — a section whose persona is not in the ratified set, so the close condition stays reachable) · `claims_json` (JSON text,
 `{persona: user_id}` — written by admin assignment (`POST /api/dossiers/{id}/assignments`,
 phase-b/15 unit S3 / [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)),
-not self-claim; a value may repeat across personas. **Unit D10** stores the computed + ratified required-persona set under the reserved key `__dossier_meta__` → `{required_personas: {proposed, over_inclusive, over_inclusive_note, ratified, ratified_at, ratified_by, history}}` — no migration was available for a column; every other reader uses `.get(persona)`, and `api_get_dossier` strips the key. **Unit D15 (spec phase-d/23 `tasks/03` step 7)** adds a sibling sub-key, `__dossier_meta__.work_kind` → `{history: [{from, corrected_by, corrected_at}]}` — written by `_record_work_kind_correction` only when the level-1 signer corrects the kind on approve; the corrected value itself lands on the `work_kind` column below, not in this meta blob. `_helpers.split_dossier_claims` / `dossier_persona_claims` / `dossier_required_personas` are the accessors) · `opened_at` · `closed_at` (nullable) · **`work_kind`, `request_text`, `requested_by`** (all nullable, added by revision `0047`, unit D15 / [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §1/§2 — the work request. `work_kind ∈ _helpers.WORK_KINDS` (nine values, `other` included, validated in the route, not the Pydantic model); `NULL` on every dossier opened before this task and never backfilled — a pre-D15 dossier has no write-up and inventing one would be a fabricated record. `requested_by` is the acting `Identity` at open time, never a body field. **`tasks/03`:** the level-1 signer may correct `work_kind` on approve — `db.update_dossier_work_kind` writes it directly, never re-running `compute_required_personas`, ADR 0015). Not a `Section`/correspondence-graph
+not self-claim; a value may repeat across personas. **Unit D10** stores the computed + ratified required-persona set under the reserved key `__dossier_meta__` → `{required_personas: {proposed, over_inclusive, over_inclusive_note, ratified, ratified_at, ratified_by, history}}` — no migration was available for a column; every other reader uses `.get(persona)`, and `api_get_dossier` strips the key. **Unit D15 (spec phase-d/23 `tasks/03` step 7)** adds a sibling sub-key, `__dossier_meta__.work_kind` → `{history: [{from, corrected_by, corrected_at}]}` — written by `_record_work_kind_correction` only when the level-1 signer corrects the kind on approve; the corrected value itself lands on the `work_kind` column below, not in this meta blob. `_helpers.split_dossier_claims` / `dossier_persona_claims` / `dossier_required_personas` are the accessors) · `opened_at` · `closed_at` (nullable) · **`work_kind`, `request_text`, `requested_by`** (all nullable, added by revision `0047`, unit D15 / [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §1/§2 — the work request. `work_kind ∈ _helpers.WORK_KINDS` (nine values, `other` included, validated in the route, not the Pydantic model); `NULL` on every dossier opened before this task and never backfilled — a pre-D15 dossier has no write-up and inventing one would be a fabricated record. `requested_by` is the acting `Identity` at open time, never a body field. **`tasks/03`:** the level-1 signer may correct `work_kind` on approve — `db.update_dossier_work_kind` writes it directly, never re-running `compute_required_personas`, ADR 0015). **`feature_brief_json`** (nullable `TEXT`,
+added by revision `0065`, unit U15 / [ADR 0194](../../../decisions/0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md) §1)
+— the living, dossier-scoped context document: `{version, drafted_at, drafted_run_id, meaning,
+touches: {block_keys, seam_keys, repos, note}, decisions_needed: [{question, options?, for}],
+sources: [{arc42_section, version_read}], appends: [{gate, text, appended_at}]}`. Drafted at intake
+by widening `ProductUnderstandingAgent.compute_required_personas`'s single class-A call (no second
+LLM call) — the reply's `brief`/`brief_error` keys parse and store **independently** of the persona
+set ([ADR 0194](../../../decisions/0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md) §2); a
+failure leaves the column `NULL` and records `brief_error` in `__dossier_meta__` (the
+`suggestion_error`/`heading_error` shape), never blocking intake. `db.get_dossier_feature_brief` /
+`set_dossier_feature_brief` (intake, v1) / `append_dossier_feature_brief` (guarded read-modify-write:
+bumps `version`, retries once on a lost race, else logs and returns `None` — never raises into a
+resolve path, [ADR 0195](../../../decisions/0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md) §1).
+`_approve_level_1_decision` appends one deterministic entry on approval (ratified personas, kind
+correction, ratified repos, signer) — level-1 stays LLM-free. `GET /api/dossiers/{id}` returns it
+verbatim as `feature_brief` (+ `feature_brief_error`); no resolve path reads it (ADR 0039). Never a
+packet, never signed, never backfilled. Not a `Section`/correspondence-graph
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
-mechanism; five known, fixed sections live as JSON, not a generic entity table.
+mechanism; five known, fixed sections live as JSON, not a generic entity table. **Session B (2026-09-23,
+tasks/03):** `agent_monitoring.plan_submissions.submit_plan` appends a second, same-call entry inside
+the branch that creates a `feature_spec` packet (`gate: "feature_spec"|"level_2"`, prose composed from
+the packet's own `summary`/open `decisions_required` rows plus, for level-2, `repo_connection_id` and
+the new optional `handoff_packet_id` body field) — the one other producing call ADR 0195 §1's table
+names besides level-1's. `GET /api/dossiers/{id}` and `GET /api/runtime/context` (dossier half) both
+gained `feature_brief_log` — `_helpers._compose_feature_brief_log(conn, org_id, dossier)`, a read-time
+join of `appends[]` + `db.list_dossier_learnings` + `dossier_gate_approvals`'s resolved rows in
+timestamp order, one degraded-read `"notice"` entry replacing a silent empty list on partial failure;
+writes nothing anywhere (ADR 0195 §2 — no fourth ledger). `runtime_context.build_runtime_context`
+carries `feature_brief`/`feature_brief_log` on the `dossier` half and a `["feature_brief", dossier_id,
+version]` `context_version` item, only when a brief exists — the no-`dossier_id` bundle shape is
+unchanged (ADR 0196 §3).
 
 **`dossier_touches`** (added by revision `0042`, unit D8 / [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §2/§5)
 — one row per (block｜seam｜section) a dossier touches. `id` PK · `tenant_id` · `dossier_id` ·

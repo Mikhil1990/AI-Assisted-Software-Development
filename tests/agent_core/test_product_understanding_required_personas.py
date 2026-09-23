@@ -49,7 +49,10 @@ def test_dependency_bump_returns_an_explicit_empty_set():
         repo_profile="Python service. Dependencies pinned in pyproject.toml.",
     )
 
-    assert result == {"required_personas": [], "over_inclusive": False, "over_inclusive_note": None}
+    assert result == {
+        "required_personas": [], "over_inclusive": False, "over_inclusive_note": None,
+        "brief": None, "brief_error": "the model returned no brief",
+    }
     assert result["required_personas"] == []  # explicit list, not None
     assert isinstance(result["required_personas"], list)
 
@@ -166,7 +169,10 @@ def test_malformed_json_degrades_to_an_empty_set():
     fake = _FakeLLM("I think you should ask the product manager and maybe QA.")
     agent = ProductUnderstandingAgent(llm_client=fake)
     result = agent.compute_required_personas("x", product_profile={}, mirrored_docs=[], repo_profile="")
-    assert result == {"required_personas": [], "over_inclusive": False, "over_inclusive_note": None}
+    assert result == {
+        "required_personas": [], "over_inclusive": False, "over_inclusive_note": None,
+        "brief": None, "brief_error": None,
+    }
 
 
 def test_missing_llm_client_is_a_loud_error():

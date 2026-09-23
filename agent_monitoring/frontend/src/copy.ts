@@ -424,6 +424,34 @@ export const UI_REVIEW = {
   captureFailed: "We could not summarise this change. The files below are what changed.",
 } as const;
 
+// unit U15 (ADR 0194–0196, spec phase-b/65): the Feature Brief on the level-1 card —
+// the feature's own scope, the computed dispatch and its staleness, in place of the
+// PM signing "the scope" without seeing it.
+export const FEATURE_BRIEF = {
+  briefHeading: "Feature brief",
+  briefVersion: (version: number) => `v${version}`,
+  briefDraftedBy: "drafted by the product understanding pass",
+  decisionsHeading: "Decisions this feature needs",
+  decisionsNone: "No open decisions.",
+  briefAbsent: "The brief appears once the intake pass finishes.",
+  briefFailed: "The brief could not be drafted:",
+  dispatchHeading: "What this touches",
+  dispatchBlocksHeading: "Blocks",
+  dispatchSeamsHeading: "Seams",
+  dispatchReposHeading: "Repos",
+  dispatchNone: "Nothing matched yet.",
+  unknownConsumers: "unknown consumers — human check",
+  stalenessHeading: "Staleness",
+  stalenessNone: "No sourced sections to compare.",
+  // tasks/04: the §01/§03 brief lead and the shared "what happened so far" log, reusing
+  // this same copy home rather than a second one.
+  leadHeading: (version: number) => `Feature brief v${version}`,
+  leadDraftedBy: "drafted by the product understanding pass",
+  logHeading: "What happened so far",
+  logEmpty: "Nothing has happened on this request yet.",
+  logFailed: "This log is incomplete — showing what could be read.",
+} as const;
+
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at
  * hand to read `option_labels` from — only what a person reads.

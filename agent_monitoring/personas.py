@@ -146,3 +146,116 @@ def get_persona_spec(key: str) -> PersonaSpec:
     if spec is None:
         raise ValueError(f"Unknown persona {key!r} (allowed: {sorted(PERSONAS)})")
     return spec
+
+
+# unit U16 (ADR 0197 §2/§5): the gate-question routing table's one home. A *kind* is a
+# question's domain, owned by the persona(s) whose "Owns" column in `personas.md` it is —
+# transcribed here, not chosen (the same discipline `SECTION_ACCOUNTABLE_PERSONA` uses).
+QUESTION_KIND_OWNERS: Dict[str, frozenset] = {
+    "product_intent": frozenset({"product_manager"}),
+    "business_rule": frozenset({"domain_expert"}),
+    "scope_priority": frozenset({"business_stakeholder"}),
+    "technical": frozenset({"tech_lead", "architect"}),
+    "test_adequacy": frozenset({"qa_test_owner"}),
+    "ux": frozenset({"ux_designer"}),
+    "security_constraint": frozenset({"security_compliance"}),
+}
+
+# The roster's technical half (ADR 0197 §2) — declared, never chosen from the kinds.
+TECHNICAL_PERSONAS = frozenset({"tech_lead", "architect", "qa_test_owner", "security_compliance"})
+
+# Derived, never hand-copied: the kinds whose every owner is a technical persona.
+TECHNICAL_KINDS = frozenset(
+    kind for kind, owners in QUESTION_KIND_OWNERS.items() if owners <= TECHNICAL_PERSONAS
+)
+
+# Every persona that owns at least one gate-question kind — the parser's persona
+# vocabulary (unit U16 task 01 step 3). Excludes `sre_ops` (org-scope, owns no kind here).
+GATE_QUESTION_PERSONAS = frozenset().union(*QUESTION_KIND_OWNERS.values())
+
+
+def _persona_kinds(persona: str) -> frozenset:
+    return frozenset(kind for kind, owners in QUESTION_KIND_OWNERS.items() if persona in owners)
+
+
+# The one live row shape (ADR 0197 §2 Verified Decision 2): every gate-question-askable
+# persona, each restricted to their own kinds. `plan` and `level-2` are the two live
+# stages today (both Feature Planning) — identical content, distinct keys, because the
+# routing table keys on the *producing stage*, not the resolved approval type. A stage
+# with no row here refuses at open time by absence (never a silent mis-route).
+_GATE_QUESTION_FULL_ROW: Dict[str, frozenset] = {
+    persona: _persona_kinds(persona) for persona in GATE_QUESTION_PERSONAS
+}
+GATE_QUESTION_ROUTING: Dict[str, Dict[str, frozenset]] = {
+    "plan": dict(_GATE_QUESTION_FULL_ROW),
+    "level-2": dict(_GATE_QUESTION_FULL_ROW),
+}
+
+
+def _validate_gate_question_routing() -> None:
+    """Import-time invariants (ADR 0197 §2) — a bad row is a crash at import, never a
+    silent mis-route at 3 a.m. Mirrors the transcription discipline `SECTION_ACCOUNTABLE_
+    PERSONA` already uses elsewhere in this codebase."""
+    for kind, owners in QUESTION_KIND_OWNERS.items():
+        for owner in owners:
+            if owner not in PERSONAS:
+                raise ValueError(
+                    f"QUESTION_KIND_OWNERS[{kind!r}] names unknown persona {owner!r} "
+                    f"(allowed: {sorted(PERSONAS)})"
+                )
+    for stage, row in GATE_QUESTION_ROUTING.items():
+        for persona, kinds in row.items():
+            if persona not in PERSONAS:
+                raise ValueError(
+                    f"GATE_QUESTION_ROUTING[{stage!r}] names unknown persona {persona!r}"
+                )
+            unknown_kinds = kinds - set(QUESTION_KIND_OWNERS)
+            if unknown_kinds:
+                raise ValueError(
+                    f"GATE_QUESTION_ROUTING[{stage!r}][{persona!r}] names unknown kind(s) "
+                    f"{sorted(unknown_kinds)}"
+                )
+            own_kinds = _persona_kinds(persona)
+            if not kinds <= own_kinds:
+                raise ValueError(
+                    f"GATE_QUESTION_ROUTING[{stage!r}][{persona!r}] admits kind(s) "
+                    f"{sorted(kinds - own_kinds)} outside that persona's own kinds "
+                    f"{sorted(own_kinds)} — no cross-domain asking (the owner's ruling)"
+                )
+            if persona == "qa_test_owner" and kinds != frozenset({"test_adequacy"}):
+                raise ValueError(
+                    f"GATE_QUESTION_ROUTING[{stage!r}]['qa_test_owner'] must admit only "
+                    f"'test_adequacy' (business questions never to QE), got {sorted(kinds)}"
+                )
+            technical_leak = kinds & TECHNICAL_KINDS
+            if technical_leak and persona not in TECHNICAL_PERSONAS:
+                raise ValueError(
+                    f"GATE_QUESTION_ROUTING[{stage!r}][{persona!r}] admits technical "
+                    f"kind(s) {sorted(technical_leak)} but is not a technical persona "
+                    f"(technical questions never to non-technical personas)"
+                )
+
+
+_validate_gate_question_routing()
+
+
+# unit U16 (ADR 0199 §2, task 01 step 1): the producer prompt's rules text — the tag
+# format, the admissible persona|kind pairs (hand-authored to match QUESTION_KIND_OWNERS,
+# same transcription discipline as the routing table itself), and the three purpose
+# tests. A plain string literal (never a function call) so `scripts/render_agent_rules.py`
+# can extract it with `ast.literal_eval`, the same way it reads `SHARED_RULES`.
+GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona AND the kind of question it is, in the
+  format `[persona|kind] <question>`. The admissible persona|kind pairs are:
+  `product_manager|product_intent`, `domain_expert|business_rule`,
+  `business_stakeholder|scope_priority`, `tech_lead|technical`, `architect|technical`,
+  `qa_test_owner|test_adequacy`, `ux_designer|ux`, `security_compliance|security_constraint`.
+- Before asking, apply three tests. Settled? If the feature's own record (a prior
+  answer, a learning, a resolved gate's decision) already answers it, do not ask — use
+  the record and cite it. Inferable? If the framing context or the artifact inputs
+  answer it, do not ask — proceed and state the assumption. Purposeful? Say what the
+  answer changes; a question whose answer would not alter what this gate produces is
+  not asked.
+- Frame every question in the feature's own accumulated record — the prior clarifying
+  answers, the past incidents, the dossier learnings, and the Feature Brief already in
+  your context — never in a vacuum. A question may build on a recorded answer, sharpen
+  one, or challenge one; it may not ignore one."""

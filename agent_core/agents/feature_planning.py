@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
 from agent_core.models.client import LLMClient
+from agent_monitoring.personas import GATE_QUESTION_PERSONAS, GATE_QUESTION_RULES_TEXT, QUESTION_KIND_OWNERS
 
 logger = logging.getLogger(__name__)
 
@@ -26,9 +27,8 @@ SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: 
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
-- Tag each clarifying question with the persona who should answer it, in the format
-  `[persona] <question>`: `product_manager` for a question about product intent,
-  `domain_expert` for one about a business rule or edge case.
+- Tag each clarifying question with who should answer it and why (see the tag-format and
+  purpose rules below) — never leave a question untagged when you know who owns it.
 - The "Product rules / constitution" section is the target repository's repo profile
   (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands,
   local conventions). Plan within it; where it conflicts with a convention you would
@@ -51,12 +51,13 @@ request is underspecified, ask a short list of clarifying questions instead.
 
 Rules:
 {SHARED_RULES}
+{GATE_QUESTION_RULES_TEXT}
 - Output ONLY ONE of the two formats below, never both, and use these exact headings:
 
   Format A — need more information:
   ## Clarifying Questions
-  - [persona] <question 1>
-  - [persona] <question 2>
+  - [persona|kind] <question 1>
+  - [persona|kind] <question 2>
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
@@ -150,14 +151,6 @@ _DECISION_CLOSED_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*closed by:\s*(\S+)\s*
 _ANSWER_BLOCK_RE = re.compile(r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:.*?\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL)
 _LEARNING_BLOCK_RE = re.compile(r"^---\n((?:[a-z_]+:.*\n)+)---\n(.*?)(?=^---\n[a-z_]+:|\Z)", re.MULTILINE | re.DOTALL)
 UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answers, so this stays open."
-
-# unit D16 (ADR 0108 §1, VD3): the closed vocabulary a clarifying question's persona tag
-# may name — row 2 (product intent) and row 3 (business rule / edge case) of
-# hitl-decision-model.md. Mirrors compute_required_personas's discipline
-# (product_understanding.py:441): an out-of-vocabulary or missing tag is never dropped —
-# the question is kept with its persona unset, routed by the assignment fallback chain
-# instead (Review Note 6).
-QUESTION_PERSONA_VOCABULARY = {"product_manager", "domain_expert"}
 
 # unit A7 (ADR 0114 §4, VD9; Review Note 2): `_parse_plan_output`'s question loop treats
 # ANY stripped line starting with "-" as a new question. An option line must therefore
@@ -306,18 +299,37 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             if not body:
                 continue
             match = _QUESTION_LINE_RE.match(line)
-            raw_persona = match.group(1) if match else None
+            raw_tag = match.group(1) if match else None
             question_text = match.group(2).strip() if match else body
-            persona = (raw_persona or "").strip().lower() or None
-            if persona and persona not in QUESTION_PERSONA_VOCABULARY:
+            # unit U16 (ADR 0197 §3): the tag is `persona` (legacy) or `persona|kind`.
+            # Parse-time validates persona and kind INDEPENDENTLY against their own
+            # vocabularies — never their combination, which is an open-time-only check
+            # (ADR 0197 §3) even when both parts are individually in-vocabulary.
+            raw_persona, _, raw_kind = (raw_tag or "").partition("|")
+            persona = raw_persona.strip().lower() or None
+            kind = raw_kind.strip().lower() or None
+            if persona and persona not in GATE_QUESTION_PERSONAS:
                 logger.warning(
                     "feature_planning._parse_plan_output: out-of-vocabulary persona tag "
-                    "%r on a clarifying question — the question is kept, its persona left "
-                    "unset for the assignment fallback chain.",
+                    "%r on a clarifying question — the question is kept, its persona and "
+                    "kind left unset for the assignment fallback chain.",
                     raw_persona,
                 )
                 persona = None
-            questions.append({"question": question_text, "persona": persona})
+                kind = None
+            if kind and kind not in QUESTION_KIND_OWNERS:
+                logger.warning(
+                    "feature_planning._parse_plan_output: out-of-vocabulary kind tag %r "
+                    "on a clarifying question — the question is kept, its persona and "
+                    "kind left unset for the assignment fallback chain.",
+                    raw_kind,
+                )
+                persona = None
+                kind = None
+            question: Dict[str, Optional[str]] = {"question": question_text, "persona": persona}
+            if kind:
+                question["kind"] = kind
+            questions.append(question)
 
         # unit A7 (ADR 0114 §4, VD9, task 03 step 3): the model's mistakes degrade, they
         # never break — more than one option marked recommended keeps the first and
