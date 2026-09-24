@@ -1441,6 +1441,19 @@ def stored_signoff_order(dossier: Optional[dict]) -> Optional[list]:
     return [p for p in order if p in SIGNOFF_STEPS] + [p for p in DEFAULT_SIGNOFF_ORDER if p not in order]
 
 
+def signoff_order_pending(dossier: Optional[dict]) -> bool:
+    """True while `open-dossier`'s LLM ordering pass is still in flight for this request —
+    `primary_run_id` has already landed (so scope *looks* decidable) but `sequence` has not.
+    `_compute_and_store_signoff_order` sets `sequence_pending` the instant it starts and
+    clears it in the same write as `sequence`, so a **legacy** dossier (never ran that pass,
+    ADR 0185 §7) never sets the flag and this returns False for it, same as always. Closes
+    the race that let dossier 1d2139ff-a859-48db-a5f0-527be1ff0f93 open every persona gate at
+    once: scope approved before the order landed, so `_open_ratified_persona_gates` mistook a
+    genuinely sequenced request for a legacy one."""
+    meta = split_dossier_claims((dossier or {}).get("claims_json"))[1]
+    return bool(meta.get("sequence_pending")) and meta.get(SEQUENCE_META_KEY) is None
+
+
 def _dossier_level_1(approvals: List[dict], dossier_id: str) -> Optional[dict]:
     return next(
         (a for a in approvals
@@ -4482,6 +4495,14 @@ def _approve_level_1_decision(
     if not dossier["primary_run_id"]:
         raise ValueError(
             "This request is still being prepared — the stakeholder suggestions have not landed yet"
+        )
+    # ADR 0185 §2 amendment: approving scope is what opens every downstream gate
+    # (`_open_ratified_persona_gates` below). Doing that before the sign-off order has
+    # landed makes it mistake a sequenced request for a legacy one and open every gate at
+    # once instead of one at a time — wait it out rather than race it.
+    if signoff_order_pending(dossier):
+        raise ValueError(
+            "This request's sign-off order is still being finalized — try again in a moment"
         )
     dispatch = json.loads(approval["patch_data"] or "{}").get("dispatch") or {}
 

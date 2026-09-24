@@ -137,6 +137,20 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         finally:
             conn.close()
 
+        # Spec phase-b/57 (ADR 0185 §2 amendment): mark the sign-off order "being computed"
+        # the instant `primary_run_id` lands — the same instant `_approve_level_1_decision`'s
+        # guard starts allowing scope to be approved. Without this, a fast approval can race
+        # ahead of `_compute_and_store_signoff_order` below (an LLM call, tens of seconds) and
+        # this dossier falls through to the legacy branch, opening every gate at once instead
+        # of one at a time — observed in prod on dossier 1d2139ff-a859-48db-a5f0-527be1ff0f93.
+        from agent_monitoring.api._helpers import merge_dossier_meta
+
+        conn = monitoring_db.get_connection()
+        try:
+            merge_dossier_meta(conn, org_id, dossier_id, {"sequence_pending": True})
+        finally:
+            conn.close()
+
         # unit D10 (ADR 0100 §1): over-inclusive required-persona set for the architect to
         # ratify at the level-1 gate. Best-effort; opens no gate. unit U15 (ADR 0194 §2):
         # the same call also drafts the feature brief.
@@ -489,7 +503,10 @@ def _compute_and_store_signoff_order(
 
     conn = monitoring_db.get_connection()
     try:
-        merge_dossier_meta(conn, org_id, dossier_id, {"sequence": final, "sequence_error": error})
+        merge_dossier_meta(
+            conn, org_id, dossier_id,
+            {"sequence": final, "sequence_error": error, "sequence_pending": False},
+        )
     finally:
         conn.close()
     return error
