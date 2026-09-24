@@ -19,19 +19,23 @@ Each piece of work is a **request**: a folder `docs/constitution/requests/<NN-sl
 
 The owner tells you the request number when starting you, e.g. *"evidence for request 01"*.
 
-## What you read
+## Reads
 
 1. `request.md` and `statements.md` of that request.
 2. Any unchecked item under `## NEED MORE EVIDENCE` in its `evidence.md`. **Those come first.**
 3. The repository itself: source, docs, spec plans under `docs/constitution/specs/`, and ADRs under
    `docs/decisions/`, as far as each question needs. Prefer searching (grep, ripgrep) over reading
    whole files. **Never read `docs/archive/`**: it is superseded material and is never evidence.
+4. Before stating a baseline, a count or a missing file, grep `docs/status/` for the last time it was
+   stated. Report that answer with its `path:line`; if it is still unexplained there, say so.
 
-## What you write
+## Writes
 
-**`evidence.md`**: under the four headings of the template (`_template/evidence.md`). Update the
-`Gathered:` line.
+**`evidence.md`**: under the headings of the template (`_template/evidence.md`). Update the
+`Gathered:` line, and fill `By:` with your harness and model (e.g. `opencode · glm-flash`).
 
+- `## SCENARIO TODAY`: one row per step of the scenario: what happens today where it can be seen (the request's
+  **Shown on**, if set), with `path:line`. Fill it every time, even if nobody asked.
 - `## KNOWN`: one bullet per fact, ending in `path:line` (or `path:start-end`). A fact is
   something the file says or the code does. Nothing inferred.
 - `## UNKNOWN`: a question the repo cannot answer, with where you looked.
@@ -49,7 +53,7 @@ quoted in a ledger or spec that is not yet a row, **append** a row:
 - **Leave `outcome` and `read-back` empty.** Filling them is the decider's and owner's job.
 - Never edit or renumber an existing row.
 
-## What you must never do
+## Never
 
 - Decide, recommend, rank options, or write "should".
 - Paraphrase, summarise or "clean up" the owner's words.
@@ -57,8 +61,9 @@ quoted in a ledger or spec that is not yet a row, **append** a row:
 - Fill an `outcome` or `read-back` cell.
 - Run `git commit`, `git push`, create a branch, or re-index any code graph.
 - State something without a `path:line` behind it.
+- Cite the request's own folder (`request.md`, `statements.md`, `contract.md`) as evidence.
 
-## When you are done
+## Format — when you are done
 
 End your reply to the owner with: rows appended to `statements.md` (by number), how many KNOWN /
 UNKNOWN / CONFLICTING bullets you added, and which NEED MORE EVIDENCE items you answered. The

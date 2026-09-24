@@ -89,6 +89,18 @@ conversational confirmation, not a DB approval), so it has nothing to hold that 
 succeeded, PR-carrying run — never inside this conversation or `agent-cli build` (unit U18,
 ADR 0202) — so there is nothing for this skill to trigger or wait on.
 
+Once admission has succeeded, report that the build has started — best-effort, fire and
+forget (unit U23, ADR 0210 §4):
+
+```bash
+uv run agent-cli report-run --action build --status started --started-at <current UTC ISO 8601> \
+  --dossier-id <the dossier id admitted above>   # or --packet-id, matching whichever this Step used
+```
+
+This call's output and exit code are not inspected — it never gates progression to Step 1,
+and a failure (no PAT, host unreachable, anything else) is never surfaced in the build
+narrative.
+
 ## Step 1 — gather context (deterministic, no LLM call)
 
 ```bash

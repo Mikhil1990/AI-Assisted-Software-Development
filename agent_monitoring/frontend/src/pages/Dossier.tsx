@@ -48,8 +48,10 @@ import { Clamped, INPUT, Reveal, SubHeading } from "../components/card-parts";
 import { memberName, memberNameForEmail } from "../members";
 import {
   ARC42_SECTION_LABEL,
+  BUSINESS_TERMS_EMPTY,
   DOSSIER_SECTION_LABEL,
   FEATURE_BRIEF,
+  FEATURE_RISKS,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
   TEST_PLAN,
@@ -73,6 +75,7 @@ import type {
   DossierLearning,
   DossierSectionStatus,
   FeatureBrief,
+  FeatureRisk,
   FeatureScore,
   Level1Dispatch,
   LearningEvent,
@@ -369,6 +372,29 @@ function BaselineArtifact({
   );
 }
 
+// unit U21 (ADR 0208 §1): one of §11's two feature-risk layers — a heading and its list,
+// or "None found yet." when this layer alone is empty (the other layer has content).
+function FeatureRiskLayer({ heading, risks }: { heading: string; risks: FeatureRisk[] }) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <p className="m-0 text-xs font-medium text-muted">{heading}</p>
+      {risks.length === 0 ? (
+        <p className="m-0 text-sm text-muted">{FEATURE_RISKS.layerEmpty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {risks.map((r, i) => (
+            <li key={i} className="flex flex-col gap-0.5">
+              <span className="text-sm text-fg">{r.risk}</span>
+              <span className="text-sm text-muted">{r.why}</span>
+              <span className="text-xs text-muted">{r.source}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // unit U15 (ADR 0194 §1, ADR 0196 §2): the feature's own scope, leading §01/§03 above the
 // unchanged `BaselineArtifact` below it — never in place of it (Review Note 4). Absent
 // brief and no error: renders nothing extra, so a pre-migration dossier's card stays
@@ -455,6 +481,20 @@ const GATE_STEP: Record<string, string> = {
   test_coverage: "qa_test_owner",
 };
 const SECTION_STEP: Record<string, string> = { "12": "domain_expert", "11": "tech_lead" };
+
+// spec phase-b/72 (ADR 0210 §2–§3): routes a composed log entry's own `gate` to the
+// dossier section card it belongs under. Total for today's entries, silent for any
+// gate/type not listed — an unrouted entry still appears in the unfiltered full log.
+const GATE_SECTION: Record<string, string> = {
+  feature_spec: "03",
+  level_2: "03",
+  level_1_decision: "03",
+  gate_question: "03",
+  test_coverage: "10",
+  build_started: "10",
+  build_finished: "10",
+  feature_scope: "01",
+};
 
 // The step an entry came from (a recommendation's origin_type is its attached gate's type);
 // undefined for an origin that is not a sequence step.
@@ -611,11 +651,25 @@ function SectionCard({
   const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
   const autoPayload = parsedPayload?.auto === true ? parsedPayload : null;
   // unit A7 (ADR 0114 §4, VD10): section 03's own `feature_spec` packet is the source for
-  // the same one-click recycle-reason suggestions the Inbox card offers.
-  const specPacket = section.key === "03" ? latestFeatureSpecPacket(packets) : undefined;
+  // the same one-click recycle-reason suggestions the Inbox card offers. Also read on §11
+  // (unit U21, ADR 0208 §2 VD6) for the spec-writing risks layer.
+  const specPacket = section.key === "03" || section.key === "11" ? latestFeatureSpecPacket(packets) : undefined;
   const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
     ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
     : [];
+  // unit U21 (ADR 0208 §2 VD6): §11's spec-writing risks layer reads the current
+  // `feature_spec` packet's own `risks`; the after-build layer reads the newest
+  // `test_coverage` brief append entry that carries `risks`.
+  const specRisks =
+    section.key === "11" && Array.isArray(specPacket?.payload_json?.risks)
+      ? (specPacket!.payload_json.risks as FeatureRisk[])
+      : [];
+  const buildRisks =
+    section.key === "11"
+      ? [...(dossier.feature_brief?.appends ?? [])]
+          .reverse()
+          .find((a) => a.gate === "test_coverage" && Array.isArray(a.risks))?.risks ?? []
+      : [];
   // spec phase-b/51 (VD7): on section 01 once ratified, the closing go/no-go card shows the
   // ledger it signs over; while that gate has not opened, the same ledger is the reason.
   // "Held" only when everything else is close-ready — other dossiers render as before.
@@ -638,7 +692,6 @@ function SectionCard({
   // spec phase-b/58 (ADR 0187): the artifact this card's step acts on, and the links to where
   // it was produced. A link renders only when its id exists (Review Note 8).
   const artifact = dossier.section_artifacts?.[section.key];
-  const isBaselineSection = section.key === "12" || section.key === "11";
   // unit U15 (ADR 0196 §2): §01/§03's brief lead joins the level-1 gate's own already-computed
   // dispatch for block/seam names — the same source `ScopePanel` reads, never re-derived.
   const briefDispatch = dossier.level_1
@@ -733,7 +786,9 @@ function SectionCard({
             dispatch={briefDispatch}
           />
         )}
-        <FeatureBriefLogView entries={dossier.feature_brief_log} />
+        <FeatureBriefLogView
+          entries={dossier.feature_brief_log?.filter((e) => e.gate != null && GATE_SECTION[e.gate] === section.key)}
+        />
 
         {section.key === "03" &&
           (specPacket ? (
@@ -749,15 +804,34 @@ function SectionCard({
             </ArtifactEmpty>
           ))}
 
-        {isBaselineSection &&
+        {/* unit U21 (ADR 0208 §1): §12 keeps the single product-scoped artifact. §11 shows
+            three layers — product incidents, then the feature's own risks from the spec
+            call and the after-build QE call (Review Note 3: neither feature layer waits
+            on the other; both render as soon as their source exists). */}
+        {section.key === "12" &&
           (artifact?.text != null ? (
             <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
           ) : (
-            <ArtifactEmpty>
-              Nothing is drafted for this section yet — an org admin re-runs understanding on{" "}
-              {productHref ? <Link to={productHref}>Product</Link> : "Product"}.
-            </ArtifactEmpty>
+            <ArtifactEmpty>{BUSINESS_TERMS_EMPTY}</ArtifactEmpty>
           ))}
+
+        {section.key === "11" && (
+          <>
+            {artifact?.text != null ? (
+              <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+            ) : (
+              <ArtifactEmpty>{FEATURE_RISKS.productEmpty}</ArtifactEmpty>
+            )}
+            {specRisks.length === 0 && buildRisks.length === 0 ? (
+              <ArtifactEmpty>{FEATURE_RISKS.bothEmpty}</ArtifactEmpty>
+            ) : (
+              <>
+                <FeatureRiskLayer heading={FEATURE_RISKS.specHeading} risks={specRisks} />
+                <FeatureRiskLayer heading={FEATURE_RISKS.buildHeading} risks={buildRisks} />
+              </>
+            )}
+          </>
+        )}
 
         {/* unit U14 (ADR 0192 §1/§3, VD7, Review Note 9): while §01 is pending_review the
             card carries the product's own §01 words plus honest framing — never a number,

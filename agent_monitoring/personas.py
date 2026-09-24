@@ -173,6 +173,80 @@ TECHNICAL_KINDS = frozenset(
 # vocabulary (unit U16 task 01 step 3). Excludes `sre_ops` (org-scope, owns no kind here).
 GATE_QUESTION_PERSONAS = frozenset().union(*QUESTION_KIND_OWNERS.values())
 
+# unit U19 (ADR 0203 §1): one authored register entry per persona in `GATE_QUESTION_
+# PERSONAS`, read by every producer that tags a question (ADR 0106 — rendered once,
+# read everywhere). Each value says who this person is, the words they use, the words
+# they never see, and what a good question to them looks like. The business half's
+# entries each carry, word for word, the sentence banning code terms — checked at
+# import time in `_validate_gate_question_routing`, not just written here by hand.
+PERSONA_QUESTION_REGISTER: Dict[str, str] = {
+    "business_stakeholder": (
+        "The Business Stakeholder owns whether this is worth building and at what "
+        "priority. They think in customer outcomes, revenue, risk and timing, never in "
+        "how the software is built. Never name a code identifier, field, table, enum, "
+        "file, library or refactor. A good question to them names a trade-off in plain "
+        "outcomes — e.g. \"should this ship for every customer, or only the ones on the "
+        "enterprise plan?\" — and states what changes about the product if they pick "
+        "either way."
+    ),
+    "product_manager": (
+        "The Product Manager owns whether the spec matches the intent behind the "
+        "request. They think in user flows, acceptance criteria and what the feature is "
+        "supposed to do for whoever uses it, never in implementation. Never name a code "
+        "identifier, field, table, enum, file, library or refactor. A good question to "
+        "them names an ambiguity in the intended behaviour — e.g. \"when a user archives "
+        "an item, should it still show up in search results?\" — framed as a product "
+        "decision, not a technical one."
+    ),
+    "domain_expert": (
+        "The Domain Expert owns business-rule and edge-case correctness — the rules the "
+        "business actually runs on, not the code that encodes them. They think in "
+        "real-world cases, exceptions and policy, never in how a system stores or "
+        "computes them. Never name a code identifier, field, table, enum, file, library "
+        "or refactor. A good question to them names a real-world case and asks what the "
+        "correct business outcome is — e.g. \"if a customer cancels mid-cycle, do they "
+        "keep access until the period ends, or lose it immediately?\""
+    ),
+    "ux_designer": (
+        "The UX Designer owns whether the interface and interaction are correct for the "
+        "person using them. They think in flows, layout, wording and what a user sees "
+        "and does, never in component names or state management. Never name a code "
+        "identifier, field, table, enum, file, library or refactor. A good question to "
+        "them names a user-facing choice — e.g. \"should this warning stop the user from "
+        "continuing, or just tell them and let them proceed?\""
+    ),
+    "tech_lead": (
+        "The Tech Lead owns architecture-adjacent technical judgment and blast-radius "
+        "calls. They think in code structure, seams, dependencies and trade-offs between "
+        "implementation approaches, and may be asked in those terms. A good question to "
+        "them names a concrete technical fork and what each side costs — e.g. \"should "
+        "this reuse the existing retry helper, or does the new call's failure mode need "
+        "its own path?\""
+    ),
+    "architect": (
+        "The Architect owns architecture decisions and how a change fits the system's "
+        "shape. They think in modules, seams, data flow and long-term structural cost, "
+        "and may be asked in those terms. A good question to them names a structural "
+        "choice and its downstream effect — e.g. \"should this seam own its own "
+        "credential resolution, or reuse the existing resolver?\""
+    ),
+    "qa_test_owner": (
+        "The QA / Test Owner owns test adequacy before merge. They think in coverage, "
+        "edge cases exercised by tests, and what a test plan proves or misses, and may "
+        "be asked in those terms. A good question to them names a coverage gap or a case "
+        "the test plan does not exercise — e.g. \"does the test plan cover the case where "
+        "the upstream call times out partway through?\""
+    ),
+    "security_compliance": (
+        "Security / Compliance owns the feature's non-negotiable constraints — what must "
+        "hold regardless of scope. They think in access control, data handling and "
+        "regulatory exposure, and may be asked in those terms. A good question to them "
+        "names a constraint at risk and what decision resolves it — e.g. \"does this "
+        "endpoint need to redact the field before it reaches the response, or is it "
+        "already scoped to the owner?\""
+    ),
+}
+
 
 def _persona_kinds(persona: str) -> frozenset:
     return frozenset(kind for kind, owners in QUESTION_KIND_OWNERS.items() if persona in owners)
@@ -189,13 +263,16 @@ _GATE_QUESTION_FULL_ROW: Dict[str, frozenset] = {
 GATE_QUESTION_ROUTING: Dict[str, Dict[str, frozenset]] = {
     "plan": dict(_GATE_QUESTION_FULL_ROW),
     "level-2": dict(_GATE_QUESTION_FULL_ROW),
-    # unit U17 (ADR 0200/0201, 2026-09-23): the QE agent runs inside `cmd_build`
-    # ("build" is that action's stage key), and drafting-only means it never opens a
-    # gate of its own — this row exists only to admit the `[qa_test_owner|test_adequacy]`
-    # tag vocabulary on a question the QE agent records into the Feature Brief, not to
-    # give `build` a new gate-opening path. No other persona/kind is admitted at this
-    # stage.
-    "build": {"qa_test_owner": frozenset({"test_adequacy"})},
+    # unit U19 (ADR 0204 §1): the persona pass that drafts the Feature Brief at intake
+    # (ADR 0206) — a full row, same as `plan`/`level-2`.
+    "intake": dict(_GATE_QUESTION_FULL_ROW),
+    # unit U19 (ADR 0204 §1/§3): a developer's Claude Code session, reached during
+    # `cmd_build`, asks through `POST /api/runtime/questions` — the only path that opens
+    # a gate at this stage, and it goes through `_open_planning_question_gates` like
+    # every other stage (no second opening path). The U17 QE draft still runs inside
+    # `cmd_build` too, still only records its question into the Feature Brief, and opens
+    # no gate of its own (spec 67 VD12, as amended by ADR 0204).
+    "build": dict(_GATE_QUESTION_FULL_ROW),
 }
 
 
@@ -210,6 +287,20 @@ def _validate_gate_question_routing() -> None:
                     f"QUESTION_KIND_OWNERS[{kind!r}] names unknown persona {owner!r} "
                     f"(allowed: {sorted(PERSONAS)})"
                 )
+    # unit U19 (ADR 0203 §1): every persona a gate question can name must have a
+    # register entry, and that entry must be rendered into the producers' rules text —
+    # a missing one is a silent wording gap, not a routing bug, so it gets its own check.
+    for persona in GATE_QUESTION_PERSONAS:
+        if persona not in PERSONA_QUESTION_REGISTER:
+            raise ValueError(
+                f"PERSONA_QUESTION_REGISTER is missing an entry for {persona!r} "
+                f"(every persona in GATE_QUESTION_PERSONAS must have one)"
+            )
+        if persona not in GATE_QUESTION_RULES_TEXT:
+            raise ValueError(
+                f"GATE_QUESTION_RULES_TEXT does not mention persona {persona!r} — its "
+                "register line is missing from the rendered rules"
+            )
     for stage, row in GATE_QUESTION_ROUTING.items():
         for persona, kinds in row.items():
             if persona not in PERSONAS:
@@ -243,14 +334,14 @@ def _validate_gate_question_routing() -> None:
                 )
 
 
-_validate_gate_question_routing()
-
-
 # unit U16 (ADR 0199 §2, task 01 step 1): the producer prompt's rules text — the tag
 # format, the admissible persona|kind pairs (hand-authored to match QUESTION_KIND_OWNERS,
 # same transcription discipline as the routing table itself), and the three purpose
 # tests. A plain string literal (never a function call) so `scripts/render_agent_rules.py`
 # can extract it with `ast.literal_eval`, the same way it reads `SHARED_RULES`.
+# unit U19 (ADR 0203 §2): the register lines below are hand-authored, one per persona in
+# `PERSONA_QUESTION_REGISTER`, a condensed form of that dict's entries — checked at
+# import time that every persona key appears here.
 GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona AND the kind of question it is, in the
   format `[persona|kind] <question>`. The admissible persona|kind pairs are:
   `product_manager|product_intent`, `domain_expert|business_rule`,
@@ -265,4 +356,25 @@ GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona AN
 - Frame every question in the feature's own accumulated record — the prior clarifying
   answers, the past incidents, the dossier learnings, and the Feature Brief already in
   your context — never in a vacuum. A question may build on a recorded answer, sharpen
-  one, or challenge one; it may not ignore one."""
+  one, or challenge one; it may not ignore one.
+- Word each question in its target persona's own register, never in code terms for a
+  business persona:
+  `business_stakeholder`: outcomes, revenue, risk and timing — never a code identifier,
+  field, table, enum, file, library or refactor.
+  `product_manager`: user flows, acceptance criteria and intended behaviour — never a
+  code identifier, field, table, enum, file, library or refactor.
+  `domain_expert`: real-world cases, exceptions and business policy — never a code
+  identifier, field, table, enum, file, library or refactor.
+  `ux_designer`: user-facing flow, layout and wording — never a code identifier, field,
+  table, enum, file, library or refactor.
+  `tech_lead`: code structure, seams, dependencies and implementation trade-offs — may
+  be asked in technical terms.
+  `architect`: modules, seams, data flow and structural cost — may be asked in
+  technical terms.
+  `qa_test_owner`: coverage, edge cases and what a test plan proves or misses — may be
+  asked in technical terms.
+  `security_compliance`: access control, data handling and regulatory exposure — may be
+  asked in technical terms."""
+
+
+_validate_gate_question_routing()

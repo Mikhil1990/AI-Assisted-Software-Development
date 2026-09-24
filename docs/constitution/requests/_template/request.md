@@ -11,24 +11,30 @@
 
 > "I open <X> and see <Y>."
 
-Verbatim from the owner. The request closes only when this is demonstrated to the owner and
-the owner accepts it. A passing test suite never closes it.
+**Shown on:** <local app | app.vyomgrid.com after deploy | CLI output | a job's result>
+**Walk:** <the personas and cases the demo covers, e.g. "admin and member; the no-PR case">
+
+Scenario: the owner's words. Shown on / Walk: the owner's if given at Open, else `decider proposes`;
+the decider fills them and the owner ticks them at read-back. Nothing to watch → `command output`.
+It closes only when shown on **Shown on**, covering **Walk**, and accepted by the owner; tests never close it.
 
 ## Steps (specs under this request)
 
-| Spec | What it moves in the scenario | Status |
+| Spec | The part of the scenario it moves | Status |
 |---|---|---|
-| [phase-x/NN](../../specs/phase-x/NN-slug/spec-plan.md) | <one line> | see the spec's Status line |
 
-Each linked spec-plan carries `**Request:** [NN-slug](../../../requests/NN-slug/request.md)`.
+A spec is linked only if it names the part of the scenario it moves. Each linked spec-plan carries
+`**Request:** [NN-slug](../../../requests/NN-slug/request.md)` under its Status line.
 
-## Scenario checks between slices
+**Not yet covered:** <the part of the scenario no linked step moves yet, or "nothing">
 
-| Date | After which step | What the owner saw | Owner's reaction (verbatim) |
-|---|---|---|---|
+## Checks and corrections
+
+Demo rows by the build session, correction rows by correction mode ([kinds](../README.md#correct)).
+
+| date | demo/correction | what was shown or reported (owner's words) | result or cause | kind → step returned to | log entry |
+|---|---|---|---|---|---|
 
 ## Files
 
-- [statements.md](statements.md) — every owner statement, verbatim, with outcome and read-back
-- [evidence.md](evidence.md) — facts gathered by the evidence worker; it never decides
-- [contract.md](contract.md) — the decider's one-page contract; writers expand it
+- [statements.md](statements.md) · [evidence.md](evidence.md) · [contract.md](contract.md)

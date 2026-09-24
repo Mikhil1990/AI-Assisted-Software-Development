@@ -172,6 +172,10 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
             connection = _resolve_repo_connection(conn, org_id, dossier_id, run.get("repo") or "")
             spec_packet = _admitted_feature_spec(conn, org_id, dossier_id)
             brief = monitoring_db.get_dossier_feature_brief(conn, org_id, dossier_id)
+            # unit U21 (ADR 0208 §2 VD5): the product's §11 gives the QE call something to
+            # ground a risk in, same as the "Past incidents" block does for planning.
+            product_risks_section = monitoring_db.get_baseline_section(conn, org_id, dossier["product_id"], "11")
+            product_risks_text = (product_risks_section or {}).get("text") or ""
 
             from agent_monitoring.api._helpers import _compose_feature_brief_log  # ADR 0131, VD3 — sanctioned lazy import (map/02)
 
@@ -201,6 +205,7 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
                     patch=diff_text,
                     brief_text={"brief": brief, "log": composed_log},
                     test_layout=test_layout,
+                    product_risks_text=product_risks_text,
                 )
             except QeDraftError as e:
                 raise _QeDraftFailure(str(e)) from e
@@ -239,9 +244,12 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
             brief_note = draft["coverage_notes"]
             if draft.get("question"):
                 brief_note += f" Question for the signer: {draft['question']}"
-            monitoring_db.append_dossier_feature_brief(
-                conn, org_id, dossier_id, {"gate": "test_coverage", "text": brief_note},
-            )
+            # unit U21 (ADR 0208 §2 VD5/VD6): the after-build risks layer rides this same
+            # append entry, informational only — never signed, omitted when empty.
+            brief_entry = {"gate": "test_coverage", "text": brief_note}
+            if draft.get("risks"):
+                brief_entry["risks"] = draft["risks"]
+            monitoring_db.append_dossier_feature_brief(conn, org_id, dossier_id, brief_entry)
         finally:
             conn.close()
     except Exception as e:

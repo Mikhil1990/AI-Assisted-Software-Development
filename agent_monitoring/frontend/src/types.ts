@@ -712,6 +712,15 @@ export interface FeatureBriefLogEntry {
   resolved_by?: string | null;
 }
 
+// unit U21 (ADR 0208 §2): a risk named by Feature Planning's spec call or the hosted QE
+// call, each required to name its `source` (an incident, a touched block or a spec
+// section) — a risk with no source is dropped server-side, never shown.
+export interface FeatureRisk {
+  risk: string;
+  why: string;
+  source: string;
+}
+
 // unit U15 (ADR 0194 §1): the shape drafted by the intake persona pass and appended by
 // later gates. `touches` names keys the dispatch already computes — a join at render
 // time, never a duplicate list.
@@ -728,7 +737,9 @@ export interface FeatureBrief {
   };
   decisions_needed: { question: string; options?: string[]; for: "requester" | "product_manager" }[];
   sources: { arc42_section: string; version_read: number | null }[];
-  appends: { gate: string; text: string; appended_at: string }[];
+  // unit U21 (ADR 0208 §2 VD5): the hosted QE call's `test_coverage` append may carry
+  // `risks` alongside its `text` — informational, never signed (ADR 0196).
+  appends: { gate: string; text: string; appended_at: string; risks?: FeatureRisk[] }[];
 }
 
 // unit D15 (ADR 0104 §2, VD4): the closed work-kind vocabulary — mirrors

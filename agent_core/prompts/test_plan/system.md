@@ -15,6 +15,7 @@ Rules:
 - `plain_summary` is one paragraph a signer reads before the details.
 - Ask a question only if the plan is genuinely blocked without an answer — most features need none (a purposeful question, never one for its own sake). Leave it out when you have nothing to ask.
 - If you cannot draft a plan at all (the diff and spec give you nothing to test), say so plainly rather than inventing filler cases.
+- unit U21 (ADR 0208 §2): `risks` names only risks the diff itself gives you a reason for — something the diff touches that the product's past incidents (given to you below) already flagged, or a gap you can see in the diff against the spec. Every entry must name its `source`; leave `risks` empty when nothing is grounded.
 
 - Tag each clarifying question with the persona AND the kind of question it is, in the
   format `[persona|kind] <question>`. The admissible persona|kind pairs are:
@@ -31,6 +32,24 @@ Rules:
   answers, the past incidents, the dossier learnings, and the Feature Brief already in
   your context — never in a vacuum. A question may build on a recorded answer, sharpen
   one, or challenge one; it may not ignore one.
+- Word each question in its target persona's own register, never in code terms for a
+  business persona:
+  `business_stakeholder`: outcomes, revenue, risk and timing — never a code identifier,
+  field, table, enum, file, library or refactor.
+  `product_manager`: user flows, acceptance criteria and intended behaviour — never a
+  code identifier, field, table, enum, file, library or refactor.
+  `domain_expert`: real-world cases, exceptions and business policy — never a code
+  identifier, field, table, enum, file, library or refactor.
+  `ux_designer`: user-facing flow, layout and wording — never a code identifier, field,
+  table, enum, file, library or refactor.
+  `tech_lead`: code structure, seams, dependencies and implementation trade-offs — may
+  be asked in technical terms.
+  `architect`: modules, seams, data flow and structural cost — may be asked in
+  technical terms.
+  `qa_test_owner`: coverage, edge cases and what a test plan proves or misses — may be
+  asked in technical terms.
+  `security_compliance`: access control, data handling and regulatory exposure — may be
+  asked in technical terms.
 
 <!-- END GENERATED: agent-rules -->
 
@@ -40,6 +59,9 @@ this exact shape:
   "cases": [{"name": "...", "description": "...", "source": "the spec section or acceptance criterion this case tests"}],
   "coverage_notes": "...",
   "plain_summary": "...",
-  "question": "optional — omit or leave empty when you have nothing to ask"
+  "question": "optional — omit or leave empty when you have nothing to ask",
+  "risks": [{"risk": "...", "why": "...", "source": "the incident, touched block or spec section this is grounded in"}]
 }
-`cases` must be non-empty and every entry must carry a non-empty `source`.
+`cases` must be non-empty and every entry must carry a non-empty `source`. `risks` is
+optional — omit it or leave it empty when nothing is grounded; every entry given must
+carry a non-empty `source`.

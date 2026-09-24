@@ -36,6 +36,11 @@ Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-
 
 - On `planned`: `plain_summary: str` (a few sentences for whoever signs the artifact without reading
   the spec) and `alternatives: List[{alternative, why_not}]` (zero to three rejected approaches).
+- On `planned`: `risks: List[{risk, why, source}]` (unit U21, [ADR 0208](../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) §2, 2026-09-24) —
+  parsed from an optional `## Risks` section, grounded only in the past incidents, the touched
+  blocks, or the spec itself; a row without a `source` is dropped at parse time with a warning.
+  Empty when the model named none. Carried onto `feature_spec_payload["risks"]` (omitted when
+  empty) and signed with the spec.
 - On a `questions[i]` entry: an **optional** `options: List[{text, recommended}]` — present only when
   the model offered a small set of plausible answers, absent (never `[]`) otherwise. At most one
   option carries `recommended: true`; it is never preselected as the answer.

@@ -25,7 +25,7 @@ finding was that self-check kept writing under a local, unhosted tenant on every
 The job skips drafting when a `draft`/`signed` `test_plan` for the dossier already exists (a
 sign-then-re-run never stacks drafts).
 
-## Inputs — `QeAgent.draft(spec_payload, patch, brief_text, test_layout)`
+## Inputs — `QeAgent.draft(spec_payload, patch, brief_text, test_layout, product_risks_text="")`
 
 One class-D `LLMClient.call`, given:
 
@@ -35,21 +35,25 @@ One class-D `LLMClient.call`, given:
 | `patch` | the build's own diff (`FeatureBuildResult.patch`) |
 | `brief_text` | `get_dossier_feature_brief` + `_compose_feature_brief_log`, fail-open to `""` |
 | `test_layout` | `list_test_layout(repo_path)` — deterministic, LLM-free `git ls-files` filtered to test-path conventions, sorted, capped at 200. Never reads file contents |
+| `product_risks_text` | unit U21 ([ADR 0208](../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) §2, 2026-09-24) — the product's baseline §11 text (`db.get_baseline_section(..., "11")`), fail-open to `""`, giving the call something to ground a risk in |
 
 ## Output — the drafted plan, or a raised `QeDraftError`
 
 Reply parsed with the `_extract_json` pattern (fenced ```json block, else the first balanced
-`{...}`). Returns `{cases, coverage_notes, plain_summary, question}` (`question` is `""` when the
-model asked nothing). **Raises `QeDraftError`** — never returns a placeholder — on: an empty reply,
-invalid JSON, empty `cases`, a case missing `name`/`description`/`source`, empty `coverage_notes`,
-or empty `plain_summary` (spec decision 8, ADR 0122 §4's posture: the client raises, the caller
-decides fail-open).
+`{...}`). Returns `{cases, coverage_notes, plain_summary, question, risks}` (`question` is `""`
+when the model asked nothing; `risks` defaults to `[]`). **Raises `QeDraftError`** — never returns a
+placeholder — on: an empty reply, invalid JSON, empty `cases`, a case missing
+`name`/`description`/`source`, empty `coverage_notes`, or empty `plain_summary` (spec decision 8,
+ADR 0122 §4's posture: the client raises, the caller decides fail-open). `risks` is informational
+(unit U21, VD5) — a malformed entry or one missing `risk`/`why`/`source` is dropped with a warning,
+never raised.
 
 ## Caller behaviour — `cmd_qe_draft`
 
 - **Success:** writes/supersedes one `test_plan` packet (`producer="agent"`, `produced_by="qe"`,
   `status="draft"`, stashing `_recycle_action="qe-draft"`/`_recycle_argv` for a future R19 recycle)
-  and appends one entry to the dossier's Feature Brief (`{"gate": "test_coverage", "text": ...}`).
+  and appends one entry to the dossier's Feature Brief (`{"gate": "test_coverage", "text": ...}`,
+  plus `"risks": [...]` when the draft named any — unit U21, never signed, [ADR 0196](../../decisions/0196-the-feature-brief-is-rendered-versioned-and-pinned-never-signed-never-blocking.md)).
   Finishes the job's own run `succeeded`.
 - **Failure:** writes **no** packet — any refusal before the draft call (no ratified repo
   connection matches the run, no signed `feature_spec`, no GitHub credential) or a raised

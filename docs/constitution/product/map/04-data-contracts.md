@@ -313,7 +313,7 @@ target persona** among the questions (`FeaturePlanningAgent` tags each; vocabula
 `{product_manager, domain_expert}`, an untagged question keeps `persona=NULL`). `persona` records the
 *question's* target; `assigned_to` is resolved down VD4's chain — the ratified persona's
 `dossiers.claims_json` claim → a `level_1_decision`-eligible signer's claim → `NULL` (org-admin
-substitute). `patch_data` carries `{round, stage, questions: [{question, persona, kind?, options?}], planning_replay_action, planning_replay_argv, answers?: [...]}` — `stage` (`"plan"`|`"level-2"`, unit U16, absent on a legacy row = `"plan"`, never backfilled) is the producing command; `answers` (one per question, same order) is written on resolve. Before any row is created, a question whose persona AND kind are both present is validated as `(stage, persona, kind)` against `agent_monitoring.personas.GATE_QUESTION_ROUTING[stage]` — a triple the row does not admit raises `422` and creates nothing (`_open_planning_question_gates`). Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
+substitute). `patch_data` carries `{round, stage, questions: [{question, persona, kind?, options?, blocking, assumed_option?}], planning_replay_action, planning_replay_argv, answers?: [...]}` — `stage` (`"plan"`|`"level-2"`|`"intake"`|`"build"`, unit U16/U19, absent on a legacy row = `"plan"`, never backfilled) is the producing command; `blocking` (unit U19, [ADR 0204](../../../decisions/0204-questions-are-asked-when-the-work-needs-them-from-any-stage-to-any-stakeholder-and-only-a-blocking-question-pauses-its-work.md) §4, no migration — a key on this same JSON column) is set by the parser from an optional trailing `[blocking]`/`[assumed: <option>]` marker on the question line, defaulting to `true` when absent; `assumed_option` is set only alongside `blocking: false`. `answers` (one per question, same order) is written on resolve. Before any row is created, a question whose persona AND kind are both present is validated as `(stage, persona, kind)` against `agent_monitoring.personas.GATE_QUESTION_ROUTING[stage]` — a triple the row does not admit raises `422` and creates nothing (`_open_planning_question_gates`). Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
 or `POST /api/approvals/{id}/decision`: `approve`/`approve_with_conditions` record the answers,
 `reject` records `[reason]` as the answer of record and re-runs planning, `kill` abandons the run,
 **`recycle` → 422** (VD11). When the run's **last** pending `planning_question` resolves,
@@ -928,6 +928,23 @@ packet type, no new agent, no new LLM call. **Superseded for `test_plan` by unit
 too, written by the new QE agent's one class-D call at Feature Build's self-check (`required_fields`
 stays `("cases",)`, unchanged). No migration, no new packet type, no new route — see `map/03` R4 step
 7a.
+
+**Unit U21 ([ADR 0208](../../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) §2,
+2026-09-24) — a feature's own risks, two layers, never the product §11:**
+`PACKET_TYPES["feature_spec"].optional_fields` gains `risks` — a list of `{risk, why,
+source}`, parsed from Feature Planning's optional `## Risks` reply section
+(`feature_planning.py::_parse_risks`), omitted (never `[]`) when the model named none. A
+row missing `source` is dropped at parse time with a warning, never raised. Signed with
+the spec, since it rides the same packet. The after-build layer is **not** a packet
+field: the hosted `qe-draft` job (unit U18) writes its own `risks` (same shape, from the
+QE agent's JSON reply) onto the existing `test_coverage` `appends[]` entry on the
+dossier's `feature_brief_json` (`FeatureBrief.appends[].risks`, `types.ts`) — informational
+only, never signed (ADR 0196), omitted when the QE call named none. `qe_draft.py` reads
+the product's baseline §11 text (`db.get_baseline_section(..., "11")`) as a new prompt
+input so the QE call has something to ground a risk in. `baseline_deriver.py` is
+untouched — a feature's risks never reach the product §11 (VD3/VD7). The Dossier §11
+card reads both layers straight off data already on the GET response (the current
+`feature_spec` packet and `feature_brief.appends`) — no new route, no new field.
 
 **Rendering (`tasks/03`–`04`):** `PacketContents`' `FIELD_MAP` puts `plain_summary` first on both
 types (`alternatives_considered` after `spec_markdown`, the detail it explains); a missing

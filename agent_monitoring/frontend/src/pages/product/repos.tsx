@@ -53,7 +53,7 @@ export function YourRepos({
 
 // ADR 0141 §2: a push re-reads the code map and nothing else, so the product's
 // understanding can legitimately lag the code. D11: this line only states that; the one
-// control that re-runs understanding lives with the questions (step 3).
+// control that triggers a fresh understanding pass lives with the questions (step 3).
 export function CodeChangedBanner({ show }: { show: boolean }) {
   if (!show) return null;
   return (

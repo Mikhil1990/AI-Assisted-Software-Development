@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-8 of 137 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+7 of 138 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -18,7 +18,6 @@
 | [phase-b/62](../constitution/specs/phase-b/62-the-hosted-workers-internal-admission-credential/spec-plan.md) | R21 | 🟡 Partial | decisions closed 2026-09-22 ([ADR 0191](../decisions/0191-the-hosted-worker-admits-packets-with-a-platform-minted-internal-credential-one-per-org-never-a-persons-pat.md), all seven decisions VD1–VD7). **`tasks/01`+`02` built** this session — credential store + migration `0064` (`01`); orchestrator injection, refusal wording, `doctor` check, docs (`02`); no new tests (K7). **`tasks/03` is the only step left** — a live deploy against the production App Service + re-dispatch of the four originally-failed jobs, a separate session; it flips this line to `built`. Stream `deployment`. |
 | [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) | U19 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`), no migration · ADRs [0203](../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) |
 | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | U20 | 🟡 Partial | tests 683 → 683 (6 pre-existing failures unrelated to this spec, unchanged before/after) · decisions closed 2026-09-24 ([ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md)). **Session A `tasks/01`+`tasks/02` built** — the check calls (`create_check_run`/`update_check_run`/`GitHubPermissionMissing`/`QA_CHECK_NAME` in `github_api.py`), the `qe-draft` opener (`qe_draft._open_qa_check`), the `qa-check` closer (`agent_core/cli/qa_check.py`, new), the two close points (`api_sign_packet`, `resolve_approval_decision`), §10's `qa_check_error` surface, and the permission/help docs — all evaluation criteria verified against a stubbed GitHub client and a real `TestClient`; no new tests (K7); no migration. **`tasks/03` is the only step left** — live deploy + accepting `Checks: write` on installation `161611809` + a signed-check `200` verification against a real PR, a separate session; it flips this line to `built`. |
-| [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) | U21 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · two sessions (A: `tasks/01`, SPA only, can ship alone; B: `tasks/02`, after U18 is built), no migration · [ADR 0208](../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) |
 
 <!-- END GENERATED: spec-status -->
 

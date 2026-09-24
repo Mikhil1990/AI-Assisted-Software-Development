@@ -103,6 +103,7 @@ def _open_planning_question_gates(
     replay_action: Optional[str],
     replay_argv: Optional[List[str]],
     stage: str,
+    asked_by: Optional[str] = None,
 ) -> None:
     """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9), widened by unit U16 (ADR 0197) — moved
     here from `plan_build.py` (unit R19 tasks/07, VD13), not copied: this is the only
@@ -125,7 +126,11 @@ def _open_planning_question_gates(
     (`LEVEL_1_ELIGIBLE_PERSONAS`); else unassigned, for an org admin to resolve as tier-1b
     substitute. `approvals.persona` always records the *question's* target persona (which
     may be unset), never the fallback signer. `replay_action`/`replay_argv` are stashed on
-    `patch_data` verbatim."""
+    `patch_data` verbatim.
+
+    unit U19 (ADR 0204 §4, VD9): `asked_by` is the run's or the dossier's `initiated_by`
+    when known, else `None` — approvals carry no asker column, so it rides `patch_data`
+    beside `dossier_id` rather than a migration."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     persona_claims = dossier_persona_claims(dossier)
     ratified = set(dossier_required_personas(dossier)["ratified"] or [])
@@ -190,6 +195,7 @@ def _open_planning_question_gates(
                     break
         payload = {
             "dossier_id": dossier_id,
+            "asked_by": asked_by,
             "round": round_number,
             "stage": stage,
             "questions": persona_questions,
@@ -314,6 +320,7 @@ def submit_plan(
             replay_action=body.get("replay_action"),
             replay_argv=body.get("replay_argv") or [],
             stage=body.get("stage", "plan"),
+            asked_by=identity.user_id if identity is not None else None,
         )
         return {"packet_id": None, "approval_id": None, "idempotent": False, "questions": True}
 
@@ -328,6 +335,10 @@ def submit_plan(
         payload["plain_summary"] = feature_spec["plain_summary"]
     if feature_spec.get("alternatives_considered"):
         payload["alternatives_considered"] = feature_spec["alternatives_considered"]
+    # unit U21 (ADR 0208 §2, VD4/VD6): carried the same way as `plain_summary` — omitted,
+    # never [], when the caller sent none.
+    if feature_spec.get("risks"):
+        payload["risks"] = feature_spec["risks"]
     # unit U13 (ADR 0190 §1/§2): the decision ledger, kept to its declared row shapes and
     # omitted, never []/null, when empty. An open row of the packet this one supersedes that
     # the re-draft neither lists nor closes is carried forward — a row only leaves the open

@@ -483,6 +483,10 @@ def _run_feature_planning(
             feature_spec_payload["plain_summary"] = result.plain_summary
         if result.alternatives:
             feature_spec_payload["alternatives_considered"] = result.alternatives
+        # unit U21 (ADR 0208 §2, VD4/VD6): the spec-writing risks layer, signed with the
+        # spec — omitted, never [], when the model named none.
+        if result.risks:
+            feature_spec_payload["risks"] = result.risks
         # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
         # resolved from the recorded answers the model cited — its own words never become an
         # answer, and a citation that resolves to nothing stays an open row (Review Note 3).

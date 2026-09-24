@@ -151,7 +151,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _suggestion_error, _brief_error = _compute_and_store_required_personas(
             org_id=org_id, dossier_id=dossier_id, feature_description=_feature_desc,
             context=context, work_kind=_work_kind, request_text=_request_text,
-            run_id=run_record.run_id,
+            run_id=run_record.run_id, initiated_by=run_record.initiated_by,
         )
 
         # Spec phase-b/57 (ADR 0185 §2): finalize this request's sign-off order once, from the
@@ -274,6 +274,7 @@ def _compute_and_store_required_personas(
     work_kind: Optional[str] = None,
     request_text: Optional[str] = None,
     run_id: Optional[str] = None,
+    initiated_by: Optional[str] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     """unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set (Product
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
@@ -293,7 +294,15 @@ def _compute_and_store_required_personas(
     unit U15 (ADR 0194 §2): the same call also drafts the FEATURE BRIEF — its half of the
     reply is parsed and stored **independently** of the persona set above; a malformed
     brief never discards a well-formed persona set, and vice versa (spec phase-b/65 Review
-    Note 2). ``run_id`` names the run that drafted it, stored as `drafted_run_id`."""
+    Note 2). ``run_id`` names the run that drafted it, stored as `drafted_run_id`.
+
+    unit U19 (ADR 0206 §1, VD6): every `decisions_needed` item carrying both `persona` and
+    `kind` opens a `planning_question` gate at intake, right after the brief is stored — the
+    only opening path, `_open_planning_question_gates` itself, called with `stage="intake"`.
+    Fails open per-item and never over the whole brief (Review Note 3): any exception is
+    caught, recorded as `intake_question_error` on the dossier's meta, and this function
+    still returns normally. ``initiated_by`` is the run's `initiated_by`, threaded through
+    as VD9's `asked_by`."""
     from agent_core.agents.product_import import _load_product_inputs
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
     from agent_monitoring.api._helpers import merge_dossier_meta, store_dossier_proposed_personas
@@ -384,6 +393,34 @@ def _compute_and_store_required_personas(
                     "appends": [],
                 },
             )
+            # unit U19 (ADR 0206 §1, VD6): a tagged decision opens the same one question
+            # channel every other stage uses — never a second path, and never at the cost
+            # of the brief already stored above.
+            try:
+                from agent_monitoring.plan_submissions import _open_planning_question_gates
+
+                _questions = [
+                    {
+                        "question": d["question"],
+                        "persona": d["persona"],
+                        "kind": d["kind"],
+                        "blocking": d.get("blocking", True),
+                        **({"options": d["options"]} if d.get("options") else {}),
+                    }
+                    for d in (brief["decisions_needed"] or [])
+                    if d.get("persona") and d.get("kind")
+                ]
+                if _questions:
+                    _open_planning_question_gates(
+                        conn, org_id, run_id, dossier_id, _questions,
+                        replay_action=None, replay_argv=None, stage="intake",
+                        asked_by=initiated_by,
+                    )
+            except Exception as _intake_exc:  # noqa: BLE001 - never costs the brief
+                merge_dossier_meta(
+                    conn, org_id, dossier_id,
+                    {"intake_question_error": f"{type(_intake_exc).__name__}: {_intake_exc}"},
+                )
         merge_dossier_meta(conn, org_id, dossier_id, {"brief_error": brief_error})
     finally:
         conn.close()

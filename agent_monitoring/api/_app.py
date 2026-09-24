@@ -2358,9 +2358,37 @@ def create_app(
         """Ingest an already-completed native-skill run (phase-b/13, ADR 0044).
 
         `initiated_by` and `tenant_id` are stamped from the authenticated Identity — never
-        read from the body (Review Note 1). Only terminal `status` values are accepted;
-        there is no companion "start"/"running" call (VD3).
+        read from the body (Review Note 1). Only terminal `status` values create a run
+        record; `status="started"` (unit U23, ADR 0210 §4) is a non-terminal, best-effort
+        signal handled below and creates no run row, no history-engine record, and no
+        context-snapshot save.
         """
+        if body.status == "started":
+            conn = db.get_connection(app.state.db_path)
+            try:
+                dossier_id = body.dossier_id
+                if dossier_id is not None and db.get_dossier(conn, identity.org_id, dossier_id) is None:
+                    raise HTTPException(status_code=404, detail="Dossier not found")
+                if body.packet_id is not None:
+                    packet = db.get_packet(conn, identity.org_id, body.packet_id)
+                    if packet is None:
+                        raise HTTPException(status_code=404, detail="Packet not found")
+                    if dossier_id is None and packet.get("subject_type") == "dossier":
+                        dossier_id = packet.get("subject_id")
+                if dossier_id is not None:
+                    try:
+                        text = (
+                            f"Build started for PR #{body.pr_number}." if body.pr_number else "Build started."
+                        )
+                        db.append_dossier_feature_brief(
+                            conn, identity.org_id, dossier_id, {"gate": "build_started", "text": text},
+                        )
+                    except Exception:  # noqa: BLE001 - best-effort, must never block the report
+                        _helpers.logger.warning("build-started brief append failed", exc_info=True)
+            finally:
+                conn.close()
+            return JSONResponse({"acknowledged": True}, status_code=202)
+
         if body.status not in _TERMINAL_RUN_STATES:
             raise HTTPException(
                 status_code=422,
@@ -2415,6 +2443,32 @@ def create_app(
                 conn.close()
 
         response: dict = {"run_id": record.run_id}
+
+        # unit U23 (ADR 0210 §4, VD5): a terminal build/feature-build report writes its
+        # own "build finished" line, independent of whether it also ratifies
+        # qa_test_owner or the qe-draft enqueue below fires. Best-effort, no LLM call —
+        # composed from the report body already on hand, mirrors `_append_gate_question_brief`.
+        if body.action in _helpers.FEATURE_BUILD_ACTIONS and body.status in ("succeeded", "failed"):
+            conn = db.get_connection(app.state.db_path)
+            try:
+                dossier_id = body.dossier_id
+                if dossier_id is None and body.packet_id is not None:
+                    packet = db.get_packet(conn, identity.org_id, body.packet_id)
+                    if packet and packet.get("subject_type") == "dossier":
+                        dossier_id = packet.get("subject_id")
+                if dossier_id is not None:
+                    text = (
+                        f"Build {body.status} for PR #{body.pr_number}."
+                        if body.pr_number
+                        else f"Build {body.status}."
+                    )
+                    db.append_dossier_feature_brief(
+                        conn, identity.org_id, dossier_id, {"gate": "build_finished", "text": text},
+                    )
+            except Exception:  # noqa: BLE001 - the brief append never fails the ingest
+                _helpers.logger.warning("build-finished brief append failed for run %s", record.run_id, exc_info=True)
+            finally:
+                conn.close()
 
         # unit U18 (ADR 0202 §1, VD1): a succeeded feature-build report with a PR and a
         # dossier that ratifies qa_test_owner queues the hosted QE draft. Enqueue only —

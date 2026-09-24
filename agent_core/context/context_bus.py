@@ -167,6 +167,11 @@ class FeaturePlanResult(BaseModel):
     # Both stay empty for a legacy response carrying neither heading (Review Note 1).
     plain_summary: str = ""
     alternatives: List[Dict[str, str]] = Field(default_factory=list)
+    # unit U21 (ADR 0208 §2, VD4): zero or more {risk, why, source}, parsed from an
+    # optional `## Risks` section — omitted from the payload downstream when empty (the
+    # A7 omit-when-empty pattern), and dropped at parse time when a line's `source` is
+    # empty (VD3). Signed with the spec, unlike the QE agent's own risks (VD5).
+    risks: List[Dict[str, str]] = Field(default_factory=list)
     # unit U13 (ADR 0190 §1/§2): the model's open rows ({question, owner_persona, why_blocks})
     # and the ids it cites as closing a row ({question, origin_id}). The closed rows'
     # answer/persona are never model output — plan_build resolves them from the recorded

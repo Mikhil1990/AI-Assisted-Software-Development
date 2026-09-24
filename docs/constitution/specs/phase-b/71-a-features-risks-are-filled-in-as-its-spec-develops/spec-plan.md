@@ -1,6 +1,6 @@
 # Spec Plan: A feature's risks are filled in as its spec develops
 
-**Status:** `decisions-closed` · 2026-09-24 · unit U21 · decisions closed 2026-09-24; ready to schedule · two sessions (A: `tasks/01`, SPA only, can ship alone; B: `tasks/02`, after U18 is built), no migration · [ADR 0208](../../../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md)
+**Status:** `built` · 2026-09-24 · unit U21 · both sessions built (A: `tasks/01`; B: `tasks/02`), no migration · [ADR 0208](../../../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md)
 **Request:** [01-open-dossier](../../../requests/01-open-dossier/request.md) — [ADR 0209](../../../../decisions/0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md)
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))

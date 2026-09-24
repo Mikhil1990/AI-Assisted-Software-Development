@@ -478,6 +478,21 @@ export const FEATURE_BRIEF = {
   logFailed: "This log is incomplete — showing what could be read.",
 } as const;
 
+// unit U21 (ADR 0208): the §11 Risks card's three layers — product incidents, risks
+// found while writing the spec, and risks found after the build.
+export const FEATURE_RISKS = {
+  productEmpty: "No incidents recorded for this product yet.",
+  bothEmpty: "Risks for this feature are filled in when its spec is written, and again after it is built.",
+  layerEmpty: "None found yet.",
+  specHeading: "Risks found while writing the spec",
+  buildHeading: "Risks found after the build",
+} as const;
+
+// unit U21 (ADR 0208 §1): §12's empty state, in place of the deleted admin-instruction
+// sentence — the section is auto-drafted, not admin-triggered.
+export const BUSINESS_TERMS_EMPTY =
+  "This section is drafted when the product's repos are read.";
+
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at
  * hand to read `option_labels` from — only what a person reads.

@@ -20,10 +20,10 @@ logger = logging.getLogger(__name__)
 # unit D16 (ADR 0108 §1): adds the persona-tagging bullet below. DEFAULT_SYSTEM_PROMPT
 # was byte-identical to its pre-ADR-0106 form until this change — the first edit to
 # SHARED_RULES since ADR 0106 shipped it, so effective_prompt_hash now moves.
-SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: ask at most 2-3 targeted
-  questions, only when missing information would produce a bad plan (unclear scope,
-  missing acceptance criteria, or a conflict with product rules) — do not ask about
-  things you can reasonably infer from the Product Understanding context.
+SHARED_RULES = """- Ask at the point where the answer changes what you produce next, and not before.
+  Never ask what a later stage will know better. Mark each question `blocking` if you
+  cannot produce this artifact without its answer; otherwise state your working
+  assumption, mark it `assumed`, and carry on.
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
@@ -40,7 +40,10 @@ SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: 
 - When the "Past incidents" section is non-empty, the files it names have caused a
   production failure before. Say so in the Spec Plan where it changes the plan — an extra
   acceptance criterion, a regression to guard, a task ordered earlier — and do not cite an
-  incident that does not touch the code this feature changes."""
+  incident that does not touch the code this feature changes.
+- unit U21 (ADR 0208 §2): name a risk in the optional `## Risks` section only when the
+  incidents, the touched blocks, or the spec itself give you a reason for it — never for
+  its own sake. Omit the section entirely when nothing grounds one."""
 
 DEFAULT_SYSTEM_PROMPT = f"""You are the Feature Planning Agent.
 
@@ -75,6 +78,11 @@ Rules:
   <zero to three approaches you seriously considered and did not choose, one per line
   as "- <alternative> — why not: <reason>". Omit this heading entirely when there were
   none — do not invent one to fill it.>
+  ## Risks
+  <zero or more risks this feature carries, one per line as "- <risk> — why: <why> —
+  source: <source>", where <source> names the incident, touched block, or spec section
+  that grounds it. Omit this heading entirely when nothing grounds a risk — do not
+  invent one to fill it.>
   ## Decisions required
   <questions that must be settled by a person before this plan is buildable, one per line
   as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
@@ -139,6 +147,13 @@ PLAIN_SUMMARY_RE = re.compile(r"##\s*Plain-language summary\s*\n(.*?)(?=\n##\s|\
 ALTERNATIVES_RE = re.compile(r"##\s*Alternatives considered\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _ALTERNATIVE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why not:\s*(.+)$", re.IGNORECASE)
 
+# unit U21 (ADR 0208 §2, VD4): the optional `## Risks` section, shaped like Alternatives
+# considered. A risk without a non-empty `source` is dropped, not shown (VD3) — the same
+# regex both requires and captures it, so a malformed or source-less line simply fails
+# the match and is logged, never raised.
+RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_RISK_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
+
 # unit U13 (ADR 0190 §1/§2): the decision ledger's two Format B headings, also before
 # `## Spec Plan`. Bounded by the next `##`; searched only in the text ahead of the spec so a
 # heading the spec plan itself contains is never read as the ledger.
@@ -159,6 +174,13 @@ UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answer
 # answer (VD9) — only attached to the question dict for the card to show.
 _OPTION_LINE_RE = re.compile(r"^\*\s*(.+?)\s*$")
 _RECOMMENDED_SUFFIX_RE = re.compile(r"\s*\(recommended\)\s*$", re.IGNORECASE)
+
+# unit U19 (ADR 0204 §4, VD5): an optional trailing marker after the `[persona|kind]`
+# tag — `[blocking]` or `[assumed: <option>]`. Stripped from the stored question text
+# when it matches; a missing or malformed marker is left untouched and the question
+# defaults to `blocking: True` (never rejected).
+_TRAILING_ASSUMED_RE = re.compile(r"\s*\[\s*assumed\s*:\s*(.+?)\s*\]\s*$", re.IGNORECASE)
+_TRAILING_BLOCKING_RE = re.compile(r"\s*\[\s*blocking\s*\]\s*$", re.IGNORECASE)
 
 
 def _parse_alternatives(block: str) -> List[dict]:
@@ -181,6 +203,32 @@ def _parse_alternatives(block: str) -> List[dict]:
             continue
         alternatives.append({"alternative": match.group(1).strip(), "why_not": match.group(2).strip()})
     return alternatives
+
+
+def _parse_risks(block: str) -> List[dict]:
+    """Each line is `- <risk> — why: <why> — source: <source>`; a line missing the
+    marker, or with an empty `source`, is dropped with a warning naming it — a risk
+    without a source is never shown (unit U21, ADR 0208 §2, VD3)."""
+    risks: List[dict] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _RISK_LINE_RE.match(line)
+        if not match or not match.group(3).strip():
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed or source-less "
+                "'Risks' line dropped (expected '- <risk> — why: <why> — source: "
+                "<source>'): %r",
+                line,
+            )
+            continue
+        risks.append({
+            "risk": match.group(1).strip(),
+            "why": match.group(2).strip(),
+            "source": match.group(3).strip(),
+        })
+    return risks
 
 
 def _parse_decisions(head: str) -> tuple:
@@ -252,6 +300,7 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
     if spec_match or task_match:
         summary_match = PLAIN_SUMMARY_RE.search(text)
         alt_match = ALTERNATIVES_RE.search(text)
+        risks_match = RISKS_RE.search(text)
         head = text[: spec_match.start()] if spec_match else text
         required, claims = _parse_decisions(head)
         return FeaturePlanResult(
@@ -260,6 +309,7 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             task_file=task_match.group(1).strip() if task_match else "",
             plain_summary=summary_match.group(1).strip() if summary_match else "",
             alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
+            risks=_parse_risks(risks_match.group(1)) if risks_match else [],
             decisions_required=required,
             decisions_closed_claims=claims,
             raw_output=text,
@@ -301,6 +351,20 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             match = _QUESTION_LINE_RE.match(line)
             raw_tag = match.group(1) if match else None
             question_text = match.group(2).strip() if match else body
+            # unit U19 (ADR 0204 §4, VD5): an optional trailing `[blocking]` or
+            # `[assumed: <option>]` marker, stripped from the stored question text. No
+            # marker, or one that matches neither form, leaves `blocking` unset here —
+            # it defaults to True below, and the question is kept either way.
+            blocking: Optional[bool] = None
+            assumed_option: Optional[str] = None
+            assumed_match = _TRAILING_ASSUMED_RE.search(question_text)
+            if assumed_match:
+                question_text = _TRAILING_ASSUMED_RE.sub("", question_text).strip()
+                blocking = False
+                assumed_option = assumed_match.group(1).strip()
+            elif _TRAILING_BLOCKING_RE.search(question_text):
+                question_text = _TRAILING_BLOCKING_RE.sub("", question_text).strip()
+                blocking = True
             # unit U16 (ADR 0197 §3): the tag is `persona` (legacy) or `persona|kind`.
             # Parse-time validates persona and kind INDEPENDENTLY against their own
             # vocabularies — never their combination, which is an open-time-only check
@@ -329,6 +393,10 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             question: Dict[str, Optional[str]] = {"question": question_text, "persona": persona}
             if kind:
                 question["kind"] = kind
+            # unit U19 (ADR 0204 §4): a question without a marker reads as blocking.
+            question["blocking"] = blocking if blocking is not None else True
+            if assumed_option is not None:
+                question["assumed_option"] = assumed_option
             questions.append(question)
 
         # unit A7 (ADR 0114 §4, VD9, task 03 step 3): the model's mistakes degrade, they

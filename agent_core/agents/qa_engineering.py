@@ -36,7 +36,8 @@ SHARED_RULES = """- Every case you draft must name the spec section or acceptanc
 - `coverage_notes` must say something real: what is covered, what is deliberately not covered, and what the human signer should look at before signing. Never a placeholder sentence.
 - `plain_summary` is one paragraph a signer reads before the details.
 - Ask a question only if the plan is genuinely blocked without an answer — most features need none (a purposeful question, never one for its own sake). Leave it out when you have nothing to ask.
-- If you cannot draft a plan at all (the diff and spec give you nothing to test), say so plainly rather than inventing filler cases."""
+- If you cannot draft a plan at all (the diff and spec give you nothing to test), say so plainly rather than inventing filler cases.
+- unit U21 (ADR 0208 §2): `risks` names only risks the diff itself gives you a reason for — something the diff touches that the product's past incidents (given to you below) already flagged, or a gap you can see in the diff against the spec. Every entry must name its `source`; leave `risks` empty when nothing is grounded."""
 
 DEFAULT_SYSTEM_PROMPT = f"""You are the QE Agent.
 
@@ -54,9 +55,12 @@ this exact shape:
   "cases": [{{"name": "...", "description": "...", "source": "the spec section or acceptance criterion this case tests"}}],
   "coverage_notes": "...",
   "plain_summary": "...",
-  "question": "optional — omit or leave empty when you have nothing to ask"
+  "question": "optional — omit or leave empty when you have nothing to ask",
+  "risks": [{{"risk": "...", "why": "...", "source": "the incident, touched block or spec section this is grounded in"}}]
 }}
-`cases` must be non-empty and every entry must carry a non-empty `source`.
+`cases` must be non-empty and every entry must carry a non-empty `source`. `risks` is
+optional — omit it or leave it empty when nothing is grounded; every entry given must
+carry a non-empty `source`.
 """
 
 DEFAULT_USER_TEMPLATE = """## Feature spec
@@ -74,6 +78,10 @@ DEFAULT_USER_TEMPLATE = """## Feature spec
 ## Existing test layout in this repository
 
 {{TEST_LAYOUT}}
+
+## This product's recorded risks (may be empty)
+
+{{PRODUCT_RISKS}}
 
 Draft the test plan per your system instructions.
 """
@@ -156,12 +164,15 @@ class QeAgent:
         patch: str,
         brief_text: Any,
         test_layout: List[str],
+        product_risks_text: str = "",
     ) -> Dict[str, Any]:
-        """One LLM call. Returns `{cases, coverage_notes, plain_summary, question}`
-        (`question` is `""` when the model asked nothing). Raises `QeDraftError` on an
-        empty reply, invalid JSON, empty `cases`, a case missing `name`/`description`/
-        `source`, or an empty `coverage_notes`/`plain_summary` — never returns a
-        placeholder to look whole (spec decision 8)."""
+        """One LLM call. Returns `{cases, coverage_notes, plain_summary, question, risks}`
+        (`question` is `""` when the model asked nothing; `risks` defaults to `[]`).
+        Raises `QeDraftError` on an empty reply, invalid JSON, empty `cases`, a case
+        missing `name`/`description`/`source`, or an empty `coverage_notes`/
+        `plain_summary` — never returns a placeholder to look whole (spec decision 8).
+        `risks` is informational (unit U21, ADR 0208 §2, VD5): a malformed entry or one
+        missing `source` is dropped with a warning, never raised."""
         system_prompt = DEFAULT_SYSTEM_PROMPT
         user_template = DEFAULT_USER_TEMPLATE
 
@@ -186,6 +197,7 @@ class QeAgent:
             .replace("{{PATCH}}", patch or "(no diff)")
             .replace("{{BRIEF}}", _render_brief(brief_text))
             .replace("{{TEST_LAYOUT}}", test_layout_text)
+            .replace("{{PRODUCT_RISKS}}", product_risks_text or "(none recorded)")
         )
 
         output = self.llm_client.call(system_prompt, user_content)
@@ -215,10 +227,26 @@ class QeAgent:
         if not plain_summary:
             raise QeDraftError("QE draft reply had empty plain_summary")
 
+        risks: List[Dict[str, str]] = []
+        for entry in data.get("risks") or []:
+            if not isinstance(entry, dict):
+                logger.warning("QE draft reply: malformed risk entry dropped: %r", entry)
+                continue
+            risk, why, source = (
+                (entry.get("risk") or "").strip(),
+                (entry.get("why") or "").strip(),
+                (entry.get("source") or "").strip(),
+            )
+            if not risk or not why or not source:
+                logger.warning("QE draft reply: risk entry missing risk/why/source dropped: %r", entry)
+                continue
+            risks.append({"risk": risk, "why": why, "source": source})
+
         return {
             "cases": cases,
             "coverage_notes": coverage_notes,
             "plain_summary": plain_summary,
+            "risks": risks,
             "question": (data.get("question") or "").strip(),
             "_usage": usage,
         }

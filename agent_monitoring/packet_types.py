@@ -92,9 +92,12 @@ PACKET_TYPES: dict = {
         # unit U13 (ADR 0190 §1): the decision ledger — two payload-only keys, omitted when
         # empty. `decisions_required` rows are {question, owner_persona, why_blocks};
         # `decisions_verified` rows are {question, answer, closed_by_persona, origin_id}.
+        # unit U21 (ADR 0208 §2, VD4): `risks` — {risk, why, source} rows, omitted when
+        # empty, dropped at parse time when a row's `source` is empty. Signed with the
+        # spec, unlike the QE agent's own risks, which never join this packet (VD5/VD6).
         optional_fields=(
             "out_of_scope", "plain_summary", "alternatives_considered", "dossier_learnings",
-            "decisions_required", "decisions_verified",
+            "decisions_required", "decisions_verified", "risks",
         ),
         producer_persona_or_agent="feature_planning",
         consumer="feature_build",

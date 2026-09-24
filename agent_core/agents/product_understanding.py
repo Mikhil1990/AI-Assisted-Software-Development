@@ -11,7 +11,12 @@ from agent_core.context import docs_bridge
 from agent_core.context.context_bus import BlastRadiusScore, ContextBus, ProductUnderstandingContext
 from agent_core.context.codebase_map import CodebaseMap, ProductRules
 from agent_core.models.client import LLMClient
-from agent_monitoring.personas import PERSONAS as _PERSONAS
+from agent_monitoring.personas import (
+    GATE_QUESTION_PERSONAS as _GATE_QUESTION_PERSONAS,
+    GATE_QUESTION_RULES_TEXT as _GATE_QUESTION_RULES_TEXT,
+    PERSONAS as _PERSONAS,
+    QUESTION_KIND_OWNERS as _QUESTION_KIND_OWNERS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,9 +69,11 @@ Return a single JSON object, nothing else:
         "note": "<one line: why these — never a duplicate of the reasons above>"
       },
       "decisions_needed": [
-        {"question": "<a decision the requester or PM needs to make>",
-         "options": ["<only when genuinely choosing between named options>"],
-         "for": "requester|product_manager"}
+        {"question": "<a decision this feature still needs, worded in the target persona's own register>",
+         "persona": "<the persona who should answer it, from the allowed persona values below>",
+         "kind": "<the matching question kind — see the register below>",
+         "blocking": <true|false — true if this feature cannot be planned without an answer>,
+         "options": ["<only when genuinely choosing between named options>"]}
       ],
       "sources": [
         {"arc42_section": "<section number you read>", "version_read": <its version, if given>}
@@ -93,6 +100,17 @@ computed dispatch a human will see beside it; do not restate what a computed joi
 says. "decisions_needed" carries "options" only where you are genuinely offering a choice \
 — never pad it with a false-choice list. Ground "meaning" and every "sources" entry in the \
 documents you were given, never invent a section or a version.
+- Each "decisions_needed" item names the "persona" who should answer it and the matching \
+"kind", from the same admissible persona|kind pairs used elsewhere in this pipeline: \
+product_manager|product_intent, domain_expert|business_rule, \
+business_stakeholder|scope_priority, tech_lead|technical, architect|technical, \
+qa_test_owner|test_adequacy, ux_designer|ux, security_compliance|security_constraint. Word \
+each question in that persona's own register — outcomes and timing for a business \
+stakeholder, user flows for a product manager, real-world cases for a domain expert, \
+never a code identifier, field, table, enum, file, library or refactor for any of them. \
+Leave out any decision a later stage — planning, review, or build — will know better than \
+you do now; ask only what THIS feature cannot be scoped without. Mark "blocking": true only \
+when this feature cannot be planned without the answer; otherwise mark it false.
 """
 
 # The three org/repo documents come first and the per-feature blocks last, deliberately.
@@ -137,6 +155,40 @@ _SEVERITY_MEDIUM_DEGREE = 3
 # `ProductUnderstandingContext.edges_omitted` says how many, so a report cannot read an
 # edge list as exhaustive when it is not.
 PAYLOAD_EDGE_LIMIT = 400
+
+
+# unit U19 (ADR 0206 §1): a `decisions_needed` item degrades its persona/kind tag to unset
+# on an out-of-vocabulary value — mirroring `feature_planning._parse_plan_output`'s
+# degradation of the `[persona|kind]` clarifying-question tag — and is never dropped for it.
+def _clean_decision_needed(d: dict) -> Dict[str, Any]:
+    persona = str((d or {}).get("persona") or "").strip().lower() or None
+    kind = str((d or {}).get("kind") or "").strip().lower() or None
+    if persona and persona not in _GATE_QUESTION_PERSONAS:
+        logger.warning(
+            "product_understanding._clean_decision_needed: out-of-vocabulary persona %r "
+            "on a decisions_needed item — the question is kept, its persona and kind left "
+            "unset.",
+            persona,
+        )
+        persona = None
+        kind = None
+    if kind and kind not in _QUESTION_KIND_OWNERS:
+        logger.warning(
+            "product_understanding._clean_decision_needed: out-of-vocabulary kind %r on a "
+            "decisions_needed item — the question is kept, its persona and kind left unset.",
+            kind,
+        )
+        persona = None
+        kind = None
+    cleaned: Dict[str, Any] = {"question": str((d or {}).get("question") or "").strip()}
+    if persona:
+        cleaned["persona"] = persona
+    if kind:
+        cleaned["kind"] = kind
+    cleaned["blocking"] = bool((d or {}).get("blocking", True))
+    if (d or {}).get("options"):
+        cleaned["options"] = [str(o) for o in d["options"]]
+    return cleaned
 
 
 def _extract_json(text: str) -> dict:
@@ -535,15 +587,7 @@ class ProductUnderstandingAgent(BaseAgent):
                         "repos": [str(v) for v in (touches.get("repos") or [])],
                         "note": str(touches.get("note") or "").strip(),
                     },
-                    "decisions_needed": [
-                        {
-                            "question": str((d or {}).get("question") or "").strip(),
-                            **({"options": [str(o) for o in d["options"]]} if isinstance(d, dict) and d.get("options") else {}),
-                            "for": (d or {}).get("for") if (d or {}).get("for") in ("requester", "product_manager") else "requester",
-                        }
-                        for d in (raw_brief.get("decisions_needed") or [])
-                        if isinstance(d, dict) and str(d.get("question") or "").strip()
-                    ],
+                    "decisions_needed": [_clean_decision_needed(d) for d in (raw_brief.get("decisions_needed") or []) if isinstance(d, dict) and str(d.get("question") or "").strip()],
                     "sources": [
                         {
                             "arc42_section": str((s or {}).get("arc42_section") or "").strip(),

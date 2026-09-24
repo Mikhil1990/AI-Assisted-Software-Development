@@ -14,4 +14,8 @@
 
 {{TEST_LAYOUT}}
 
+## This product's recorded risks (may be empty)
+
+{{PRODUCT_RISKS}}
+
 Draft the test plan per your system instructions.
