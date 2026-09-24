@@ -1955,6 +1955,12 @@ def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     test_plan = _test_coverage_test_plan(conn, org_id, dossier)
     if test_plan:
         out["10"]["test_plan"] = test_plan
+    # unit U20 (ADR 0207 §4, VD7): a `403` opening or closing the QA sign-off check (the
+    # installation has not accepted `Checks: write`) is recorded here, next to the test
+    # plan, rather than silently passing.
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    if meta.get("qa_check_error"):
+        out["10"]["qa_check_error"] = meta["qa_check_error"]
     for key in ("12", "11"):
         out[key] = _merge_baseline_fields(conn, org_id, dossier, key, {"source": "baseline_section"})
     out["01"] = _merge_baseline_fields(conn, org_id, dossier, "01", out["01"])
@@ -3306,6 +3312,35 @@ def enqueue_qe_draft_job(conn, org_id: str, dossier_id: str, run_id: str, initia
     argv = ["--org-id", org_id, "--dossier-id", dossier_id, "--run-id", run_id]
     return db.create_job(
         conn, org_id, action="qe-draft", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
+    )
+
+
+def enqueue_qa_check_job(
+    conn, org_id: str, dossier_id: str, outcome: str, reason: Optional[str], initiated_by: str,
+) -> str:
+    """Queue one 'VyomGrid · QA sign-off' check close for a dossier (unit U20, ADR 0207
+    §1/§4, VD4/VD5). Shaped like `enqueue_qe_draft_job` — a hosted job, never
+    `ALLOWED_HTTP_JOB_ACTIONS` (ADR 0059: no GitHub call in the request path that calls
+    this). The worker runs `agent-cli qa-check`, which reads `qa_check_runs` from the
+    dossier's meta and completes each PR's check on its current head. A run still queued
+    for the same dossier + outcome is reused, not duplicated."""
+    for job in db.list_jobs(conn, org_id, status="queued"):
+        if job.get("action") != "qa-check":
+            continue
+        try:
+            argv = json.loads(job.get("args_json") or "{}").get("argv", [])
+        except ValueError:
+            continue
+        if (
+            "--dossier-id" in argv and argv[argv.index("--dossier-id") + 1:][:1] == [dossier_id]
+            and "--outcome" in argv and argv[argv.index("--outcome") + 1:][:1] == [outcome]
+        ):
+            return job["job_id"]
+    argv = ["--org-id", org_id, "--dossier-id", dossier_id, "--outcome", outcome]
+    if reason:
+        argv += ["--reason", reason]
+    return db.create_job(
+        conn, org_id, action="qa-check", args_json=json.dumps({"argv": argv}), initiated_by=initiated_by
     )
 
 
@@ -5686,6 +5721,22 @@ def resolve_approval_decision(
     db.set_approval_decision(conn, approval_id, decision)
     if decision in ("reject", "kill"):
         _record_gate_learning(conn, org_id, approval, "rejected", reason.strip(), resolved_by)
+
+    if decision in ("reject", "kill", "recycle") and approval["type"] == "test_coverage":
+        # unit U20 (ADR 0207 §1/§5, VD5): a rejected/killed/recycled `test_coverage` gate
+        # closes the 'VyomGrid · QA sign-off' check as `action_required` — enqueue only,
+        # never a GitHub call here (ADR 0059). Best-effort: a failure here never fails the
+        # decision.
+        try:
+            qa_check_dossier = (
+                db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval.get("run_id") else None
+            )
+            if qa_check_dossier:
+                enqueue_qa_check_job(
+                    conn, org_id, qa_check_dossier["id"], "action_required", reason, resolved_by,
+                )
+        except Exception:
+            logger.exception("qa-check enqueue failed for approval %s", approval_id)
 
     if decision == "kill":
         # unit D18 (ADR 0112 §3, spec `tasks/01` Step 3): a `kill` whose subject is a
