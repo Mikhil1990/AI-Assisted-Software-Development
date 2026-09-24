@@ -249,6 +249,27 @@ If you keep everything in one repository, you can answer the build and test comm
 product level instead of repeating them per repository. Where both are answered, the per-repository
 answer is the one that's used.
 
+### Make QA's sign-off block the merge
+
+Once a feature has QA as part of it, every pull request VyomGrid builds for that feature carries a
+GitHub check named **"VyomGrid · QA sign-off"**. It opens as soon as the build is reported and
+passes only when your QA owner signs the drafted test plan — a sent-back or rejected test plan
+turns it red instead, with the reason. It rides on the App's `Checks: write` permission —
+already part of your installation, nothing further to install.
+
+By itself the check is only **advisory** — GitHub shows it, but nothing stops the merge until you
+make it required. That's a one-time step in your own repository:
+
+1. Open the repository's branch protection settings (or its rulesets) for the `main` branch.
+2. Add **`VyomGrid · QA sign-off`** as a required status check.
+
+**Make the check required only on repos where every feature goes through QA. A feature without QA
+never gets the check, and a required check that never arrives blocks the merge.**
+
+A push to the PR after it's been signed leaves the new commit unchecked — the plan was signed
+against the earlier diff, so the check must be signed again on the new head before the merge can
+go through.
+
 ---
 
 ### Step 3: Cloud & Observability Connections (By Provider)

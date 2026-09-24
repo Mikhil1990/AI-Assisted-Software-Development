@@ -9,6 +9,7 @@ from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.qe_draft import cmd_qe_draft
+from agent_core.cli.qa_check import cmd_qa_check
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
@@ -229,6 +230,22 @@ def main() -> int:
         "folded into the draft's own input (unit U18 leaves that open).",
     )
     qe_draft_parser.set_defaults(func=cmd_qe_draft)
+
+    qa_check_parser = subparsers.add_parser(
+        "qa-check",
+        help="Hosted job: close the 'VyomGrid · QA sign-off' GitHub check (unit U20, ADR 0207)",
+    )
+    qa_check_parser.add_argument("--org-id", required=True, help="Org whose dossier and connections are read")
+    qa_check_parser.add_argument("--dossier-id", required=True, help="Dossier whose qa_check_runs are closed")
+    qa_check_parser.add_argument(
+        "--outcome", required=True, choices=["success", "action_required"],
+        help="success on a signed test_plan; action_required on a rejected/killed/recycled test_coverage gate",
+    )
+    qa_check_parser.add_argument("--reason", default=None, help="The send-back reason, when outcome is action_required")
+    qa_check_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    qa_check_parser.set_defaults(func=cmd_qa_check)
 
     infra_audit_parser = subparsers.add_parser(
         "infra-audit",

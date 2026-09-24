@@ -107,7 +107,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U17** | [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md) | ✅ Built |
 | **U18** | [phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md) | ✅ Built |
 | **U19** | [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) | 🟡 Decisions closed |
-| **U20** | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | 🟡 Decisions closed |
+| **U20** | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | 🟡 Partial |
 | **U21** | [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |

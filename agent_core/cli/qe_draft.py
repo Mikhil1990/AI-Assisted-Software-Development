@@ -8,6 +8,7 @@ tenant on every real feature (finding F4).
 Every write in this module uses the job's own `--org-id`. Nothing reads `tenant_id` off a
 packet, and nothing falls back to `"local"` (ADR 0202 §2)."""
 import argparse
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -16,7 +17,13 @@ from agent_core.agents.qa_engineering import QeAgent, QeDraftError, list_test_la
 from agent_core.cli._clone import per_run_checkout
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
 from agent_core import git_credentials
-from agent_core.integrations.github_api import fetch_pr_diff_via_api
+from agent_core.integrations.github_api import (
+    QA_CHECK_NAME,
+    GitHubPermissionMissing,
+    create_check_run,
+    fetch_pr_diff_via_api,
+    get_pull_request,
+)
 from agent_core.integrations.github_pr import resolve_pr_connection_id
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
@@ -79,6 +86,57 @@ def _existing_test_plan(conn, org_id: str, dossier_id: str) -> Optional[dict]:
         conn, org_id, type="test_plan", subject_type="dossier", subject_id=dossier_id,
     )
     return packets[-1] if packets else None
+
+
+def _dossier_details_url(org_id: str, dossier_id: str) -> Optional[str]:
+    """The dossier's §10 page in the app (ADR 0207 §1, VD2) — the check's `details_url`.
+    There is no per-section anchor in the SPA today, so this points at the dossier page
+    itself; `None` (omitted) when no base URL is configured (local/dev)."""
+    base = (os.environ.get("AGENT_MONITORING_APP_BASE_URL") or "").rstrip("/")
+    return f"{base}/orgs/{org_id}/dossiers/{dossier_id}" if base else None
+
+
+def _open_qa_check(org_id: str, dossier_id: str, run: dict, dossier: dict, *, summary: str) -> None:
+    """ADR 0207 §1/§3/§4 (VD3, VD7): open 'VyomGrid · QA sign-off' `in_progress` on the PR's
+    head sha, whether the draft succeeded or failed — a required check that is never posted
+    blocks the PR forever (spec Review Note 3). Only for a dossier that ratifies
+    `qa_test_owner` (the same condition the draft itself used). Runs after the draft's own
+    outcome is already recorded and **never** changes `cmd_qe_draft`'s exit code: every
+    failure here — a missing repo connection, no credential, a `403` naming
+    `GitHubPermissionMissing`, any other exception — is caught and written to the dossier's
+    meta as `qa_check_error` instead of raised (VD7: no fallback credential, no retry)."""
+    from agent_monitoring.api._helpers import dossier_required_personas, merge_dossier_meta, split_dossier_claims
+
+    ratified = dossier_required_personas(dossier).get("ratified") or []
+    if "qa_test_owner" not in ratified:
+        return
+    conn = monitoring_db.get_connection()
+    try:
+        try:
+            connection = _resolve_repo_connection(conn, org_id, dossier_id, run.get("repo") or "")
+            owner, repo_name = (git_credentials.repo_full_name_from_url(connection.get("remote_url")) or "").split("/", 1)
+            credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
+            if credential is None:
+                raise _QeDraftFailure(f"no GitHub credential for {owner}/{repo_name} (the org's GitHub App installation)")
+            pr_number = run.get("pr_number") or 0
+            pr = get_pull_request(credential[1], owner, repo_name, pr_number)
+            head_sha = (pr.get("head") or {}).get("sha")
+            check_id = create_check_run(
+                credential[1], owner, repo_name,
+                head_sha=head_sha, name=QA_CHECK_NAME, status="in_progress",
+                title=QA_CHECK_NAME, summary=summary,
+                details_url=_dossier_details_url(org_id, dossier_id),
+            )
+            _, meta = split_dossier_claims(dossier.get("claims_json"))
+            existing_runs = meta.get("qa_check_runs") or {}
+            key = f"{owner}/{repo_name}#{pr_number}"
+            merge_dossier_meta(conn, org_id, dossier_id, {"qa_check_runs": {**existing_runs, key: check_id}})
+        except GitHubPermissionMissing as e:
+            merge_dossier_meta(conn, org_id, dossier_id, {"qa_check_error": str(e)})
+        except Exception as e:  # noqa: BLE001 — VD3: any other failure is recorded, never raised
+            merge_dossier_meta(conn, org_id, dossier_id, {"qa_check_error": f"{type(e).__name__}: {e}"})
+    finally:
+        conn.close()
 
 
 def cmd_qe_draft(args: argparse.Namespace) -> int:
@@ -187,12 +245,17 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
         finally:
             conn.close()
     except Exception as e:
-        finish_run_record(run_record.run_id, status="failed", context=_empty_context(), error=f"{type(e).__name__}: {e}")
-        print(f"Error: test plan NOT drafted: {type(e).__name__}: {e}", file=sys.stderr)
+        error_text = f"{type(e).__name__}: {e}"
+        finish_run_record(run_record.run_id, status="failed", context=_empty_context(), error=error_text)
+        print(f"Error: test plan NOT drafted: {error_text}", file=sys.stderr)
+        # ADR 0207 §1/§3 (VD3): the check opens even when the draft fails — a failure must
+        # be visible on the PR, never silently pass. This never changes the exit code below.
+        _open_qa_check(org_id, dossier_id, run, dossier, summary=error_text)
         return 1
 
     finish_run_record(run_record.run_id, status="succeeded", context=_empty_context())
     print(f'{{"dossier_id": "{dossier_id}", "status": "drafted"}}')
+    _open_qa_check(org_id, dossier_id, run, dossier, summary=draft["plain_summary"])
     return 0
 
 

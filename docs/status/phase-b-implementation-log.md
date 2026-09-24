@@ -12349,3 +12349,214 @@ now unblocked by U18), U21 `tasks/02` (phase-b/71, now unblocked by U18) — see
 **Close-out checks (same session):** Status line for phase-b/68 flipped to `built` (machine form
 mirroring phase-b/67's). `uv run python scripts/spec_status_rollup.py --write` then `--check` run
 next; report their exit status to the user rather than assuming.
+
+## 2026-09-24 — U20 Session A: the "VyomGrid · QA sign-off" GitHub check — `tasks/01`+`tasks/02` built (phase-b/70, decisions-closed session A of two, no migration, stream `deployment`)
+
+**Spec:** [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md)
+· **ADR:** [0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md)
+(amends [0153](../decisions/0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
+§1 by name; corrects [0201](../decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)
+§1). **Task files:** `tasks/01` (the check calls, opened by the draft, closed by signing or a
+send-back) → `tasks/02` (the App permission and the help docs). Test baseline going in: `6 failed,
+683 passed, 12 skipped, 1 warning` — see "Test count" below; this baseline already carried the 6
+failures, none related to this spec.
+
+**Request:** [01-open-dossier](../constitution/requests/01-open-dossier/request.md). This unit
+closes the gap ADR 0207 names: QA's say on a Claude-Code-built PR had no backstop on the product's
+real path (only the unused `agent-cli build` merge gate had one). The scenario it serves — "a PR
+built through VyomGrid can't merge past QA without a visible signal on the PR itself" — is now true
+for `tasks/01`+`02`'s scope; **still uncovered:** the check has not been proven against a real
+GitHub installation (`tasks/03`, session B), so nothing in this entry has been shown to the owner
+yet.
+
+### Session (tasks/01 — the check calls, open and close)
+
+**Steps 1–6** built:
+
+1. **The GitHub calls (VD1, VD2).** `agent_core/integrations/github_api.py` gained `QA_CHECK_NAME`
+   (module constant, `"VyomGrid · QA sign-off"`), `GitHubPermissionMissing` (a `RuntimeError`
+   subclass — the module had no standalone permission-error class before this; its only precedent,
+   `_raise_for_missing_pr_permission`, raises a bare `RuntimeError`, so this is the module's first
+   named one and the shape every future permission error should follow), `create_check_run` and
+   `update_check_run`. `update_check_run` `GET`s the stored run first; when the given `head_sha`
+   differs from the stored one it calls `create_check_run` instead of `PATCH`ing (a check run is
+   pinned to one commit) — and forwards its own `conclusion` into that fallback create, because the
+   GitHub API requires `conclusion` whenever `status="completed"` and the first draft of this
+   function omitted it (caught by the criterion-6 verification below, fixed before it shipped).
+2. **Opened in `qe-draft` (VD3).** `agent_core/cli/qe_draft.py` gained `_open_qa_check`, called at
+   both exit points of `cmd_qe_draft` (success and the `except Exception` failure branch) — never
+   changing the draft's own exit code. It re-reads `dossier_required_personas(dossier)["ratified"]`
+   (the same condition the draft uses), resolves the ratified `repo_handoff` connection again, mints
+   a token, reads the PR's current head sha, opens the check `in_progress`, and merges the run id
+   into `qa_check_runs` via `merge_dossier_meta`. Every failure inside it — `GitHubPermissionMissing`
+   on a `403`, or any other exception — is caught and written to `{"qa_check_error": "<text>"}`
+   instead of raised (VD7).
+3. **The `qa-check` job (VD4).** New module `agent_core/cli/qa_check.py::cmd_qa_check`, registered
+   in `_main.py` (`--org-id`, `--dossier-id`, `--outcome {success,action_required}`, `--reason`
+   optional). It reads `qa_check_runs` off the dossier's meta and, for each `"<owner>/<repo>#<pr>"`
+   entry, resolves the matching ratified repo connection, mints a token, reads the PR's current head
+   sha, and calls `update_check_run`. A `GitHubPermissionMissing` marks the job's own run `failed`
+   with the permission text (VD7); a dossier with no `qa_check_runs` prints `{"status":
+   "no_check_runs"}` and exits 0. `agent_monitoring/api/_helpers.py::enqueue_qa_check_job` added,
+   shaped like `enqueue_qe_draft_job` — dedupes a queued job on `(--dossier-id, --outcome)`.
+4. **The two close points (VD5).** `agent_monitoring/api/_app.py::api_sign_packet` enqueues
+   `outcome="success"` right after `db.sign_packet` succeeds, when the signed packet is
+   `type == "test_plan"` on `subject_type == "dossier"`. `agent_monitoring/api/_helpers.py
+   ::resolve_approval_decision` enqueues `outcome="action_required"` (carrying `reason`) when the
+   approval being resolved is `type == "test_coverage"` and `decision` is `reject`, `kill` or
+   `recycle`. Both are wrapped in `try/except Exception: logger.exception(...)` — a failure never
+   fails the sign or the decision.
+5. **§10 shows the failure.** `agent_monitoring/api/_helpers.py::dossier_section_artifacts` now
+   also reads `qa_check_error` off the dossier's meta and attaches it to `out["10"]` when present,
+   beside `test_plan`.
+6. **Map rows.** `map/03` gained step **7a2** (the full open/close flow, cross-referencing 7a).
+   `map/05` gained a sentence on both `POST /api/packets/{id}/sign` and
+   `POST /api/approvals/{id}/decision` naming the new enqueue side effect. `map/02` gained a new row
+   for `agent_core/cli/qa_check.py` and extended the `agent_core/cli/` lazy-import sentence with
+   `qe_draft._open_qa_check`'s three `_helpers` imports.
+
+**Evaluation criteria — verified with real signals, not self-report** (a scratch harness, not a
+pytest test — K7; the GitHub client and the LLM stubbed at the module-attribute level, mirroring
+U18's own scratch-harness precedent):
+
+1. **The route stays fast.** `grep -rn "create_check_run\|update_check_run" agent_monitoring/`
+   → 0 matches. **PASS.**
+2. **Opened by the draft.** A temp-DB harness seeded a dossier ratifying `qa_test_owner`, a ratified
+   `repo_handoff` connection (`acme/widget`), a signed `feature_spec`, and a `feature-build` run
+   (PR 42). `cmd_qe_draft` run with `create_check_run`/`get_pull_request`/`git_credentials
+   .resolve_git_credential`/`per_run_checkout`/`build_llm_client`/`QeAgent` all stubbed. Recorded
+   call: `{"owner": "acme", "repo": "widget", "head_sha": "sha-abc123", "name": "VyomGrid · QA
+   sign-off", "status": "in_progress", "summary": "Drafted 1 case."}`; dossier meta afterward:
+   `{"acme/widget#42": 999001}`. Repeated with the `QeAgent.draft` stub raising `QeDraftError`: exit
+   code 1, and the check still opened, with `summary == "_QeDraftFailure: stub failure: model
+   unreachable"` (the caught exception's text). A non-QA dossier (no `qa_test_owner` in the ratified
+   set) produced `create_check_run` calls == `[]`. **PASS**, all three sub-cases.
+3. **A 403 does not fail the draft.** Same harness, `create_check_run` stub raising
+   `GitHubPermissionMissing("Checks: write")`. Draft run: exit code 0 (succeeded); a `draft`
+   `test_plan` packet existed for the dossier; dossier meta carried `qa_check_error ==
+   "GitHub App installation has not granted 'Checks: write' — accept the updated permissions in the
+   installation's GitHub settings (ADR 0207 §4)"`. **PASS**, all three parts.
+4. **Closed by signing.** A real `TestClient` + in-process app (admin identity, cookie auth,
+   mirroring `tests/agent_monitoring/conftest.py`'s own pattern) signed a `test_plan` packet via
+   `POST /api/packets/{id}/sign`: `200`, and exactly one `qa-check` job queued with argv
+   `["--org-id", "org-u20b", "--dossier-id", "dos-sign", "--outcome", "success"]`. Calling
+   `enqueue_qa_check_job` twice in a row for the same dossier+outcome returned the same job id both
+   times (the dedupe `api_sign_packet` itself relies on). Running the queued job with
+   `update_check_run` stubbed recorded one call: `head_sha == "current-head-sha"` (the PR's current
+   head, fetched fresh), `conclusion == "success"`. **PASS**, all four parts.
+5. **Closed by a send-back.** The same harness rejected a `test_coverage` gate via `POST
+   /api/approvals/{id}/decision` (`{"decision": "reject", "reason": "cases don't cover the retry
+   path"}`): `200`, and one `qa-check` job queued with `--outcome action_required` and the reason in
+   argv. Running it recorded `update_check_run` with `conclusion == "action_required"` and
+   `summary == "cases don't cover the retry path"`. **PASS**, both parts.
+6. **A new head re-creates.** Unit-level: `update_check_run`, given a stub `GET` returning
+   `head_sha == "old-sha"` for the stored run and called with `head_sha="new-sha"`, made exactly one
+   `create_check_run`-shaped `POST` (`{"name": "VyomGrid · QA sign-off", "head_sha": "new-sha",
+   "status": "completed", "conclusion": "success", ...}`) and zero `PATCH` calls, returning the new
+   run's id. The sanity counter-case (same head both times) made zero `POST` and one `PATCH`,
+   returning the original id. **PASS**, both directions. **This check is what caught the missing
+   `conclusion` forwarding named under Step 1 above — the first version of `create_check_run` had no
+   `conclusion` parameter at all, so `update_check_run`'s fallback would have opened a
+   `status="completed"` run GitHub's real API rejects without one.**
+7. **Nothing else moved.** `uv run pytest` after this session: **`6 failed, 683 passed, 12 skipped,
+   1 warning in 439.74s`** — identical to the baseline recorded above (see "Test count"). `git
+   status` shows no migration file; the only new file is `agent_core/cli/qa_check.py`. **PASS.**
+
+**All 7 Evaluation Criteria met and verified.**
+
+### Session (tasks/02 — the App permission and the help docs)
+
+**Steps 1–4** built:
+
+1. **The App row.** `docs/architecture/07-deployment-view.md`'s GitHub App permissions sentence
+   extended: "...plus a fifth, `Checks: write` (ADR 0207 §1, amending ADR 0153 §1 by name, decided
+   2026-09-24): the 'VyomGrid · QA sign-off' check. **Not yet accepted on installation
+   `161611809`** — `tasks/03` of phase-b/70 is the live-verification step that widens and accepts
+   it..."
+2. **The permission list reference.** `grep -rln "Pull requests: write" docs/ | grep -v decisions/`
+   names 7 files. Of those, exactly one — `docs/architecture/07-deployment-view.md` — is an actual
+   *permission list* (what the App's permissions currently are); it was updated per Step 1. The
+   other six are dated, append-only records of a **different, already-built unit (R19)**'s own
+   permission widening (`docs/constitution/specs/README.md`'s built-status row for phase-d/30,
+   phase-d/30's own `spec-plan.md` and `tasks/03`, and three historical narration lines in
+   `docs/status/phase-d-implementation-log.md` and `docs/status/deployment.md`) — editing any of
+   those to retroactively insert "Checks: write" would misstate what R19 actually widened, and would
+   violate the append-only ledger rule (ADR 0066) and the "closed spec content isn't rewritten for
+   an unrelated unit" convention this file itself states. **These six were deliberately left
+   untouched; Criterion 1's literal grep therefore does not fully pass — reported honestly below,
+   not silently narrowed.** `docs/status/connectors.md`'s "GitHub App auth" row also gained a
+   pending-acceptance note (the natural home for "what's true today" about a connector, as opposed
+   to the dated `deployment.md` ledger — and this session's one diary entry is already this log
+   entry, not a second one in `deployment.md`, per CLAUDE.md §9).
+3. **The help page.** `docs/help/onboarding.md` gained "Make QA's sign-off block the merge" (a new
+   `###` section after Step 2's repo-connection content): what the check is, the one-time branch-
+   protection step, the warning verbatim, and what a push after signing does. It also names the
+   `Checks: write` permission by name (so the help page itself satisfies Criterion 1's own listing).
+4. **Status.** `docs/status/connectors.md`'s GitHub App auth row (Step 2 above) is the "one line…
+   naming the new permission as pending acceptance until `tasks/03`" this step asks for.
+
+**Evaluation criteria — verified with real signals:**
+
+1. **Every permission list agrees.** `grep -rn "Checks: write" docs/ | grep -v decisions/` lists
+   `07-deployment-view.md`, `docs/help/onboarding.md`, `docs/status/connectors.md`, and this spec's
+   own `spec-plan.md`/`tasks/01`/`tasks/02`/`tasks/03` (self-references) plus `unit-catalog.md` and
+   `map/03-runtime-flows.md` (both edited in `tasks/01` above). `grep -rln "Pull requests: write"
+   docs/ | grep -v decisions/` names 6 files that lack `Checks: write` — **all six are dated,
+   append-only historical records of unit R19's own (unrelated) permission widening, named and
+   reasoned about individually under Step 2 above.** **PARTIAL — the literal grep is not fully
+   clean; the gap is the append-only ledger rule, not an oversight, and is reported here rather than
+   silently narrowing the criterion or violating ADR 0066 to force a clean grep.**
+2. **The warning is there.** `grep -n "Make the check required only on repos where every feature
+   goes through QA" docs/help/onboarding.md` → 1 match. **PASS.**
+3. **Links resolve.** Every relative link added this task (`../decisions/0207-...md` from both
+   `architecture/07` and `status/connectors.md`; `../constitution/specs/phase-b/70-.../spec-plan.md`
+   from both) resolved via direct `test -f` against the on-disk target from each file's own
+   directory. **PASS.**
+4. **No code moved.** `git diff --stat -- docs/architecture/07-deployment-view.md
+   docs/status/connectors.md docs/help/onboarding.md` → 3 files changed, all under `docs/`. **PASS.**
+
+**3 of 4 Evaluation Criteria fully met; Criterion 1 partial, reasoned above.**
+
+### Test count
+
+Before this session: `6 failed, 683 passed, 12 skipped, 1 warning` (recorded at the very start of
+the session, before any edit — this is **not** the `689 passed, 0 failed` U18's 2026-09-24 entry
+above recorded; the 6 failures — `test_cli_instrumentation.py::test_cmd_impact_records_a_succeeded
+_run`/`_a_failed_run_on_agent_error`, `test_devops_agent.py::test_pipeline_audit_dry_run_narrates_no
+_row`, `test_infrastructure_agent.py::test_persisted_run_writes_one_infra_report`,
+`test_sre_digest.py::test_dry_run_digest_names_three_risks_no_row`,
+`test_pr_review_gate.py::test_impact_pr_parks_at_gate_and_posts_no_comment` — are all `LLM API key
+not configured`/unrelated-agent failures, none touching `github_api.py`, `qe_draft.py`,
+`qa_check.py`, `_app.py::api_sign_packet` or `_helpers.py::resolve_approval_decision`). After this
+session: `uv run pytest` → **`6 failed, 683 passed, 12 skipped, 1 warning in 439.74s`** — the same 6
+tests, the same counts, identical to the baseline. **Not independently re-derived why these 6 fail
+in this worktree** (plausibly a missing LLM credential in this environment rather than a code
+regression) — flagged for the user rather than assumed away.
+
+### Files touched
+
+`agent_core/integrations/github_api.py`, `agent_core/cli/qe_draft.py`, `agent_core/cli/qa_check.py`
+(new), `agent_core/cli/_main.py`, `agent_monitoring/api/_app.py`, `agent_monitoring/api/_helpers.py`,
+`docs/constitution/product/map/02-module-graph.md`, `docs/constitution/product/map/
+03-runtime-flows.md`, `docs/constitution/product/map/05-surface-map.md`,
+`docs/architecture/07-deployment-view.md`, `docs/status/connectors.md`, `docs/help/onboarding.md`,
+`docs/constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md` (Status line →
+`partial`), `docs/constitution/specs/README.md`, `docs/status/not-built.md`,
+`docs/roadmap/unit-catalog.md`, `CLAUDE.md` (all four regenerated by `scripts/spec_status_rollup.py
+--write`), this log.
+
+**Not touched, noted rather than silently skipped:** `docs/architecture/blocks/qa-engineering.md`
+(the QE agent's block doc, whose "Caller behaviour — `cmd_qe_draft`" section now omits the new
+check-opening side effect) — out of `tasks/01` Step 6's explicit map-update scope (`map/02`,
+`map/03`, `map/05` only); a future session touching that doc should fold this in.
+
+**No decision was made this session** — all seven VDs and Decisions Required rows were already
+closed by ADR 0207 before this session started; nothing here re-opened or reinterpreted one.
+
+**Exactly where session B starts:** `tasks/03` (live verification) — a separate, ask-first session.
+It needs: `Checks: write` accepted on the live GitHub App installation `161611809` (the same
+one-time flow ADR 0153 §3 already describes for the App's other permissions), then a real PR through
+a QA-ratified dossier to confirm the check opens on report, closes `success` on sign and
+`action_required` on a send-back, against real GitHub — not a stub. It should also read this entry's
+"Not touched" note on `architecture/blocks/qa-engineering.md` and CLAUDE.md §9's Criterion-1 gap
+before closing the spec's Status line to `built`.

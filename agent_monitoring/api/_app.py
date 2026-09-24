@@ -4881,11 +4881,23 @@ def create_app(
                 )
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
-            return db.sign_packet(
+            result = db.sign_packet(
                 conn, identity.org_id, packet_id,
                 signed_by=identity.email or identity.user_id,
                 signed_against=body.signed_against,
             )
+            # unit U20 (ADR 0207 §1/§5, VD5): signing a dossier's `test_plan` closes the
+            # 'VyomGrid · QA sign-off' check — enqueue only, never a GitHub call here
+            # (ADR 0059). Best-effort: a failure here never fails the sign.
+            if packet["type"] == "test_plan" and packet["subject_type"] == "dossier":
+                try:
+                    _helpers.enqueue_qa_check_job(
+                        conn, identity.org_id, packet["subject_id"], "success", None,
+                        identity.email or identity.user_id,
+                    )
+                except Exception:
+                    logger.exception("qa-check enqueue failed for signed test_plan %s", packet_id)
+            return result
         finally:
             conn.close()
 
