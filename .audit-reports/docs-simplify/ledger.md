@@ -83,3 +83,7 @@
 | 2026-09-17 | 6323786 | .claude/skills/tech-change/SKILL.md | never reviewed | ok | clean — links:37 dupes:1 | 2026-09-17-full |
 | 2026-09-17 | 6323786 | .claude/skills/spec-readiness/SKILL.md | never reviewed | ok | clean — links:37 dupes:1 | 2026-09-17-full |
 | 2026-09-17 | 6323786 | .claude/skills/product-change/SKILL.md | never reviewed | ok | clean — links:37 dupes:1 | 2026-09-17-full |
+| 2026-09-25 | full-corpus | docs/constitution/specs/ (tasks/ of 109 built specs) | corpus weight review | act | move built tasks/ to docs/archive with pointer READMEs — −2.8MB/−52%, rollup+request_gate traced safe | 2026-09-25-corpus-weight |
+| 2026-09-25 | full-corpus | scripts/spec_status_rollup.py rendered surfaces | corpus weight review | act | cap Status prose in cell() before relink — README/unit-catalog/CLAUDE.md §8 −≈120K/render | 2026-09-25-corpus-weight |
+| 2026-09-25 | full-corpus | docs/decisions/0116,0078,0165,0077 | corpus weight review | act | status-line-only amendment records — move to body §Amendment, shorten Status | 2026-09-25-corpus-weight |
+| 2026-09-25 | full-corpus | docs/decisions/ (5 superseded ADRs) | corpus weight review | watch | archive candidates (0133 strongest) — needs human decision; thematic-map ❌+pointers already route readers | 2026-09-25-corpus-weight |
