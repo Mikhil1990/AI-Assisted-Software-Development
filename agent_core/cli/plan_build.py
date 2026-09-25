@@ -533,7 +533,7 @@ def _run_feature_planning(
             submission_body["supersedes_packet_id"] = recycle_of or supersedes_packet_id
 
         try:
-            _submit(submission_body)
+            submit_result = _submit(submission_body)
         except Exception as exc:  # noqa: BLE001 - hosted_client.HostedClientError, or a submit_plan error
             finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
             print(f"Error: could not submit the plan: {exc}", file=sys.stderr)
@@ -541,6 +541,15 @@ def _run_feature_planning(
                 # ADR 0152 §3: a failed submit is an error, never spooled — the drafted
                 # task file stays on disk for the developer to retry the submit from.
                 print(f"The drafted task file is kept at {task_path}", file=sys.stderr)
+            return 1
+        # A plan submission that produces no packet must never look like a success (the
+        # 2026-09-25 PocketGrid incident: a wrong tenant_id let `submit_plan` write the
+        # draft `feature_spec` and its gate under the wrong org silently — no exception, a
+        # green "succeeded" job, and nothing the requesting org could ever see or admit).
+        if not submit_result or not (submit_result.get("packet_id") or submit_result.get("questions")):
+            error = "the plan was drafted but no feature_spec packet or clarifying question was recorded"
+            finish_run_record(run_record.run_id, status="failed", context=context, error=error)
+            print(f"Error: {error}", file=sys.stderr)
             return 1
     except Exception as exc:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
@@ -672,8 +681,12 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
 
     logger.info("Running Feature Planning Agent (level-2, scoped to the repo hand-off)...")
+    # A job-queue invocation carries no `--org-id` (unit R19 tasks/05, VD11) — the org is
+    # the admitted hand-off's own tenant_id, the same value already used above for cloning.
+    # "local" only when this is genuinely a bare local invocation with no packet org (should
+    # not happen for a signed packet, kept as a defensive fallback, not the normal case).
     run_record = start_run_record(
-        tenant_id="local",
+        tenant_id=packet.get("tenant_id") or "local",
         repo=repo_root.name,
         pr_number=0,
         action="level-2",

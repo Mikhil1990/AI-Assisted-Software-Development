@@ -44,6 +44,8 @@ def _init_repo(repo_root: Path) -> None:
 def monitoring_paths(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_HISTORY_PATH", str(tmp_path / "history.jsonl"))
     monkeypatch.setenv("AGENT_MONITORING_DB_PATH", str(tmp_path / "monitoring.db"))
+    monkeypatch.delenv("AGENT_PLATFORM_PAT", raising=False)
+    monkeypatch.delenv("AGENT_PLATFORM_HOSTED_WORKER", raising=False)
 
 
 def _plan_args(repo_root, **overrides) -> argparse.Namespace:
