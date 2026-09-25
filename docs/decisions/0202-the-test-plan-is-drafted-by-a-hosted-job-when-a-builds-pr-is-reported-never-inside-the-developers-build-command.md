@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U18**, stream `agent-context`). Spec
 [phase-b/68](../constitution/specs/phase-b/68-the-test-plan-is-drafted-where-the-build-is-reported/spec-plan.md).
+**Date:** 2026-09-24
 **Amends:** [ADR 0200](0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)
 §3 (the call site) by name. Everything else in ADR 0200 stands — the seventh agent, what it
 reads, what it produces, drafting-only, the recycle target.

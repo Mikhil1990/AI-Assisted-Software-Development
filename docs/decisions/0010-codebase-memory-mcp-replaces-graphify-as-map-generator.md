@@ -1,6 +1,7 @@
 # 0010. codebase-memory-mcp replaces graphify as the `codebase-map.json` generator
 
 **Status:** Accepted — 2026-08-22
+**Date:** 2026-08-22
 
 ## Context
 

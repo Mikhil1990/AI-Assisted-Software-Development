@@ -1,6 +1,6 @@
 # 0129. Product is a shell location — what the platform knows about the product lives there, not in Settings
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0165](0165-repository-connection-and-onboarding-live-on-the-product-page-settings-keeps-team-cloud-notifications-and-advanced.md) — repo-connection/onboarding placement superseded; semantics unchanged.
 **Date:** 2026-09-14
 **Unit:** U1 — the Product location and a minimal repo row · spec
 [phase-b/39](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md) ·

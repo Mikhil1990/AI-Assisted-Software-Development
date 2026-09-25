@@ -2,6 +2,7 @@
 
 **Status:** Accepted — recorded 2026-09-24 (Mode A, unit **U19**, stream `agent-context`). Spec
 [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+**Date:** 2026-09-24
 **Records two owner rulings** made during the phase-b/65–66 Mode A discussions and never written
 down. They were re-stated on 2026-09-24 and are not re-asked here:
 (1) the Claude Code interaction model: a question surfaces when the work reaches the point that

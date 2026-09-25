@@ -3,6 +3,7 @@
 **Status:** Accepted — decided 2026-09-23 (Mode A, unit **U17**, stream `agent-context`). Spec
 [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md)
 (decisions closed 2026-09-23; ready to schedule).
+**Date:** 2026-09-23
 **Builds on:** [ADR 0099](0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
 §3 (the frozen six-type envelope — this decision widens no type and adds none),
 [ADR 0103](0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)

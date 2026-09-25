@@ -7689,3 +7689,58 @@ decisions 1–9 (statements #16–#24 there), taken from the template review
 (owner); phase-b/72 needs a Contract coverage table before its build (queued as the request 01
 correction row → writer); C5 of request 01 → decider. **Not yet covered:** no request has yet run
 end to end under the new briefs.
+
+## 2026-09-25 — compile-skills ran at GLM-5.3's unset reasoning default and starved the job queue; class-C `low` is now pinned and the 30s call ceiling is 3 minutes (code lane, `/tech-change`, stream `agent-context`)
+
+Owner's new request sat "Queued" ~15 minutes and looked like a hung AI call. Diagnosis from prod
+evidence, not guesswork: the `open-dossier` job (02:41:37Z) had **never started** — `started_at`
+was NULL. The org's one worker slot (`AGENT_ORCHESTRATOR_MAX_PER_TENANT=1`, the default) had been
+held since 02:40:45Z by `compile-skills` jobs enqueued by three closes/kills, each burning ~6
+minutes before failing. ADR 0156's class-C row says `skill_compile` runs `reasoning_effort: low`,
+but the pass has no `llm.agents` config row (deliberate — it pins in code per ADR 0116) and the
+code only pinned model + temperature, so every call ran on GLM-5.3's **unnamed unset default**:
+prod job `dfbc8944` measured **4000/4000 completion tokens as reasoning, zero content** on one
+skill and 30-second timeouts on the other 9 — ADR 0122's failure mode on a key ADR 0160's
+32,000-ceiling fix never reached (that fix covers `high`/`max` config keys only).
+
+- `agent_core/skill_compiler.py`: new exported constant `SKILL_COMPILE_REASONING_EFFORT = "low"`
+  (ADR 0156's class-C row, now actually enforced); `_MODEL_TIMEOUT_SECONDS` default 30 → **180**,
+  env-overridable as before (`SKILL_COMPILE_TIMEOUT_SECONDS`); `skill_compile_workload_config()`
+  reports `reasoning_effort` so the class-C verification reads the real value.
+- `agent_core/cli/skills.py`: `_resolve_skill_compile_client` pins `reasoning_effort` alongside
+  model/temperature.
+- `max_tokens` stays at the inherited 4000 — correct for the `low` tier (ADR 0160's ≥25,000-token
+  reasoning+output reserve, from OpenAI's reasoning-model guide, applies to `high`/`max` keys).
+- Map reconciled: `map/03` LEG 1's compile-skills flow and `map/02`'s `cli/skills.py` row now say
+  model/temp/**reasoning_effort** pinned. No new surface, no seam change, no ADR (the decision was
+  already ADR 0156's; this closes the gap between the decision and the code). Owner approved both
+  the `low` pin and the 3-minute ceiling in session.
+- **Verified:** resolved-config check prints `reasoning_effort=low`, `timeout=180.0`,
+  `max_tokens=4000`; `uv run pytest` **689 passed, 12 skipped** (0 failed) against the change.
+  The generated baseline says 691; this run is the true current signal — the 2-test delta was not
+  investigated because nothing in the suite references `skill_compile` (grep: empty) and no test
+  regressed. Not yet verifiable here: the live prod effect (a real compile-skills run on the
+  hosted worker) — needs the next deploy.
+
+**Handed over:** deploy to prod, then confirm the next `compile-skills` job succeeds with
+non-zero `written` and short call durations; the queue-starvation shape itself (one
+best-effort job holding the tenant's single slot ahead of a user-facing `open-dossier`) is
+**not fixed** — prioritizing user-facing jobs over best-effort ones is a separate decision.
+
+- **Same-day addendum — the audit's four remaining reasoning_effort omissions closed** (owner
+  approved in session; all verified live or by suite). `packet_shape_review.py` (the one in the
+  production request path): `SHAPE_REVIEW_REASONING_EFFORT = "low"` pinned like its class-C
+  siblings, exported, reported by `shape_review_workload_config()` — the config-table `_comment`'s
+  "pinned in code" claim is now true for reasoning too. `agent_core/cli/review.py`'s dry-run PU
+  agent now resolves `agent="product_understanding"` (class A: deepseek-v4p1-flash/high) instead
+  of the bare process default — the same config the real run gives it two lines later.
+  `scripts/audit_worker.py` pins `reasoning_effort="low"` (narration of already-run transcripts —
+  ADR 0156's class-B rationale). `scripts/trim_spec_plans.py` pins `"reasoning_effort": "low"` in
+  its hand-rolled Fireworks body (gpt-oss-120b previously rode the silent medium default) —
+  **verified live**: gpt-oss-120b accepts the param on Fireworks (low → 8 reasoning tokens,
+  high → 70 on a probe call). `skill_compiler.py` additionally pins `SKILL_COMPILE_MAX_TOKENS =
+  4000` (deliberate, not inherited; deliberately not the enum/clarification 1500 — a skill body
+  is a procedure document). Both `_comment` blocks in `config/local.json` / `config.example.json`
+  updated to match. pytest again **689 passed, 12 skipped** — identical count, nothing regressed.
+  Still not verifiable here: a live hosted `shape-review` call through a real packet upload —
+  rides the next deploy.

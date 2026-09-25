@@ -1,6 +1,6 @@
 # 0045. The org admin role gates configuration mutations and is the first substitute approver
 
-**Status:** Accepted
+**Status:** Accepted — §2 scope list amended by [0166](0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md) — agent on/off is org configuration.
 **Date:** 2026-08-29
 **Builds on:** [0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)
 (admin assignment is a prerequisite), [0017](0017-platform-admin-boundary-reserved-not-built.md)

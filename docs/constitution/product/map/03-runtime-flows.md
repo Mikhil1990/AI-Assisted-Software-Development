@@ -1283,7 +1283,9 @@ LEG 1 — compile (at terminal close ONLY; a recycle enqueues NOTHING — VD6/VD
       if not entries: exit 0  (NO-OP — fresh tenant loads the shipped SKILL.md, Review Note 7)
       wiki.ensure_wiki_seeded(org)
       authored = pages 1-5 (READ context)   learned = every learned:<kind>   skill_rows = agent:*
-      client = load_config(agent="skill_compile") -> class-C model/temp pinned (ADR 0069)
+      client = load_config(agent="skill_compile") -> class-C model/temp/reasoning_effort pinned
+               (ADR 0069, ADR 0156 — effort `low`; unpinned, GLM-5.3's unset default burned the
+               whole 4000 ceiling on reasoning and returned no content — prod 2026-09-25)
                (no creds -> exit 1, NOTHING written — Review Note 5)
       learned:<kind>:  digest == stored input_digest ? SKIP (zero calls, zero version bump)
                        else compile_learned_page(SkillCompileInput, llm_client) -> one call

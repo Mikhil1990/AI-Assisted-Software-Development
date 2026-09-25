@@ -1,6 +1,6 @@
 # 0172. Baseline §07 is a cloud-read, human-confirmed write-up rendered by code; deployment checking is view-only
 
-**Status:** Accepted
+**Status:** Accepted — §1–§3 and §5's migration sentence are **superseded by [0173](0173-baseline-section-07-is-the-infra-audit-report-reused-and-extended-and-the-deployment-button-reads-the-stored-findings.md)**; the §4 deployment-checking-is-view-only rule stands.
 **Date:** 2026-09-19
 **Stream:** `deployment`
 **Builds on:** [ADR 0092](0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4

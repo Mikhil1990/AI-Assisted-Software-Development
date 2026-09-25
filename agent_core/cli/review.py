@@ -42,7 +42,11 @@ def cmd_review(args: argparse.Namespace) -> int:
         metadata={"repo_root": str(repo_root), "pr": pr_metadata},
     )
 
-    config = load_config(repo_root)
+    # The only model this config ever drives is the dry-run PU agent (line 52) — the real
+    # run re-loads per-agent below. Resolve the PU key so the dry run rides product_understanding's
+    # workload class (class A: deepseek-v4p1-flash, reasoning_effort high, ADR 0156/0160), the
+    # same config line 75 gives it, instead of the bare process default.
+    config = load_config(repo_root, agent="product_understanding")
 
     if args.dry_run:
         print("=== DRY RUN — PR REVIEW ===")

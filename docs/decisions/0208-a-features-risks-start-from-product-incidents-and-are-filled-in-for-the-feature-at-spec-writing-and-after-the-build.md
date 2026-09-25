@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U21**, stream `agent-context`). Spec
 [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md).
+**Date:** 2026-09-24
 **Builds on:** [ADR 0136](0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md)
 (§11 is derived per product from mirrored incidents, and it is refreshed only when a repo is read),
 [ADR 0114](0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)

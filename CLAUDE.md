@@ -314,6 +314,7 @@ diligence, is what raises quality.
 | What one agent does | [docs/architecture/blocks/](docs/architecture/blocks/README.md) |
 | How the code is wired | [docs/constitution/product/map/](docs/constitution/product/map/README.md) |
 | Why a design is the way it is | [docs/decisions/](docs/decisions/) — the index is [architecture/09](docs/architecture/09-architecture-decisions.md), generated from the ADRs themselves |
+| Which ADRs are current for a topic, grouped by theme (check BEFORE grepping docs/decisions/) | [architecture/09](docs/architecture/09-architecture-decisions.md) § How these group — the thematic map names each theme's ADRs, marks superseded ones ❌, and gives the current-truth pointer for clusters that were re-decided |
 | Who approves what | [docs/product/hitl-decision-model.md](docs/product/hitl-decision-model.md) |
 | An approval as a data structure | [docs/product/approval-model.md](docs/product/approval-model.md) |
 | What it talks to, and how | [03 — Context & scope](docs/architecture/03-context-and-scope.md) § Technical context |

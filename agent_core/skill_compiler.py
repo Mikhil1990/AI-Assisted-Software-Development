@@ -57,6 +57,8 @@ __all__ = [
     "SKILL_COMPILE_WORKLOAD_CLASS",
     "SKILL_COMPILE_MODEL",
     "SKILL_COMPILE_TEMPERATURE",
+    "SKILL_COMPILE_REASONING_EFFORT",
+    "SKILL_COMPILE_MAX_TOKENS",
     "SKILL_COMPILE_GRAMMAR_MODE",
     "SKILL_COMPILE_PROMPT_VERSION",
     "SkillCompileInput",
@@ -82,6 +84,20 @@ SKILL_COMPILE_MODEL = "accounts/fireworks/models/glm-5p3-flash"
 #: ADR 0069 class C: "temperature 0.0-0.2". A distillation a caller stores cannot inherit
 #: the global 0.6.
 SKILL_COMPILE_TEMPERATURE = 0.2
+#: ADR 0156's class-C row: `skill_compile` is class C → `reasoning_effort: low`, the
+#: measured near-zero-reasoning tier. Pinned here (like the model) because the pass has
+#: no `llm.agents` config row; left unpinned it ran on GLM-5.3's unnamed unset default,
+#: which burned the whole inherited 4000-token ceiling on reasoning and returned no
+#: content — observed in prod 2026-09-25 (job dfbc8944: 4000/4000 completion tokens were
+#: reasoning, 9 of 10 skills then timed out at the old 30s ceiling).
+SKILL_COMPILE_REASONING_EFFORT = "low"
+#: The class-C ceiling, pinned here (like the model) so it is a decision, not an accident
+#: of inheritance. Deliberately **not** the 1500 the other class-C one-shot passes use
+#: (`enum_answer_match`, `critical_field_clarification`): a compiled skill body is a full
+#: procedure document, far bigger than an enum match. Left unpinned it inherited the
+#: global 4000 anyway — the pin makes the same number deliberate and visible to the
+#: workload verification.
+SKILL_COMPILE_MAX_TOKENS = 4000
 #: ADR 0069 class C: "grammar mode" — the reply is a fixed JSON object, parsed fail-closed.
 SKILL_COMPILE_GRAMMAR_MODE = True
 
@@ -96,7 +112,11 @@ SKILL_COMPILE_PROMPT_VERSION = "2"
 #: rather than sent an unbounded prompt.
 _MAX_INPUT_CHARS = 90_000
 
-_MODEL_TIMEOUT_SECONDS = float(os.environ.get("SKILL_COMPILE_TIMEOUT_SECONDS") or "30")
+#: 180s: at reasoning_effort low a compile call returns in seconds; this is a ceiling for
+#: a slow one, not the expected cost. The old 30s default timed out 9 of 10 skills in
+#: prod (2026-09-25) — and each timed-out call still held the org's one worker slot,
+#: starving a queued `open-dossier` behind it. Env-overridable.
+_MODEL_TIMEOUT_SECONDS = float(os.environ.get("SKILL_COMPILE_TIMEOUT_SECONDS") or "180")
 
 
 class SkillCompileUnavailable(RuntimeError):
@@ -150,6 +170,8 @@ def skill_compile_workload_config() -> dict:
         "workload_class": SKILL_COMPILE_WORKLOAD_CLASS,
         "model": SKILL_COMPILE_MODEL,
         "temperature": SKILL_COMPILE_TEMPERATURE,
+        "reasoning_effort": SKILL_COMPILE_REASONING_EFFORT,
+        "max_tokens": SKILL_COMPILE_MAX_TOKENS,
         "grammar_mode": SKILL_COMPILE_GRAMMAR_MODE,
     }
 

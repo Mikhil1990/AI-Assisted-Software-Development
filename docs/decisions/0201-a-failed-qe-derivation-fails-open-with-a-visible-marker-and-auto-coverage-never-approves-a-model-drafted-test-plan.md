@@ -3,6 +3,7 @@
 **Status:** Accepted — decided 2026-09-23 (Mode A, unit **U17**, stream `agent-context`). Spec
 [phase-b/67](../constitution/specs/phase-b/67-the-qe-agent-drafts-the-test-plan/spec-plan.md)
 (decisions closed 2026-09-23; ready to schedule).
+**Date:** 2026-09-23
 **Builds on:** [ADR 0200](0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)
 (the QE agent and its call site), [ADR 0183](0183-every-request-carries-a-short-heading-with-its-kind-as-the-prefix.md)
 §3 (the fail-open surfacing shape: a failure is recorded, rendered and swallows nothing),

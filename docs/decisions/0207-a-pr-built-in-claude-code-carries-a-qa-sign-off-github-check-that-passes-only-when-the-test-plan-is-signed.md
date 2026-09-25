@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U20**, stream `deployment`). Spec
 [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md).
+**Date:** 2026-09-24
 **Amends by name:** [ADR 0153](0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md)
 §1. The App asks for a fifth permission, **Checks: write**. §4 and §5 stand: we never merge,
 never push, and never run customer code.

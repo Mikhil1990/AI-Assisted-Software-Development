@@ -55,6 +55,7 @@ __all__ = [
     "SHAPE_REVIEW_WORKLOAD_CLASS",
     "SHAPE_REVIEW_MODEL",
     "SHAPE_REVIEW_TEMPERATURE",
+    "SHAPE_REVIEW_REASONING_EFFORT",
     "SHAPE_REVIEW_GRAMMAR_MODE",
     "SHAPE_REVIEW_PAYLOAD_KEY",
     "VERDICTS",
@@ -79,6 +80,11 @@ SHAPE_REVIEW_MODEL = "accounts/fireworks/models/glm-5p3-flash"
 #: ADR 0069 class C: "temperature 0.0–0.2". A verdict a caller branches on cannot inherit
 #: the global 0.6.
 SHAPE_REVIEW_TEMPERATURE = 0.2
+#: ADR 0156's class-C row: `shape_review` is class C → `reasoning_effort: low`, the
+#: measured near-zero-reasoning tier. Pinned here (like the model) because the pass has
+#: no `llm.agents` config row; left unpinned it ran on GLM-5.3's unnamed unset default —
+#: the exact gap that burned skill_compile's whole ceiling on reasoning (prod 2026-09-25).
+SHAPE_REVIEW_REASONING_EFFORT = "low"
 #: ADR 0069 class C: "grammar mode" — the reply is a fixed JSON object, parsed fail-closed.
 SHAPE_REVIEW_GRAMMAR_MODE = True
 
@@ -140,6 +146,7 @@ def shape_review_workload_config() -> dict:
         "workload_class": SHAPE_REVIEW_WORKLOAD_CLASS,
         "model": SHAPE_REVIEW_MODEL,
         "temperature": SHAPE_REVIEW_TEMPERATURE,
+        "reasoning_effort": SHAPE_REVIEW_REASONING_EFFORT,
         "grammar_mode": SHAPE_REVIEW_GRAMMAR_MODE,
     }
 
@@ -186,7 +193,8 @@ def _missing_required(document: Mapping[str, Any], required: Tuple[str, ...]) ->
 
 def _resolve_client() -> LLMClient:
     """Resolve a class-C `LLMClient` from config alone — the same seam every agent uses
-    (`agent_core/cli_config.py`), then pin the class-C model and temperature (ADR 0069).
+    (`agent_core/cli_config.py`), then pin the class-C model, temperature and
+    reasoning_effort (ADR 0069, ADR 0156).
     Raises `ShapeReviewUnavailable` when nothing can make a call."""
     try:
         from agent_core.cli_config import (
@@ -209,6 +217,7 @@ def _resolve_client() -> LLMClient:
             raise ShapeReviewUnavailable("no LLM credentials for the shape-review pass")
         setattr(cfg, "model", SHAPE_REVIEW_MODEL)
         setattr(cfg, "temperature", SHAPE_REVIEW_TEMPERATURE)
+        setattr(cfg, "reasoning_effort", SHAPE_REVIEW_REASONING_EFFORT)
         return build_llm_client(cfg)
     except ShapeReviewUnavailable:
         raise

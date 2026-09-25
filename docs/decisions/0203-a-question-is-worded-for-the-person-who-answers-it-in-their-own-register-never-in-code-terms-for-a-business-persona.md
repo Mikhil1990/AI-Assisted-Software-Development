@@ -2,6 +2,7 @@
 
 **Status:** Accepted — recorded 2026-09-24 (Mode A, unit **U19**, stream `agent-context`). Spec
 [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+**Date:** 2026-09-24
 **Records an owner ruling** made during the phase-b/65–66 Mode A discussions and never written
 down. It was re-stated on 2026-09-24 and is recorded here without being asked again.
 **Amends:** [ADR 0199](0199-a-gate-question-is-purposeful-and-framed-in-the-features-own-record-never-asked-for-its-own-sake.md)

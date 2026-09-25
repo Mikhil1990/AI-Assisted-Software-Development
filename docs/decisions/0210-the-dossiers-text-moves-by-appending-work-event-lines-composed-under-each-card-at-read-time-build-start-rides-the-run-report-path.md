@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U23**, stream `agent-context`). Spec
 [phase-b/72](../constitution/specs/phase-b/72-a-dossiers-cards-fill-in-as-the-work-moves/spec-plan.md).
+**Date:** 2026-09-24
 Request [01-open-dossier](../constitution/requests/01-open-dossier/request.md) — decided by the
 decider's [contract.md](../constitution/requests/01-open-dossier/contract.md) C1, C2, C4; expanded
 here per [ADR 0209](0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md)

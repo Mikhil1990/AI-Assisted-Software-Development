@@ -41,7 +41,8 @@ from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 00
 
 def _resolve_skill_compile_client():
     """A class-C `LLMClient` resolved from config alone — the same seam every agent uses
-    (`agent_core/cli_config.py`), then the class-C model/temperature pinned (ADR 0069).
+    (`agent_core/cli_config.py`), then the class-C model/temperature/reasoning_effort
+    pinned (ADR 0069, ADR 0156).
     Raises `SkillCompileUnavailable` when nothing can make a call (VD8 fail-open)."""
     repo_root = Path(os.environ.get("AGENT_REPO_ROOT") or Path.cwd())
     cfg = load_config(repo_root, agent=skill_compiler.SKILL_COMPILE_AGENT_KEY)
@@ -54,6 +55,12 @@ def _resolve_skill_compile_client():
         raise SkillCompileUnavailable("no LLM credentials for the skill-compile pass")
     setattr(cfg, "model", skill_compiler.SKILL_COMPILE_MODEL)
     setattr(cfg, "temperature", skill_compiler.SKILL_COMPILE_TEMPERATURE)
+    # ADR 0156's class-C row: `low`. Pinned here because the pass has no config row —
+    # left unpinned, GLM-5.3's unset default burned the whole 4000-token ceiling on
+    # reasoning and returned no content (prod 2026-09-25, job dfbc8944).
+    setattr(cfg, "reasoning_effort", skill_compiler.SKILL_COMPILE_REASONING_EFFORT)
+    # The ceiling is a decision, not an accident of inheritance (see the constant).
+    setattr(cfg, "max_tokens", skill_compiler.SKILL_COMPILE_MAX_TOKENS)
     return build_llm_client(cfg)
 
 

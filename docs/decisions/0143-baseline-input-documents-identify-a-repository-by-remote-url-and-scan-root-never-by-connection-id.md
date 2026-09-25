@@ -1,6 +1,6 @@
-# ADR 0143 — Baseline input documents identify a repository by `remote_url` + `scan_root`, never by `repo_connection_id`
+# 0143. Baseline input documents identify a repository by `remote_url` + `scan_root`, never by `repo_connection_id`
 
-**Status:** accepted
+**Status:** Accepted
 **Date:** 2026-09-16
 **Supersedes:** nothing. Narrows the input-document shape fixed by [ADR 0135](0135-the-01-03-12-baseline-input-is-the-product-s-stored-rows-not-a-clone.md) §1 and [ADR 0136](0136-section-11-is-product-scoped-and-reads-the-mirrored-incident-corpus.md) §1.
 **Related:** [ADR 0048](0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) (the input gate), [ADR 0047](0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) (per-section versioning), [ADR 0035](0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) (only a human ratifies), [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) (staleness is surfaced), [ADR 0092](0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4 (§05's roster projection), [ADR 0139](0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md) VD3 (delete + re-add is the only supported reset).

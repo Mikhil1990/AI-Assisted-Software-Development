@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U19**, stream `frontend-ux`). Spec
 [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+**Date:** 2026-09-24
 **Supersedes by name:** [ADR 0197](0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md)
 §6's "no new modal" sentence, and spec phase-b/66 decision 6's matching clause. That clause was
 recorded without the owner's Claude Code interaction ruling (ADR 0204). The rest of §6 stands: the

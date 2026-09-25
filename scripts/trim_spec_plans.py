@@ -171,6 +171,11 @@ def call_fireworks(api_key: str, model: str, user_prompt: str, max_retries: int 
         ],
         "temperature": 0.1,
         "max_tokens": 8192,
+        # Mechanical spec-plan trimming with strict JSON output — pinned "low" (the
+        # near-zero-reasoning tier) so the model never silently rides gpt-oss's
+        # medium default. Explicit: an unpinned value is whatever the model does
+        # when the field is absent (the ADR 0156 lesson).
+        "reasoning_effort": "low",
     }).encode()
 
     def once() -> dict:

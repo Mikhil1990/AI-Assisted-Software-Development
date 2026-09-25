@@ -61,6 +61,10 @@ def _load_llm_config(model_id: str):
         model=model_id,
         max_tokens=4000,
         temperature=0.2,
+        # Narration of transcripts that already ran — ADR 0156's class-B rationale
+        # ("narrates already-computed deterministic findings"), so the measured
+        # near-zero-reasoning tier, never the model's unnamed unset default.
+        reasoning_effort="low",
     )
 
 

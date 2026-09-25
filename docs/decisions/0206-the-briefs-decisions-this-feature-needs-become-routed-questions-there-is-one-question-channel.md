@@ -2,6 +2,7 @@
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U19**, stream `agent-context`). Spec
 [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+**Date:** 2026-09-24
 **Amends by name:** [ADR 0194](0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md)
 (the brief's `decisions_needed` shape: `for: requester|product_manager` becomes a
 `[persona|kind]` tag, and each item opens a question gate).

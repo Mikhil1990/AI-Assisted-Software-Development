@@ -1,6 +1,6 @@
 # 0139. Settings → repos is declare, connect and read; the admin states how many repos make the product
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0165](0165-repository-connection-and-onboarding-live-on-the-product-page-settings-keeps-team-cloud-notifications-and-advanced.md) — repo-connection/onboarding placement superseded; semantics unchanged.
 **Date:** 2026-09-15
 **Narrows:** [ADR 0129](0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md) §4
 (what Settings → Connected repos keeps)

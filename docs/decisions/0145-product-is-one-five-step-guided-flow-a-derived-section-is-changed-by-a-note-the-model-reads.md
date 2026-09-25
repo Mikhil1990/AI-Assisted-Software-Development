@@ -1,6 +1,6 @@
 # 0145. Product is one five-step guided flow, and a derived section is changed by a note the model reads
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0164](0164-the-product-pages-layout-is-no-longer-pinned-to-a-vertical-step-list.md) §1 — layout no longer pinned to a vertical step list; §2–§3 unchanged.
 **Date:** 2026-09-17
 **Unit:** U5 — the guided Product flow · spec
 [phase-b/43](../constitution/specs/phase-b/43-the-guided-product-flow/spec-plan.md) · stream `frontend-ux`
