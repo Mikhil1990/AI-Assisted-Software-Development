@@ -850,39 +850,118 @@ export function fetchRuns(params: { status?: string; actor?: string } = {}): Pro
 
 // --- Activity (Phase D spec 05, task 02) --------------------------------
 
-export function fetchActivity(
-  params: { repo?: string; agent?: string; actor?: string; status?: string } = {}
-): Promise<ActivityItem[]> {
+export interface ActivityFilterParams {
+  repo?: string;
+  agent?: string;
+  actor?: string;
+  status?: string;
+}
+
+function activityQueryString(params: ActivityFilterParams): string {
   const qs = new URLSearchParams();
   if (params.repo) qs.set("repo", params.repo);
   if (params.agent) qs.set("agent", params.agent);
   if (params.actor) qs.set("actor", params.actor);
   if (params.status) qs.set("status", params.status);
-  const suffix = qs.toString() ? `?${qs.toString()}` : "";
-  return request<ActivityItem[]>(`/activity${suffix}`);
+  const suffix = qs.toString();
+  return suffix ? `?${suffix}` : "";
 }
 
-// Live updates over GET /api/activity/stream (D2 — SSE, one-way). `EventSource` sends
-// the session cookie automatically on same-origin requests, so no auth wiring is needed
-// here beyond the relative URL. Returns an unsubscribe function; callers own falling
-// back to polling `fetchActivity` on `onError` (the stream is an optimization, not the
-// source of truth — spec-plan.md's Contracts section).
-export function subscribeToActivity(
-  onEvent: (items: ActivityItem[]) => void,
-  onError: () => void
-): () => void {
-  const source = new EventSource(`${BASE}/activity/stream`);
+export function fetchActivity(params: ActivityFilterParams = {}): Promise<ActivityItem[]> {
+  return request<ActivityItem[]>(`/activity${activityQueryString(params)}`);
+}
+
+// A key (kind, id) the SSE stream is telling the client to drop — the row is gone from
+// the server's source of truth (folded into another row, aged out of the window, or no
+// longer matching the connection's filters), not merely unchanged this tick.
+export interface ActivityRemovedKey {
+  kind: string;
+  id: string;
+}
+
+interface ActivitySubscriber {
+  onEvent: (items: ActivityItem[]) => void;
+  onError: () => void;
+  onRemoved?: (keys: ActivityRemovedKey[]) => void;
+}
+
+interface ActivitySharedStream {
+  source: EventSource;
+  subscribers: Set<ActivitySubscriber>;
+  closeTimer: ReturnType<typeof setTimeout> | null;
+}
+
+// Live-feed session 2, item 6: one `EventSource` per filter set, shared by every caller
+// that asks for the same rows — `Home`, `Agents` and `Activity` each mount their own
+// `useActivityFeed`, and without this a route change (which unmounts one and mounts the
+// next) tore down and reopened the connection, paying the snapshot fetch again every
+// time. Keyed on the exact query string, same as the server's own per-filter loop.
+const _activityStreams = new Map<string, ActivitySharedStream>();
+const ACTIVITY_STREAM_CLOSE_GRACE_MS = 5000;
+
+function _openActivityStream(key: string): ActivitySharedStream {
+  const source = new EventSource(`${BASE}/activity/stream${key}`);
+  const shared: ActivitySharedStream = { source, subscribers: new Set(), closeTimer: null };
   source.onmessage = (ev) => {
     try {
-      onEvent(JSON.parse(ev.data) as ActivityItem[]);
+      const items = JSON.parse(ev.data) as ActivityItem[];
+      shared.subscribers.forEach((s) => s.onEvent(items));
     } catch {
       // a keep-alive comment or malformed payload — ignore, next message carries data
     }
   };
+  source.addEventListener("removed", (ev) => {
+    try {
+      const keys = JSON.parse((ev as MessageEvent).data) as ActivityRemovedKey[];
+      shared.subscribers.forEach((s) => s.onRemoved?.(keys));
+    } catch {
+      // malformed payload — ignore, the row stays until a later tick corrects it
+    }
+  });
   source.onerror = () => {
-    onError();
+    shared.subscribers.forEach((s) => s.onError());
   };
-  return () => source.close();
+  return shared;
+}
+
+// Takes the same filters as `fetchActivity` — the stream applies them in its own query,
+// same as the plain GET route (spec-plan.md's Contracts section: "filtering happens in
+// the query"). Returns an unsubscribe function; callers own falling back to polling
+// `fetchActivity` on `onError` (the stream is an optimization, not the source of truth).
+// `EventSource` itself remembers the server's `id:` and resends it as `Last-Event-ID` on
+// its own automatic reconnect — no extra wiring needed for resume.
+export function subscribeToActivity(
+  onEvent: (items: ActivityItem[]) => void,
+  onError: () => void,
+  onRemoved?: (keys: ActivityRemovedKey[]) => void,
+  filters: ActivityFilterParams = {}
+): () => void {
+  const key = activityQueryString(filters);
+  let shared = _activityStreams.get(key);
+  if (!shared) {
+    shared = _openActivityStream(key);
+    _activityStreams.set(key, shared);
+  } else if (shared.closeTimer) {
+    clearTimeout(shared.closeTimer);
+    shared.closeTimer = null;
+  }
+  const subscriber: ActivitySubscriber = { onEvent, onError, onRemoved };
+  shared.subscribers.add(subscriber);
+
+  return () => {
+    const current = _activityStreams.get(key);
+    if (!current) return;
+    current.subscribers.delete(subscriber);
+    if (current.subscribers.size > 0 || current.closeTimer) return;
+    // a short grace period so a route change (unmount + immediate remount) reuses the
+    // connection instead of tearing it down and paying the snapshot fetch again.
+    current.closeTimer = setTimeout(() => {
+      if (current.subscribers.size === 0) {
+        current.source.close();
+        _activityStreams.delete(key);
+      }
+    }, ACTIVITY_STREAM_CLOSE_GRACE_MS);
+  };
 }
 
 // unit U4 (ADR 0142 §6, VD11): polled by `Product.tsx::handleRerunUnderstanding` while a

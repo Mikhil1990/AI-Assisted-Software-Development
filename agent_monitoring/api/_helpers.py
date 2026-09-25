@@ -2035,22 +2035,39 @@ def approval_request_line(conn, org_id: str, approval: dict, cache: dict) -> Opt
 def annotate_request(conn, org_id: str, rows: List[dict]) -> List[dict]:
     """Spec phase-b/56 (ADR 0184 §5): the request a run is for, on each Activity row — a link
     and a heading, nothing stored. `gate_type` is the run's pending gate, so a waiting row
-    opens the right section of the request page."""
+    opens the right section of the request page.
+
+    Batched (live-feed session 2, item 4): the naive per-row form issued up to three
+    queries per row (`get_dossier_by_run_id`, `get_run`, `get_dossier`). Set-based reads
+    turn that into a constant three queries for the whole call — one for dossiers keyed
+    directly by `run_id`, one for the runs whose dossier isn't found that way, one for
+    the dossiers those runs point to."""
     cache: dict = {}
     pending: dict = {}
     for a in db.list_approvals(conn, org_id, status="pending"):
         pending.setdefault(a["run_id"], a["type"])
+
+    run_ids = [row["run_id"] for row in rows if row.get("run_id")]
+    dossiers_by_run = db.get_dossiers_by_run_ids(conn, org_id, run_ids)
+    missing_run_ids = [rid for rid in run_ids if rid not in dossiers_by_run]
+    runs_by_id = db.get_runs_by_ids(conn, org_id, missing_run_ids)
+    dossier_ids_needed = [
+        run["dossier_id"] for run in runs_by_id.values() if run.get("dossier_id")
+    ]
+    dossiers_by_id = db.get_dossiers_by_ids(conn, org_id, dossier_ids_needed)
+
     out = []
     for row in rows:
         line = None
-        if row.get("run_id"):
-            dossier = db.get_dossier_by_run_id(conn, org_id, row["run_id"])
+        run_id = row.get("run_id")
+        if run_id:
+            dossier = dossiers_by_run.get(run_id)
             if not dossier:
-                run = db.get_run(conn, org_id, row["run_id"])
+                run = runs_by_id.get(run_id)
                 if run and run.get("dossier_id"):
-                    dossier = db.get_dossier(conn, org_id, run["dossier_id"])
+                    dossier = dossiers_by_id.get(run["dossier_id"])
             if dossier:
-                line = {**_request_line(dossier, cache), "gate_type": pending.get(row["run_id"])}
+                line = {**_request_line(dossier, cache), "gate_type": pending.get(run_id)}
         out.append({**row, "request": line})
     return out
 

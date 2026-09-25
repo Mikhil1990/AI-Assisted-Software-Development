@@ -249,6 +249,20 @@ def get_run(conn, org_id: str, run_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def get_runs_by_ids(conn, org_id: str, run_ids: List[str]) -> dict:
+    """See `db_sqlite.get_runs_by_ids`."""
+    if not run_ids:
+        return {}
+    placeholders = ",".join(["%s"] * len(run_ids))
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT * FROM runs WHERE tenant_id = %s AND run_id IN ({placeholders})",
+            [org_id, *run_ids],
+        )
+        rows = cur.fetchall()
+    return {row["run_id"]: dict(row) for row in rows}
+
+
 def list_runs(
     conn,
     org_id: str,
@@ -1814,6 +1828,34 @@ def get_dossier_by_run_id(conn, org_id: str, run_id: str) -> Optional[dict]:
         )
         row = cur.fetchone()
     return dict(row) if row else None
+
+
+def get_dossiers_by_run_ids(conn, org_id: str, run_ids: List[str]) -> dict:
+    """See `db_sqlite.get_dossiers_by_run_ids`."""
+    if not run_ids:
+        return {}
+    placeholders = ",".join(["%s"] * len(run_ids))
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT * FROM dossiers WHERE tenant_id = %s AND primary_run_id IN ({placeholders})",
+            [org_id, *run_ids],
+        )
+        rows = cur.fetchall()
+    return {row["primary_run_id"]: dict(row) for row in rows}
+
+
+def get_dossiers_by_ids(conn, org_id: str, dossier_ids: List[str]) -> dict:
+    """See `db_sqlite.get_dossiers_by_ids`."""
+    if not dossier_ids:
+        return {}
+    placeholders = ",".join(["%s"] * len(dossier_ids))
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT * FROM dossiers WHERE tenant_id = %s AND id IN ({placeholders})",
+            [org_id, *dossier_ids],
+        )
+        rows = cur.fetchall()
+    return {row["id"]: dict(row) for row in rows}
 
 
 def list_dossiers_for_product(

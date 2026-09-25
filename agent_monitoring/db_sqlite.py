@@ -212,6 +212,18 @@ def get_run(conn: sqlite3.Connection, org_id: str, run_id: str) -> Optional[dict
     return dict(row) if row else None
 
 
+def get_runs_by_ids(conn: sqlite3.Connection, org_id: str, run_ids: List[str]) -> dict:
+    """Batch form of `get_run`, keyed by `run_id` — see `get_dossiers_by_run_ids`."""
+    if not run_ids:
+        return {}
+    placeholders = ",".join("?" for _ in run_ids)
+    rows = conn.execute(
+        f"SELECT * FROM runs WHERE tenant_id = ? AND run_id IN ({placeholders})",
+        [org_id, *run_ids],
+    ).fetchall()
+    return {row["run_id"]: dict(row) for row in rows}
+
+
 def list_runs(
     conn: sqlite3.Connection,
     org_id: str,
@@ -1859,6 +1871,31 @@ def get_dossier_by_run_id(conn: sqlite3.Connection, org_id: str, run_id: str) ->
         "SELECT * FROM dossiers WHERE primary_run_id = ? AND tenant_id = ?", (run_id, org_id)
     ).fetchone()
     return dict(row) if row else None
+
+
+def get_dossiers_by_run_ids(conn: sqlite3.Connection, org_id: str, run_ids: List[str]) -> dict:
+    """Batch form of `get_dossier_by_run_id`, keyed by `primary_run_id` — used by
+    `_helpers.annotate_request` to turn its per-row lookups into one query."""
+    if not run_ids:
+        return {}
+    placeholders = ",".join("?" for _ in run_ids)
+    rows = conn.execute(
+        f"SELECT * FROM dossiers WHERE tenant_id = ? AND primary_run_id IN ({placeholders})",
+        [org_id, *run_ids],
+    ).fetchall()
+    return {row["primary_run_id"]: dict(row) for row in rows}
+
+
+def get_dossiers_by_ids(conn: sqlite3.Connection, org_id: str, dossier_ids: List[str]) -> dict:
+    """Batch form of `get_dossier`, keyed by `id` — see `get_dossiers_by_run_ids`."""
+    if not dossier_ids:
+        return {}
+    placeholders = ",".join("?" for _ in dossier_ids)
+    rows = conn.execute(
+        f"SELECT * FROM dossiers WHERE tenant_id = ? AND id IN ({placeholders})",
+        [org_id, *dossier_ids],
+    ).fetchall()
+    return {row["id"]: dict(row) for row in rows}
 
 
 def list_dossiers_for_product(

@@ -97,6 +97,15 @@ Schema changes are now revisions, one per logical change, never edits to `init_d
 **Every store helper named below is paired across `db_sqlite.py`/`db_postgres.py` and re-exported
 from `db.py` unless stated otherwise.**
 
+Revision `0066` (live-feed-session-1, 2026-09-25) adds four indexes serving
+`_ACTIVITY_CTE`/`list_activity` (`GET /api/activity` + `GET /api/activity/stream`, the latter
+polled every 2.5s per open tab): `idx_runs_tenant_started (runs.tenant_id, started_at)`,
+`idx_jobs_run_id (jobs.run_id)`, `idx_approvals_run_status (approvals.run_id, status)`, and
+`idx_approvals_tenant_status (approvals.tenant_id, status)` — the last also serves the unbounded
+`list_approvals` callers (`/api/stats`, `/api/dossiers/{id}`, `annotate_request`). Before this
+revision a fresh database planned the activity query as `SCAN runs` (every org),
+`AUTOMATIC COVERING INDEX` on `jobs` (rebuilt per query), and a correlated `SCAN approvals`.
+
 **`runs`** — `run_id` PK · `tenant_id` · `repo` · `pr_number` · `action` · `deployment_model` ·
 `status` · `started_at` · `completed_at` · `error` · `report_chars` · `comment_action` ·
 `initiated_by` (added by revision `0005`, nullable text — phase-d/03 D5; a `users.id` for a

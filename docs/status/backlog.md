@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 252 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 276 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 267–269 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 227–266 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 215–226 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 67–214 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 291–293 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 251–290 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 239–250 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 91–238 |
 
 <!-- END GENERATED: log-index -->
 
@@ -32,6 +32,30 @@ and appends its outcome to that stream's ledger.
       Done when the route calls `_require_org_admin` (403 for a member), the store call is unchanged, and
       the existing agent-setting API test is updated for the admin case. The SPA already shows members the
       state read-only; this is the real boundary. Code lane, `agent_monitoring/api/_app.py`.
+
+- [ ] (frontend-ux) **Activity stream: session expiry** (queued 2026-09-26, item 6 of the
+      2026-09-25 live-data review). Done when a `_ActivityStreamLoop`/subscriber whose auth
+      session has expired stops receiving rows rather than continuing to poll on a stale
+      identity. Code lane, `agent_monitoring/api/_app.py`.
+
+- [ ] (frontend-ux) **Request page's 3s poll** (queued 2026-09-26, item 9 of the 2026-09-25
+      live-data review). Done when the request page's own polling loop is reviewed against the
+      same cost questions live-feed sessions 1–2 answered for the Activity stream (shared
+      loop? SSE instead of polling?) and either changed or explicitly left as-is with why. Code
+      lane.
+
+- [ ] (frontend-ux) **Nav badge polling** (queued 2026-09-26, item 4 of the 2026-09-25
+      live-data review). Done when the nav badge's refresh cost is reviewed the same way. Code
+      lane.
+
+- [ ] (frontend-ux) **VS Code extension's own polling** (queued 2026-09-26, item 5 of the
+      2026-09-25 live-data review). Done when `vscode_extension/`'s status-bar/inbox polling is
+      reviewed the same way. Code lane, `vscode_extension/src/`.
+
+- [ ] (frontend-ux) **Other page timers** (queued 2026-09-26, item 10 of the 2026-09-25
+      live-data review). Done when the remaining per-page timers named in that review (outside
+      Activity and the four items above) are inventoried and each is either left as-is with why
+      or fixed. Code lane.
 
 - [ ] (agent-context) **Repo-level documents — structure + one recommendation.** Done when
       `docs/status/agent-context.md` carries a dated entry recommending **one** structure for the

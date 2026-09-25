@@ -53,7 +53,13 @@ export function useActivityFeed(filters: ActivityFilters = {}) {
     };
     const startPolling = () => {
       if (pollTimer) return;
-      pollTimer = setInterval(() => loadRef.current(true), POLL_INTERVAL_MS);
+      // A hidden tab's poll is wasted work (nothing paints it) and keeps the shared
+      // stream's per-org loop alive with a subscriber that's about to fall back and
+      // hit the DB every 3s besides — skip the tick, not the timer, so it resumes the
+      // moment the tab is shown again without a re-subscribe.
+      pollTimer = setInterval(() => {
+        if (!document.hidden) loadRef.current(true);
+      }, POLL_INTERVAL_MS);
     };
 
     const unsubscribe = subscribeToActivity(
@@ -69,14 +75,22 @@ export function useActivityFeed(filters: ActivityFilters = {}) {
       () => {
         setLive(false);
         startPolling();
-      }
+      },
+      (removed) => {
+        setItems((current) => {
+          const drop = new Set(removed.map((k) => `${k.kind}-${k.id}`));
+          return current.filter((i) => !drop.has(`${i.kind}-${i.id}`));
+        });
+      },
+      { repo: repo || undefined, agent: agent || undefined, actor: actor || undefined, status: status || undefined }
     );
 
     return () => {
       unsubscribe();
       stopPolling();
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [repo, agent, actor, status]);
 
   return { items, loading, error, live, reload: () => load(true) };
 }

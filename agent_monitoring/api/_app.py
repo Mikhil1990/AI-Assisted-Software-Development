@@ -8,6 +8,7 @@ still imported as `agent_monitoring.api.create_app`.
 from agent_monitoring.api import _helpers as _helpers
 globals().update({_k: _v for _k, _v in vars(_helpers).items() if not _k.startswith("__")})
 from fastapi import Response  # noqa: E402 - after the _helpers namespace pull above
+from collections import deque  # noqa: E402 - after the _helpers namespace pull above
 def create_app(
     db_path: Optional[Path] = None,
     enable_worker_pool: bool = True,
@@ -3882,11 +3883,23 @@ def create_app(
             conn.close()
 
     ACTIVITY_STREAM_POLL_SECONDS = 2.5
+    ACTIVITY_STREAM_SNAPSHOT_SIZE = 50  # matches GET /api/activity's default (item 3)
+    ACTIVITY_STREAM_BUFFER_FRAMES = 100  # a few minutes of history at the poll interval
+    ACTIVITY_STREAM_QUEUE_SIZE = 20
 
-    def _read_activity(org_id: str):
+    def _read_activity(
+        org_id: str,
+        repo: Optional[str] = None,
+        agent: Optional[str] = None,
+        actor: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 200,
+    ):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_activity(conn, org_id, limit=200)
+            return db.list_activity(
+                conn, org_id, repo=repo, agent=agent, actor=actor, status=status, limit=limit
+            )
         finally:
             conn.close()
 
@@ -3897,48 +3910,208 @@ def create_app(
         finally:
             conn.close()
 
+    class _ActivityStreamLoop:
+        """Live-feed session 2, item 1: one poll loop per `(org_id, filters)`, shared by
+        every open tab that wants the same rows — not one loop per connection. Still
+        poll-and-diff over `db.list_activity` (no pub/sub, no new infrastructure); this
+        only changes who runs the poll. Correct with more than one server process: each
+        process holds its own registry and its own loop, so N processes still do at most
+        N reads per tick for a given org — never more than the number of open tabs, same
+        as before, but never fewer than one poll process wide either.
+
+        Item 2: a monotonically increasing per-loop sequence becomes the SSE `id:`. A
+        small ring buffer of recently emitted frames lets a reconnecting client with a
+        `Last-Event-ID` still inside the buffer replay only what it missed instead of a
+        full snapshot; a Last-Event-ID older than the buffer (or none at all) gets a
+        fresh snapshot, capped at `ACTIVITY_STREAM_SNAPSHOT_SIZE` (item 3)."""
+
+        def __init__(self, org_id, repo, agent, actor, status):
+            self.org_id = org_id
+            self.repo = repo
+            self.agent = agent
+            self.actor = actor
+            self.status = status
+            self._subscribers: Dict[int, "asyncio.Queue[str]"] = {}
+            self._lock = asyncio.Lock()
+            self._task: Optional[asyncio.Task] = None
+            self._buffer: "deque[tuple]" = deque(maxlen=ACTIVITY_STREAM_BUFFER_FRAMES)
+            self._next_id = 1
+            self._last_status: dict = {}
+
+        def _make_frame(self, event_name: Optional[str], payload) -> str:
+            frame_id = self._next_id
+            self._next_id += 1
+            lines = [f"id: {frame_id}"]
+            if event_name:
+                lines.append(f"event: {event_name}")
+            lines.append(f"data: {json.dumps(payload)}")
+            text = "\n".join(lines) + "\n\n"
+            self._buffer.append((frame_id, text))
+            return text
+
+        async def _broadcast(self, frame_text: str) -> None:
+            async with self._lock:
+                subscribers = list(self._subscribers.values())
+            for queue in subscribers:
+                try:
+                    queue.put_nowait(frame_text)
+                except asyncio.QueueFull:
+                    # a slow subscriber is dropped from this tick, not the loop — it
+                    # falls back to polling on its own `onerror`/staleness handling.
+                    pass
+
+        async def _run(self) -> None:
+            # A brand-new subscriber gets its own snapshot from `subscribe`, so a loop
+            # that has never ticked must not broadcast its first read as if every row
+            # just changed. But `self._last_status` outlives a loop that idled out (item
+            # 1: the task stops when the last subscriber leaves, the object doesn't) —
+            # if it's already populated, this restart's first tick has real prior state
+            # to diff against, and skipping it would silently swallow whatever changed
+            # while no one was subscribed (including a fold that should emit `removed`).
+            primed = bool(self._last_status)
+            try:
+                while True:
+                    async with self._lock:
+                        if not self._subscribers:
+                            return
+                    try:
+                        rows = await asyncio.to_thread(
+                            _read_activity, self.org_id, self.repo, self.agent, self.actor, self.status
+                        )
+                    except Exception:
+                        logger.exception(
+                            "activity stream loop read failed for org=%s", self.org_id
+                        )
+                        await asyncio.sleep(ACTIVITY_STREAM_POLL_SECONDS)
+                        continue
+                    changed = []
+                    seen_keys = set()
+                    for row in rows:
+                        key = (row.get("kind"), row.get("id"))
+                        seen_keys.add(key)
+                        if primed and self._last_status.get(key) != row.get("unified_status"):
+                            changed.append(row)
+                        self._last_status[key] = row.get("unified_status")
+                    removed_keys = (
+                        [k for k in self._last_status if k not in seen_keys] if primed else []
+                    )
+                    self._last_status = {
+                        k: v for k, v in self._last_status.items() if k in seen_keys
+                    }
+                    primed = True
+                    if removed_keys:
+                        removed = [{"kind": k[0], "id": k[1]} for k in removed_keys]
+                        await self._broadcast(self._make_frame("removed", removed))
+                    if changed:
+                        changed = await asyncio.to_thread(_annotate_activity, self.org_id, changed)
+                        await self._broadcast(self._make_frame(None, changed))
+                    await asyncio.sleep(ACTIVITY_STREAM_POLL_SECONDS)
+            finally:
+                async with self._lock:
+                    self._task = None
+
+        async def subscribe(self, last_event_id: Optional[int]):
+            async with self._lock:
+                queue: "asyncio.Queue[str]" = asyncio.Queue(maxsize=ACTIVITY_STREAM_QUEUE_SIZE)
+                self._subscribers[id(queue)] = queue
+                if self._task is None:
+                    self._task = asyncio.create_task(self._run())
+                resumable = (
+                    last_event_id is not None
+                    and self._buffer
+                    and last_event_id + 1 >= self._buffer[0][0]
+                )
+                if resumable:
+                    initial_frames = [
+                        text for frame_id, text in self._buffer if frame_id > last_event_id
+                    ]
+                else:
+                    initial_frames = None  # built outside the lock below — it hits the DB
+            if initial_frames is None:
+                rows = await asyncio.to_thread(
+                    _read_activity,
+                    self.org_id, self.repo, self.agent, self.actor, self.status,
+                    ACTIVITY_STREAM_SNAPSHOT_SIZE,
+                )
+                rows = await asyncio.to_thread(_annotate_activity, self.org_id, rows)
+                async with self._lock:
+                    initial_frames = [self._make_frame(None, rows)]
+            return queue, initial_frames
+
+        async def unsubscribe(self, queue) -> None:
+            async with self._lock:
+                self._subscribers.pop(id(queue), None)
+                if not self._subscribers and self._task is not None:
+                    self._task.cancel()
+                    self._task = None
+
+    _activity_loops: Dict[tuple, _ActivityStreamLoop] = {}
+
+    def _get_activity_loop(org_id, repo, agent, actor, status) -> _ActivityStreamLoop:
+        key = (org_id, repo, agent, actor, status)
+        loop = _activity_loops.get(key)
+        if loop is None:
+            loop = _ActivityStreamLoop(org_id, repo, agent, actor, status)
+            _activity_loops[key] = loop
+        return loop
+
     @app.get("/api/activity/stream")
-    async def api_activity_stream(request: Request, identity: Identity = Depends(require_org_identity)):
-        """Phase D spec 05, task 02 step 4: SSE per D2 — one-way, org-scoped push of
-        `/api/activity` row changes. No pub/sub exists anywhere in this codebase, so this
-        is a poll-and-diff loop over the same `db.list_activity` query the plain GET
-        route uses, not a new mechanism — matches D2's "smallest real answer." Emits only
-        rows whose `unified_status` changed since the last tick (plus every row on the
-        first tick), keyed by `(kind, id)` since a job and the run it produces are never
-        the same row (`_ACTIVITY_CTE` already drops a job's row once it has a `run_id`).
-        A dropped/blocked connection has no effect on correctness — the frontend falls
-        back to polling the plain GET route, which reads the same source of truth."""
+    async def api_activity_stream(
+        request: Request,
+        repo: Optional[str] = None,
+        agent: Optional[str] = None,
+        actor: Optional[str] = None,
+        status: Optional[str] = None,
+        identity: Identity = Depends(require_org_identity),
+    ):
+        """Phase D spec 05, task 02 step 4 (extended by live-feed session 2): SSE per D2
+        — one-way, org-scoped push of `/api/activity` row changes. No pub/sub exists
+        anywhere in this codebase, so this is still a poll-and-diff loop over the same
+        `db.list_activity` query the plain GET route uses — session 2 only moves who runs
+        it, from one loop per connection to one `_ActivityStreamLoop` per
+        `(org_id, repo, agent, actor, status)`, shared by every subscriber with the same
+        filters (`_get_activity_loop`). Filtering happens in the query, not by fetching
+        everything and filtering in the browser (spec-plan's Contracts). A key that
+        vanishes between ticks (a job's row folding into the run it produced, a row aging
+        out of the poll window, or a row leaving the active filter) is announced on a
+        named `removed` event — the plain `data:` message only ever carries current rows.
+        Every frame carries a monotonic `id:`; a reconnect with `Last-Event-ID` inside the
+        loop's ring buffer replays only the missed frames, otherwise gets a fresh
+        snapshot. A dropped/blocked connection has no effect on correctness — the
+        frontend falls back to polling the plain GET route, which reads the same source
+        of truth."""
+        last_event_id_header = request.headers.get("last-event-id")
+        try:
+            last_event_id = int(last_event_id_header) if last_event_id_header else None
+        except ValueError:
+            last_event_id = None
+
+        loop = _get_activity_loop(identity.org_id, repo, agent, actor, status)
 
         async def event_stream():
-            last_status: dict = {}
-            first_tick = True
-            while True:
-                if await request.is_disconnected():
-                    break
-                # `db.get_connection` + `list_activity` are blocking (a SQLite file on
-                # App Service's Azure Files mount, plus Alembic on the first call). This
-                # generator runs *on the event loop*, so calling them directly froze the
-                # whole server for the duration of every tick, on every open tab — the
-                # dashboard's "page stuck" stalls. `to_thread` keeps the loop free.
-                rows = await asyncio.to_thread(_read_activity, identity.org_id)
-                changed = []
-                seen_keys = set()
-                for row in rows:
-                    key = (row.get("kind"), row.get("id"))
-                    seen_keys.add(key)
-                    if first_tick or last_status.get(key) != row.get("unified_status"):
-                        changed.append(row)
-                    last_status[key] = row.get("unified_status")
-                last_status = {k: v for k, v in last_status.items() if k in seen_keys}
-                first_tick = False
-                if changed:
-                    changed = await asyncio.to_thread(_annotate_activity, identity.org_id, changed)
-                    yield f"data: {json.dumps(changed)}\n\n"
-                else:
-                    yield ": keep-alive\n\n"
-                await asyncio.sleep(ACTIVITY_STREAM_POLL_SECONDS)
+            queue, initial_frames = await loop.subscribe(last_event_id)
+            try:
+                yield "retry: 3000\n\n"
+                for frame in initial_frames:
+                    yield frame
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        frame = await asyncio.wait_for(
+                            queue.get(), timeout=ACTIVITY_STREAM_POLL_SECONDS * 4
+                        )
+                        yield frame
+                    except asyncio.TimeoutError:
+                        yield ": keep-alive\n\n"
+            finally:
+                await loop.unsubscribe(queue)
 
-        return StreamingResponse(event_stream(), media_type="text/event-stream")
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
 
     @app.get("/api/jobs")
     def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(require_org_identity)):
