@@ -2728,21 +2728,14 @@ def create_app(
             # Stored so the SPA can say "standing in" only when it is true — a persona with
             # an org slot (ADR 0151) is signed by its holder, not a substitute.
             extra_patch_data = {"assignee_is_substitute": is_substitute}
-            if section["arc42_section"] == "11":
-                # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — no
-                # `repo_connection_id` to filter on any more, and none is needed: the
-                # org's latest reliability digest is the one relevant to its (single)
-                # product baseline.
-                report = db.get_latest_audit_report(
-                    conn,
-                    kind="reliability",
-                    tenant_id=identity.org_id,
-                )
-                if report:
-                    extra_patch_data.update({
-                        "audit_report_id": report["report_id"],
-                        "audit_report_narrative": report.get("narrative"),
-                    })
+            # unit U30 (ADR 0214 §4, spec phase-b/73 `tasks/08`): shared with
+            # `staleness.py::recompute_section_staleness`'s reopen path, so a
+            # staleness-reopened §11 sign-off carries the same digest a hand-opened one
+            # does. `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — no
+            # `repo_connection_id` to filter on any more.
+            extra_patch_data.update(
+                reliability_digest_patch_data(conn, identity.org_id, section["arc42_section"])
+            )
 
             approval_id = db.create_section_ratification_approval(
                 conn,
@@ -4136,6 +4129,9 @@ def create_app(
                     # spec phase-b/56 (ADR 0184 §2): the request this gate belongs to, read
                     # fresh — null for a gate that is not request-bound.
                     "request": _helpers.approval_request_line(conn, identity.org_id, row, lines),
+                    # unit U30 (ADR 0214 §3, spec phase-b/73 `tasks/08`): the "changed
+                    # since" comparison target — {} for a gate with no `artifact_refs`.
+                    "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, row),
                 }
                 for row in db.list_approvals(
                     conn, identity.org_id, status=status, assigned_to=me, stale=stale
@@ -4153,7 +4149,11 @@ def create_app(
             row = db.get_approval(conn, identity.org_id, approval_id)
             if not row:
                 raise HTTPException(status_code=404, detail="Approval not found")
-            return {**row, "age_days": _age_days(row["created_at"])}
+            return {
+                **row,
+                "age_days": _age_days(row["created_at"]),
+                "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, row),
+            }
         finally:
             conn.close()
 
@@ -4243,6 +4243,7 @@ def create_app(
                     ratified_repos=body.ratified_repos if body else None,
                     work_kind=body.work_kind if body else None,
                     answers=body.answers if body else None,
+                    artifact_versions_shown=body.artifact_versions_shown if body else None,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -4560,7 +4561,10 @@ def create_app(
             # spec phase-b/56 (ADR 0184 §2): every gate bound to this request, so the page can
             # decide them all — not only the primary run's.
             org_approvals = db.list_approvals(conn, identity.org_id)
-            gate_approvals = _helpers.dossier_gate_approvals(conn, identity.org_id, dossier, org_approvals)
+            gate_approvals = [
+                {**a, "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, a)}
+                for a in _helpers.dossier_gate_approvals(conn, identity.org_id, dossier, org_approvals)
+            ]
             # unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (newest, if re-opened)
             # and — once it resolves — the per-repo hand-offs it cut, each with its §05
             # version stamp. The SPA renders both from here; no extra fetch.
@@ -4608,11 +4612,25 @@ def create_app(
                     for row in db.list_dossier_learnings(conn, identity.org_id, dossier_id)
                 ],
                 "required_personas": _helpers.dossier_required_personas(dossier),
+                # ADR 0185 §2 amendment: true while `open-dossier`'s LLM passes are still
+                # computing the persona set / sign-off order — the SPA greys out "Approve
+                # scope" and says so instead of showing a stale "ask 0 people" as if it were
+                # ready to click (the server already refuses the approve itself either way).
+                "required_personas_pending": _helpers.required_personas_pending(dossier),
+                "signoff_order_pending": _helpers.signoff_order_pending(dossier),
                 # unit U15 (ADR 0194 §1, ADR 0196 §3): the living, dossier-scoped context
                 # document — `None` when intake has not drafted one yet or the pass
                 # failed (`meta.brief_error` names why). Never signed, never blocking.
                 "feature_brief": db.get_dossier_feature_brief(conn, identity.org_id, dossier_id),
                 "feature_brief_error": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("brief_error"),
+                # unit U24 (ADR 0212 §4, spec phase-b/73 VD1/VD3): the intake-layer terms
+                # a signer needs defined — the spec-layer terms (once planning has run) come
+                # from the admitted `feature_spec` packet payload, read on the §12 card itself.
+                "terms": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("terms") or [],
+                "terms_error": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("terms_error"),
+                # unit U24 (ADR 0212 §4, spec phase-b/73 VD4): who signed each ratifiable
+                # section and against which artifact version.
+                "section_signatures": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("section_signatures") or {},
                 # unit U15 (ADR 0195 §1): the composed "what happened so far" log — read-time
                 # join of the brief's appends, the learning ledger, and resolved gate decisions.
                 "feature_brief_log": _helpers._compose_feature_brief_log(conn, identity.org_id, dossier),
@@ -5293,6 +5311,26 @@ def create_app(
                     raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
             sections[section] = "ratified"
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
+            # unit U24 (ADR 0212 §4, spec phase-b/73 VD4): the signature is written in the
+            # SAME call as the "ratified" flip above — a signature recorded without the
+            # section flipping (or the reverse) is exactly the bug this closes.
+            from datetime import datetime, timezone
+
+            baseline_section = (
+                db.get_baseline_section(conn, identity.org_id, dossier["product_id"], section)
+                if dossier.get("product_id") else None
+            )
+            version = baseline_section["version"] if baseline_section else datetime.now(timezone.utc).isoformat()
+            _, existing_meta = _helpers.split_dossier_claims(dossier.get("claims_json"))
+            signatures = dict(existing_meta.get("section_signatures") or {})
+            signatures[section] = {
+                "artifact_kind": "baseline_section",
+                "artifact_id": dossier_id,
+                "version": version,
+                "signed_by": identity.email or "unknown",
+                "signed_at": datetime.now(timezone.utc).isoformat(),
+            }
+            _helpers.merge_dossier_meta(conn, identity.org_id, dossier_id, {"section_signatures": signatures})
             _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)

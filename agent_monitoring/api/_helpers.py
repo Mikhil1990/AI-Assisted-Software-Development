@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 
 from agent_core.integrations.email import email_client_from_env
 from agent_monitoring import auth, db, packet_types, personas, request_heading, telemetry
-from agent_monitoring.staleness import recompute_section_staleness
+from agent_monitoring.staleness import recompute_section_staleness, reliability_digest_patch_data
 from agent_monitoring.auth import AuthConfig, Identity
 
 logger = logging.getLogger(__name__)
@@ -301,6 +301,11 @@ class ApproveRequest(BaseModel):
     ratified_repos: Optional[List[str]] = None
     work_kind: Optional[str] = None
     answers: Optional[List[str]] = None
+    # unit U28 (ADR 0214 §1/§3, spec phase-b/73 VD10/VD11): keyed by `artifact_refs[].kind`
+    # — the version the card displayed at the moment of approving. Omit it and the
+    # gate-open pointer's own version stands in (a client that has not been updated to
+    # send this still gets the same-shape refusal, per the ref's own frozen record).
+    artifact_versions_shown: Optional[Dict[str, Any]] = None
 
 
 class DecisionRequest(BaseModel):
@@ -4386,6 +4391,38 @@ def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify
         test_plan = _test_coverage_test_plan(conn, org_id, dossier)
         if test_plan:
             extra_patch_data = dict(extra_patch_data or {}, test_plan=test_plan)
+    # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): `security_review`/`ux_intent` carry the
+    # constraints/ux_intent halves the intake pass stored — same attach-at-open pattern as
+    # `test_coverage`'s `build_evidence`/`test_plan` above, read from dossier meta, not
+    # recomputed. Empty (or a pre-U25 dossier with neither key) omits the field, never `[]`.
+    if gate_type in ("security_review", UX_INTENT_GATE):
+        _, meta = split_dossier_claims(dossier.get("claims_json"))
+        key = "constraints" if gate_type == "security_review" else "ux_intent"
+        value = meta.get(key)
+        if value:
+            extra_patch_data = dict(extra_patch_data or {}, **{key: value})
+    # unit U28 (ADR 0214 §1, spec phase-b/73 VD10): `test_coverage` points at its
+    # artifacts rather than only copying them — `build_evidence` has no natural version
+    # (it is the newest succeeded build run, not a versioned row), so its ref's version is
+    # a content hash of the report; `test_plan` is a real packet, so its ref's version is
+    # the packet's own monotonic version. The frozen copies above are kept as the
+    # "version at open" record; the pointer is what a re-check reads (tasks/08).
+    if gate_type == "test_coverage":
+        refs = []
+        if extra_patch_data and extra_patch_data.get("build_evidence"):
+            refs.append({
+                "kind": "build_evidence",
+                "id": extra_patch_data["build_evidence"]["run_id"],
+                "version": _content_hash(extra_patch_data["build_evidence"].get("report") or ""),
+            })
+        if extra_patch_data and extra_patch_data.get("test_plan", {}).get("packet_id"):
+            refs.append({
+                "kind": "test_plan",
+                "id": extra_patch_data["test_plan"]["packet_id"],
+                "version": _current_packet_version(conn, org_id, extra_patch_data["test_plan"]["packet_id"]),
+            })
+        if refs:
+            extra_patch_data = dict(extra_patch_data or {}, artifact_refs=refs)
     approval_id = db.create_approval(
         conn, dossier["primary_run_id"], gate_type, dossier.get("pr_url"),
         persona=persona, assigned_to=dossier_persona_claims(dossier).get(persona),
@@ -5240,11 +5277,146 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
     enqueue_job(replay_action, argv, org_id)
 
 
+
+# unit U25 (ADR 0212 §3, spec phase-b/73 VD7): a gate whose artifact is still empty at
+# approve time gets no exception carved out — this runs for every gate type except
+# `level_1_decision` (never has an "artifact" to be empty) and the "as today" row
+# `approve_approval` already resolved before this spec (cloud_change, seam_change,
+# drift_check, planning_question, code_correction_patch — Review Note 4/7). Approve is
+# the ONLY path this runs on; reject/send-back never call it.
+_EMPTY_GATE_CHECK_EXEMPT = {
+    LEVEL_1_DECISION_GATE, CLOUD_CHANGE_GATE_TYPE, "seam_change", "drift_check",
+    PLANNING_QUESTION_GATE, "code_correction_patch",
+}
+
+
+def _require_nonempty_gate_artifact(approval: dict) -> None:
+    """A pending gate opened before this spec shipped has no `constraints`/`ux_intent` in
+    its `patch_data` — treated exactly like a real empty answer (Review Note 7): the
+    approve is refused, never crashes."""
+    gate_type = approval["type"]
+    if gate_type in _EMPTY_GATE_CHECK_EXEMPT:
+        return
+    patch_data = json.loads(approval["patch_data"] or "{}")
+    if gate_type == "security_review":
+        if not patch_data.get("constraints"):
+            raise ValueError("nothing to approve yet — Product Understanding produces it")
+        return
+    if gate_type == UX_INTENT_GATE:
+        if not patch_data.get("ux_intent"):
+            raise ValueError("nothing to approve yet — Product Understanding produces it")
+        return
+    if gate_type == "policy_guardrail":
+        from agent_core.context.context_bus import PolicyGuardrailCandidate
+
+        try:
+            candidate = PolicyGuardrailCandidate.model_validate_json(approval["patch_data"] or "{}")
+        except Exception:  # noqa: BLE001 - an unparseable candidate is exactly the empty case
+            raise ValueError("nothing to approve yet — the guardrail proposal produces it")
+        if not candidate.rule_text.strip():
+            raise ValueError("nothing to approve yet — the guardrail proposal produces it")
+        return
+    if gate_type == PROFILE_RATIFICATION_GATE:
+        if not patch_data.get("target_versions"):
+            raise ValueError("nothing to approve yet — the onboarding interview produces it")
+        return
+
+
+def _content_hash(text: str) -> str:
+    """A stand-in version number for an artifact with no natural one — a build's evidence
+    report, or a diff-derived gate's own evidence (unit U28, ADR 0214 §1, VD10)."""
+    return hashlib.sha256((text or "").encode("utf-8")).hexdigest()
+
+
+def _current_packet_version(conn, org_id: str, packet_id: str) -> Optional[int]:
+    """The **current** version among a packet's family (unit U28, ADR 0214 §1): a
+    superseding packet gets a new id, so re-fetching `packet_id` itself never reflects a
+    re-produced artifact — the newest packet of the same `(subject_id, type)` does."""
+    packet = db.get_packet(conn, org_id, packet_id)
+    if not packet:
+        return None
+    siblings = db.list_packets(
+        conn, org_id, subject_type=packet["subject_type"], subject_id=packet["subject_id"],
+        type=packet["type"],
+    )
+    return siblings[-1]["version"] if siblings else packet["version"]
+
+
+def _current_artifact_version(conn, org_id: str, dossier: Optional[dict], ref: dict) -> Optional[object]:
+    """The artifact's version **as it stands now** (unit U28, ADR 0214 §1/§2) — read, never
+    recomputed by a model call. `None` means "could not be determined", which never blocks
+    an approve (a read failure is not staleness)."""
+    kind = ref.get("kind")
+    if kind == "test_plan" or kind == "feature_spec":
+        return _current_packet_version(conn, org_id, ref.get("id"))
+    if kind == "build_evidence":
+        if not dossier:
+            return None
+        evidence = _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+        return _content_hash((evidence or {}).get("build_evidence", {}).get("report") or "") if evidence else None
+    if kind == "ui_review_evidence":
+        # unit U28 (owner ruling 2026-09-25): nothing today regenerates a `ui_review`
+        # gate's own diff evidence in place — a rebuild opens a brand-new run and a
+        # brand-new `ui_review` approval, never rewrites this one. The pointer is wired
+        # for the same mechanism everywhere (ADR 0214 §1), but is inert by construction:
+        # "current" is always this approval's own stored ref version.
+        return ref.get("version")
+    return None
+
+
+def current_artifact_versions(conn, org_id: str, approval: dict) -> Dict[str, object]:
+    """unit U30 (ADR 0214 §3, spec phase-b/73 `tasks/08`): the artifact's version **as it
+    stands now**, keyed by `kind`, for every ref on a gate's `patch_data.artifact_refs` —
+    attached at GET time exactly like `age_days` is (`api_list_approvals`/`api_get_approval`),
+    never a model call, never written back. The card compares this against the frozen
+    `artifact_refs[].version` (the version at open) to lead with "changed since this
+    sign-off was asked" (VD11) — the same read this module's own approve-time check
+    (`_require_current_gate_artifact`) uses to decide whether to refuse. `{}` for a gate
+    with no pointer, or when every ref's current version could not be determined."""
+    try:
+        refs = json.loads(approval.get("patch_data") or "{}").get("artifact_refs") or []
+    except (TypeError, ValueError):
+        return {}
+    if not refs:
+        return {}
+    dossier = _gate_dossier(conn, approval, org_id)
+    out: Dict[str, object] = {}
+    for ref in refs:
+        current = _current_artifact_version(conn, org_id, dossier, ref)
+        if current is not None:
+            out[ref["kind"]] = current
+    return out
+
+
+def _require_current_gate_artifact(
+    conn, org_id: str, approval: dict, artifact_versions_shown: Optional[Dict[str, object]] = None,
+) -> None:
+    """unit U28 (ADR 0214 §1/§3, spec phase-b/73 VD10/VD11): a gate carrying
+    `patch_data.artifact_refs` refuses an approve whose artifact moved since the signer
+    was shown it. `artifact_versions_shown` (keyed by `kind`, from the approve body) is
+    the version the card displayed at the moment of approving; a gate type carrying no
+    pointer, or a ref this function cannot resolve a current version for, is never
+    refused by this check (Review Note 7 — never a false 409)."""
+    patch_data = json.loads(approval["patch_data"] or "{}")
+    refs = patch_data.get("artifact_refs")
+    if not refs:
+        return
+    dossier = _gate_dossier(conn, approval, org_id)
+    for ref in refs:
+        current = _current_artifact_version(conn, org_id, dossier, ref)
+        if current is None:
+            continue
+        shown = (artifact_versions_shown or {}).get(ref.get("kind"), ref.get("version"))
+        if shown != current:
+            raise ValueError("it changed — look again")
+
+
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
     answers: Optional[List[str]] = None, decision: str = "approve",
     ratified_repos: Optional[list] = None,
+    artifact_versions_shown: Optional[Dict[str, object]] = None,
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -5254,6 +5426,8 @@ def approve_approval(
     # ADR 0151 §2 (spec phase-d/30 Review Note 2): the owner check runs before any write.
     if not _gate_has_own_check(approval):
         _require_gate_owner(conn, approval, org_id, identity)
+    _require_nonempty_gate_artifact(approval)
+    _require_current_gate_artifact(conn, org_id, approval, artifact_versions_shown)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
         return _approve_planning_question(conn, approval, org_id, resolved_by, answers)

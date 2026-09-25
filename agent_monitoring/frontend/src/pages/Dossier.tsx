@@ -52,6 +52,8 @@ import {
   DOSSIER_SECTION_LABEL,
   FEATURE_BRIEF,
   FEATURE_RISKS,
+  FEATURE_TERMS,
+  productSectionHeading,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
   TEST_PLAN,
@@ -76,6 +78,7 @@ import type {
   DossierSectionStatus,
   FeatureBrief,
   FeatureRisk,
+  FeatureTerm,
   FeatureScore,
   Level1Dispatch,
   LearningEvent,
@@ -329,10 +332,12 @@ function ArtifactEmpty({ children }: { children: React.ReactNode }) {
 // signs, led by what moved since the product's last signature. A lead-in, never a gate — a
 // missing diff leaves the sign controls exactly as usable as before.
 function BaselineArtifact({
+  sectionNumber,
   artifact,
   productHref,
   membersById,
 }: {
+  sectionNumber: string;
   artifact: NonNullable<Dossier["section_artifacts"]>[string];
   productHref: string | null;
   membersById: Map<string, OrgMember>;
@@ -341,20 +346,24 @@ function BaselineArtifact({
   const signed = artifact.last_signed;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
-      <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-        <span>Version {artifact.version}</span>
-        <span aria-hidden>·</span>
-        <span>
-          {signed
-            ? `last signed at version ${signed.version} by ${memberName(membersById.get(signed.by), signed.by)}, ${formatDateTime(signed.at)}`
-            : "not signed yet"}
-        </span>
+      {/* unit U26 (ADR 0213 §1, spec phase-b/73 VD9): this whole block is the product's,
+          never interleaved unlabelled with the feature-layer blocks that sit beside it
+          (§11's `FeatureRiskLayer`s) — same heading shape session A gave §12's entries. */}
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs font-medium text-muted">
+        <span>{productSectionHeading(sectionNumber, artifact.version ?? "?")}</span>
         {productHref && (
           <>
             <span aria-hidden>·</span>
             <Link to={productHref}>Open on Product</Link>
           </>
         )}
+      </p>
+      <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+        <span>
+          {signed
+            ? `last signed at version ${signed.version} by ${memberName(membersById.get(signed.by), signed.by)}, ${formatDateTime(signed.at)}`
+            : "not signed yet"}
+        </span>
       </p>
       {artifact.prose_diff && (
         <div className="flex flex-col gap-2">
@@ -387,6 +396,52 @@ function FeatureRiskLayer({ heading, risks }: { heading: string; risks: FeatureR
               <span className="text-sm text-fg">{r.risk}</span>
               <span className="text-sm text-muted">{r.why}</span>
               <span className="text-xs text-muted">{r.source}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// unit U24 (ADR 0212 §4, spec phase-b/73 VD3): one of §12's two feature-terms layers — a
+// heading and its list. A term sourced from the product's own §12 glossary carries that
+// heading beneath it with a link; one sourced "new to this product" carries no such line
+// (ADR 0213 §2 — the full glossary is never rendered here, only the entries this feature
+// names).
+function FeatureTermLayer({
+  heading,
+  terms,
+  productVersion,
+  productHref,
+}: {
+  heading: string;
+  terms: FeatureTerm[];
+  productVersion?: number | string;
+  productHref: string | null;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+      <p className="m-0 text-xs font-medium text-muted">{heading}</p>
+      {terms.length === 0 ? (
+        <p className="m-0 text-sm text-muted">{FEATURE_TERMS.layerEmpty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {terms.map((t, i) => (
+            <li key={i} className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium text-fg">{t.term}</span>
+              <span className="text-sm text-muted">{t.meaning}</span>
+              {t.source !== "new to this product" && (
+                <span className="text-xs text-muted">
+                  {productVersion != null ? FEATURE_TERMS.productHeading(productVersion) : t.source}
+                  {productHref && (
+                    <>
+                      {" "}
+                      · <Link to={productHref}>Open on Product</Link>
+                    </>
+                  )}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -653,7 +708,8 @@ function SectionCard({
   // unit A7 (ADR 0114 §4, VD10): section 03's own `feature_spec` packet is the source for
   // the same one-click recycle-reason suggestions the Inbox card offers. Also read on §11
   // (unit U21, ADR 0208 §2 VD6) for the spec-writing risks layer.
-  const specPacket = section.key === "03" || section.key === "11" ? latestFeatureSpecPacket(packets) : undefined;
+  const specPacket =
+    section.key === "03" || section.key === "11" || section.key === "12" ? latestFeatureSpecPacket(packets) : undefined;
   const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
     ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
     : [];
@@ -664,6 +720,14 @@ function SectionCard({
     section.key === "11" && Array.isArray(specPacket?.payload_json?.risks)
       ? (specPacket!.payload_json.risks as FeatureRisk[])
       : [];
+  // unit U24 (ADR 0212 §4, spec phase-b/73 VD2/VD3): the spec-writing terms layer reads
+  // the current `feature_spec` packet's own `terms`, same shape as the risks layer above;
+  // the intake layer reads the dossier meta the intake pass stored.
+  const specTerms: FeatureTerm[] =
+    section.key === "12" && Array.isArray(specPacket?.payload_json?.terms)
+      ? (specPacket!.payload_json.terms as FeatureTerm[])
+      : [];
+  const intakeTerms: FeatureTerm[] = section.key === "12" ? dossier.terms ?? [] : [];
   const buildRisks =
     section.key === "11"
       ? [...(dossier.feature_brief?.appends ?? [])]
@@ -804,21 +868,40 @@ function SectionCard({
             </ArtifactEmpty>
           ))}
 
-        {/* unit U21 (ADR 0208 §1): §12 keeps the single product-scoped artifact. §11 shows
-            three layers — product incidents, then the feature's own risks from the spec
-            call and the after-build QE call (Review Note 3: neither feature layer waits
-            on the other; both render as soon as their source exists). */}
+        {/* unit U24 (ADR 0213 §2): §12 leads with the terms this feature uses, never the
+            full product glossary — a spec-layer list when a spec exists, the intake-layer
+            list beneath it as history. §11 shows three layers — product incidents, then
+            the feature's own risks from the spec call and the after-build QE call (Review
+            Note 3: neither feature layer waits on the other; both render as soon as their
+            source exists). */}
         {section.key === "12" &&
-          (artifact?.text != null ? (
-            <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+          (specTerms.length === 0 && intakeTerms.length === 0 ? (
+            <ArtifactEmpty>
+              {BUSINESS_TERMS_EMPTY} {productHref && <Link to={productHref}>Open on Product</Link>}
+            </ArtifactEmpty>
           ) : (
-            <ArtifactEmpty>{BUSINESS_TERMS_EMPTY}</ArtifactEmpty>
+            <>
+              {specTerms.length > 0 && (
+                <FeatureTermLayer
+                  heading={FEATURE_TERMS.specHeading}
+                  terms={specTerms}
+                  productVersion={artifact?.version}
+                  productHref={productHref}
+                />
+              )}
+              <FeatureTermLayer
+                heading={FEATURE_TERMS.intakeHeading}
+                terms={intakeTerms}
+                productVersion={artifact?.version}
+                productHref={productHref}
+              />
+            </>
           ))}
 
         {section.key === "11" && (
           <>
             {artifact?.text != null ? (
-              <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+              <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
             ) : (
               <ArtifactEmpty>{FEATURE_RISKS.productEmpty}</ArtifactEmpty>
             )}
@@ -839,7 +922,7 @@ function SectionCard({
         {section.key === "01" && status === "pending_review" && (
           <>
             {artifact?.text != null && (
-              <BaselineArtifact artifact={artifact} productHref={productHref} membersById={membersById} />
+              <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
             )}
             <ArtifactEmpty>
               The value estimate is completed when the final go/no-go opens, where it is decided.
@@ -881,7 +964,10 @@ function SectionCard({
               exists for a pull request.
             </ArtifactEmpty>
           ) : gate ? (
-            <ArtifactEmpty>No build test run is attached to this sign-off.</ArtifactEmpty>
+            <ArtifactEmpty>
+              No build test run is attached to this sign-off — the build attaches it when it runs.{" "}
+              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+            </ArtifactEmpty>
           ) : null)}
 
         {/* unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure
@@ -920,6 +1006,13 @@ function SectionCard({
               </ul>
             )}
           </div>
+        )}
+        {/* unit U30 (ADR 0187 §3, spec phase-b/73 `tasks/08`): the one case Approvals.tsx's
+            own `test_coverage` card already names (`TEST_PLAN.noneYet`) but this card
+            didn't — no packet and no failed `qe-draft` run means the QE agent hasn't run
+            yet, never a bare gap. */}
+        {section.key === "10" && gate && !testPlan && (
+          <ArtifactEmpty>{TEST_PLAN.noneYet}</ArtifactEmpty>
         )}
 
         {showFeatureScore && (
@@ -1255,6 +1348,11 @@ function ScopePanel({
   const waitingMessage = requesterDeadlock
     ? "You cannot resolve your own request — assign a Product Manager slot (Settings → persona slots)."
     : "Waiting on the product manager or an org admin.";
+  // ADR 0185 §2 amendment: `open-dossier`'s LLM passes are still computing the persona set
+  // and/or the sign-off order — the server already refuses an early approve, but showing
+  // "ask 0 people" as clickable while the real count is still coming in is dishonest. Clears
+  // on its own: this page already polls every 3s while the dossier is open.
+  const stillComputing = Boolean(dossier.required_personas_pending || dossier.signoff_order_pending);
   const [reason, setReason] = useState("");
   const [sendingBack, setSendingBack] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -1417,6 +1515,12 @@ function ScopePanel({
                   suggestion failed: {dispatch.required_personas.suggestion_error} — ratify by hand
                 </p>
               )}
+              {stillComputing && (
+                <p className="m-0 flex items-center gap-2 text-sm text-muted">
+                  <Loader className="size-3.5 animate-spin" aria-hidden />
+                  Still working out who needs to sign off — this updates on its own.
+                </p>
+              )}
               {pending && canResolve ? (
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                   {REQUIRED_PERSONA_VOCAB.map((p) => {
@@ -1424,7 +1528,12 @@ function ScopePanel({
                     return (
                       <li key={p}>
                         <label className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
-                          <input type="checkbox" checked={ratified.has(p)} disabled={busy} onChange={() => toggle(p)} />
+                          <input
+                            type="checkbox"
+                            checked={ratified.has(p)}
+                            disabled={busy || stillComputing}
+                            onChange={() => toggle(p)}
+                          />
                           <span className="font-medium text-fg">{personaLabel(p)}</span>
                           <span className="text-muted">{REQUIRED_PERSONA_GATE[p]}</span>
                           {entry ? (
@@ -1571,6 +1680,7 @@ function ScopePanel({
               <Button
                 variant="success"
                 loading={busy}
+                disabled={busy || stillComputing}
                 onClick={() =>
                   run(() =>
                     approveApproval(
@@ -1583,8 +1693,14 @@ function ScopePanel({
                 }
               >
                 <CheckCircle2 className="size-4" aria-hidden />
-                Approve scope · ask {ratified.size} {ratified.size === 1 ? "person" : "people"}
-                {repoSet.size === 0 && " · no repo executing"}
+                {stillComputing ? (
+                  "Working out who needs to sign off…"
+                ) : (
+                  <>
+                    Approve scope · ask {ratified.size} {ratified.size === 1 ? "person" : "people"}
+                    {repoSet.size === 0 && " · no repo executing"}
+                  </>
+                )}
               </Button>
               <Button variant="secondary" onClick={() => setSendingBack(true)}>
                 Send back
@@ -1876,6 +1992,11 @@ function RequestDecisions({
 }) {
   const pending = pageDecisionGates(dossier).filter((a) => isMyGate(a, userId, assignedToMe) === (part === "mine"));
   if (pending.length === 0) return null;
+  // unit U30 (ADR 0195 §1, ADR 0214 §5, spec phase-b/73 VD13): §01/§03's brief lead joins
+  // the level-1 gate's own already-computed dispatch — same source, never re-derived.
+  const briefDispatch = dossier.level_1
+    ? safeParse<{ dispatch: Level1Dispatch }>(dossier.level_1.patch_data)?.dispatch ?? null
+    : null;
   const cards = pending.map((a) => (
     <div key={a.id} className="flex flex-col gap-2">
       {GATE_STEP[a.type] && (
@@ -1885,6 +2006,21 @@ function RequestDecisions({
           live={dossier.request_sequence?.sequenced ? sequenceStep(dossier, a.persona ?? "")?.state === "live" || dossier.request_sequence.live?.key === GATE_STEP[a.type] : true}
           membersById={membersById}
         />
+      )}
+      {/* unit U30 (ADR 0214 §5, spec phase-b/73 VD13): the feature brief, labelled as
+          unsigned context, above the signed content `ApprovalCard` itself renders — every
+          request-bound gate carries "what earlier steps learned" (`FeatureBriefLogView`
+          below) already; `ux_intent`/`security_review` lacked the brief itself. */}
+      {(a.type === "ux_intent" || a.type === "security_review") && (
+        <div className="flex flex-col gap-1">
+          <p className="m-0 text-xs font-medium text-muted">Unsigned context — not part of what you sign</p>
+          <FeatureBriefLead
+            brief={dossier.feature_brief}
+            briefError={dossier.feature_brief_error}
+            sectionArtifacts={dossier.section_artifacts}
+            dispatch={briefDispatch}
+          />
+        </div>
       )}
       <FeatureBriefLogView entries={dossier.feature_brief_log} />
       <ApprovalCard

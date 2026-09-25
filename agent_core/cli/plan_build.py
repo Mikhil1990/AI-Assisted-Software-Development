@@ -487,6 +487,15 @@ def _run_feature_planning(
         # spec — omitted, never [], when the model named none.
         if result.risks:
             feature_spec_payload["risks"] = result.risks
+        # unit U24 (ADR 0212 §4, spec phase-b/73 VD2): the spec-writing terms layer,
+        # signed with the spec — omitted, never [], when the model named none.
+        if result.terms:
+            feature_spec_payload["terms"] = result.terms
+        # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): same optional-key pattern.
+        if result.constraints:
+            feature_spec_payload["constraints"] = result.constraints
+        if result.ux_intent:
+            feature_spec_payload["ux_intent"] = result.ux_intent
         # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
         # resolved from the recorded answers the model cited — its own words never become an
         # answer, and a citation that resolves to nothing stays an open row (Review Note 3).
@@ -903,6 +912,16 @@ def cmd_build(args: argparse.Namespace) -> int:
                 from agent_core.ui_change_summary import summarise_ui_change
 
                 ui_evidence = summarise_ui_change(result.patch, ui_paths)
+                # unit U28 (ADR 0214 §1, spec phase-b/73 VD10): the same pointer discipline,
+                # applied uniformly — but nothing regenerates this gate's own diff evidence
+                # in place (a rebuild opens a new run and a new `ui_review` approval, never
+                # rewrites this one), so this ref is self-referential and inert by
+                # construction (owner ruling 2026-09-25, `_current_artifact_version`).
+                import hashlib as _hashlib
+
+                _ui_ref_version = _hashlib.sha256(
+                    json.dumps({"matched_paths": ui_paths, "ui_evidence": ui_evidence}, sort_keys=True).encode("utf-8")
+                ).hexdigest()
                 conn = monitoring_db.get_connection()
                 try:
                     monitoring_db.create_ui_review_approval(
@@ -916,6 +935,9 @@ def cmd_build(args: argparse.Namespace) -> int:
                                 "matched_paths": ui_paths,
                                 "ui_evidence": ui_evidence,
                                 "persona": "ux_designer",
+                                "artifact_refs": [
+                                    {"kind": "ui_review_evidence", "id": run_record.run_id, "version": _ui_ref_version}
+                                ],
                             }
                         ),
                         persona="ux_designer",

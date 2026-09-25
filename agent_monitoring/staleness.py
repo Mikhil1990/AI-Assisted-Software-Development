@@ -47,6 +47,22 @@ def _substitute_flag(appr: dict) -> dict | None:
     return None if flag is None else {"assignee_is_substitute": flag}
 
 
+def reliability_digest_patch_data(conn, org_id: str, arc42_section: str) -> dict:
+    """unit U30 (ADR 0214 §4, spec phase-b/73 `tasks/08`): §11's latest repo-scoped
+    `kind="reliability"` digest, as `patch_data` fields — the same shape the hand-opened
+    path (`_app.py::api_open_section_ratification`) has always attached, extracted here so
+    a staleness-reopened §11 sign-off carries it too (Review Note: today only
+    `_substitute_flag` is copied on reopen; the digest was silently dropped). `{}` for
+    every section but 11, and for 11 with no digest yet — merged into the caller's own
+    `extra_patch_data`, never overwriting it."""
+    if arc42_section != "11":
+        return {}
+    report = db.get_latest_audit_report(conn, kind="reliability", tenant_id=org_id)
+    if not report:
+        return {}
+    return {"audit_report_id": report["report_id"], "audit_report_narrative": report.get("narrative")}
+
+
 def recompute_section_staleness(
     conn,
     org_id: str,
@@ -73,6 +89,14 @@ def recompute_section_staleness(
             )
             is None
         ):
+            # unit U30 (ADR 0214 §4): a staleness-reopened §11 sign-off carries the same
+            # reliability digest a hand-opened one does — the substitute flag and the
+            # digest are two independent fields on the same dict, neither displacing the
+            # other.
+            extra_patch_data = dict(
+                _substitute_flag(appr) or {},
+                **reliability_digest_patch_data(conn, org_id, arc42_section),
+            )
             db.create_section_ratification_approval(
                 conn,
                 org_id,
@@ -82,5 +106,5 @@ def recompute_section_staleness(
                 persona=appr.get("persona"),
                 assigned_to=appr.get("assigned_to"),
                 supersedes=appr["id"],
-                extra_patch_data=_substitute_flag(appr),
+                extra_patch_data=extra_patch_data or None,
             )

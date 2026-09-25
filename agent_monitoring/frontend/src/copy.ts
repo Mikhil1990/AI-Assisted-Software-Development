@@ -488,10 +488,80 @@ export const FEATURE_RISKS = {
   buildHeading: "Risks found after the build",
 } as const;
 
-// unit U21 (ADR 0208 §1): §12's empty state, in place of the deleted admin-instruction
-// sentence — the section is auto-drafted, not admin-triggered.
+// unit U21 (ADR 0208 §1), reworded unit U30 (ADR 0187 §3, spec phase-b/73 `tasks/08`):
+// names the actor (an org admin, re-running understanding) — the link sits beside it in
+// the card, same as every other empty state's "actor + link" shape.
 export const BUSINESS_TERMS_EMPTY =
-  "This section is drafted when the product's repos are read.";
+  "Drafted when an org admin re-runs understanding on Product.";
+
+// unit U24 (ADR 0212 §4, spec phase-b/73 VD3): §12's two feature-terms layers — the spec
+// call's terms lead when a spec exists, the intake call's terms sit beneath as history.
+export const FEATURE_TERMS = {
+  specHeading: "Terms the spec uses",
+  intakeHeading: "Terms this request uses",
+  layerEmpty: "None named yet.",
+  productHeading: (version: number | string) => `From the product's §12 — version ${version}`,
+} as const;
+
+// unit U26 (ADR 0213 §1, spec phase-b/73 VD9): every product-scoped block on a dossier
+// card names itself as the product's, with version — never interleaved unlabelled with
+// feature content beside it. `FEATURE_TERMS.productHeading` above is §12's per-entry
+// variant (2026-09-25, session A); this is the section-level heading `BaselineArtifact`
+// itself carries for §01/§11 (session C, `tasks/06`).
+export const productSectionHeading = (section: string, version: number | string) =>
+  `From the product's §${section} — version ${version}`;
+
+// unit U25 (ADR 0212 §1/§3, spec phase-b/73 VD6/VD7): four gates that today show a
+// static sentence or nothing at all — each now renders its real content, or an ADR
+// 0187 §3 empty state naming the producer (who can move it forward, and where).
+export const SECURITY_REVIEW = {
+  heading: "Non-negotiable constraints",
+  empty:
+    "Product Understanding produces this when the request opens.",
+} as const;
+export const UX_INTENT = {
+  heading: "Intended look and behaviour",
+  empty:
+    "Product Understanding produces this when the request opens.",
+} as const;
+export const POLICY_GUARDRAIL = {
+  categoryLabel: {
+    always_do: "Always do",
+    ask_first: "Ask first",
+    never_do: "Never do",
+  } as Record<string, string>,
+  filesHeading: "Files this touches",
+  empty: "A Claude Code session reasoning about an incident proposes this — none has yet.",
+} as const;
+export const PROFILE_RATIFICATION = {
+  heading: "Answers to sign off",
+  empty: "The onboarding interview produces this.",
+  loadFailed: "Could not load the product's answers.",
+} as const;
+
+// unit U26 (ADR 0212 §1, spec phase-b/73 VD8): `pr_review`/`feature_build_pr` — render
+// only, no producer change (the review report and the merge-gate ledger already exist).
+export const PR_REVIEW = {
+  empty: "The hosted PR review job produces this — none is stored on this gate.",
+} as const;
+export const FEATURE_BUILD_PR = {
+  ledgerHeading: "Merge-gate ledger",
+  diffHeading: "What the UX review covered",
+  outcomeHeading: "UX review outcome",
+  loadFailed: "Could not load the request this gate belongs to.",
+} as const;
+
+// unit U30 (ADR 0214 §1/§3, spec phase-b/73 `tasks/08`): the "changed since" lead-in — a
+// gate is never withdrawn or requeued when its artifact moves; the card just says so.
+export const ARTIFACT_CHANGED = {
+  kindLabel: {
+    build_evidence: "the build evidence",
+    test_plan: "the test plan",
+    feature_spec: "the spec",
+    ui_review_evidence: "the UX diff",
+  } as Record<string, string>,
+  lead: "Changed since this sign-off was asked:",
+} as const;
 
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at

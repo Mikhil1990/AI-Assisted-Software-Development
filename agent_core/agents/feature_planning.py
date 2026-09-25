@@ -83,6 +83,19 @@ Rules:
   source: <source>", where <source> names the incident, touched block, or spec section
   that grounds it. Omit this heading entirely when nothing grounds a risk — do not
   invent one to fill it.>
+  ## Terms
+  <zero or more terms a signer needs defined to understand what this feature decides, one
+  per line as "- <term> — meaning: <meaning> — source: <source>", where <source> names the
+  product's §12 glossary entry this term already appears in, or "new to this product" when
+  it does not. Omit this heading entirely when nothing needs defining.>
+  ## Constraints
+  <zero or more non-negotiable security/compliance rules this feature must follow, one per
+  line as "- <constraint> — source: <source>", where <source> names the document this rule
+  comes from. Omit this heading entirely when nothing grounds one.>
+  ## UX intent
+  <zero or more statements of the intended look or behaviour a UX designer should sign off
+  on, one per line as "- <intent> — source: <source>". Omit this heading entirely when
+  nothing grounds one.>
   ## Decisions required
   <questions that must be settled by a person before this plan is buildable, one per line
   as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
@@ -146,6 +159,18 @@ _QUESTION_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+)$")
 PLAIN_SUMMARY_RE = re.compile(r"##\s*Plain-language summary\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 ALTERNATIVES_RE = re.compile(r"##\s*Alternatives considered\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _ALTERNATIVE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why not:\s*(.+)$", re.IGNORECASE)
+
+# unit U24 (ADR 0212 §4, spec phase-b/73 VD2): the optional `## Terms` section, shaped
+# like Risks — bounded by the next `##` heading, never by `## Spec Plan`/`## Task File`.
+TERMS_RE = re.compile(r"##\s*Terms\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_TERM_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*meaning:\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
+
+# unit U25 (ADR 0212 §4, spec phase-b/73 VD5): the optional `## Constraints` / `## UX
+# intent` sections, same shape and bounding as Terms.
+CONSTRAINTS_RE = re.compile(r"##\s*Constraints\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+UX_INTENT_RE = re.compile(r"##\s*UX intent\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_CONSTRAINT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
+_UX_INTENT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
 
 # unit U21 (ADR 0208 §2, VD4): the optional `## Risks` section, shaped like Alternatives
 # considered. A risk without a non-empty `source` is dropped, not shown (VD3) — the same
@@ -231,6 +256,76 @@ def _parse_risks(block: str) -> List[dict]:
     return risks
 
 
+def _parse_terms(block: str) -> List[dict]:
+    """Each line is `- <term> — meaning: <meaning> — source: <source>`; a line missing the
+    marker, or with an empty `source`, is dropped with a warning naming it — a term without
+    a source is never shown (unit U24, ADR 0212 §4, VD2; mirrors `_parse_risks`)."""
+    terms: List[dict] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _TERM_LINE_RE.match(line)
+        if not match or not match.group(3).strip():
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed or source-less "
+                "'Terms' line dropped (expected '- <term> — meaning: <meaning> — "
+                "source: <source>'): %r",
+                line,
+            )
+            continue
+        terms.append({
+            "term": match.group(1).strip(),
+            "meaning": match.group(2).strip(),
+            "source": match.group(3).strip(),
+        })
+    return terms
+
+
+def _parse_constraints(block: str) -> List[dict]:
+    """Each line is `- <constraint> — source: <source>`; a line missing the marker, or
+    with an empty `source`, is dropped with a warning naming it (unit U25, ADR 0212 §4,
+    VD5; mirrors `_parse_terms`)."""
+    constraints: List[dict] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _CONSTRAINT_LINE_RE.match(line)
+        if not match or not match.group(2).strip():
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed or source-less "
+                "'Constraints' line dropped (expected '- <constraint> — source: "
+                "<source>'): %r",
+                line,
+            )
+            continue
+        constraints.append({"constraint": match.group(1).strip(), "source": match.group(2).strip()})
+    return constraints
+
+
+def _parse_ux_intent(block: str) -> List[dict]:
+    """Each line is `- <intent> — source: <source>`; a line missing the marker, or with
+    an empty `source`, is dropped with a warning naming it (unit U25, ADR 0212 §4, VD5;
+    mirrors `_parse_terms`)."""
+    ux_intent: List[dict] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _UX_INTENT_LINE_RE.match(line)
+        if not match or not match.group(2).strip():
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed or source-less "
+                "'UX intent' line dropped (expected '- <intent> — source: "
+                "<source>'): %r",
+                line,
+            )
+            continue
+        ux_intent.append({"intent": match.group(1).strip(), "source": match.group(2).strip()})
+    return ux_intent
+
+
 def _parse_decisions(head: str) -> tuple:
     """Open rows and closure claims from the text ahead of `## Spec Plan`. A malformed line
     is skipped with a warning, never fatal (the alternatives discipline)."""
@@ -301,6 +396,9 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
         summary_match = PLAIN_SUMMARY_RE.search(text)
         alt_match = ALTERNATIVES_RE.search(text)
         risks_match = RISKS_RE.search(text)
+        terms_match = TERMS_RE.search(text)
+        constraints_match = CONSTRAINTS_RE.search(text)
+        ux_intent_match = UX_INTENT_RE.search(text)
         head = text[: spec_match.start()] if spec_match else text
         required, claims = _parse_decisions(head)
         return FeaturePlanResult(
@@ -310,6 +408,9 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             plain_summary=summary_match.group(1).strip() if summary_match else "",
             alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
             risks=_parse_risks(risks_match.group(1)) if risks_match else [],
+            terms=_parse_terms(terms_match.group(1)) if terms_match else [],
+            constraints=_parse_constraints(constraints_match.group(1)) if constraints_match else [],
+            ux_intent=_parse_ux_intent(ux_intent_match.group(1)) if ux_intent_match else [],
             decisions_required=required,
             decisions_closed_claims=claims,
             raw_output=text,

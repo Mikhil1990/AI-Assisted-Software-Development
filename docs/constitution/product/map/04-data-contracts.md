@@ -956,6 +956,30 @@ Inbox `feature_spec_build` card and the Dossier section-03 gate) — each render
 calls `setReason(alternative)`; it never opens the recycle confirmation, never calls `resolveDecision`,
 and never chooses a verb (VD10).
 
+**Unit U24 ([ADR 0212](../../../decisions/0212-a-sign-off-shows-what-that-gate-decides-in-the-words-of-its-owner-a-gate-with-nothing-to-show-cannot-be-approved.md) §4, [ADR 0213](../../../decisions/0213-a-dossier-is-about-one-feature-product-information-appears-on-it-only-under-its-own-labelled-heading.md) §2, spec phase-b/73 `tasks/01`/`tasks/02`, 2026-09-25) — a feature's own terms, two layers, same shape as the risks pair above:**
+`PACKET_TYPES["feature_spec"].optional_fields` gains `terms` — a list of `{term, meaning,
+source}`, parsed from Feature Planning's optional `## Terms` reply section
+(`feature_planning.py::_parse_terms`), omitted (never `[]`) when the model named none. A
+row missing `source` is dropped at parse time, never raised — same discipline as `risks`.
+The intake layer is **not** a packet field: `ProductUnderstandingAgent.compute_required_personas`'s
+third independent output half (`terms`/`terms_error`) is stored on the dossier's
+`__dossier_meta__` (beside `brief_error`) and surfaced verbatim as `terms`/`terms_error` on
+`GET /api/dossiers/{id}` — never merged with the spec-layer list. §12's card reads both: the
+spec-layer list leads when a `feature_spec` packet exists, the intake-layer list sits beneath
+it as history (or alone, before planning); an entry whose `source` names the product's §12
+glossary (anything other than the literal `"new to this product"`) carries a "From the
+product's §12 — version N" line reading `section_artifacts["12"].version`, with a link to
+Product — the product's full §12 baseline text is never rendered on this card any more
+(ADR 0213 §2, replacing the prior `BaselineArtifact` render for §12 only; §01/§11 keep it
+unchanged).
+
+**Unit U24 (ADR 0212 §4, `tasks/01`) — the direct-ratify signature:** `api_ratify_dossier_section`
+merges `__dossier_meta__.section_signatures[section] = {artifact_kind, artifact_id, version,
+signed_by, signed_at}` in the same call as the `sections[section] = "ratified"` flip (no
+migration — rides the existing meta blob). Surfaced as `section_signatures` on
+`GET /api/dossiers/{id}`. `version` is the product's `baseline_sections` row version at
+sign time when the dossier has a `product_id`, else a write-timestamp placeholder.
+
 **Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1, spec phase-d/22 `tasks/01`):** `GET /api/dossiers/{id}/required-packets` is
 **narrowed to the ratified persona set** (`_helpers.dossier_required_personas(dossier)["ratified"]`) —
 no longer the full six. The response gains `required_set_state` ∈ `no_ratified_set` (level 1 not
@@ -1921,6 +1945,23 @@ The JSON that lets `_approve_patch_approval` finish a run started by a different
 
 Its keys are read positionally into `apply_and_propose_patch(**)`. **Renaming a key here breaks
 approvals already sitting in the inbox** — old rows carry the old shape. Treat it as versioned data.
+
+**`artifact_refs` (units U28/U30, [ADR 0214](../../../decisions/0214-what-a-signer-sees-is-the-artifact-as-it-stands-now-currency-comes-from-re-producing-never-from-summarising-at-render.md) §1, spec phase-b/73 `tasks/07`/`tasks/08`, 2026-09-25) — a sibling key any gate's `patch_data` may carry, orthogonal to its own shape above:**
+
+```json
+{"artifact_refs": [{"kind": "test_plan", "id": "<packet id>", "version": 3}]}
+```
+
+Written at gate-open on `test_coverage` (`build_evidence`/`test_plan` refs), `ui_review` (a
+self-referential, inert `ui_review_evidence` ref) and `feature_spec_build` (`feature_spec`). Never
+copied from — the "version at open" — the approve-time check
+(`_helpers.py::_require_current_gate_artifact`) and the GET-time read
+(`_helpers.py::current_artifact_versions`, attached to every approval the same way `age_days` is)
+both re-read the artifact's **current** version through this pointer. `feature_spec`/`test_plan`
+refs version off the packet's own monotonic `version` (the newest of the same `(subject_id, type)`
+family, since a re-cut spec/plan mints a new packet id, never bumping the old one in place);
+`build_evidence` has none, so its version is a sha256 of the report text. Absent on a gate opened
+before this shipped — never a false 409, never a false banner.
 
 **`type='feature_spec_build'` payload** (phase-2/04 task 01, 2026-08-24) — a second, unrelated
 shape in the same free-text `patch_data` column, `FeatureSpecBuildApproval.model_dump_json()`

@@ -1377,6 +1377,23 @@ scenario working. Nothing here is decided. It starts with Mode A (under a reques
 request 01 has closed and ADR 0209 §6's model-per-role numbers exist, so the product copies a
 process that has been shown to work, not one still being tuned.
 
+### U24–U30 — Signers see what they decide · `frontend-ux` (session A `agent-context`) — **decisions closed 2026-09-25, one spec grouped into four sessions: [phase-b/73](../constitution/specs/phase-b/73-signers-see-what-they-decide/spec-plan.md)** (request [03](../constitution/requests/03-signers-see-what-they-decide/request.md); ADRs [0212](../decisions/0212-a-sign-off-shows-what-that-gate-decides-in-the-words-of-its-owner-a-gate-with-nothing-to-show-cannot-be-approved.md), [0213](../decisions/0213-a-dossier-is-about-one-feature-product-information-appears-on-it-only-under-its-own-labelled-heading.md), [0214](../decisions/0214-what-a-signer-sees-is-the-artifact-as-it-stands-now-currency-comes-from-re-producing-never-from-summarising-at-render.md))
+
+The owner's three sign-off rulings, now recorded: a signer sees what that gate decides, in their own
+words; a dossier is about one feature, with product content only under a product heading; what a
+signer sees is current, not frozen at gate-open. Seven units, worst first. Each starts with Mode A
+under request 03; ADRs 0212–0214 are closed and are not re-asked.
+
+| Unit | What changes for the signer | ADR | Shape |
+|---|---|---|---|
+| **U24** §12 feature terms + recorded signatures | Domain Expert sees the terms this feature uses, product entries under a product heading; every §11/§12 sign records version and signer | 0213 §2, 0212 §4 | `terms` from the open-dossier persona call + Feature Planning; §12 card; ratify route records the signature |
+| **U25** The four artifact-less gates | Security sees constraints with sources; UX sees intended behaviour; Tech Lead sees the candidate rule; PM sees the profile answers; Approve refused over nothing | 0212 §1/§3 | `constraints` + `ux_intent` from the same two calls (after U24); two render-only cards; server 409 |
+| **U26** `pr_review` / `feature_build_pr` evidence | Tech Lead reads the review report and the merge ledger on the card | 0212 §1 | SPA only, stored data |
+| **U27** The gate table as a rule | Stops the next gate shipping blind | 0212 §1 | `approval-model.md` rule 7, docs only (can ride U26) |
+| **U28** Currency for attach-once gates | QA / UX / Tech Lead see the current evidence, test plan, change and plan, with "changed since vN → vM"; stale approve refused; the staleness re-open of §11 keeps its digest | 0214 §1–§4 | pointer + version on `test_coverage`, `ui_review`, `feature_spec_build`; one shared attach step |
+| **U29** Product headings | Every product block on §01/§11/§12 says it is the product's, with version and link | 0213 §1 | SPA only, from `artifact.source` |
+| **U30** §03 binding, brief on every card, empty states | A re-cut spec says so instead of swapping silently; learnings on UX/Security cards; §12/§10 empty states name who and link where | 0214 §3/§5, 0187 §3 | SPA + bind pointer; may merge into U28 |
+
 ---
 
 ## Spec mapping — unbuilt specs only

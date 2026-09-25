@@ -23,6 +23,7 @@ import {
   fetchDossier,
   fetchOrgMembers,
   fetchProductBaselineSection,
+  fetchProductProfile,
   raiseUrgency,
 } from "../api";
 import type { BaselineSectionDetail } from "../api";
@@ -57,16 +58,26 @@ import {
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
   FEATURE_BRIEF,
+  ARTIFACT_CHANGED,
+  FEATURE_BUILD_PR,
   humaniseKey,
   PACKET_CONTENTS,
   PLANNING_QUESTION_TITLE_BY_STAGE,
   personaLabel,
+  POLICY_GUARDRAIL,
+  PR_REVIEW,
+  PROFILE_RATIFICATION,
   SECTION_RATIFICATION,
+  SECURITY_REVIEW,
   TEST_PLAN,
   UI_REVIEW,
+  UX_INTENT,
   PLAN_READY,
 } from "../copy";
-import type { Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, UiReviewEvidence } from "../types";
+import type {
+  Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, MergeGateState, OrgMember, ProfileAnswer,
+  UiReviewEvidence,
+} from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
@@ -92,6 +103,24 @@ const APPROVE_LABEL: Record<string, string> = {
   section_ratification: "Sign off",
   profile_ratification: "Sign off",
   policy_guardrail: "Make it a rule",
+};
+
+// unit U26 (ADR 0212 §1, spec phase-b/73 VD8): same labels `Dossier.tsx`'s own
+// `MergeGateLedgerBlock` uses — duplicated, not imported, per this task's Touches list.
+// unit U30 (ADR 0214 §3, spec phase-b/73 VD11): a numeric version reads "vN → vM"; a
+// content-hash version (build_evidence, ui_review_evidence) reads a truncated pair —
+// neither is a real version number a signer would recognise as one.
+function formatVersionChange(open: number | string, current: number | string): string {
+  const fmt = (v: number | string) => (typeof v === "number" ? `v${v}` : String(v).slice(0, 8));
+  return `${fmt(open)} → ${fmt(current)}`;
+}
+
+const MERGE_GATE_STATE_LABEL: Record<MergeGateState, string> = {
+  no_build_yet: "No build yet",
+  build_failed: "Build failed",
+  ui_review_pending: "UI review pending",
+  feature_build_pr_pending: "Merge decision pending",
+  decision_recorded: "Merge decision recorded",
 };
 
 const RESOLVED_LABEL: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = {
@@ -260,6 +289,18 @@ export function ApprovalCard({
   // unit D17 (ADR 0109 §1): a section-less persona gate, `ux_intent`'s shape — the
   // Security / Compliance sign-off on the feature's non-negotiable constraints.
   const isSecurityReview = approval.type === "security_review";
+  // unit U25 (ADR 0212 §1, spec phase-b/73 VD6): the UX Designer's section-less sign-off
+  // on the feature's intended look/behaviour — distinct from `ui_review` below, which
+  // signs the diff a Feature Build actually produced.
+  const isUxIntent = approval.type === "ux_intent";
+  // unit U25 (ADR 0212 §1, VD6): a standing-rule proposal (F2b) — render only, no
+  // producer change; the write path is `_write_guardrail_rule`.
+  const isPolicyGuardrail = approval.type === "policy_guardrail";
+  // unit U25 (ADR 0212 §1, VD6): the onboarding interview's must-know-facts sign-off —
+  // render only; `target_versions` names which `product_profile_answers` rows this asks
+  // for, joined against the product's current answers, same join `ratify_profile_answers`
+  // does server-side.
+  const isProfileRatification = approval.type === "profile_ratification";
   // unit D17 (ADR 0109 §3/§4): the UX Designer's sign-off on the diff a Feature Build
   // actually produced. Opened at build time (not level-1); approving it CREATES the
   // `feature_build_pr` merge gate, rejecting leaves the PR draft.
@@ -268,6 +309,16 @@ export function ApprovalCard({
   // Track C `ChangeProposal`. The card renders `patch_data` exactly as stored — no
   // per-resource inference, that is unit R18.
   const isCloudChange = approval.type === "cloud_change";
+  // unit U26 (ADR 0212 §1, spec phase-b/73 VD8): the hosted Model B PR path parks here
+  // with `patch_data.report` — the review the `impact-pr` job would otherwise have
+  // posted as a PR comment. A T3 connector escalation shares this type but a different
+  // shape (no `report`) — it renders the empty state honestly, unchanged from today.
+  const isPrReview = approval.type === "pr_review";
+  // unit U26 (ADR 0212 §1, VD8): opened when `ui_review` approves, on the same run — its
+  // own `patch_data` carries nothing (`db.create_approval` with no `extra_patch_data`),
+  // so its card reads the dossier's `merge_gate_ledger` and the sibling `ui_review`
+  // approval (same `run_id`) for the diff summary + outcome, render only.
+  const isFeatureBuildPr = approval.type === "feature_build_pr";
   // gap G4b (ADR 0136 §2, spec phase-d/29 tasks/03): a `test_coverage` gate carries its
   // own dossier's Feature Build test-run evidence in `patch_data`, attached when the gate
   // opened. Same shape as the D4 reliability attach below — evidence beside what you are
@@ -280,6 +331,116 @@ export function ApprovalCard({
       JSON.parse(approval.patch_data);
     } catch {
       payloadUnreadable = true;
+    }
+  }
+  // unit U25 (ADR 0212 §4, VD5): `constraints` (security_review) / `ux_intent` — attached
+  // at gate-open from dossier meta by `_open_persona_gate`, same shape as `build_evidence`.
+  let constraints: { constraint: string; source: string }[] = [];
+  let uxIntent: { intent: string; source: string }[] = [];
+  if ((isSecurityReview || isUxIntent) && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      constraints = Array.isArray(data.constraints) ? data.constraints : [];
+      uxIntent = Array.isArray(data.ux_intent) ? data.ux_intent : [];
+    } catch {
+      // patch_data wasn't valid JSON — render the empty state rather than crash
+    }
+  }
+  // unit U25 (VD6): `PolicyGuardrailCandidate`'s own fields, render only.
+  let guardrailCandidate: {
+    category?: string;
+    rule_text?: string;
+    source_incident?: string;
+    implicated_files?: string[];
+    rationale?: string;
+  } | null = null;
+  if (isPolicyGuardrail && approval.patch_data) {
+    try {
+      guardrailCandidate = JSON.parse(approval.patch_data);
+    } catch {
+      guardrailCandidate = null;
+    }
+  }
+  // unit U25 (VD6): `target_versions` names which answers this asks for; the actual text
+  // comes from a fetch below, joined by field key + version — same join
+  // `ratify_profile_answers` does server-side.
+  let profileTargetVersions: Record<string, number> = {};
+  let profileProductId: string | null = null;
+  if (isProfileRatification && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      profileTargetVersions = data.target_versions ?? {};
+      profileProductId = data.product_profile_id ?? null;
+    } catch {
+      // patch_data wasn't valid JSON — render the empty state rather than crash
+    }
+  }
+  const [profileAnswers, setProfileAnswers] = useState<ProfileAnswer[] | null>(null);
+  const [profileAnswersFailed, setProfileAnswersFailed] = useState(false);
+  useEffect(() => {
+    if (!isProfileRatification || !profileProductId || !identity.org_id) return;
+    let cancelled = false;
+    setProfileAnswers(null);
+    setProfileAnswersFailed(false);
+    fetchProductProfile(identity.org_id, profileProductId)
+      .then(({ answers }) => {
+        if (!cancelled) setProfileAnswers(answers);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileAnswersFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isProfileRatification, profileProductId, identity.org_id, approval.id]);
+  const profileRatifiedAnswers = (profileAnswers ?? []).filter(
+    (a) => profileTargetVersions[a.field_key] === a.version,
+  );
+  // unit U26 (ADR 0212 §1, VD8): the Model B review report — render only, no producer
+  // change. Absent on a T3 connector escalation (a different `pr_review` shape).
+  let prReviewReport = "";
+  if (isPrReview && approval.patch_data) {
+    try {
+      prReviewReport = JSON.parse(approval.patch_data).report ?? "";
+    } catch {
+      prReviewReport = "";
+    }
+  }
+  // unit U26 (ADR 0212 §1, VD8): fetched the same way `profile_ratification` fetches its
+  // product — `approval.request?.dossier_id` (populated by `_gate_dossier` server-side,
+  // which resolves `feature_build_pr` through its run's dossier). Read only.
+  const [featureBuildDossier, setFeatureBuildDossier] = useState<Dossier | null>(null);
+  const [featureBuildDossierFailed, setFeatureBuildDossierFailed] = useState(false);
+  useEffect(() => {
+    if (!isFeatureBuildPr || !approval.request?.dossier_id) return;
+    let cancelled = false;
+    setFeatureBuildDossier(null);
+    setFeatureBuildDossierFailed(false);
+    fetchDossier(approval.request.dossier_id)
+      .then((d) => {
+        if (!cancelled) setFeatureBuildDossier(d);
+      })
+      .catch(() => {
+        if (!cancelled) setFeatureBuildDossierFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFeatureBuildPr, approval.request?.dossier_id, approval.id]);
+  const featureBuildUiReview = (featureBuildDossier?.approvals ?? []).find(
+    (a) => a.type === "ui_review" && a.run_id === approval.run_id,
+  );
+  let featureBuildUiEvidence: UiReviewEvidence | null = null;
+  let featureBuildMatchedPaths: string[] = [];
+  if (featureBuildUiReview?.patch_data) {
+    try {
+      const data = JSON.parse(featureBuildUiReview.patch_data);
+      featureBuildUiEvidence = data.ui_evidence ?? null;
+      featureBuildMatchedPaths = Array.isArray(data.matched_paths) ? data.matched_paths : [];
+    } catch {
+      // patch_data wasn't valid JSON — the diff summary renders as unavailable, below
     }
   }
   let buildEvidence: {
@@ -308,6 +469,24 @@ export function ApprovalCard({
       // patch_data wasn't valid JSON — render no evidence panel rather than crash
     }
   }
+  // unit U30 (ADR 0214 §1/§3, spec phase-b/73 VD11): any gate carrying `artifact_refs`
+  // (test_coverage/ui_review/feature_spec_build today) leads with what changed, never
+  // withdrawing the gate — compares the frozen "version at open" against
+  // `current_artifact_versions` (attached at GET time, same read the server's own
+  // approve-time check uses). A ref this couldn't resolve a current version for (missing
+  // from `current_artifact_versions`) is silently skipped — never a false banner.
+  let artifactRefs: { kind: string; id: string; version: number | string }[] = [];
+  if (approval.patch_data) {
+    try {
+      artifactRefs = JSON.parse(approval.patch_data).artifact_refs ?? [];
+    } catch {
+      artifactRefs = [];
+    }
+  }
+  const changedArtifacts = artifactRefs.filter((ref) => {
+    const current = approval.current_artifact_versions?.[ref.kind];
+    return current !== undefined && current !== ref.version;
+  });
   let attachedReliabilityNarrative = "";
   // unit S7 (ADR 0113 §5/VD8): the fields `create_section_ratification_approval` writes
   // (agent_monitoring/db_sqlite.py:478) — which section, which version this gate opened
@@ -625,6 +804,28 @@ export function ApprovalCard({
               {" "}— {approval.urgency_raised_by}
               {approval.urgency_raised_at ? `, ${formatDateTime(approval.urgency_raised_at)}` : ""}
             </span>
+          </span>
+        </p>
+      )}
+
+      {/* unit U30 (ADR 0214 §1/§3, spec phase-b/73 VD11): leads the card, never withdraws
+          the gate — the current artifact still renders beneath, unchanged. One banner for
+          every gate carrying `artifact_refs` (test_coverage/ui_review/feature_spec_build),
+          not a per-type copy. */}
+      {changedArtifacts.length > 0 && (
+        <p className="m-0 flex items-start gap-2 rounded-sm bg-warning-soft px-3 py-2 text-sm text-fg">
+          <History className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden />
+          <span>
+            <strong>{ARTIFACT_CHANGED.lead}</strong>{" "}
+            {changedArtifacts
+              .map(
+                (ref) =>
+                  `${ARTIFACT_CHANGED.kindLabel[ref.kind] ?? ref.kind} ${formatVersionChange(
+                    ref.version,
+                    approval.current_artifact_versions![ref.kind],
+                  )}`,
+              )
+              .join("; ")}
           </span>
         </p>
       )}
@@ -1032,15 +1233,159 @@ export function ApprovalCard({
         </div>
       )}
 
-      {/* unit D17 (ADR 0109 §1): a section-less persona gate, `ux_intent`'s shape.
-          Opened on level-1 approval when security_compliance is in the ratified set;
-          flips no arc42 section — consultation on 02/07/08 is a named deferral. */}
+      {/* unit U25 (ADR 0212 §1, spec phase-b/73 VD6): a section-less persona gate opened
+          on level-1 approval when security_compliance is in the ratified set; flips no
+          arc42 section. Renders the constraints Product Understanding named, with
+          sources — replacing the prior static sentence (contract C1). */}
       {isSecurityReview && (
-        <p className="m-0 text-sm leading-relaxed text-fg">
-          Confirm this feature keeps the security and compliance rules it must not break.
-        </p>
+        constraints.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {constraints.map((c, i) => (
+              <li key={i} className="flex flex-col gap-0.5">
+                <span className="text-sm text-fg">{c.constraint}</span>
+                <span className="text-xs text-muted">{c.source}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-sm text-muted">{SECURITY_REVIEW.empty}</p>
+        )
       )}
 
+      {/* unit U25 (ADR 0212 §1, spec phase-b/73 VD6): the UX Designer's section-less
+          sign-off on the feature's intended look/behaviour — no card branch existed for
+          this gate type before (contract C1). */}
+      {isUxIntent && (
+        uxIntent.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {uxIntent.map((u, i) => (
+              <li key={i} className="flex flex-col gap-0.5">
+                <span className="text-sm text-fg">{u.intent}</span>
+                <span className="text-xs text-muted">{u.source}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-sm text-muted">{UX_INTENT.empty}</p>
+        )
+      )}
+
+      {/* unit U25 (ADR 0212 §1, spec phase-b/73 VD6): the standing-rule proposal (F2b) —
+          render only, no producer change; write path is `_write_guardrail_rule`. */}
+      {isPolicyGuardrail && (
+        guardrailCandidate?.rule_text ? (
+          <div className="flex flex-col gap-2">
+            <p className="m-0 text-sm text-fg">{guardrailCandidate.rule_text}</p>
+            <p className="m-0 text-xs text-muted">
+              {POLICY_GUARDRAIL.categoryLabel[guardrailCandidate.category ?? ""] ?? guardrailCandidate.category}
+              {guardrailCandidate.source_incident && <> · from {guardrailCandidate.source_incident}</>}
+            </p>
+            {guardrailCandidate.rationale && (
+              <p className="m-0 text-sm text-muted">{guardrailCandidate.rationale}</p>
+            )}
+            {guardrailCandidate.implicated_files && guardrailCandidate.implicated_files.length > 0 && (
+              <section className="flex flex-col gap-1.5">
+                <SubHeading>{POLICY_GUARDRAIL.filesHeading}</SubHeading>
+                <ul className={plainList}>
+                  {guardrailCandidate.implicated_files.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+        ) : (
+          <p className="m-0 text-sm text-muted">{POLICY_GUARDRAIL.empty}</p>
+        )
+      )}
+
+      {/* unit U25 (ADR 0212 §1, spec phase-b/73 VD6): the onboarding interview's
+          must-know-facts sign-off — render only. `target_versions` names which answers;
+          the actual text is fetched and joined by field key + version above. */}
+      {isProfileRatification && (
+        profileAnswersFailed ? (
+          <p className="m-0 text-sm text-muted">{PROFILE_RATIFICATION.loadFailed}</p>
+        ) : profileRatifiedAnswers.length > 0 ? (
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {profileRatifiedAnswers.map((a) => (
+              <li key={a.field_key} className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-fg">{humaniseKey(a.field_key)}</span>
+                <span className="text-sm text-muted">
+                  {a.value_json ? JSON.parse(a.value_json) : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : profileAnswers != null ? (
+          <p className="m-0 text-sm text-muted">{PROFILE_RATIFICATION.empty}</p>
+        ) : null
+      )}
+
+      {/* unit U26 (ADR 0212 §1, spec phase-b/73 VD8): the hosted Model B review report —
+          render only, no producer change. */}
+      {isPrReview && (
+        prReviewReport ? (
+          <Clamped>
+            <Markdown>{prReviewReport}</Markdown>
+          </Clamped>
+        ) : (
+          <p className="m-0 text-sm text-muted">{PR_REVIEW.empty}</p>
+        )
+      )}
+
+      {/* unit U26 (ADR 0212 §1, spec phase-b/73 VD8): the merge-gate ledger, the diff
+          summary and the ui_review outcome — all already stored, read from the request
+          this gate belongs to. Render only, no producer change. */}
+      {isFeatureBuildPr && (
+        featureBuildDossierFailed ? (
+          <p className="m-0 text-sm text-muted">{FEATURE_BUILD_PR.loadFailed}</p>
+        ) : featureBuildDossier ? (
+          <div className="flex flex-col gap-3">
+            {featureBuildDossier.merge_gate_ledger && (
+              <section className="flex flex-col gap-1.5">
+                <SubHeading>{FEATURE_BUILD_PR.ledgerHeading}</SubHeading>
+                <p className="m-0 text-sm text-fg">
+                  {featureBuildDossier.merge_gate_ledger.totals.repos} repos,{" "}
+                  {featureBuildDossier.merge_gate_ledger.totals.merge_gate_decisions_recorded} merge-gate
+                  decisions recorded
+                </p>
+                <ul className={plainList}>
+                  {featureBuildDossier.merge_gate_ledger.handoffs.map((h, i) => (
+                    <li key={i}>
+                      {h.repo.name} — {h.built ? "Built" : "Not built"} ·{" "}
+                      {MERGE_GATE_STATE_LABEL[h.merge_gate_state] ?? h.merge_gate_state}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{FEATURE_BUILD_PR.diffHeading}</SubHeading>
+              {featureBuildUiEvidence || featureBuildMatchedPaths.length > 0 ? (
+                <p className="m-0 text-sm text-fg">
+                  {featureBuildUiEvidence?.screens?.length ?? 0} screens,{" "}
+                  {featureBuildUiEvidence?.text_changes?.length ?? 0} wording changes,{" "}
+                  {featureBuildMatchedPaths.length} {featureBuildMatchedPaths.length === 1 ? "file" : "files"}
+                </p>
+              ) : (
+                <p className="m-0 text-sm text-muted">{UI_REVIEW.screensNone}</p>
+              )}
+            </section>
+            <section className="flex flex-col gap-1.5">
+              <SubHeading>{FEATURE_BUILD_PR.outcomeHeading}</SubHeading>
+              <p className="m-0 text-sm text-fg">
+                {featureBuildUiReview
+                  ? `Approved by ${
+                      featureBuildUiReview.resolved_by
+                        ? memberNameForEmail(members, featureBuildUiReview.resolved_by)
+                        : "unknown"
+                    }`
+                  : "Not found — the sign-off may predate this dossier's stored approvals."}
+              </p>
+            </section>
+          </div>
+        ) : null
+      )}
 
       {isUiReview && (
         // Approving is the only thing that creates the `feature_build_pr` merge gate;
@@ -1172,7 +1517,18 @@ export function ApprovalCard({
                   }
                 : ratificationCheckPending
                   ? { reason: SECTION_RATIFICATION.checkingVersion }
-                  : undefined
+                  // unit U25 (ADR 0212 §3, VD7): the server 409s an approve on an empty
+                  // gate — hide the control rather than let the signer hit that 409.
+                  // Reject/send-back are untouched (Review Note 4).
+                  : isSecurityReview && constraints.length === 0
+                    ? { reason: SECURITY_REVIEW.empty }
+                    : isUxIntent && uxIntent.length === 0
+                      ? { reason: UX_INTENT.empty }
+                      : isPolicyGuardrail && !guardrailCandidate?.rule_text
+                        ? { reason: POLICY_GUARDRAIL.empty }
+                        : isProfileRatification && profileAnswers != null && profileRatifiedAnswers.length === 0
+                          ? { reason: PROFILE_RATIFICATION.empty }
+                          : undefined
             }
             suggestedReasons={
               isFeatureSpecBuild && alternativesConsidered.length > 0

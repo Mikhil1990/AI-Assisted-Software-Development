@@ -120,6 +120,13 @@ export interface Approval {
   // through the plain `/approve` / `/reject` routes those two keep working untouched.
   decision?: string | null;
   conditions?: string | null;
+  // unit U30 (ADR 0214 §3, spec phase-b/73 `tasks/08`): the artifact's version as it
+  // stands now, keyed by `artifact_refs[].kind` (that pointer itself lives on
+  // `patch_data`, parsed client-side like every other gate-typed field) — attached at
+  // GET time like `age_days`, absent for a gate carrying no `artifact_refs`. Compared
+  // against the matching pointer entry to lead the card "changed since this sign-off was
+  // asked" (VD11).
+  current_artifact_versions?: Record<string, number | string>;
 }
 
 // unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`
@@ -673,6 +680,11 @@ export interface Dossier {
   // at the level-1 gate — null until level-1 approves. Every persona gate is conditional
   // on `ratified` (ADR 0100 §4). Absent on older API responses.
   required_personas?: RequiredPersonas;
+  // ADR 0185 §2 amendment: true while `open-dossier`'s LLM passes are still computing the
+  // persona set / sign-off order. The scope screen greys out "Approve scope" and says so
+  // while either is true, instead of showing a stale "ask 0 people" as ready to click.
+  required_personas_pending?: boolean;
+  signoff_order_pending?: boolean;
   // unit D10 (ADR 0099 §4): a derived label — any required packet absent, unsigned, or a
   // customer upload with a thin/missing shape review. Recomputed on every read, never
   // stored; blocks nothing (ADR 0039). Absent on older API responses.
@@ -701,6 +713,18 @@ export interface Dossier {
   // timestamp order. A degraded read appends one "notice" entry rather than going silently
   // empty. Absent on older API responses.
   feature_brief_log?: FeatureBriefLogEntry[];
+  // unit U24 (ADR 0212 §4, spec phase-b/73 VD1/VD3): the intake-layer terms a signer needs
+  // defined for §12 — the spec-layer terms (once planning has run) ride the admitted
+  // `feature_spec` packet's own payload instead, read where §12 reads that packet.
+  // `terms_error` names why intake's pass produced none; absent on older API responses.
+  terms?: FeatureTerm[];
+  terms_error?: string | null;
+  // unit U24 (ADR 0212 §4, spec phase-b/73 VD4): who signed a §11/§12 ratify and against
+  // which artifact version, keyed by section. Absent on older API responses.
+  section_signatures?: Record<
+    string,
+    { artifact_kind: string; artifact_id: string; version: number | string; signed_by: string; signed_at: string }
+  >;
 }
 
 // unit U15 (ADR 0195 §1): one row of the composed log, read-only — nothing here is a
@@ -720,6 +744,16 @@ export interface FeatureBriefLogEntry {
 export interface FeatureRisk {
   risk: string;
   why: string;
+  source: string;
+}
+
+// unit U24 (ADR 0212 §4, spec phase-b/73 VD1/VD2): a term named by Product Understanding's
+// intake pass or Feature Planning's spec call, each required to name its `source` — either
+// the product §12 glossary it already appears in, or the literal "new to this product". A
+// term with no source is dropped server-side, never shown.
+export interface FeatureTerm {
+  term: string;
+  meaning: string;
   source: string;
 }
 

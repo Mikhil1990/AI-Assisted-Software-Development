@@ -141,6 +141,14 @@ own scoping.
    **built 2026-09-11**: `cloud_change`, the packet Sign control, a first `section_ratification`, a
    superseding `section_ratification`'s delta-then-text and the dossier `feature_spec` gate all render
    the artifact they ask a person to sign).
+7. **A new gate ships only with its row in ADR 0212 §1's table.** That table names every gate's
+   artifact, its producer, and where its plain layer comes from
+   ([ADR 0212](../decisions/0212-a-sign-off-shows-what-that-gate-decides-in-the-words-of-its-owner-a-gate-with-nothing-to-show-cannot-be-approved.md)
+   §1; decided 2026-09-25, unit U24–U30, spec
+   [phase-b/73](../constitution/specs/phase-b/73-signers-see-what-they-decide/spec-plan.md)) —
+   rule 6 says the card renders the artifact; this rule says the artifact, its producer and its
+   plain-language source are decided and recorded *before* the card is written, not discovered while
+   writing it. A gate with no row in that table has not had this rule applied.
 
 ## Open questions
 

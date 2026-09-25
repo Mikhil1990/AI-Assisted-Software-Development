@@ -78,7 +78,20 @@ Return a single JSON object, nothing else:
       "sources": [
         {"arc42_section": "<section number you read>", "version_read": <its version, if given>}
       ]
-    }
+    },
+    "terms": [
+      {"term": "<a term this feature uses that a signer needs defined>",
+       "meaning": "<its meaning, as this feature uses it>",
+       "source": "<where this came from — e.g. 'product §12 glossary' or 'new to this product'>"}
+    ],
+    "constraints": [
+      {"constraint": "<a non-negotiable security/compliance rule this feature must follow>",
+       "source": "<the document this rule comes from>"}
+    ],
+    "ux_intent": [
+      {"intent": "<the intended look or behaviour a UX designer should sign off on>",
+       "source": "<the document this intent comes from>"}
+    ]
   }
 
 Allowed persona values (use no others): business_stakeholder, product_manager, \
@@ -111,6 +124,18 @@ never a code identifier, field, table, enum, file, library or refactor for any o
 Leave out any decision a later stage — planning, review, or build — will know better than \
 you do now; ask only what THIS feature cannot be scoped without. Mark "blocking": true only \
 when this feature cannot be planned without the answer; otherwise mark it false.
+- "terms" names the words a signer would need defined to understand what this feature \
+decides — never restate the whole product glossary. If a term already appears in the \
+product's §12 glossary (given to you in the product profile / mirrored docs), set its \
+"source" to name that glossary; otherwise set "source" to "new to this product". Every \
+entry MUST carry a non-empty "source" — an entry with no source is dropped, never guessed. \
+An empty "terms" list is a legal answer.
+- "constraints" names this feature's non-negotiable security/compliance rules — ground each \
+in a document, never invent one to fill the list. "ux_intent" names the look or behaviour a \
+UX designer should sign off on — what the feature should look and feel like, never a \
+technical implementation detail. Both entries MUST carry a non-empty "source"; an entry with \
+no source is dropped, never guessed. Both lists are legal empty — most features carry no \
+new security constraint or UX-specific intent worth naming.
 """
 
 # The three org/repo documents come first and the per-feature blocks last, deliberately.
@@ -507,6 +532,12 @@ class ProductUnderstandingAgent(BaseAgent):
             "over_inclusive_note": None,
             "brief": None,
             "brief_error": None,
+            "terms": [],
+            "terms_error": None,
+            "constraints": [],
+            "constraints_error": None,
+            "ux_intent": [],
+            "ux_intent_error": None,
         }
         if self.llm_client is None:
             raise ValueError(
@@ -604,10 +635,91 @@ class ProductUnderstandingAgent(BaseAgent):
             brief = None
             brief_error = str(exc) or type(exc).__name__
 
+        # unit U24 (ADR 0212 §4, spec phase-b/73 VD1): a third independent half — the
+        # terms a signer needs defined. Parses on its own, same fail-open discipline as
+        # the brief half above; a malformed terms list never discards persona set or brief.
+        terms: List[Dict[str, Any]] = []
+        terms_error: Optional[str] = None
+        try:
+            raw_terms = obj.get("terms")
+            if raw_terms is None:
+                terms_error = "the model returned no terms"
+            elif not isinstance(raw_terms, list):
+                terms_error = "terms was not a JSON list"
+            else:
+                for entry in raw_terms:
+                    if not isinstance(entry, dict):
+                        continue
+                    source = str(entry.get("source") or "").strip()
+                    term = str(entry.get("term") or "").strip()
+                    if not source or not term:
+                        continue
+                    terms.append(
+                        {
+                            "term": term,
+                            "meaning": str(entry.get("meaning") or "").strip(),
+                            "source": source,
+                        }
+                    )
+        except Exception as exc:  # noqa: BLE001 - the terms half must never raise
+            terms = []
+            terms_error = str(exc) or type(exc).__name__
+
+        # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): a fourth and fifth independent
+        # half — Security's non-negotiable constraints and UX's intended look/behaviour.
+        # Each parses and fails on its own, same discipline as terms above.
+        constraints: List[Dict[str, Any]] = []
+        constraints_error: Optional[str] = None
+        try:
+            raw_constraints = obj.get("constraints")
+            if raw_constraints is None:
+                constraints_error = "the model returned no constraints"
+            elif not isinstance(raw_constraints, list):
+                constraints_error = "constraints was not a JSON list"
+            else:
+                for entry in raw_constraints:
+                    if not isinstance(entry, dict):
+                        continue
+                    source = str(entry.get("source") or "").strip()
+                    constraint = str(entry.get("constraint") or "").strip()
+                    if not source or not constraint:
+                        continue
+                    constraints.append({"constraint": constraint, "source": source})
+        except Exception as exc:  # noqa: BLE001 - the constraints half must never raise
+            constraints = []
+            constraints_error = str(exc) or type(exc).__name__
+
+        ux_intent: List[Dict[str, Any]] = []
+        ux_intent_error: Optional[str] = None
+        try:
+            raw_ux_intent = obj.get("ux_intent")
+            if raw_ux_intent is None:
+                ux_intent_error = "the model returned no ux_intent"
+            elif not isinstance(raw_ux_intent, list):
+                ux_intent_error = "ux_intent was not a JSON list"
+            else:
+                for entry in raw_ux_intent:
+                    if not isinstance(entry, dict):
+                        continue
+                    source = str(entry.get("source") or "").strip()
+                    intent = str(entry.get("intent") or "").strip()
+                    if not source or not intent:
+                        continue
+                    ux_intent.append({"intent": intent, "source": source})
+        except Exception as exc:  # noqa: BLE001 - the ux_intent half must never raise
+            ux_intent = []
+            ux_intent_error = str(exc) or type(exc).__name__
+
         return {
             "required_personas": cleaned,
             "over_inclusive": over_inclusive,
             "over_inclusive_note": (str(note).strip() if over_inclusive and note else None),
             "brief": brief,
             "brief_error": brief_error,
+            "terms": terms,
+            "terms_error": terms_error,
+            "constraints": constraints,
+            "constraints_error": constraints_error,
+            "ux_intent": ux_intent,
+            "ux_intent_error": ux_intent_error,
         }

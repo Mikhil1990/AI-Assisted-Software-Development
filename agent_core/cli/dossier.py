@@ -333,11 +333,20 @@ def _compute_and_store_required_personas(
     suggestion_error: Optional[str] = None
     brief: Optional[dict] = None
     brief_error: Optional[str] = None
+    terms: list = []
+    terms_error: Optional[str] = None
+    constraints: list = []
+    constraints_error: Optional[str] = None
+    ux_intent: list = []
+    ux_intent_error: Optional[str] = None
     try:
         config = load_config(Path.cwd(), agent="product_understanding")
         if not config_has_credentials(config):
             suggestion_error = "no LLM credentials configured"
             brief_error = "no LLM credentials configured"
+            terms_error = "no LLM credentials configured"
+            constraints_error = "no LLM credentials configured"
+            ux_intent_error = "no LLM credentials configured"
         else:
             conn = monitoring_db.get_connection()
             try:
@@ -371,11 +380,23 @@ def _compute_and_store_required_personas(
             note = result["over_inclusive_note"]
             brief = result.get("brief")
             brief_error = result.get("brief_error")
+            terms = result.get("terms") or []
+            terms_error = result.get("terms_error")
+            constraints = result.get("constraints") or []
+            constraints_error = result.get("constraints_error")
+            ux_intent = result.get("ux_intent") or []
+            ux_intent_error = result.get("ux_intent_error")
     except Exception as exc:  # noqa: BLE001 - never blocks dossier open
         logger.warning("required-persona computation skipped during dossier open: %s", exc)
         suggestion_error = str(exc) or type(exc).__name__
         if brief_error is None:
             brief_error = suggestion_error
+        if terms_error is None:
+            terms_error = suggestion_error
+        if constraints_error is None:
+            constraints_error = suggestion_error
+        if ux_intent_error is None:
+            ux_intent_error = suggestion_error
 
     conn = monitoring_db.get_connection()
     try:
@@ -442,6 +463,19 @@ def _compute_and_store_required_personas(
                     {"intake_question_error": f"{type(_intake_exc).__name__}: {_intake_exc}"},
                 )
         merge_dossier_meta(conn, org_id, dossier_id, {"brief_error": brief_error})
+        # unit U24 (ADR 0212 §4, spec phase-b/73 VD1): stored independently of the persona
+        # set and brief above — a failure here never touches either.
+        merge_dossier_meta(conn, org_id, dossier_id, {"terms": terms or [], "terms_error": terms_error})
+        # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): a fourth and fifth independent
+        # half, stored the same way — never touching the writes above on failure.
+        merge_dossier_meta(
+            conn, org_id, dossier_id,
+            {"constraints": constraints or [], "constraints_error": constraints_error},
+        )
+        merge_dossier_meta(
+            conn, org_id, dossier_id,
+            {"ux_intent": ux_intent or [], "ux_intent_error": ux_intent_error},
+        )
     finally:
         conn.close()
     return suggestion_error, brief_error

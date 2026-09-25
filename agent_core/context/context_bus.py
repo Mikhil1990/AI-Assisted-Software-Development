@@ -178,6 +178,15 @@ class FeaturePlanResult(BaseModel):
     # answers (Review Note 3).
     decisions_required: List[Dict[str, str]] = Field(default_factory=list)
     decisions_closed_claims: List[Dict[str, str]] = Field(default_factory=list)
+    # unit U24 (ADR 0212 §4, spec phase-b/73 VD2): zero or more {term, meaning, source},
+    # parsed from an optional `## Terms` section — omitted downstream when empty, and
+    # dropped at parse time when a line's `source` is empty, mirroring `risks` above.
+    terms: List[Dict[str, str]] = Field(default_factory=list)
+    # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): zero or more {constraint, source} /
+    # {intent, source}, parsed from optional `## Constraints` / `## UX intent` sections —
+    # same omit-when-empty, drop-unsourced discipline as `terms`/`risks`.
+    constraints: List[Dict[str, str]] = Field(default_factory=list)
+    ux_intent: List[Dict[str, str]] = Field(default_factory=list)
     raw_output: str = ""
 
 

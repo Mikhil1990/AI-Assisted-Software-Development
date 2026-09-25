@@ -446,6 +446,13 @@ def submit_plan(
         "request_summary": payload["summary"],
         "feature_spec_packet_id": feature_spec_packet["id"],
         "assignee_is_substitute": assignee_is_substitute,
+        # unit U28 (ADR 0214 §1, spec phase-b/73 VD10): the §03 card's binding to the
+        # `feature_spec` packet version this gate opened against — a re-cut spec supersedes
+        # with a new packet id and a higher version, so an approve against the old version
+        # is refused (`_require_current_gate_artifact`), never silently swapped underneath.
+        "artifact_refs": [
+            {"kind": "feature_spec", "id": feature_spec_packet["id"], "version": feature_spec_packet["version"]}
+        ],
     }
     if payload.get("plain_summary"):
         approval_payload["plain_summary"] = payload["plain_summary"]
