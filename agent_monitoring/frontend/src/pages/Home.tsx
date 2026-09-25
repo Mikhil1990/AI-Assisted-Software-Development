@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import FoundBlock from "../components/FoundBlock";
 import { Link, useParams } from "react-router-dom";
-import { requestPath } from "../requestLinks";
+import { groupByRequest, requestPath, type InboxItem } from "../requestLinks";
 import { ArrowRight, CircleX, Flame, GitBranch, Hand, History, Inbox, LoaderCircle } from "lucide-react";
 import { ensureOrgProductProfile, fetchApprovals, fetchAuditReports, fetchRepoConnections, fetchStats, type AuditReport } from "../api";
 import { AUDIT_SEEN_KEY } from "./product/AuditReport";
@@ -89,11 +89,14 @@ function ageLabel(days: number | undefined) {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
-function NeedsYouRow({ approval, orgId }: { approval: Approval; orgId: string }) {
-  // Inbox cards anchor on their run; one with no run opens the Inbox itself.
-  // A request-bound gate opens on the request page, where it is decided (ADR 0184 §2/§5).
-  const to = approval.request
-    ? requestPath(orgId, approval.request.dossier_id, approval.type)
+// ADR 0211 §1: one row per request — its heading, never the gate's section title. A gate tied
+// to no request keeps its own title and opens the Inbox, where it is decided (§6).
+function NeedsYouRow({ item, orgId }: { item: InboxItem; orgId: string }) {
+  const approval = item.approvals[0];
+  const urgent = item.approvals.some((a) => a.urgency_raised_by);
+  const oldest = Math.max(0, ...item.approvals.map((a) => a.age_days ?? 0));
+  const to = item.request
+    ? `${requestPath(orgId, item.request.dossier_id)}#waiting-on-you`
     : approval.run_id
       ? `/orgs/${orgId}/approvals#run-${approval.run_id}`
       : `/orgs/${orgId}/approvals`;
@@ -104,18 +107,21 @@ function NeedsYouRow({ approval, orgId }: { approval: Approval; orgId: string })
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Link to={to} className="text-sm font-medium text-fg no-underline after:absolute after:inset-0 hover:underline sm:truncate">
-          {APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT}
+          {item.request ? item.request.heading : (APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT)}
         </Link>
-        {approval.request && <span className="text-xs text-muted">For {approval.request.heading}</span>}
-        {approval.persona && <span className="text-xs text-muted">As the {personaLabel(approval.persona).toLowerCase()}</span>}
+        {item.approvals.length > 1 ? (
+          <span className="text-xs text-muted">{item.approvals.length} things need you</span>
+        ) : (
+          approval.persona && <span className="text-xs text-muted">As the {personaLabel(approval.persona).toLowerCase()}</span>
+        )}
       </div>
       <div className="flex w-full flex-wrap items-center gap-1.5 pl-11 sm:w-auto sm:shrink-0 sm:justify-end sm:pl-0">
-        {approval.urgency_raised_by && (
+        {urgent && (
           <Badge tone="danger">
             <Flame aria-hidden /> Urgent
           </Badge>
         )}
-        <Badge tone={(approval.age_days ?? 0) >= 7 ? "warning" : "neutral"}>Waiting {ageLabel(approval.age_days)}</Badge>
+        <Badge tone={oldest >= 7 ? "warning" : "neutral"}>Waiting {ageLabel(oldest)}</Badge>
       </div>
     </li>
   );
@@ -188,7 +194,9 @@ export default function Home() {
   const sortedMine = [...mineData].sort(
     (a, b) => Number(!!b.urgency_raised_by) - Number(!!a.urgency_raised_by) || (a.age_days ?? 0) - (b.age_days ?? 0)
   );
-  const othersPending = stats.state === "ok" ? Math.max(0, stats.data.pending_approvals - mineData.length) : 0;
+  const mineItems = groupByRequest(sortedMine);
+  const othersPending =
+    stats.state === "ok" ? Math.max(0, (stats.data.pending_items ?? stats.data.pending_approvals) - mineItems.length) : 0;
   const today = new Date().toDateString();
   const failedToday = feed.items.filter(
     (i) => i.unified_status === "failed" && new Date(i.started_at).toDateString() === today
@@ -196,7 +204,7 @@ export default function Home() {
 
   // The summary line: each part only once its own read is in.
   const summary: { icon: typeof Inbox; text: string; tone: string }[] = [];
-  if (mine.state === "ok") summary.push({ icon: Hand, text: `${mineData.length} need you`, tone: mineData.length ? "text-accent-fg" : "text-faint" });
+  if (mine.state === "ok") summary.push({ icon: Hand, text: `${mineItems.length} need you`, tone: mineItems.length ? "text-accent-fg" : "text-faint" });
   if (!feed.loading && !feed.error) {
     summary.push({ icon: LoaderCircle, text: `${inFlight.length} in progress`, tone: inFlight.length ? "text-info" : "text-faint" });
     summary.push({ icon: CircleX, text: `${failedToday} failed today`, tone: failedToday ? "text-danger" : "text-faint" });
@@ -237,9 +245,9 @@ export default function Home() {
           {() =>
             sortedMine.length === 0 && othersPending === 0 ? null : (
               <>
-                {sortedMine.length > 0 && (
+                {mineItems.length > 0 && (
                   <ul className="m-0 list-none divide-y divide-border p-0">
-                    {sortedMine.map((a) => <NeedsYouRow key={a.id} approval={a} orgId={orgId} />)}
+                    {mineItems.map((item) => <NeedsYouRow key={item.key} item={item} orgId={orgId} />)}
                   </ul>
                 )}
                 {sortedMine.length === 0 && <p className="m-0 px-4 pt-4 text-sm text-muted">Nothing is waiting on you.</p>}

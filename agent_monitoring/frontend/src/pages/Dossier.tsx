@@ -64,7 +64,7 @@ import { useIdentity } from "../identity";
 import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
 import { stripFrontmatter } from "./Sessions";
 import Markdown from "../components/Markdown";
-import { SECTION_GATE_TYPES } from "../requestLinks";
+import { requestPath, SECTION_GATE_TYPES } from "../requestLinks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -1855,6 +1855,8 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
 // artifact it signs beside the controls (ADR 0113 §1) — the same card the Inbox summarises.
 // The server's ADR 0151 checks are the authority; a gate assigned to someone else is shown
 // read-only to anyone who is not its assignee, the persona holder or an admin.
+// ADR 0211 §4: rendered twice — `part="mine"` inside "Waiting on you" (the gates assigned to
+// the viewer or their persona slot, planning questions included), `part="others"` as Decisions.
 function RequestDecisions({
   dossier,
   membersById,
@@ -1862,6 +1864,7 @@ function RequestDecisions({
   userId,
   assignedToMe,
   onAction,
+  part,
 }: {
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
@@ -1869,38 +1872,50 @@ function RequestDecisions({
   userId: string | undefined;
   assignedToMe: Set<string>;
   onAction: () => void;
+  part: "mine" | "others";
 }) {
-  const pending = dossier.approvals.filter(
-    (a) => a.status === "pending" && a.type !== "level_1_decision" && !SECTION_GATE_TYPES.has(a.type),
-  );
+  const pending = pageDecisionGates(dossier).filter((a) => isMyGate(a, userId, assignedToMe) === (part === "mine"));
   if (pending.length === 0) return null;
+  const cards = pending.map((a) => (
+    <div key={a.id} className="flex flex-col gap-2">
+      {GATE_STEP[a.type] && (
+        <EarlierLearnings
+          dossier={dossier}
+          stepKey={GATE_STEP[a.type]}
+          live={dossier.request_sequence?.sequenced ? sequenceStep(dossier, a.persona ?? "")?.state === "live" || dossier.request_sequence.live?.key === GATE_STEP[a.type] : true}
+          membersById={membersById}
+        />
+      )}
+      <FeatureBriefLogView entries={dossier.feature_brief_log} />
+      <ApprovalCard
+        approval={a}
+        mode="page"
+        canDecide={isAdmin || isMyGate(a, userId, assignedToMe)}
+        onResolved={onAction}
+        members={membersById}
+        productId={null}
+        productIdFailed={false}
+      />
+    </div>
+  ));
+  if (part === "mine") return <>{cards}</>;
   return (
     <section id="decisions" className="mb-4 flex flex-col gap-2">
       <h2 className="m-0 text-md font-semibold text-fg">Decisions</h2>
-      {pending.map((a) => (
-        <div key={a.id} className="flex flex-col gap-2">
-          {GATE_STEP[a.type] && (
-            <EarlierLearnings
-              dossier={dossier}
-              stepKey={GATE_STEP[a.type]}
-              live={dossier.request_sequence?.sequenced ? sequenceStep(dossier, a.persona ?? "")?.state === "live" || dossier.request_sequence.live?.key === GATE_STEP[a.type] : true}
-              membersById={membersById}
-            />
-          )}
-          <FeatureBriefLogView entries={dossier.feature_brief_log} />
-          <ApprovalCard
-            approval={a}
-            mode="page"
-            canDecide={isAdmin || a.assigned_to === userId || (!!a.persona && assignedToMe.has(a.persona))}
-            onResolved={onAction}
-            members={membersById}
-            productId={null}
-            productIdFailed={false}
-          />
-        </div>
-      ))}
+      {cards}
     </section>
   );
+}
+
+// The pending gates decided in this page's own lists, not in a section card or the scope panel.
+function pageDecisionGates(dossier: Dossier) {
+  return dossier.approvals.filter(
+    (a) => a.status === "pending" && a.type !== "level_1_decision" && !SECTION_GATE_TYPES.has(a.type),
+  );
+}
+
+function isMyGate(a: { assigned_to?: string | null; persona?: string | null }, userId: string | undefined, assignedToMe: Set<string>) {
+  return (!!userId && a.assigned_to === userId) || (!!a.persona && assignedToMe.has(a.persona));
 }
 
 function OtherSignOffs({
@@ -2054,7 +2069,18 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
 
 // ADR 0186: an admin can close a request by hand — for an old or stuck one that will never reach
 // its go/no-go. A reason is required; it is recorded and the request moves to Features as closed.
-function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () => void }) {
+// ADR 0211 §3: also the Inbox row's "Close for good" — there `onCancel` is passed, the form
+// opens at once, bare (no card), and Cancel hands back to the row.
+export function CloseRequest({
+  dossier,
+  onAction,
+  onCancel,
+}: {
+  dossier: Dossier;
+  onAction: () => void;
+  onCancel?: () => void;
+}) {
+  const { org_id: orgId } = useIdentity();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2074,6 +2100,10 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
       })
       .catch(() => {});
   }
+  useEffect(() => {
+    if (onCancel) openDialog();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function submit() {
     setBusy(true);
     setError(null);
@@ -2086,10 +2116,8 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
       setBusy(false);
     }
   }
-  return (
-    <section className={CARD}>
-      <div className={`${CARD_BODY} pt-4`}>
-        <h2 className="m-0 text-sm font-medium text-muted">Close this request</h2>
+  const body = (
+    <>
         {!open ? (
           <div>
             <Button variant="secondary" onClick={openDialog}>Close without shipping…</Button>
@@ -2110,7 +2138,11 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
                   />
                   I know these documents are missing
                 </label>
-                <a href="#evidence" className="text-accent underline">Declare an absence properly in Evidence</a>
+                {onCancel ? (
+                  <Link to={`${requestPath(orgId, dossier.id)}#evidence`} className="text-accent underline">Declare an absence properly in Evidence</Link>
+                ) : (
+                  <a href="#evidence" className="text-accent underline">Declare an absence properly in Evidence</a>
+                )}
               </div>
             )}
             <textarea
@@ -2122,11 +2154,19 @@ function CloseRequest({ dossier, onAction }: { dossier: Dossier; onAction: () =>
             />
             <div className="flex gap-2">
               <Button loading={busy} disabled={!reason.trim() || (owed.length > 0 && !acknowledged)} onClick={submit}>Close request</Button>
-              <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="secondary" onClick={() => (onCancel ? onCancel() : setOpen(false))}>Cancel</Button>
             </div>
           </>
         )}
         {error && <p role="alert" className={ALERT}>{error}</p>}
+    </>
+  );
+  if (onCancel) return <div className="flex flex-col gap-3">{body}</div>;
+  return (
+    <section className={CARD}>
+      <div className={`${CARD_BODY} pt-4`}>
+        <h2 className="m-0 text-sm font-medium text-muted">Close this request</h2>
+        {body}
       </div>
     </section>
   );
@@ -2198,6 +2238,7 @@ export default function DossierPage() {
   // and never blank (the server derives the fallback for a request that predates it).
   const title = dossier.heading ?? "Request";
   const turn = yourTurn(dossier, identity.user_id);
+  const myDecisions = pageDecisionGates(dossier).some((a) => isMyGate(a, identity.user_id ?? undefined, assignedToMe));
 
   return (
     <div className="max-w-[960px]">
@@ -2277,16 +2318,32 @@ export default function DossierPage() {
         </div>
       )}
 
-      {turn.length > 0 && (
-        <p className="mb-5 mt-0 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-accent/30 bg-accent-soft px-4 py-2.5 text-sm text-fg">
-          <strong className="text-accent-fg">Your turn:</strong>
-          {turn.map((t) => (
-            <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
-              {t.label}
-              <ArrowRight className="size-3.5" aria-hidden />
-            </a>
-          ))}
-        </p>
+      {/* ADR 0211 §4: everything on this request that needs the viewer, first and on its own.
+          The Inbox row links here. Scope and section sign-offs are decided in their own cards,
+          so they are listed as links; every other gate of theirs renders here with its controls. */}
+      {(turn.length > 0 || myDecisions) && (
+        <section id="waiting-on-you" className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
+          <h2 className="m-0 text-md font-semibold text-accent-fg">Waiting on you</h2>
+          {turn.length > 0 && (
+            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+              {turn.map((t) => (
+                <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
+                  {t.label}
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </a>
+              ))}
+            </p>
+          )}
+          <RequestDecisions
+            dossier={dossier}
+            membersById={membersById}
+            isAdmin={isAdmin}
+            userId={identity.user_id ?? undefined}
+            assignedToMe={assignedToMe}
+            onAction={load}
+            part="mine"
+          />
+        </section>
       )}
 
       <ScopePanel
@@ -2319,6 +2376,7 @@ export default function DossierPage() {
         userId={identity.user_id ?? undefined}
         assignedToMe={assignedToMe}
         onAction={load}
+        part="others"
       />
 
       <OtherSignOffs dossier={dossier} membersById={membersById} />

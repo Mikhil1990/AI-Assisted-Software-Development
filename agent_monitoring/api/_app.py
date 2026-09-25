@@ -3596,7 +3596,17 @@ def create_app(
     def api_stats(identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.get_stats(conn, identity.org_id)
+            stats = db.get_stats(conn, identity.org_id)
+            # ADR 0211 §1: the top level counts requests, not gates — one per request with
+            # anything pending, plus each pending gate tied to no request. `pending_approvals`
+            # stays the raw gate count for any other reader.
+            lines: dict = {}
+            items = set()
+            for row in db.list_approvals(conn, identity.org_id, status="pending"):
+                line = _helpers.approval_request_line(conn, identity.org_id, row, lines)
+                items.add(("request", line["dossier_id"]) if line else ("gate", row["id"]))
+            stats["pending_items"] = len(items)
+            return stats
         finally:
             conn.close()
 

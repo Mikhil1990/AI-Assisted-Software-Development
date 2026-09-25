@@ -44,7 +44,9 @@ import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import { memberName, memberNameForEmail, membersById } from "../members";
 import { WORK_KINDS } from "../components/RaiseRequestModal";
-import { requestPath } from "../requestLinks";
+import { groupByRequest, itemState, requestPath, type InboxItem } from "../requestLinks";
+// A cycle (Dossier imports ApprovalCard from here); both sides use it only at render time.
+import { CloseRequest } from "./Dossier";
 import {
   AGE_BAND_LABEL,
   AGENT_OPTIONS,
@@ -227,8 +229,8 @@ export function ApprovalCard({
   members: Map<string, OrgMember>;
   productId: string | null;
   productIdFailed: boolean;
-  // "inbox": a request-bound gate shows what is asked and links to the request, which is
-  // where it is decided. "page": the request page's own decision list — full controls.
+  // "inbox": a gate tied to no request (ADR 0211 §6) — the Inbox never renders a
+  // request-bound gate as a card. "page": the request page's own decision list.
   mode?: "inbox" | "page";
   canDecide?: boolean;
 }) {
@@ -272,61 +274,6 @@ export function ApprovalCard({
   // signing, never merged into it (ADR 0073). A gate with no matched build run has no
   // `build_evidence` key at all, and renders no panel.
   const isTestCoverage = approval.type === "test_coverage";
-  // Spec phase-b/54 (ADR 0182) + ADR 0113: a level-1 gate opens with every request, so the
-  // Inbox must show what is being signed. It is read-only here — the decision (personas,
-  // repos, kind) is made on the dossier page, where the whole scope card lives.
-  const isLevel1 = approval.type === "level_1_decision";
-  let level1: {
-    dispatch?: {
-      request_text?: string | null;
-      work_kind?: string | null;
-      requested_by?: string | null;
-      required_personas?: { proposed?: { persona: string; reason: string }[]; suggestion_error?: string | null };
-      note?: string | null;
-      blocks?: { block_key: string; name?: string | null; purpose?: string | null }[];
-      seams?: {
-        seam_key: string;
-        contract_kind?: string | null;
-        identifier?: string | null;
-        consumers_state?: string | null;
-        consumers_message?: string | null;
-      }[];
-      repos?: string[];
-    };
-  } = {};
-  if (isLevel1 && approval.patch_data) {
-    try {
-      const data = JSON.parse(approval.patch_data);
-      level1 = { dispatch: data.dispatch };
-    } catch {
-      // unreadable payload — the request line says so and still links
-    }
-  }
-  // unit U15 (ADR 0194 §1, ADR 0195 §1, ADR 0196 §2/§3): the brief, its sources'
-  // staleness (level-1 only), and the composed "what happened so far" log (every
-  // request-bound gate) all ride the dossier the approval already names — one fetch,
-  // the same shape `Dossier.tsx` makes. Kept on `level1DossierId`/`level1Dossier` (not
-  // renamed) to keep this diff to the fetch's scope, not its name. Inbox-only: the
-  // request page already holds this same dossier and passes its own `feature_brief_log`
-  // down instead (`RequestDecisions` in `Dossier.tsx`) — fetching it again here in
-  // "page" mode would be the second copy Review Note 3 forbids.
-  const level1DossierId = mode === "inbox" ? approval.request?.dossier_id ?? null : null;
-  const [level1Dossier, setLevel1Dossier] = useState<Dossier | null>(null);
-  useEffect(() => {
-    if (!level1DossierId) return;
-    let cancelled = false;
-    fetchDossier(level1DossierId)
-      .then((d) => {
-        if (!cancelled) setLevel1Dossier(d);
-      })
-      .catch(() => {
-        // unreadable — the card falls back to the honest "brief appears once…" empty state
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [level1DossierId]);
-  const requestBound = mode === "inbox" && !!approval.request;
   let payloadUnreadable = false;
   if (approval.patch_data) {
     try {
@@ -1094,145 +1041,6 @@ export function ApprovalCard({
         </p>
       )}
 
-      {isLevel1 && level1.dispatch && (
-        <div className="flex flex-col gap-3">
-          {level1.dispatch.request_text && (
-            <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-fg">{level1.dispatch.request_text}</p>
-          )}
-          <p className="m-0 text-xs text-muted">
-            {WORK_KINDS.find((k) => k.value === level1.dispatch?.work_kind)?.label ?? level1.dispatch.work_kind ?? "Request"}
-            {level1.dispatch.requested_by && <> · Raised by {memberNameForEmail(members, level1.dispatch.requested_by)}</>}
-          </p>
-          <section className="flex flex-col gap-1">
-            <SubHeading>Suggested sign-offs</SubHeading>
-            {level1.dispatch.required_personas?.suggestion_error && (
-              <p className="m-0 text-sm text-warning">
-                suggestion failed: {level1.dispatch.required_personas.suggestion_error} — ratify by hand
-              </p>
-            )}
-            {(level1.dispatch.required_personas?.proposed ?? []).length === 0 ? (
-              <p className="m-0 text-sm text-muted">None suggested yet.</p>
-            ) : (
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
-                {(level1.dispatch.required_personas?.proposed ?? []).map((e) => (
-                  <li key={e.persona} className="text-fg">
-                    {personaLabel(e.persona)} <span className="text-muted">— {e.reason}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {/* unit U15 (ADR 0194 §1, ADR 0196 §2): the feature's own scope, in place of
-              the PM signing "the scope" without seeing it. One card for every viewer —
-              no persona-keyed branch anywhere below (ADR 0113 §4). */}
-          <section className="flex flex-col gap-1">
-            <SubHeading>{FEATURE_BRIEF.briefHeading}</SubHeading>
-            {level1Dossier?.feature_brief ? (
-              <>
-                <p className="m-0 text-xs text-muted">
-                  {FEATURE_BRIEF.briefVersion(level1Dossier.feature_brief.version)} —{" "}
-                  {FEATURE_BRIEF.briefDraftedBy}, {formatDateTime(level1Dossier.feature_brief.drafted_at)}
-                </p>
-                <p className="m-0 text-sm leading-relaxed text-fg">{level1Dossier.feature_brief.meaning}</p>
-                <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.decisionsHeading}</p>
-                {level1Dossier.feature_brief.decisions_needed.length === 0 ? (
-                  <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.decisionsNone}</p>
-                ) : (
-                  <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-                    {level1Dossier.feature_brief.decisions_needed.map((d, i) => (
-                      <li key={i} className="text-fg">
-                        {d.question}
-                        {d.options && d.options.length > 0 && (
-                          <span className="text-muted"> — {d.options.join(", ")}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            ) : (
-              <p className="m-0 text-sm text-muted">
-                {level1Dossier?.feature_brief_error
-                  ? `${FEATURE_BRIEF.briefFailed} ${level1Dossier.feature_brief_error}`
-                  : FEATURE_BRIEF.briefAbsent}
-              </p>
-            )}
-          </section>
-
-          <section className="flex flex-col gap-1">
-            <SubHeading>{FEATURE_BRIEF.dispatchHeading}</SubHeading>
-            {level1.dispatch.note && <p className="m-0 text-xs text-muted">{level1.dispatch.note}</p>}
-            {(level1.dispatch.blocks?.length ?? 0) === 0 &&
-            (level1.dispatch.seams?.length ?? 0) === 0 &&
-            (level1.dispatch.repos?.length ?? 0) === 0 ? (
-              <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.dispatchNone}</p>
-            ) : (
-              <>
-                {(level1.dispatch.blocks?.length ?? 0) > 0 && (
-                  <div>
-                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchBlocksHeading}</p>
-                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
-                      {level1.dispatch.blocks!.map((b) => (
-                        <li key={b.block_key} className="text-fg">
-                          {b.name ?? b.block_key}
-                          {b.purpose && <span className="text-muted"> — {b.purpose}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {(level1.dispatch.seams?.length ?? 0) > 0 && (
-                  <div>
-                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchSeamsHeading}</p>
-                    <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
-                      {level1.dispatch.seams!.map((s) => (
-                        <li key={s.seam_key} className="text-fg">
-                          {s.identifier ?? s.seam_key}
-                          {s.contract_kind && <span className="text-muted"> ({s.contract_kind})</span>}
-                          {s.consumers_state === "unknown" && (
-                            <span className="text-warning"> — {s.consumers_message ?? FEATURE_BRIEF.unknownConsumers}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {(level1.dispatch.repos?.length ?? 0) > 0 && (
-                  <div>
-                    <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.dispatchReposHeading}</p>
-                    <p className="m-0 text-sm text-fg">{level1.dispatch.repos!.join(", ")}</p>
-                  </div>
-                )}
-              </>
-            )}
-          </section>
-
-          <section className="flex flex-col gap-1">
-            <SubHeading>{FEATURE_BRIEF.stalenessHeading}</SubHeading>
-            {(level1Dossier?.feature_brief?.sources.length ?? 0) === 0 ? (
-              <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.stalenessNone}</p>
-            ) : (
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0 text-sm">
-                {level1Dossier!.feature_brief!.sources.map((s, i) => {
-                  const current = level1Dossier?.section_artifacts?.[s.arc42_section];
-                  return (
-                    <li key={i} className="text-muted">
-                      §{s.arc42_section}: drawn from v{s.version_read ?? "?"}
-                      {current?.version != null && `; now v${current.version}`}
-                      {current?.last_signed && `, last signed by ${current.last_signed.by}`}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-        </div>
-      )}
-
-      {/* unit U15 (ADR 0196 §2): level-1 carries its own brief/dispatch/staleness above —
-          the log rides underneath every OTHER dossier-bound gate. */}
-      {!isLevel1 && level1DossierId && <FeatureBriefLogView entries={level1Dossier?.feature_brief_log} />}
 
       {isUiReview && (
         // Approving is the only thing that creates the `feature_build_pr` merge gate;
@@ -1323,17 +1131,6 @@ export function ApprovalCard({
 
       {/* The decision bar sticks to the bottom of the viewport while the card is on screen,
           so a long plan or diff never pushes the verbs out of reach. */}
-      {!approval.resolved_at && requestBound && approval.request && (
-        // ADR 0186: the link is a way in to the full request; the buttons below stay in place — except the scope decision, which is ratified on the page.
-        <footer className={canDecide && approval.type !== "level_1_decision" ? "border-t border-border bg-surface px-5 py-3" : "sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3"}>
-          <UiButton asChild variant="secondary" size="sm">
-            <Link to={requestPath(identity.org_id, approval.request.dossier_id, approval.type)} className="no-underline hover:no-underline">
-              Open the request to decide
-              <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          </UiButton>
-        </footer>
-      )}
 
       {!approval.resolved_at && canDecide && approval.type !== "level_1_decision" && (
         <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
@@ -1394,15 +1191,107 @@ export function ApprovalCard({
   );
 }
 
+// ADR 0211 §2/§3: one row per request — its heading (which carries its kind), "Waiting on you"
+// or who it waits on, how much is open and for how long. Everything is decided inside the
+// request; the row's only action is an admin's "Close for good" (ADR 0186 §2).
+function RequestRow({
+  item,
+  members,
+  onClosed,
+}: {
+  item: InboxItem;
+  members: Map<string, OrgMember>;
+  onClosed: () => void;
+}) {
+  const identity = useIdentity();
+  const request = item.request!;
+  const { open, mine, oldest, urgent } = itemState(item, identity.user_id);
+  const band = ageBand(oldest);
+  const kind = WORK_KINDS.find((k) => k.value === request.kind)?.label;
+  const next = open[0];
+  const waitingOn = !next
+    ? null
+    : next.assigned_to
+      ? memberName(members.get(next.assigned_to), next.assigned_to)
+      : next.persona
+        ? `the ${personaLabel(next.persona).toLowerCase()}`
+        : "a decision";
+  const [closing, setClosing] = useState<Dossier | "loading" | null>(null);
+  const [closeError, setCloseError] = useState<unknown>(null);
+
+  function startClose() {
+    setClosing("loading");
+    setCloseError(null);
+    fetchDossier(request.dossier_id)
+      .then(setClosing)
+      .catch((e) => {
+        setClosing(null);
+        setCloseError(e);
+      });
+  }
+
+  return (
+    <article className="mb-3 flex flex-col gap-3 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Link
+            to={`${requestPath(identity.org_id, request.dossier_id)}${mine.length > 0 ? "#waiting-on-you" : ""}`}
+            className="text-md font-semibold text-fg"
+          >
+            {request.heading}
+          </Link>
+          <p className="m-0 text-xs text-muted">
+            {kind ?? "Request"}
+            {request.requested_by && <> · Raised by {memberNameForEmail(members, request.requested_by)}</>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {mine.length > 0 ? (
+            <Badge tone="accent">Waiting on you</Badge>
+          ) : waitingOn ? (
+            <Badge tone="neutral">Waiting on {waitingOn}</Badge>
+          ) : (
+            <Badge tone="neutral">Nothing waiting</Badge>
+          )}
+          {urgent && (
+            <Badge tone="danger">
+              <Flame aria-hidden /> Urgent
+            </Badge>
+          )}
+          {open.length > 0 && <Badge tone={band.tone}>{band.label}</Badge>}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+        <span>
+          {open.length > 0
+            ? `${open.length} ${open.length === 1 ? "thing" : "things"} open${mine.length > 0 ? `, ${mine.length} for you` : ""}`
+            : `${item.approvals.length} decided`}
+        </span>
+        {identity.role === "admin" && !request.closed && closing === null && (
+          <UiButton variant="ghost" size="sm" onClick={startClose}>
+            Close for good…
+          </UiButton>
+        )}
+      </div>
+      {closing === "loading" && <Loading />}
+      {closing && closing !== "loading" && (
+        <CloseRequest dossier={closing} onAction={onClosed} onCancel={() => setClosing(null)} />
+      )}
+      {closeError ? <ErrorState error={closeError} /> : null}
+    </article>
+  );
+}
+
 // The Inbox's own summary (ADR 0162 principle 6): counts from the list already loaded,
-// never a second request. Shown on the views that contain waiting requests.
-function InboxSummary({ approvals, userId }: { approvals: Approval[]; userId: string | null | undefined }) {
-  const waiting = approvals.filter((a) => !a.resolved_at);
+// never a second request. Shown on the views that contain waiting requests. Counted per
+// item, the same unit as the rows (ADR 0211 §1).
+function InboxSummary({ items, userId }: { items: InboxItem[]; userId: string | null | undefined }) {
+  const waiting = items.map((i) => itemState(i, userId)).filter((st) => st.open.length > 0);
   const tiles = [
     { label: "Waiting", value: waiting.length, icon: InboxIcon, tone: "text-accent-fg" },
-    { label: "Urgent", value: waiting.filter((a) => a.urgency_raised_by).length, icon: Flame, tone: "text-danger" },
-    { label: "Waiting 7+ days", value: waiting.filter((a) => (a.age_days ?? 0) >= 7).length, icon: Clock, tone: "text-warning" },
-    { label: "Assigned to you", value: userId ? waiting.filter((a) => a.assigned_to === userId).length : 0, icon: UserRound, tone: "text-info" },
+    { label: "Urgent", value: waiting.filter((st) => st.urgent).length, icon: Flame, tone: "text-danger" },
+    { label: "Waiting 7+ days", value: waiting.filter((st) => st.oldest >= 7).length, icon: Clock, tone: "text-warning" },
+    { label: "Waiting on you", value: waiting.filter((st) => st.mine.length > 0).length, icon: UserRound, tone: "text-info" },
   ];
   return <SummaryTiles tiles={tiles} className="mb-5" />;
 }
@@ -1435,6 +1324,7 @@ export default function Approvals() {
   useEffect(load, [status]);
 
   const shown = typeFilter ? approvals.filter((a) => a.type === typeFilter) : approvals;
+  const items = groupByRequest(shown);
   const typeName = typeFilter ? (APPROVAL_TYPE_NAME[typeFilter] ?? humaniseKey(typeFilter).toLowerCase()) : "";
 
   function clearTypeFilter() {
@@ -1487,7 +1377,7 @@ export default function Approvals() {
       {error ? <ErrorState error={error} /> : null}
 
       {!loading && (status === "pending" || status === "") && (
-        <InboxSummary approvals={shown} userId={identity.user_id} />
+        <InboxSummary items={items} userId={identity.user_id} />
       )}
 
       {typeFilter && (
@@ -1524,9 +1414,13 @@ export default function Approvals() {
       ) : (
         // Capped so agent prose stays at a readable line length on a wide screen.
         <div className="max-w-[960px]">
-          {shown.map((a) => (
-            <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} productIdFailed={productIdFailed} />
-          ))}
+          {items.map((item) =>
+            item.request ? (
+              <RequestRow key={item.key} item={item} members={members} onClosed={load} />
+            ) : (
+              <ApprovalCard key={item.key} approval={item.approvals[0]} onResolved={load} members={members} productId={productId} productIdFailed={productIdFailed} />
+            ),
+          )}
         </div>
       )}
     </div>

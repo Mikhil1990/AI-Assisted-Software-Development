@@ -212,6 +212,8 @@ export interface Stats {
   runs_by_action: Record<string, number>;
   pass_fail_by_action: Record<string, { succeeded: number; failed: number }>;
   pending_approvals: number;
+  // ADR 0211 §1: pending requests (plus gates tied to no request) — what the top level counts.
+  pending_items?: number;
   avg_approval_turnaround_seconds: number | null;
   // phase-b/11 (P6, VD11) — SUM(cost_usd) over the org's runs; null when every run
   // predates the unit or ran on the legacy/native engine (no cost captured). "$0" is

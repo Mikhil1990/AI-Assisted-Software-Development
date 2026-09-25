@@ -59,7 +59,7 @@ export default function Nav() {
 
   useEffect(() => {
     fetchStats()
-      .then((stats) => setPendingApprovals(stats.pending_approvals))
+      .then((stats) => setPendingApprovals(stats.pending_items ?? stats.pending_approvals))
       .catch(() => setPendingApprovals(null));
   }, [identity.org_id]);
 

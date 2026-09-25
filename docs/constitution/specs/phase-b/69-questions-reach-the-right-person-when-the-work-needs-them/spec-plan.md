@@ -1,6 +1,6 @@
 # Spec Plan: Questions reach the right person, in their own words, when the work needs them
 
-**Status:** `decisions-closed` · 2026-09-24 · unit U19 · decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`), no migration · ADRs [0203](../../../../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md)
+**Status:** `decisions-closed` · 2026-09-24 · unit U19 · decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`, its dialog half retired 2026-09-25 by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md)), no migration · ADRs [0203](../../../../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md)
 **Request:** [01-open-dossier](../../../requests/01-open-dossier/request.md) — [ADR 0209](../../../../decisions/0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md)
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
@@ -14,7 +14,7 @@
 |---|---|---|
 | **A** | [`tasks/01-the-register-and-on-demand-rules.md`](tasks/01-the-register-and-on-demand-rules.md) → [`tasks/02-the-briefs-decisions-open-as-questions.md`](tasks/02-the-briefs-decisions-open-as-questions.md) | ADRs 0203, 0204 §1–§2, 0206; U16's implementation-log entry |
 | **B** | [`tasks/03-claude-code-asks-and-resumes.md`](tasks/03-claude-code-asks-and-resumes.md) | ADR 0204 §3–§4; this spec's VD5–VD9 |
-| **C** | [`tasks/04-the-focused-dialog.md`](tasks/04-the-focused-dialog.md) | ADR 0205, ADR 0206 §3; the `planning_question` branch of `Approvals.tsx` |
+| **C** | [`tasks/04-the-focused-dialog.md`](tasks/04-the-focused-dialog.md) — **dialog half retired 2026-09-25** by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md); build only the §01/§03 counts (VD11), link retargeted — see the note under Verified Decisions | ADR 0205, ADR 0206 §3; the `planning_question` branch of `Approvals.tsx` |
 
 Each task's Evaluation Criteria are verified in full before the next task starts. **No migration in
 any session.** Everything new rides on existing columns: the question payload in the approval, the
@@ -135,6 +135,8 @@ All rows closed 2026-09-24 by owner rulings. None may be re-opened by a build se
     section's accountable persona (`_helpers.SECTION_ACCOUNTABLE_PERSONA`). The link goes to the Inbox
     filtered to that dossier. A brief whose items carry the old `for:` key still renders its
     list as stored (read-compat, no backfill).
+
+    **Note 2026-09-25 (VD10, VD11):** [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md) supersedes ADR 0205 §2. There is no self-opening dialog — questions are answered on the request page only, in its "Waiting on you" section, and the Inbox shows one row per request. VD10 is withdrawn (`tasks/04`'s dialog steps are not built); VD11 stands, but its "view" link goes to the request page's `#waiting-on-you` section instead of the Inbox. Owner statements #17–#22 (request 01).
 
 ## Scope boundary — not in this spec
 

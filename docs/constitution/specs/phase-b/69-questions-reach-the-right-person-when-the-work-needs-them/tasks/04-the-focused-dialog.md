@@ -2,6 +2,9 @@
 
 **Spec:** [phase-b/69](../spec-plan.md) · **ADRs:** [0205](../../../../../decisions/0205-a-question-reaches-its-person-as-a-focused-dialog-that-opens-on-their-next-visit-one-question-at-a-time.md), [0206](../../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) §3 · **Session:** C (stream `frontend-ux`) · **Depends on:** session A built (`blocking` on questions, intake questions exist) · **Migration:** none · **SPA only**
 
+
+> **2026-09-25 — dialog half retired by [ADR 0211](../../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md).** Do not build the self-opening dialog (VD10). Build only the §01/§03 question counts (VD11), with the "view" link going to the request page's `#waiting-on-you` section, not the Inbox. See the spec-plan note under Verified Decisions.
+
 ## ⚠️ Before you start
 
 1. **Session A is built.** The dialog sorts by `blocking`, and the §01/§03 counts need intake

@@ -1454,6 +1454,17 @@ def signoff_order_pending(dossier: Optional[dict]) -> bool:
     return bool(meta.get("sequence_pending")) and meta.get(SEQUENCE_META_KEY) is None
 
 
+def required_personas_pending(dossier: Optional[dict]) -> bool:
+    """True while `open-dossier`'s required-persona LLM pass is still in flight — same shape
+    and same race as `signoff_order_pending`, one step earlier in the pipeline
+    (`_compute_and_store_required_personas` runs before `_compute_and_store_signoff_order`).
+    Without this, approving scope while `required_personas` meta is still unset ratifies with
+    an empty/wrong persona set — observed by the owner as "Approve scope · ask 0 people" on
+    the level-1 screen, before the suggestion had landed."""
+    meta = split_dossier_claims((dossier or {}).get("claims_json"))[1]
+    return bool(meta.get("required_personas_pending")) and meta.get("required_personas") is None
+
+
 def _dossier_level_1(approvals: List[dict], dossier_id: str) -> Optional[dict]:
     return next(
         (a for a in approvals
@@ -1708,13 +1719,18 @@ def store_dossier_proposed_personas(
     existing `level_1_decision` gate — this never opens a gate itself (Review Note 7)."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     existing = split_dossier_claims((dossier or {}).get("claims_json"))[1].get("required_personas") or {}
-    merge_dossier_meta(conn, org_id, dossier_id, {"required_personas": {
-        **existing,
-        "proposed": list(proposed or []),
-        "over_inclusive": bool(over_inclusive),
-        "over_inclusive_note": over_inclusive_note,
-        "suggestion_error": suggestion_error,
-    }})
+    merge_dossier_meta(conn, org_id, dossier_id, {
+        "required_personas": {
+            **existing,
+            "proposed": list(proposed or []),
+            "over_inclusive": bool(over_inclusive),
+            "over_inclusive_note": over_inclusive_note,
+            "suggestion_error": suggestion_error,
+        },
+        # clears the flag `open-dossier` set before this pass started (ADR 0185 §2 amendment)
+        # — always reached, success or fail-open, so this can never stay stuck pending.
+        "required_personas_pending": False,
+    })
 
 
 def open_level_1_for_dossier(conn, org_id: str, dossier_id: str) -> str:
@@ -4495,6 +4511,14 @@ def _approve_level_1_decision(
     if not dossier["primary_run_id"]:
         raise ValueError(
             "This request is still being prepared — the stakeholder suggestions have not landed yet"
+        )
+    # ADR 0185 §2 amendment: approving scope ratifies the required-persona set as it stands
+    # this instant. Doing that before the suggestion pass has landed ratifies an empty/wrong
+    # set ("ask 0 people") — wait it out rather than race it. Checked before signoff order
+    # since personas compute first in the pipeline (dossier.py's open-dossier flow).
+    if required_personas_pending(dossier):
+        raise ValueError(
+            "This request's required sign-offs are still being suggested — try again in a moment"
         )
     # ADR 0185 §2 amendment: approving scope is what opens every downstream gate
     # (`_open_ratified_persona_gates` below). Doing that before the sign-off order has
