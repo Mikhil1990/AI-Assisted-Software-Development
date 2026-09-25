@@ -38,11 +38,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-DEFAULT_BINARY_CANDIDATES = (
-    os.environ.get("CODEBASE_MEMORY_MCP_BIN", ""),
-    "codebase-memory-mcp",
-    str(Path.home() / ".local" / "bin" / "codebase-memory-mcp"),
-)
+_VERSION_RE = re.compile(r"(\d+\.\d+\.\d+)")
 
 # Symbol-to-symbol relationships that mean "these two files are coupled". Projected onto
 # file pairs; CodebaseMap.trace_dependencies() walks them undirected and ignores the type.
@@ -78,17 +74,58 @@ class GeneratorError(RuntimeError):
     pass
 
 
-def resolve_binary(explicit: Optional[str]) -> str:
-    for candidate in (explicit,) + DEFAULT_BINARY_CANDIDATES:
-        if not candidate:
-            continue
-        found = shutil.which(candidate) or (candidate if os.access(candidate, os.X_OK) else None)
-        if found:
-            return found
+def binary_version(path: str) -> Optional[str]:
+    """`<path> --version`'s version number, or `None` if it can't be run. No daemon contact,
+    no store I/O — safe to call as a liveness probe, not just for display."""
+    try:
+        proc = subprocess.run([path, "--version"], capture_output=True, text=True, timeout=10)
+    except Exception:
+        return None
+    match = _VERSION_RE.search((proc.stdout or "") + (proc.stderr or ""))
+    return match.group(1) if match else None
+
+
+def _venv_bundled_binary() -> Optional[str]:
+    """The `codebase-memory-mcp` console script installed next to this interpreter — present
+    when it is a declared `pyproject.toml` dependency of the running `agent-cli` install
+    (ADR 0215 tier c, the guaranteed fallback)."""
+    candidate = Path(sys.executable).parent / "codebase-memory-mcp"
+    return str(candidate) if os.access(candidate, os.X_OK) else None
+
+
+def resolve_binary_with_reason(explicit: Optional[str] = None) -> "tuple[str, str]":
+    """Pick the codebase-memory-mcp binary to shell out to, and say why (ADR 0215):
+
+    (a) `explicit` (the `--binary` flag) or `CODEBASE_MEMORY_MCP_BIN` — an operator override,
+        used even if it later turns out broken, so a bad override fails loudly at first use
+        rather than being silently skipped;
+    (b) the org's own copy on `PATH`, if a cheap `--version` liveness check succeeds — reused
+        so `agent-cli` never starts a second cbm account daemon against a second cache dir
+        (0.10.x allows one per machine per cache dir; ADR 0111);
+    (c) the copy bundled in this venv, next to `sys.executable` — pinned in `pyproject.toml`,
+        guaranteed present.
+    """
+    if explicit:
+        return explicit, "--binary flag"
+    env_override = os.environ.get("CODEBASE_MEMORY_MCP_BIN", "")
+    if env_override:
+        return env_override, "CODEBASE_MEMORY_MCP_BIN override"
+    on_path = shutil.which("codebase-memory-mcp")
+    if on_path and binary_version(on_path) is not None:
+        return on_path, "found on PATH"
+    bundled = _venv_bundled_binary()
+    if bundled:
+        return bundled, "bundled in agent-cli's venv"
     raise GeneratorError(
-        "codebase-memory-mcp not found. Install it, or pass --binary /path/to/codebase-memory-mcp "
-        "(it replaced the vendored graphify checkout — see ADR 0010)."
+        "codebase-memory-mcp not found: no --binary given, CODEBASE_MEMORY_MCP_BIN is unset, "
+        "nothing answers on PATH, and no bundled copy sits next to this interpreter. "
+        "Run `pip install codebase-memory-mcp` (or reinstall agent-cli, which bundles it — "
+        "see ADR 0215)."
     )
+
+
+def resolve_binary(explicit: Optional[str] = None) -> str:
+    return resolve_binary_with_reason(explicit)[0]
 
 
 _ROW_TABLE_HEADER = re.compile(r"^rows:\s+(\d+)\s+\(cols:\s*(.*?)\)\s*$")

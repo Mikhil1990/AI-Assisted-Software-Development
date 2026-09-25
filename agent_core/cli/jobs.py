@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import shutil
 import sys
 from pathlib import Path
 from typing import List, Tuple
@@ -273,12 +272,51 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     check fails."""
     checks: List[Tuple[str, bool, str]] = []
 
-    mcp = shutil.which("codebase-memory-mcp")
-    checks.append((
-        "codebase-memory-mcp on PATH",
-        mcp is not None,
-        mcp or "not found — the codebase graph engine is required by `agent-cli onboard-repo` and the native context commands",
-    ))
+    # ADR 0215: resolve the same way onboarding/context commands do (override, then the org's
+    # own PATH copy, then the bundled fallback), report which tier picked it, and — with
+    # --repo-path — prove it against a real graph query rather than just locating a binary.
+    from agent_core.context import codebase_map_project as cmp
+
+    repo_path = Path(args.repo_path).resolve() if args.repo_path else None
+    try:
+        binary, reason = cmp.resolve_binary_with_reason()
+        version = cmp.binary_version(binary)
+        if version is None:
+            checks.append((
+                "codebase-memory-mcp resolves and answers",
+                False,
+                f"{binary} ({reason}) does not answer `--version` — fix: reinstall it, or point "
+                "CODEBASE_MEMORY_MCP_BIN at a working copy",
+            ))
+        else:
+            detail = f"{binary} (v{version}, {reason})"
+            if repo_path is not None:
+                project = cmp.find_project(binary, repo_path)
+                if project is None:
+                    checks.append((
+                        "codebase-memory-mcp resolves and answers",
+                        False,
+                        f"{detail} — no indexed project for {repo_path}; fix: "
+                        f"`agent-cli onboard-repo --repo-path {repo_path}`",
+                    ))
+                else:
+                    try:
+                        result = cmp.rows(binary, project, "MATCH (f:File) RETURN f.file_path AS path LIMIT 1")
+                        checks.append((
+                            "codebase-memory-mcp resolves and answers",
+                            True,
+                            f"{detail} — live query against project {project!r} parsed ({len(result)} row(s))",
+                        ))
+                    except cmp.GeneratorError as exc:
+                        checks.append((
+                            "codebase-memory-mcp resolves and answers",
+                            False,
+                            f"{detail} — live query failed: {exc}",
+                        ))
+            else:
+                checks.append(("codebase-memory-mcp resolves and answers", True, detail))
+    except cmp.GeneratorError as exc:
+        checks.append(("codebase-memory-mcp resolves and answers", False, str(exc)))
 
     from agent_core.hosted_client import DEFAULT_API_URL, resolve_api_url
 
@@ -313,7 +351,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             ),
         ))
 
-    repo_path = Path(args.repo_path).resolve() if args.repo_path else None
     if repo_path is not None:
         onboarded = (repo_path / "codebase-map.json").is_file()
         checks.append((

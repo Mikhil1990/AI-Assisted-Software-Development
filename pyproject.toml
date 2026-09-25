@@ -16,6 +16,12 @@ dependencies = [
     "cryptography>=42.0.0",
     "claude-agent-sdk>=0.2.0",
     "croniter>=2.0.0",
+    # The codebase graph engine every `agent-cli onboard-repo` / native context command needs
+    # (ADR 0010). Pinned to the version the hosted image bakes in (Dockerfile:33). Not an
+    # extra: an org with its own working copy on PATH still gets preferred at runtime
+    # (ADR 0215, codebase_map_project.resolve_binary_with_reason) — this is the guaranteed
+    # fallback for a machine that has none.
+    "codebase-memory-mcp==0.10.8",
 ]
 
 [project.optional-dependencies]

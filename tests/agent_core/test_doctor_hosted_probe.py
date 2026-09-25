@@ -13,7 +13,12 @@ from agent_core.cli import jobs
 def _clean_env(monkeypatch):
     for k in ("AGENT_PLATFORM_API_URL", "AGENT_PLATFORM_PAT"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setattr(jobs.shutil, "which", lambda _n: "/usr/bin/codebase-memory-mcp")
+    from agent_core.context import codebase_map_project as cmp
+
+    monkeypatch.setattr(
+        cmp, "resolve_binary_with_reason", lambda explicit=None: ("/usr/bin/codebase-memory-mcp", "found on PATH")
+    )
+    monkeypatch.setattr(cmp, "binary_version", lambda _path: "0.10.8")
 
 
 def _run(monkeypatch, capsys):

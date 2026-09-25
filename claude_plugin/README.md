@@ -49,8 +49,11 @@ The plugin is distributed through a **private, org-scoped marketplace**
 you do **not** need a checkout of this monorepo. A working install needs:
 
 1. **Python ≥ 3.10 with [`uv`](https://docs.astral.sh/uv/)** on `PATH`.
-2. **`codebase-memory-mcp`** on `PATH` — the codebase-graph engine that `agent-cli onboard-repo`
-   and the native context commands read. Installed separately (not bundled).
+2. **`codebase-memory-mcp`**, the codebase-graph engine `agent-cli onboard-repo` and the native
+   context commands read. Nothing to install separately: `agent-cli` bundles a pinned copy
+   ([ADR 0215](../docs/decisions/0215-agent-cli-reuses-whatever-cbm-an-org-already-has-and-bundles-its-own-as-the-fallback.md))
+   and reuses your org's own copy on `PATH` instead when one is already there. `agent-cli doctor`
+   reports which copy it picked and why.
 3. **A hosted-platform account.** Native skill runs report to the hosted backend
    ([ADR 0044](../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)),
    so set:
