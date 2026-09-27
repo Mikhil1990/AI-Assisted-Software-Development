@@ -114,6 +114,9 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U32** | [phase-b/75](../constitution/specs/phase-b/75-stage-handover-and-section-signatures/spec-plan.md) | ✅ Built |
 | **U33** | [phase-b/76](../constitution/specs/phase-b/76-stage-path-at-intake/spec-plan.md) | ✅ Built |
 | **U34** | [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | 🟡 Decisions closed |
+| **U35** | [phase-b/78](../constitution/specs/phase-b/78-build-chain-as-stages/spec-plan.md) | ✅ Built |
+| **U36** | [phase-b/79](../constitution/specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md) | ✅ Built |
+| **U37** | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1447,6 +1450,61 @@ Design-phase job; the Design run admits the signed Analysis packet exactly as `c
 opening `feature_spec_build` as today. One packet type reused twice, not a seventh `PACKET_TYPES`
 entry (ADR 0099 §3 calls a new type a decision change). No migration. S5–S8 remain separate units,
 each pending its own Mode A review.
+
+---
+
+### U35 — Build chain as stages · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/78](../constitution/specs/phase-b/78-build-chain-as-stages/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S5.
+ADR 0216 §2's Implementation and Release readiness rows, reviewed and closed for this unit (see the
+ADR's third Review section): Implementation's "an actual PR" must-exist becomes a real
+`bool(dossier.get("pr_url"))` check (it was an unconditional `True`); Release readiness reads the
+already-built per-repo merge ledger and the closing go/no-go through a bespoke `stage_gate_passed`
+branch, passing on *decision recorded* (approved or rejected/killed), not only on approval; and
+Verification is confirmed — not changed — to already require a real build (`pr_url`-keyed evidence)
+before it can be ready. The Implementation stage's "Tech Lead: the change" signer, named by ADR 0216
+§2 and recorded by U31/U32 as "S5's job," is reviewed here and explicitly **not** built: reusing
+`feature_build_pr` would make Implementation wait on an event that typically happens after
+Verification (breaking ADR 0216 §4's strict stage order), and a second, new Tech Lead approval type
+is new product surface with no owner statement asking for a second sign-off point — deferred, not
+fabricated. No new approval type, no migration. S6–S8 remain separate units, each pending its own
+Mode A review.
+
+---
+
+### U36 — Question stage tags and ordering · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/79](../constitution/specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S6.
+ADR 0218 §1–§7, reviewed and closed for this unit (see that ADR's Review section): a question gains a
+second, new `target_stage` field (one of `REQUEST_STAGES`'s seven keys) — orthogonal to the field it
+already carries, which names the *mechanism* that asked it, not the lifecycle stage it is about. An
+unset `target_stage` defaults to the value its own producing mechanism already implies, so every
+question asked today keeps behaving exactly as it does. "Left locks the live stage" and "live blocks
+its own gate" collapse into one guard prepended to `stage_gate_passed`: any pending
+`planning_question` whose `target_stage` is at or before the stage in question fails it. "Right is
+absent until live" is a real new mechanism — a later-stage question is queued on the dossier's own
+meta blob rather than opened, and flushed through the existing `_open_next_sequence_step` choke point
+once its stage goes live. The Implementation line is a `PacketAdmissionError`-shaped refusal added
+beside `cmd_build`'s existing admission check, not a new signer — Implementation has no turn of its
+own in the sequence for the collapsed guard to attach to. `blocking`/`assumed_option` are retired
+outright: verified dead code, never read before a gate opens, confirming ADR 0204 §4's supersession in
+fact as well as in name. The per-persona register already used for questions is extended to the four
+persona-owned handover sections (`01`, `03`, `11`, `12`); section `10` is test evidence, out of scope.
+No migration. S7–S8 remain separate units, each pending its own Mode A review.
+
+### U37 — Request page sequence · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S7.
+ADR 0219 §1, reviewed and closed for this unit (see that ADR's Review section): the request page
+already renders one `SectionCard` block per gate, top to bottom, in server order — what this unit
+adds is a per-card collapse/expand toggle (live section expanded by default, the rest collapsed,
+any viewer can flip any block) seeded from `request_sequence`'s existing live-state read, reusing the
+`Reveal` disclosure pattern already used elsewhere on the page. The inline action footer ("Sign off",
+"Send back…", the approve/reject menu) is deleted outright — SPA-only, no migration. **Build-order
+constraint carried into the spec, not a re-opened decision**: this must not deploy to production
+ahead of S8, since the page's only other action surface (`RequestDecisions`'s "Waiting on you" box)
+explicitly excludes section-backed gates and cannot stand in for the footer this unit removes. S8
+(the corner pop-up, ADR 0219 §2–§5) remains its own unit, pending its own Mode A review.
 
 ---
 

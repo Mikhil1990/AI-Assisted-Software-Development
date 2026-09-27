@@ -1,6 +1,6 @@
 # 0216. A request moves through stages; there is one gate per stage, and a gate opens only on its complete handover
 
-**Status:** Proposed — §1–§2 reviewed and closed for spec S1 2026-09-26; §3–§5 reviewed and closed for spec S2 2026-09-26 (see Review sections below). Still Proposed overall per the owner's ruling that every ADR here is reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26, request 04 statement #22).
+**Status:** Proposed — §1–§2 reviewed and closed for spec S1 2026-09-26; §3–§5 reviewed and closed for spec S2 2026-09-26; §2's Implementation/Release readiness rows reviewed again and closed for spec S5 2026-09-27 (see Review sections below). Still Proposed overall per the owner's ruling that every ADR here is reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26, request 04 statement #22).
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #1, #4–#10, #17, #23
 **Would amend:** [ADR 0185](0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md)
@@ -161,9 +161,103 @@ against the contract's C3/C4/C5. No open question blocks writing S2's spec and t
   recorded as S2's own call, not re-opened here.
 - This closes the review S2 needs (contract #22). S3–S8 remain their own reviews.
 
+## Review 2026-09-27 — §2's Implementation and Release readiness rows closed for spec S5
+
+Reviewed against source (`section_artifact_ready`/`stage_gate_passed` `_helpers.py:1591-1678`,
+`dossier_merge_gate_ledger` `_helpers.py:4043-4118`, `_maybe_open_closing_gate` `_helpers.py:4121-4186`,
+`feature_build_pr`'s persona mapping `_helpers.py:2172`, the build-completion path
+`agent_core/cli/plan_build.py:1010-1152`) and against the contract's S5 row ("Implementation (PR
+must exist), Verification (after build), Release readiness"; acceptance: "No Implementation gate
+without a PR URL; tests signed only after the build"). No open question blocks writing S5's spec:
+
+- **Implementation's "an actual PR" must-exist is a one-line fix, not a new mechanism.**
+  `section_artifact_ready("implementation", …)` today returns `True` unconditionally — the one
+  must-exist column in ADR 0216 §2 that was never actually wired (S2's Start Here recorded this as
+  out of scope, "S5's job"). `dossiers.pr_url` already exists and is set exactly once, when
+  `feature_build_pr` opens (`plan_build.py:1149`). **Accepted**: the check becomes
+  `bool(dossier.get("pr_url"))`, the same shape as every other must-exist read this dispatch
+  function already does.
+- **Verification's "after the build" is already true today and needs no code change.**
+  `section_artifact_ready("verification", …)` already requires
+  `_test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))` to be non-`None`, and that
+  function reads evidence keyed off a build run against `pr_url` — a `test_coverage` gate cannot be
+  ready before a PR exists. This was true before S2 wrote the check (S2 built the read; the
+  dependency on `pr_url` was already there in what it read) and needs nothing new from S5 beyond
+  confirming it, which this review does — **recorded as this spec's own Verified Decision so it is
+  not silently assumed**, not re-derived as new work.
+- **Release readiness's two signers already exist as working code — `dossier_merge_gate_ledger`
+  (Tech Lead's per-repo merge decision, ADR 0179/phase-b/51) and the closing `feature_scope` gate
+  opened by `_maybe_open_closing_gate` (Business Stakeholder's go/no-go, or the PM fallback, D5/D10)
+  — neither has ever been read by `stage_gate_passed`.** `REQUEST_STAGES["release_readiness"]`
+  carries `signers: []` today, so `stage_gate_passed("release_readiness", …)` returns `True`
+  unconditionally regardless of whether any repo has actually decided. **Accepted**: give
+  `stage_gate_passed` a bespoke branch for this one stage — the same shape `section_artifact_ready`
+  already uses for Verification's two-artifact check, since neither signer fits the generic
+  `(persona, kind, gate_type, section, conditional, order)` tuple (one is per-repo and multi-valued,
+  the other has no `gate_type`/`section` of its own). No new approval type, no new table entry, no
+  migration: read `dossier_merge_gate_ledger(...)["handoffs"]` (every row `merge_gate_state ==
+  "decision_recorded"`, vacuously true with no live hand-offs) and the second (closing) `feature_scope`
+  approval on the dossier's `run_id` (resolved — `status != "pending"`, mirroring `decision_recorded`'s
+  own approved-or-rejected treatment, not "approved only": a killed feature still closes).
+- **"Tech Lead: the change" — ADR 0216 §2's Implementation signer, and this ADR's first Review
+  (S1) and S2's Start Here both named wiring it as "S5's job" — is reviewed here and found to need a
+  real decision this spec does not have the authority to make silently, so it is deferred, not
+  built.** The reference model this ADR's Context cites (`reference-sdlc-model.md` §7) does call for
+  a Tech Lead "code review" gate distinct from the merge decision, so the signer's *existence* is a
+  closed product-shape call (S1's review already accepted §2's table verbatim). What blocks *this*
+  spec from wiring it is a real ordering conflict, not missing appetite: `feature_build_pr` is the
+  **only** existing Tech Lead approval in this codebase (`_helpers.py:2172`), and it is created at
+  build time but typically **resolved after Verification** (a Tech Lead merges once tests pass) —
+  reusing it to satisfy Implementation's gate would make Implementation wait on an event that,
+  today, routinely happens after Verification, which ADR 0216 §4 requires to stay strictly after
+  Implementation. Satisfying it would instead require inventing a **second**, new Tech Lead approval
+  type (a pre-Verification diff review, separate from the merge decision) with its own creation
+  trigger, card and SPA surface — genuinely new product surface with no owner statement asking for
+  a second sign-off point, and a real UX cost (Tech Lead now signs twice per feature) that only the
+  owner should accept. **Not accepted for this spec.** The slot stays `signers: []`, unchanged from
+  S1; `stage_gate_passed("implementation", …)` is `True` once the PR-exists check above passes,
+  with no Tech Lead read. This corrects the first Review's framing ("wiring it is S5's job") to
+  "deciding whether to build it at all is a still-open question past S5", and leaves it exactly
+  that — recorded, not fabricated, not silently dropped.
+- This closes the review S5 needs. S6–S8 remain their own reviews.
+
 ## Consequences
 
 - One stage table replaces `SIGNOFF_STEPS`, `RATIFIED_PERSONA_APPROVAL_GATE`, `DOSSIER_GATE_TYPES`'s sequencing role, `_REQUEST_SECTIONS` and the SPA's `SECTIONS` / `featureStages`.
 - §11 / §12 stop being status flips: they become sections of the Design / Analysis handover with a real signature.
 - The build chain joins the sequence as the Implementation / Verification / Release stages; `test_coverage` moves after the build.
 - In-flight requests keep the legacy shape (ADR 0185 §7's discriminator).
+
+## Correction 2026-09-27 — the third Review's `pr_url` provenance claim is wrong (review of the built code, unit U35)
+
+The third Review above states that "`dossiers.pr_url` already exists and is set exactly once, when
+`feature_build_pr` opens (`plan_build.py:1149`)". That is **factually wrong**, and the review session
+of the built U35 code (2026-09-27) verified the truth exhaustively against both DB backends: **the
+build's PR is written only to the `feature_build_pr`/`ui_review` approval rows' `pr_url` column and
+the run's `pr_number` (`plan_build.py:1149` is `db.create_approval(conn, run_id, "feature_build_pr",
+result.pr_url)`). `dossiers.pr_url` is written exactly once, at `create_dossier` — the
+PR-originated request's own PR (`POST /api/orgs/{id}/dossiers` body, optional per
+`DossierOpenRequest`, D15 VD11) — and no code path ever updates it afterward.**
+
+Consequences of building VD1 on the wrong provenance (`section_artifact_ready("implementation", …)`
+→ `bool(dossier.get("pr_url"))`):
+
+- A **PR-originated** request passes Implementation's must-exist from birth — before any build runs.
+  Loose, not blocking.
+- A **non-PR-originated** request (bug report, incident write-up, feature request — first-class per
+  D15 VD11) with a ratified `ux_designer` and a UI-touching diff **deadlocks**: `cmd_build` opens
+  `ui_review`, but its approve is now permanently refused (`_require_nonempty_gate_artifact`'s
+  fallthrough → the `pr_url` read → always `False`, since nothing ever writes the build's PR to the
+  dossier), `_approve_ui_review` — the one creator of the `feature_build_pr` merge gate — is
+  unreachable, the merge decision is never recorded, and the closing gate never opens. The same
+  provenance gap already silently limits phase-b/75's `test_coverage` approve for non-PR dossiers.
+
+The U35 code implements VD1 as written; the defect is in this Review's factual premise, not in the
+code-vs-spec match. **Owner ruling still open** — the options are: (a) write the build's PR back to
+`dossiers.pr_url` (a new dossier write path — seam-adjacent, likely its own ADR), (b) re-key
+Implementation's must-exist off the `feature_build_pr` approvals (`feature_build_pr_urls()`,
+`_helpers.py:3766`) — a revision of VD1, (c) accept and document the limitation. Until ruled, the
+gap is recorded in `map/05`'s `POST /api/approvals/{id}/approve` row and the phase-b implementation
+log. The Review's other conclusions (the Tech Lead ordering conflict, the bespoke
+`stage_gate_passed` branch, VD3's decision-recorded asymmetry) are unaffected — they were verified
+against source and hold.

@@ -6,7 +6,12 @@ from typing import Dict, List, Optional
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
 from agent_core.models.client import LLMClient
-from agent_monitoring.personas import GATE_QUESTION_PERSONAS, GATE_QUESTION_RULES_TEXT, QUESTION_KIND_OWNERS
+from agent_monitoring.personas import (
+    GATE_QUESTION_PERSONAS,
+    GATE_QUESTION_RULES_TEXT,
+    QUESTION_KIND_OWNERS,
+    default_target_stage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -21,9 +26,8 @@ logger = logging.getLogger(__name__)
 # was byte-identical to its pre-ADR-0106 form until this change — the first edit to
 # SHARED_RULES since ADR 0106 shipped it, so effective_prompt_hash now moves.
 SHARED_RULES = """- Ask at the point where the answer changes what you produce next, and not before.
-  Never ask what a later stage will know better. Mark each question `blocking` if you
-  cannot produce this artifact without its answer; otherwise state your working
-  assumption, mark it `assumed`, and carry on.
+  Never ask what a later stage will know better. When you would rather not ask, state
+  your working assumption instead and carry on.
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
@@ -59,8 +63,8 @@ Rules:
 
   Format A — need more information:
   ## Clarifying Questions
-  - [persona|kind] <question 1>
-  - [persona|kind] <question 2>
+  - [persona|kind|target_stage] <question 1>
+  - [persona|kind|target_stage] <question 2>
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
@@ -138,8 +142,8 @@ Rules:
 
   Format A — need more information:
   ## Clarifying Questions
-  - [persona|kind] <question 1>
-  - [persona|kind] <question 2>
+  - [persona|kind|target_stage] <question 1>
+  - [persona|kind|target_stage] <question 2>
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
@@ -211,8 +215,8 @@ Rules:
 
   Format A — need more information:
   ## Clarifying Questions
-  - [persona|kind] <question 1>
-  - [persona|kind] <question 2>
+  - [persona|kind|target_stage] <question 1>
+  - [persona|kind|target_stage] <question 2>
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
@@ -321,14 +325,6 @@ UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answer
 # answer (VD9) — only attached to the question dict for the card to show.
 _OPTION_LINE_RE = re.compile(r"^\*\s*(.+?)\s*$")
 _RECOMMENDED_SUFFIX_RE = re.compile(r"\s*\(recommended\)\s*$", re.IGNORECASE)
-
-# unit U19 (ADR 0204 §4, VD5): an optional trailing marker after the `[persona|kind]`
-# tag — `[blocking]` or `[assumed: <option>]`. Stripped from the stored question text
-# when it matches; a missing or malformed marker is left untouched and the question
-# defaults to `blocking: True` (never rejected).
-_TRAILING_ASSUMED_RE = re.compile(r"\s*\[\s*assumed\s*:\s*(.+?)\s*\]\s*$", re.IGNORECASE)
-_TRAILING_BLOCKING_RE = re.compile(r"\s*\[\s*blocking\s*\]\s*$", re.IGNORECASE)
-
 
 def _parse_alternatives(block: str) -> List[dict]:
     """Each line is `- <alternative> — why not: <reason>`; a line missing the marker is
@@ -602,27 +598,16 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
             match = _QUESTION_LINE_RE.match(line)
             raw_tag = match.group(1) if match else None
             question_text = match.group(2).strip() if match else body
-            # unit U19 (ADR 0204 §4, VD5): an optional trailing `[blocking]` or
-            # `[assumed: <option>]` marker, stripped from the stored question text. No
-            # marker, or one that matches neither form, leaves `blocking` unset here —
-            # it defaults to True below, and the question is kept either way.
-            blocking: Optional[bool] = None
-            assumed_option: Optional[str] = None
-            assumed_match = _TRAILING_ASSUMED_RE.search(question_text)
-            if assumed_match:
-                question_text = _TRAILING_ASSUMED_RE.sub("", question_text).strip()
-                blocking = False
-                assumed_option = assumed_match.group(1).strip()
-            elif _TRAILING_BLOCKING_RE.search(question_text):
-                question_text = _TRAILING_BLOCKING_RE.sub("", question_text).strip()
-                blocking = True
-            # unit U16 (ADR 0197 §3): the tag is `persona` (legacy) or `persona|kind`.
-            # Parse-time validates persona and kind INDEPENDENTLY against their own
+            # unit U16 (ADR 0197 §3): the tag is `persona` (legacy), `persona|kind`, or
+            # unit U36 (ADR 0218 VD1) `persona|kind|target_stage`. Parse-time validates
+            # persona, kind, and target_stage INDEPENDENTLY against their own
             # vocabularies — never their combination, which is an open-time-only check
-            # (ADR 0197 §3) even when both parts are individually in-vocabulary.
-            raw_persona, _, raw_kind = (raw_tag or "").partition("|")
+            # (ADR 0197 §3) even when the parts are individually in-vocabulary.
+            raw_persona, _, raw_rest = (raw_tag or "").partition("|")
+            raw_kind, _, raw_target_stage = raw_rest.partition("|")
             persona = raw_persona.strip().lower() or None
             kind = raw_kind.strip().lower() or None
+            target_stage = raw_target_stage.strip().lower() or None
             if persona and persona not in GATE_QUESTION_PERSONAS:
                 logger.warning(
                     "feature_planning._parse_plan_output: out-of-vocabulary persona tag "
@@ -641,13 +626,25 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
                 )
                 persona = None
                 kind = None
+            # unit U36 (ADR 0218 VD1/VD2): an unknown or absent `target_stage` degrades
+            # to VD2's default for this producing mechanism — logged only when the tag
+            # named something out-of-vocabulary, never a raised exception.
+            from agent_monitoring.api._helpers import REQUEST_STAGES
+
+            if target_stage and target_stage not in REQUEST_STAGES:
+                logger.warning(
+                    "feature_planning._parse_plan_output: out-of-vocabulary target_stage "
+                    "tag %r on a clarifying question — falling back to this call's "
+                    "default.",
+                    raw_target_stage,
+                )
+                target_stage = None
+            if not target_stage:
+                target_stage = default_target_stage("plan", phase=phase)
             question: Dict[str, Optional[str]] = {"question": question_text, "persona": persona}
             if kind:
                 question["kind"] = kind
-            # unit U19 (ADR 0204 §4): a question without a marker reads as blocking.
-            question["blocking"] = blocking if blocking is not None else True
-            if assumed_option is not None:
-                question["assumed_option"] = assumed_option
+            question["target_stage"] = target_stage
             questions.append(question)
 
         # unit A7 (ADR 0114 §4, VD9, task 03 step 3): the model's mistakes degrade, they

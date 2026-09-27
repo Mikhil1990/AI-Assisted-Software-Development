@@ -1441,11 +1441,14 @@ def dossier_heading_error(dossier: Optional[dict]) -> Optional[str]:
 # is display/future metadata only (ADR 0216 §3-§5, not enforced by this spec — VD4) and takes
 # no turn in `request_sequence` today: the PM's Triage entry (ratified via level-1, never a
 # turn of its own), `ux_designer`'s Implementation `ui_review` (a build-time gate, ADR 0109
-# §3-§4, never part of this sequence), and Release readiness's merge/go-no-go (the build
-# chain, S5's job). The Implementation stage's "Tech Lead: the change" signer (ADR 0216
-# Review) has no backing gate anywhere in this codebase yet — it is recorded in the spec's
-# Start Here section, not fabricated here (Review Notes: do not reuse `feature_build_pr`
-# early to fill it).
+# §3-§4, never part of this sequence), and Release readiness's merge/go-no-go (read via a
+# bespoke `stage_gate_passed` branch, unit U35, spec phase-b/78 VD2 — not a signer tuple,
+# never part of this sequence either). The Implementation stage's "Tech Lead: the change"
+# signer (ADR 0216 Review) has no backing gate anywhere in this codebase — the ADR's third
+# Review closed the question of building it now (no: `feature_build_pr` is typically
+# resolved *after* Verification, so reusing it here would make Implementation wait on an
+# event that routinely happens after the stage that must follow it) — it stays recorded
+# here, not fabricated (Review Notes: do not reuse `feature_build_pr` to fill it).
 SEQUENCE_META_KEY = "sequence"              # stored order (list of persona keys); presence == sequenced
 SEQUENCE_ERROR_META_KEY = "sequence_error"  # why the default order stands (ADR 0183 §3 shape)
 REQUEST_STAGES: Dict[str, Dict[str, Any]] = {
@@ -1483,7 +1486,7 @@ REQUEST_STAGES: Dict[str, Dict[str, Any]] = {
     "implementation": {
         "label": "Implementation",
         "gate_question": "Is the change built?",
-        "must_exist": "an actual PR",
+        "must_exist": "an actual PR",  # wired: section_artifact_ready checks pr_url (U35)
         # Tech Lead "the change" is deliberately absent, not fabricated (see block comment).
         "signers": [("ux_designer", "gate", UI_REVIEW_GATE, None, True, None)],
     },
@@ -1497,7 +1500,9 @@ REQUEST_STAGES: Dict[str, Dict[str, Any]] = {
         "label": "Release readiness",
         "gate_question": "Is it cleared to merge and close?",
         "must_exist": "every live repo's merge decision recorded",
-        "signers": [],  # feature_build_pr (merge) + closing go/no-go — not sequenced here, S5's job
+        "signers": [],  # feature_build_pr (merge) + closing go/no-go — read via a bespoke
+        # stage_gate_passed branch (U35, spec phase-b/78 VD2), never a signer tuple; this
+        # list stays empty by design, not because the read is unwired.
     },
 }
 # persona -> (kind, gate type, dossier section): the six sequenced sign-off steps, derived
@@ -1592,10 +1597,11 @@ def section_artifact_ready(stage_key: str, section_or_gate: str, dossier: dict, 
     """Does this stage section's must-exist artifact (ADR 0216 §2's table) already exist
     (unit U32, spec phase-b/75 VD1)? Called both to refuse a direct-ratify flip (§11/§12,
     no approvals row to withhold) and, via `_require_nonempty_gate_artifact`'s fallthrough,
-    to refuse Approve on an approvals-backed section. Triage's two sections, the two Design
-    gates already covered by `_require_nonempty_gate_artifact`'s hand-coded checks, and
-    Implementation's UI gate are all already-true-today no-op branches (VD2, VD4) — this
-    function does not move when any of them opens, only names the condition explicitly."""
+    to refuse Approve on an approvals-backed section. Triage's two sections and the two
+    Design gates already covered by `_require_nonempty_gate_artifact`'s hand-coded checks
+    are still true-today no-op branches (VD2, VD4) — Implementation's UI gate no longer is
+    (unit U35, spec phase-b/78 VD1: the branch below now reads `pr_url`), and the function
+    moves exactly when each named condition first becomes true."""
     if stage_key == "triage":
         return True
     if stage_key == "analysis":  # "12": requirements + acceptance criteria (a required
@@ -1619,8 +1625,10 @@ def section_artifact_ready(stage_key: str, section_or_gate: str, dossier: dict, 
             key = "ux_intent" if section_or_gate == UX_INTENT_GATE else "constraints"
             return bool(meta.get(key))
         return True
-    if stage_key == "implementation":  # ui_review already only opens on a UI-touching diff
-        return True
+    if stage_key == "implementation":  # unit U35 (spec phase-b/78 VD1): the one must-exist
+        # check ADR 0216 §2 names for this stage — an actual PR. `ui_review`'s own
+        # conditional opening (only on a UI-touching diff) is unrelated and unchanged.
+        return bool(dossier.get("pr_url"))
     if stage_key == "verification":  # "10": test plan AND results present
         return (
             _test_coverage_test_plan(conn, org_id, dossier) is not None
@@ -1652,12 +1660,65 @@ def _stage_gate_approved(conn, org_id: str, dossier: dict, gate_type: str) -> bo
     return False
 
 
+def _pending_planning_question_target_stages(conn, org_id: str, dossier_id: str) -> set:
+    """Every `target_stage` named by a still-**pending** `planning_question` approval on
+    this dossier (unit U36, ADR 0218 §2/§5, VD4) — a resolved (approved/rejected/
+    withdrawn) row never contributes, only a pending one. Read fresh each call, never
+    cached, mirroring `stage_gate_passed`'s own derived-read discipline."""
+    stages: set = set()
+    for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id):
+        if a["status"] != "pending":
+            continue
+        try:
+            payload = json.loads(a.get("patch_data") or "{}")
+        except (TypeError, ValueError):
+            continue
+        for q in payload.get("questions") or []:
+            stage = q.get("target_stage")
+            if stage:
+                stages.add(stage)
+    return stages
+
+
 def stage_gate_passed(stage_key: str, dossier: dict, conn, org_id: str) -> bool:
     """Does this stage's gate pass — every required section resolved-approved or ratified
     (unit U32, ADR 0216 §4, VD3)? A derived read, computed fresh each call — no stored
     flag, mirroring how `request_sequence` already derives live/resolved/upcoming without
-    one. A stage with no signers (Intake, Release readiness) is `True` by definition —
-    nothing left to wait on in this spec's scope."""
+    one. A stage with no signers (Intake) is `True` by definition — nothing left to wait
+    on in this spec's scope. Release readiness has no signers either, but unit U35 (spec
+    phase-b/78 VD2) gives it a bespoke branch below instead of the `True` shortcut: its two
+    real conditions — a per-repo, multi-valued merge decision and a second, un-typed
+    `feature_scope` approval — do not fit the generic `(persona, kind, gate_type, section,
+    conditional, order)` signer tuple.
+
+    unit U36 (ADR 0218 §2/§5, VD4): prepended before either of the above — a pending
+    `planning_question` about this stage or an earlier one locks this stage's gate,
+    regardless of what its own branches would otherwise say. One guard realizes both "a
+    question about an earlier or the live stage locks the live stage" (§2) and "a
+    question about the live stage blocks its own gate" (§5) — they are the same
+    condition asked from two different callers, never two mechanisms."""
+    order = list(REQUEST_STAGES)
+    if stage_key in order:
+        stage_index = order.index(stage_key)
+        for pending_stage in _pending_planning_question_target_stages(conn, org_id, dossier["id"]):
+            if pending_stage in order and order.index(pending_stage) <= stage_index:
+                return False
+    if stage_key == "release_readiness":
+        # unit U35 (spec phase-b/78 VD2, VD3): "decision recorded" (approved or
+        # rejected/killed), never a positive-outcome check — a killed feature still closes
+        # its request (ADR 0153 §4, mirrors `dossier_merge_gate_ledger`'s own state and
+        # `_maybe_open_closing_gate`'s own close condition, neither edited here).
+        handoffs = dossier_merge_gate_ledger(conn, org_id, dossier["id"])["handoffs"]
+        if any(h["merge_gate_state"] != "decision_recorded" for h in handoffs):
+            return False
+        run_approvals = [
+            a for a in db.list_approvals(conn, org_id)
+            if a["run_id"] == dossier.get("primary_run_id") and a["type"] == "feature_scope"
+        ]
+        # `list_approvals` is newest-first (`ORDER BY created_at DESC`), so the closing
+        # gate (opened after the opening one, at close time) is index 0, not 1.
+        closing = run_approvals[0] if len(run_approvals) >= 2 else None
+        return closing is not None and closing["status"] != "pending"
     signers = REQUEST_STAGES[stage_key]["signers"]
     if not signers:
         return True
@@ -1690,6 +1751,90 @@ def request_stages_view(dossier: dict, conn, org_id: str) -> list:
         }
         for key, stage in REQUEST_STAGES.items()
     ]
+
+
+PENDING_STAGE_QUESTIONS_META_KEY = "pending_stage_questions"
+
+
+def current_live_stage_key(dossier: dict, conn, org_id: str) -> str:
+    """Unit U36's definition of "live" for routing a question by `target_stage` (ADR 0218
+    §2/§5): the earliest `REQUEST_STAGES` key not yet passed. A dossier with every stage
+    passed (a fully closed request) reads as its last stage still "live" — there is
+    nothing later left to defer a question to."""
+    for key in REQUEST_STAGES:
+        if not stage_gate_passed(key, dossier, conn, org_id):
+            return key
+    return next(reversed(REQUEST_STAGES))
+
+
+def split_questions_by_target_stage(
+    dossier: dict, questions: List[dict], conn, org_id: str,
+) -> Tuple[List[dict], Dict[str, List[dict]]]:
+    """Every question in `questions` already carries a resolved `target_stage` (task 01).
+    Partitions them into `(open_now, deferred)` — `open_now` is "left or live" (§2: a
+    question about the live stage or an earlier, already-resolved one opens immediately),
+    `deferred` is strictly ahead of the dossier's current live stage, grouped by
+    `target_stage` for `queue_pending_stage_questions` to hold (VD3)."""
+    order = list(REQUEST_STAGES)
+    live_index = order.index(current_live_stage_key(dossier, conn, org_id))
+    open_now: List[dict] = []
+    deferred: Dict[str, List[dict]] = {}
+    for q in questions:
+        target = q.get("target_stage")
+        idx = order.index(target) if target in order else live_index
+        if idx <= live_index:
+            open_now.append(q)
+        else:
+            deferred.setdefault(target, []).append(q)
+    return open_now, deferred
+
+
+def queue_pending_stage_questions(
+    conn, org_id: str, dossier_id: str, deferred: Dict[str, List[dict]], *,
+    replay_action: Optional[str], replay_argv: Optional[List[str]], stage: str,
+    asked_by: Optional[str],
+) -> None:
+    """Append one `pending_stage_questions[target_stage]` entry per deferred group (VD3) —
+    the dossier's existing free-form meta blob, one list per `target_stage` key, each
+    entry carrying the full argument tuple `_open_planning_question_gates` needs so
+    `flush_pending_stage_questions` can call it directly later, never reconstruct it."""
+    if not deferred:
+        return
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    _, meta = split_dossier_claims((dossier or {}).get("claims_json"))
+    queues = dict(meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {})
+    for target_stage, group_questions in deferred.items():
+        entry = {
+            "questions": group_questions,
+            "replay_action": replay_action,
+            "replay_argv": list(replay_argv or []),
+            "stage": stage,
+            "asked_by": asked_by,
+        }
+        queues[target_stage] = list(queues.get(target_stage) or []) + [entry]
+    merge_dossier_meta(conn, org_id, dossier_id, {PENDING_STAGE_QUESTIONS_META_KEY: queues})
+
+
+def flush_pending_stage_questions(conn, org_id: str, dossier_id: str, target_stage: str) -> None:
+    """Open every queued entry for `target_stage` (VD3) — called once `target_stage` goes
+    live — then clear it from the queue. `_open_planning_question_gates` is imported
+    lazily: `plan_submissions.py` already imports from this module at top level, so a
+    top-level import back here would cycle."""
+    from agent_monitoring.plan_submissions import _open_planning_question_gates
+
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    _, meta = split_dossier_claims((dossier or {}).get("claims_json"))
+    queues = dict(meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {})
+    entries = queues.pop(target_stage, None)
+    if not entries:
+        return
+    for entry in entries:
+        _open_planning_question_gates(
+            conn, org_id, None, dossier_id, entry["questions"],
+            replay_action=entry.get("replay_action"), replay_argv=entry.get("replay_argv") or [],
+            stage=entry.get("stage") or "plan", asked_by=entry.get("asked_by"),
+        )
+    merge_dossier_meta(conn, org_id, dossier_id, {PENDING_STAGE_QUESTIONS_META_KEY: queues})
 
 
 def request_section_signers() -> list:
@@ -4734,21 +4879,29 @@ def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify
 def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
     """Spec phase-b/57 (ADR 0185 §3): open the live step's gate if it is approvals-backed and has
     no pending row yet. Idempotent (never a double-open); a no-op for legacy requests, for the
-    level-1 step, and for §11/§12 turns (section flip, no row). Also what re-lives a sent-back step."""
+    level-1 step, and for §11/§12 turns (section flip, no row). Also what re-lives a sent-back step.
+
+    unit U36 (ADR 0218 §2, VD3): after (not instead of) the gate-opening logic above —
+    the one choke point that flushes whichever `target_stage` just went live's
+    `pending_stage_questions` queue, whether that turn is a gate row or a direct-ratify
+    section flip. No second flush site exists anywhere else."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
         return []
     seq = request_sequence(dossier, db.list_approvals(conn, org_id))
     live = seq["live"]
-    if not seq["sequenced"] or not live or live["kind"] != "gate":
-        return []
-    gate_type = RATIFIED_PERSONA_APPROVAL_GATE[live["persona"]]
-    if any(
-        a["run_id"] == dossier["primary_run_id"] and a["type"] == gate_type and a["status"] == "pending"
-        for a in db.list_approvals(conn, org_id)
-    ):
-        return []
-    return [_open_persona_gate(conn, org_id, dossier, live["persona"], notify=True)]
+    opened: list = []
+    if seq["sequenced"] and live and live["kind"] == "gate":
+        gate_type = RATIFIED_PERSONA_APPROVAL_GATE[live["persona"]]
+        if not any(
+            a["run_id"] == dossier["primary_run_id"] and a["type"] == gate_type and a["status"] == "pending"
+            for a in db.list_approvals(conn, org_id)
+        ):
+            opened = [_open_persona_gate(conn, org_id, dossier, live["persona"], notify=True)]
+    live_stage = (live or {}).get("stage")
+    if live_stage:
+        flush_pending_stage_questions(conn, org_id, dossier_id, live_stage)
+    return opened
 
 
 def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratified: list, new_ratified: list) -> list:

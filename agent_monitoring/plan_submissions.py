@@ -23,6 +23,8 @@ from agent_monitoring.api._helpers import (
     _resolve_org_persona_assignee,
     dossier_persona_claims,
     dossier_required_personas,
+    queue_pending_stage_questions,
+    split_questions_by_target_stage,
 )
 from agent_monitoring.notifications import notify_approval_created
 from agent_monitoring.personas import GATE_QUESTION_ROUTING, QUESTION_KIND_OWNERS
@@ -322,13 +324,29 @@ def submit_plan(
     if questions:
         # unit U16 (ADR 0197 §2): the producing stage, not the resolved approval type —
         # absent means "plan" (the only producer before this unit, no backfill).
-        _open_planning_question_gates(
-            conn, org_id, run_id, subject_id, questions,
-            replay_action=body.get("replay_action"),
-            replay_argv=body.get("replay_argv") or [],
-            stage=body.get("stage", "plan"),
-            asked_by=identity.user_id if identity is not None else None,
-        )
+        stage = body.get("stage", "plan")
+        replay_action = body.get("replay_action")
+        replay_argv = body.get("replay_argv") or []
+        asked_by = identity.user_id if identity is not None else None
+        # unit U36 (ADR 0218 §2/§3): a question about a stage strictly ahead of the
+        # dossier's current live one is queued, not opened, until that stage goes live
+        # (VD3). A headless/CI subject (`subject_type == "run"`, no dossier) has nothing
+        # to consult for liveness — every question keeps opening now, unchanged.
+        open_now, deferred = questions, {}
+        if subject_type == "dossier":
+            dossier = db.get_dossier(conn, org_id, subject_id)
+            if dossier:
+                open_now, deferred = split_questions_by_target_stage(dossier, questions, conn, org_id)
+        if open_now:
+            _open_planning_question_gates(
+                conn, org_id, run_id, subject_id, open_now,
+                replay_action=replay_action, replay_argv=replay_argv, stage=stage, asked_by=asked_by,
+            )
+        if deferred:
+            queue_pending_stage_questions(
+                conn, org_id, subject_id, deferred,
+                replay_action=replay_action, replay_argv=replay_argv, stage=stage, asked_by=asked_by,
+            )
         return {"packet_id": None, "approval_id": None, "idempotent": False, "questions": True}
 
     feature_spec = dict(body.get("feature_spec") or {})

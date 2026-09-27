@@ -27,7 +27,7 @@ exceptions, and an absolute rule is one people quietly route around.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -248,6 +248,23 @@ PERSONA_QUESTION_REGISTER: Dict[str, str] = {
 }
 
 
+# unit U36 (ADR 0218 VD2): a question's `target_stage` — one of `REQUEST_STAGES`'s seven
+# keys (`agent_monitoring/api/_helpers.py`, not imported here to keep this module a leaf
+# — VD12) — defaults to the value its own producing mechanism already implies, when no
+# producer has tagged it explicitly. One fixed table, read by both parsers and by
+# `_open_planning_question_gates` (VD2), so the default can never drift between them.
+# `phase` only matters for the `plan` mechanism (`analysis` vs `design`/`full`); every
+# other mechanism ignores it.
+def default_target_stage(producing_stage: str, phase: Optional[str] = None) -> str:
+    if producing_stage == "intake":
+        return "intake"
+    if producing_stage == "build":
+        return "implementation"
+    if producing_stage == "plan" and phase == "analysis":
+        return "analysis"
+    return "design"
+
+
 def _persona_kinds(persona: str) -> frozenset:
     return frozenset(kind for kind, owners in QUESTION_KIND_OWNERS.items() if persona in owners)
 
@@ -342,11 +359,16 @@ def _validate_gate_question_routing() -> None:
 # unit U19 (ADR 0203 §2): the register lines below are hand-authored, one per persona in
 # `PERSONA_QUESTION_REGISTER`, a condensed form of that dict's entries — checked at
 # import time that every persona key appears here.
-GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona AND the kind of question it is, in the
-  format `[persona|kind] <question>`. The admissible persona|kind pairs are:
+GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona, the kind of question it is, and which
+  stage of the request's lifecycle the answer actually belongs to, in the format
+  `[persona|kind|target_stage] <question>`. The admissible persona|kind pairs are:
   `product_manager|product_intent`, `domain_expert|business_rule`,
   `business_stakeholder|scope_priority`, `tech_lead|technical`, `architect|technical`,
   `qa_test_owner|test_adequacy`, `ux_designer|ux`, `security_compliance|security_constraint`.
+  `target_stage` is one of `intake`, `triage`, `analysis`, `design`, `implementation`,
+  `verification`, `release_readiness` — name the stage the answer belongs to, not
+  necessarily the stage you are running in; leave it out when you are not sure, it
+  defaults sensibly.
 - Before asking, apply three tests. Settled? If the feature's own record (a prior
   answer, a learning, a resolved gate's decision) already answers it, do not ask — use
   the record and cite it. Inferable? If the framing context or the artifact inputs

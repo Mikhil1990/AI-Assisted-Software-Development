@@ -989,6 +989,25 @@ migration — rides the existing meta blob). Surfaced as `section_signatures` on
 `GET /api/dossiers/{id}`. `version` is the product's `baseline_sections` row version at
 sign time when the dossier has a `product_id`, else a write-timestamp placeholder.
 
+**Unit U36 (ADR 0218 §2/§3, spec phase-b/79 `tasks/02`) — the deferred-question queue:**
+`__dossier_meta__.pending_stage_questions[target_stage] = [{questions, replay_action,
+replay_argv, stage, asked_by}, ...]` (no migration — the same free-form meta blob
+`intake_question_error` etc. already use). Written by `_helpers.queue_pending_stage_questions`
+whenever a question's `target_stage` is strictly ahead of the dossier's current live stage
+(`_helpers.split_questions_by_target_stage`, called by every `_open_planning_question_gates`
+caller before it opens anything); read and cleared by `_helpers.flush_pending_stage_questions`,
+called once from `_open_next_sequence_step` for whichever `target_stage` just went live. Never
+surfaced on `GET /api/dossiers/{id}` — internal queue state, not a reader-facing field.
+
+**Unit U36 (ADR 0218 §5/VD6, spec phase-b/79 `tasks/02`) — `blocking_target_stages`:**
+`GET /api/dossiers/{id}/required-packets` also returns `blocking_target_stages: [<REQUEST_STAGES
+key>, ...]` — every stage strictly before `"implementation"` named by a still-**pending**
+`planning_question` on this dossier (`_helpers._pending_planning_question_target_stages`,
+filtered by stage order). `cmd_build` reads it through this same channel, right after its
+`require_admitted_packet` check, and refuses (exit 1, no run record) when the list is
+non-empty; a `verification`/`release_readiness`-tagged pending question is filtered out
+server-side and never appears here, so it never blocks a build.
+
 **Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1, spec phase-d/22 `tasks/01`):** `GET /api/dossiers/{id}/required-packets` is
 **narrowed to the ratified persona set** (`_helpers.dossier_required_personas(dossier)["ratified"]`) —
 no longer the full six. The response gains `required_set_state` ∈ `no_ratified_set` (level 1 not

@@ -72,7 +72,8 @@ Return a single JSON object, nothing else:
         {"question": "<a decision this feature still needs, worded in the target persona's own register>",
          "persona": "<the persona who should answer it, from the allowed persona values below>",
          "kind": "<the matching question kind — see the register below>",
-         "blocking": <true|false — true if this feature cannot be planned without an answer>,
+         "target_stage": "<which of the seven stage_path stages the answer actually belongs to \
+— omit when you are not sure, it defaults sensibly>",
          "options": ["<only when genuinely choosing between named options>"]}
       ],
       "sources": [
@@ -130,8 +131,9 @@ each question in that persona's own register — outcomes and timing for a busin
 stakeholder, user flows for a product manager, real-world cases for a domain expert, \
 never a code identifier, field, table, enum, file, library or refactor for any of them. \
 Leave out any decision a later stage — planning, review, or build — will know better than \
-you do now; ask only what THIS feature cannot be scoped without. Mark "blocking": true only \
-when this feature cannot be planned without the answer; otherwise mark it false.
+you do now; ask only what THIS feature cannot be scoped without. Name "target_stage" from \
+the same seven stages "stage_path" draws from — the stage the answer belongs to, not \
+necessarily the stage you are computing this brief for.
 - "terms" names the words a signer would need defined to understand what this feature \
 decides — never restate the whole product glossary. If a term already appears in the \
 product's §12 glossary (given to you in the product profile / mirrored docs), set its \
@@ -203,7 +205,13 @@ PAYLOAD_EDGE_LIMIT = 400
 # unit U19 (ADR 0206 §1): a `decisions_needed` item degrades its persona/kind tag to unset
 # on an out-of-vocabulary value — mirroring `feature_planning._parse_plan_output`'s
 # degradation of the `[persona|kind]` clarifying-question tag — and is never dropped for it.
+# unit U36 (ADR 0218 VD1/VD2): `target_stage` degrades the same way, independently of
+# persona/kind, and always resolves to VD2's default for this mechanism (`"intake"`) —
+# never left unset on the cleaned item.
 def _clean_decision_needed(d: dict) -> Dict[str, Any]:
+    from agent_monitoring.api._helpers import REQUEST_STAGES
+    from agent_monitoring.personas import default_target_stage
+
     persona = str((d or {}).get("persona") or "").strip().lower() or None
     kind = str((d or {}).get("kind") or "").strip().lower() or None
     if persona and persona not in _GATE_QUESTION_PERSONAS:
@@ -223,12 +231,20 @@ def _clean_decision_needed(d: dict) -> Dict[str, Any]:
         )
         persona = None
         kind = None
+    target_stage = str((d or {}).get("target_stage") or "").strip().lower() or None
+    if target_stage and target_stage not in REQUEST_STAGES:
+        logger.warning(
+            "product_understanding._clean_decision_needed: out-of-vocabulary target_stage "
+            "%r on a decisions_needed item — falling back to this call's default.",
+            target_stage,
+        )
+        target_stage = None
     cleaned: Dict[str, Any] = {"question": str((d or {}).get("question") or "").strip()}
     if persona:
         cleaned["persona"] = persona
     if kind:
         cleaned["kind"] = kind
-    cleaned["blocking"] = bool((d or {}).get("blocking", True))
+    cleaned["target_stage"] = target_stage or default_target_stage("intake")
     if (d or {}).get("options"):
         cleaned["options"] = [str(o) for o in d["options"]]
     return cleaned

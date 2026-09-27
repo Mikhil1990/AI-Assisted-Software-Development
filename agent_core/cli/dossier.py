@@ -461,6 +461,10 @@ def _compute_and_store_required_personas(
             # channel every other stage uses — never a second path, and never at the cost
             # of the brief already stored above.
             try:
+                from agent_monitoring.api._helpers import (
+                    queue_pending_stage_questions,
+                    split_questions_by_target_stage,
+                )
                 from agent_monitoring.plan_submissions import _open_planning_question_gates
 
                 _questions = [
@@ -468,18 +472,33 @@ def _compute_and_store_required_personas(
                         "question": d["question"],
                         "persona": d["persona"],
                         "kind": d["kind"],
-                        "blocking": d.get("blocking", True),
+                        "target_stage": d.get("target_stage") or "intake",
                         **({"options": d["options"]} if d.get("options") else {}),
                     }
                     for d in (brief["decisions_needed"] or [])
                     if d.get("persona") and d.get("kind")
                 ]
                 if _questions:
-                    _open_planning_question_gates(
-                        conn, org_id, run_id, dossier_id, _questions,
-                        replay_action=None, replay_argv=None, stage="intake",
-                        asked_by=initiated_by,
+                    # unit U36 (ADR 0218 §2/§3): a decisions_needed item tagged to a stage
+                    # strictly ahead of "intake" (the LLM may name one) is queued instead
+                    # of opened, mirroring every other producer's caller.
+                    _intake_dossier = monitoring_db.get_dossier(conn, org_id, dossier_id)
+                    _open_now, _deferred = (
+                        split_questions_by_target_stage(_intake_dossier, _questions, conn, org_id)
+                        if _intake_dossier else (_questions, {})
                     )
+                    if _open_now:
+                        _open_planning_question_gates(
+                            conn, org_id, run_id, dossier_id, _open_now,
+                            replay_action=None, replay_argv=None, stage="intake",
+                            asked_by=initiated_by,
+                        )
+                    if _deferred:
+                        queue_pending_stage_questions(
+                            conn, org_id, dossier_id, _deferred,
+                            replay_action=None, replay_argv=None, stage="intake",
+                            asked_by=initiated_by,
+                        )
             except Exception as _intake_exc:  # noqa: BLE001 - never costs the brief
                 merge_dossier_meta(
                     conn, org_id, dossier_id,

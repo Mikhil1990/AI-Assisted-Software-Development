@@ -871,6 +871,33 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(format_refusal(err), file=sys.stderr)
         return 1
 
+    # unit U36 (ADR 0218 §5, VD6): Implementation refuses to start while a pending
+    # `planning_question` about an earlier stage (intake/triage/analysis/design) is still
+    # open — a question tagged verification/release_readiness never blocks it (Review
+    # Notes: those stages have not started yet). Read through the same
+    # `GET /api/dossiers/{id}/required-packets` channel `require_admitted_packet`'s
+    # sibling admission check already opens — no second, hosted-only enforcement point.
+    # `PacketAdmissionError`-shaped (fails closed, prints a REFUSED: diagnosis, exit 1,
+    # no run record) without reusing that class's own six packet-specific reasons, which
+    # this is not one of.
+    if getattr(args, "dossier_id", None):
+        from agent_core.cli.native import _load_required_set
+
+        _doc, _refusal = _load_required_set(args.dossier_id)
+        if _refusal is not None:
+            print(_refusal, file=sys.stderr)
+            return 1
+        blocking_stages = (_doc or {}).get("blocking_target_stages") or []
+        if blocking_stages:
+            print(
+                "REFUSED: Implementation cannot start — dossier "
+                f"{args.dossier_id} has a pending clarifying question about "
+                f"{', '.join(blocking_stages)}. Answer it before the build starts "
+                "(ADR 0218 §5).",
+                file=sys.stderr,
+            )
+            return 1
+
     # Unit D13 (ADR 0103 §2/VD4, Review Note 5): `--dossier-id` ⇒ the dossier's whole
     # ratified required set is admission-checked **in addition to** the unconditional
     # `feature_spec` check above — never *instead of* it, or the no-dossier path would

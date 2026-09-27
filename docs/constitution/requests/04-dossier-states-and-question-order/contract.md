@@ -37,12 +37,17 @@ At most one migration per step.
 | S2 Handover document + section signatures — **decisions closed 2026-09-26: [phase-b/75](../../specs/phase-b/75-stage-handover-and-section-signatures/spec-plan.md)** | One handover per stage with typed sections; per-section sign; gate row created only when must-exist sections exist | S1 | A Design gate never opens without spec + tasks; Approve on an empty section is refused | Local demo: planning with no task file → no Design gate row |
 | S3 Stage path at intake — **decisions closed 2026-09-27: [phase-b/76](../../specs/phase-b/76-stage-path-at-intake/spec-plan.md)** | AI-suggested path in the Intake handover; PM confirms at Triage | S1, S2 | A new bug shows a suggested path without Design; PM can change it | Demo on local app |
 | S4 Split planning — **decisions closed 2026-09-27: [phase-b/77](../../specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md)** | Analysis run, then Design run reading the signed Analysis handover | S2 | Design run does not start before the Analysis gate passes | Job log order on a new request |
-| S5 Build chain as stages | Implementation (PR must exist), Verification (after build), Release readiness | S2 | No Implementation gate without a PR URL; tests signed only after the build | Demo with a real draft PR |
-| S6 Question ordering | Stage tag on every question; left locks, right absent, Implementation line, all blocking, two registers | S1, S2 | The 422e003c pattern cannot recur: a later-stage question has no row | Local demo of each of Walk (b)–(d) |
-| S7 Request page sequence | Read-only gate blocks, live expanded | S1 | Blocks have no action controls | Browser walkthrough |
+| S5 Build chain as stages — **decisions closed 2026-09-27: [phase-b/78](../../specs/phase-b/78-build-chain-as-stages/spec-plan.md)** | Implementation (PR must exist), Verification (after build), Release readiness | S2 | No Implementation gate without a PR URL; tests signed only after the build | Demo with a real draft PR |
+| S6 Question ordering — **decisions closed 2026-09-27: [phase-b/79](../../specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md)** | Stage tag on every question; left locks, right absent, Implementation line, all blocking, two registers | S1, S2 | The 422e003c pattern cannot recur: a later-stage question has no row | Local demo of each of Walk (b)–(d) |
+| S7 Request page sequence — **decisions closed 2026-09-27: [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md)** | Read-only gate blocks, live expanded | S1 | Blocks have no action controls | Browser walkthrough |
 | S8 Corner pop-up | Questions + sign-offs as tabs, request-scoped | S2, S6 | A persona on two requests sees only the open request's items | Walk (a), (e) |
 
 The last step's proof is the scenario on **Shown on**, covering **Walk**.
+
+**S7 build-order note (spec's own call, 2026-09-27):** S7 removes `SectionCard`'s only action footer;
+`RequestDecisions`'s "Waiting on you" box does not cover section-backed gates, so S7 must not deploy
+to production ahead of S8 — landing S7's code on `main` is fine, going live before S8's pop-up exists
+is not.
 
 ## Out of scope
 

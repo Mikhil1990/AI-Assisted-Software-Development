@@ -66,6 +66,20 @@ PRODUCED_BY = {
 _PROMPT_ROOT = Path(__file__).parent / "prompts" / "baseline"
 _PROMPT_VERSION_RE = re.compile(r"<!--\s*prompt_version:\s*([^\s>]+)\s*-->")
 
+# unit U36 (ADR 0218 §7, VD8): the four sections that already have an owning persona on
+# record (`agent_monitoring.api._helpers.CONDITIONAL_SECTION_PERSONA` /
+# `_LEGACY_SECTION_PERSONA`, transcribed here rather than imported — this module is
+# deliberately thin, ADR 0048 §3, and importing the hosted API layer into it would pull
+# in far more than one four-entry map). Section "10" (qa_test_owner) is test evidence,
+# never AI-drafted prose (`PRODUCED_BY` above has no "10" entry either), so it is out of
+# scope here.
+_SECTION_QUESTION_REGISTER_PERSONA = {
+    "01": "business_stakeholder",
+    "03": "product_manager",
+    "11": "tech_lead",
+    "12": "domain_expert",
+}
+
 
 class BaselineDeriverError(RuntimeError):
     pass
@@ -508,6 +522,18 @@ class BaselineDeriver:
                 "every agent-drafted section is an anchored change list (ADR 0170 §6)"
             )
         system, user_template, version = load_section_prompt(section)
+        register_persona = _SECTION_QUESTION_REGISTER_PERSONA.get(section)
+        if register_persona is not None:
+            # unit U36 (ADR 0218 §7, VD8): the same register every gate-question producer
+            # already renders (ADR 0106 — rendered once, read everywhere) — this section's
+            # owning persona's entry, as framing context for the draft.
+            from agent_monitoring.personas import PERSONA_QUESTION_REGISTER
+
+            system = (
+                system
+                + "\n\n## Who signs this section\n\n"
+                + PERSONA_QUESTION_REGISTER[register_persona]
+            )
         parsed = shape.parse(prior_text or "")
         if prior_text and prior_text.strip() and not parsed.units:
             _log.warning(

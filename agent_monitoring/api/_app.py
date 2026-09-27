@@ -5342,6 +5342,20 @@ def create_app(
                     "packet": rows[-1] if rows else None,
                 })
             from agent_monitoring import yellow
+
+            # unit U36 (ADR 0218 §5/VD6): the same channel `cmd_build`'s admission check
+            # already reads — a pending `planning_question` tagged to a stage strictly
+            # before "implementation" is named here so the client-side Implementation-line
+            # refusal has something to read without a second, hosted-only enforcement
+            # point (Review Notes: do not build one speculatively).
+            implementation_index = list(_helpers.REQUEST_STAGES).index("implementation")
+            blocking_target_stages = sorted(
+                stage for stage in _helpers._pending_planning_question_target_stages(
+                    conn, identity.org_id, dossier_id,
+                )
+                if stage in _helpers.REQUEST_STAGES
+                and list(_helpers.REQUEST_STAGES).index(stage) < implementation_index
+            )
             return {
                 "dossier_id": dossier_id,
                 "required_set_state": state,
@@ -5349,6 +5363,7 @@ def create_app(
                 "ratified_personas": list(ratified) if ratified is not None else None,
                 "required_types": required_types,
                 "entries": entries,
+                "blocking_target_stages": blocking_target_stages,
                 "yellow": yellow.compute_yellow(
                     conn, identity.org_id, ("dossier", dossier_id)
                 ).as_dict(),
