@@ -25,6 +25,9 @@ The owner also ruled (#21) that the work is split so each part is built and veri
 | C12 | Register follows the answering persona, short and precise; tech/non-tech names what that persona's register is, for questions, options and handover text | #13, #25 | a fixed pair of registers independent of persona | ADR 0218 §7 |
 | C13 | Request page: read-only top-to-bottom gate blocks, live expanded, others collapsed, user toggles | #11 | today's section cards | ADR 0219 §1 |
 | C14 | Bottom-right corner pop-up holds every question and sign-off as tabs, stakeholder named, inside that request only | #13, #16, #17, #19 | pop-up over every page; Q&A in blocks | ADR 0219 §2–4 |
+| C15 | The pop-up holds every pending item on the request (viewer's first, others' read-only unless admin/holder); the page has no controls | #46, #49, #50 | only unassigned items move | ADR 0221 §1 |
+| C16 | Hosted planning runs Analysis first; pre-deploy requests stuck at §12 are closed by hand | #47, #51, #52 | keep all-in-one; re-run on Send back; one-off re-run | ADR 0221 §2 |
+| C17 | Every refusal on a request's gates/sections/questions is worded in the refused item's persona register | #47, #53 | only §11/§12 | ADR 0221 §3 |
 
 ## Steps — each its own review (Mode A) and its own build
 
@@ -41,6 +44,7 @@ At most one migration per step.
 | S6 Question ordering — **decisions closed 2026-09-27: [phase-b/79](../../specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md)** | Stage tag on every question; left locks, right absent, Implementation line, all blocking, two registers | S1, S2 | The 422e003c pattern cannot recur: a later-stage question has no row | Local demo of each of Walk (b)–(d) |
 | S7 Request page sequence — **built 2026-09-27, uncommitted, not deployed: [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md)** | Read-only gate blocks, live expanded | S1 | Blocks have no action controls | Browser walkthrough (owed — real Auth0 sign-in needed; substituted a scripted DOM check this session) |
 | S8 Corner pop-up — **built 2026-09-27, uncommitted, not deployed: [phase-b/81](../../specs/phase-b/81-request-corner-pop-up/spec-plan.md)** | Questions + sign-offs as tabs, request-scoped | S2, S6 | A persona on two requests sees only the open request's items | Walk (a), (e) — scripted DOM check this session (empty dock renders nothing; a direct-ratify sign-off from the dock calls the API and closes its tab; a sectionless gate's question tab resolves and closes); the two-open-requests Walk itself is owed a real browser session (Auth0 sign-in needed) |
+| S10 Flow controller — **Mode A 2026-09-27: [phase-b/83](../../specs/phase-b/83-request-flow-controller/spec-plan.md)** | One controller feeds the pop-up (every item) and the read-only page; stage named on questions; hosted Analysis-first; refusal register | S8, S4 | No action control on the page; an unassigned question is a pop-up tab reading `About: <stage>`; a new hosted request's §12 can be signed | Walk (a)–(f) on the deployed app after S10 |
 
 The last step's proof is the scenario on **Shown on**, covering **Walk**.
 

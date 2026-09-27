@@ -49,7 +49,6 @@ import { memberName, memberNameForEmail } from "../members";
 import {
   ARC42_SECTION_LABEL,
   BUSINESS_TERMS_EMPTY,
-  DOSSIER_SECTION_LABEL,
   FEATURE_BRIEF,
   FEATURE_RISKS,
   FEATURE_TERMS,
@@ -61,12 +60,23 @@ import {
   personaLabel,
 } from "../copy";
 import { WORK_KINDS } from "../components/RaiseRequestModal";
-import { formatDateTime } from "../format";
+import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
-import { ApprovalCard, FeatureBriefLogView, approvalTitle } from "./Approvals";
+import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
 import { stripFrontmatter } from "./Sessions";
 import Markdown from "../components/Markdown";
-import { requestPath, SECTION_GATE_TYPES } from "../requestLinks";
+import { requestPath } from "../requestLinks";
+import {
+  type DossierSection,
+  type RequestFlowItem,
+  directRatifySections,
+  dossierSections,
+  findGateApproval,
+  isNotYetLive,
+  requestFlowController,
+  sequenceStep,
+  stageLabel,
+} from "./requestFlow";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -159,24 +169,6 @@ function safeParse<T>(raw: string | null): T | null {
   }
 }
 
-// The dossier's ratifiable arc42 sections (01/03/12/11/10, D5) — never a generic Section
-// graph. spec phase-b/74 (ADR 0216 §1-§2 VD3): who signs each section, and whether it
-// ratifies by a plain status flip (`direct_ratify`, no approvals row, D5) or by resolving an
-// `approvals`-backed gate, now comes from the server's `section_signers` — the one owner of
-// that mapping, replacing this file's own hardcoded copy (the R19-orphan failure mode).
-type DossierSection = { key: string; label: string; ref: string; persona: string; personaLabel: string; stage: string };
-function dossierSections(dossier: Dossier): DossierSection[] {
-  return (dossier.section_signers ?? []).map((s) => ({
-    key: s.key,
-    ...DOSSIER_SECTION_LABEL[s.key],
-    persona: s.persona,
-    personaLabel: personaLabel(s.persona),
-    stage: s.stage,
-  }));
-}
-function directRatifySections(dossier: Dossier): Set<string> {
-  return new Set((dossier.section_signers ?? []).filter((s) => s.direct_ratify).map((s) => s.key));
-}
 
 // A section's state as a Badge: a word and an icon, never the colour alone (ADR 0145).
 function SectionStatusBadge({ status }: { status: DossierSectionStatus | undefined }) {
@@ -278,18 +270,6 @@ function MergeGateLedgerBlock({
       </ul>
     </div>
   );
-}
-
-function findGateApproval(approvals: Approval[], sectionKey: string): Approval | undefined {
-  const typeForSection: Record<string, string> = { "01": "feature_scope", "03": "feature_spec", "10": "test_coverage" };
-  const type = typeForSection[sectionKey];
-  if (!type) return undefined;
-  // The closing feature_scope gate (section 01's second approval) is matched by picking
-  // the most recent pending one, then falling back to the most recent overall.
-  const candidates = approvals.filter((a) => a.type === type);
-  if (candidates.length === 0) return undefined;
-  const pending = candidates.filter((a) => a.status === "pending");
-  return (pending[pending.length - 1] ?? candidates[candidates.length - 1]);
 }
 
 // phase-b/15 / VD5: a substitute decision is inferred, never a stored flag. A gate whose
@@ -1219,7 +1199,11 @@ function SignoffTabBody({
         onAction={onAction}
         error={null}
       />
-      {isDirectRatify ? (
+      {/* unit U40 (spec phase-b/83 VD2): a viewer who may not act sees the content, and
+          this one line where the controls would be. */}
+      {!canAct ? (
+        <NotYoursNote persona={section.persona} />
+      ) : isDirectRatify ? (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Button variant="success" loading={busy} onClick={() => run(() => ratifyDossierSection(dossier.id, section.key))}>
@@ -1282,93 +1266,106 @@ function SignoffTabBody({
   );
 }
 
-// unit U38 (ADR 0219 §2-§5 Review, spec phase-b/81 VD2): a tab is a plain client-side
-// projection of data already on `Dossier` — never a new wire type. `id` is stable across a
-// poll (VD2's poll-safety requirement): `approval.id` for a question, `"section-" + key` for
-// a sign-off, matching the section anchor `yourTurn` already links to.
-type DockTab =
-  | { id: string; kind: "question"; label: string; persona: string; approval: Approval }
-  | { id: string; kind: "signoff"; label: string; persona: string; section: DossierSection };
-
-// unit U38 (VD3): the union of `yourTurn`'s section half and `pageDecisionGates`'s
-// `part="mine"` filter, re-expressed as dock tabs — one shared read, replacing both call
-// sites' private "is this mine" logic. `yourTurn` itself is untouched (Review Notes: its
-// anchor-link output is a separate, still-live feature, not folded into this).
-function dockItems(dossier: Dossier, userId: string | null | undefined, assignedToMe: Set<string>): DockTab[] {
-  const items: DockTab[] = [];
-  const directRatify = directRatifySections(dossier);
-  for (const s of dossierSections(dossier)) {
-    const mine = dossier.claims[s.persona] === userId;
-    const gate = findGateApproval(dossier.approvals, s.key);
-    // unit U14 (ADR 0192 §4, VD4b): §11 alone also counts as open from `waiting_for_pr`
-    // (an in-flight no-PR dossier's leftover status) — mirrors `sectionIsLive` elsewhere.
-    const sectionLive =
-      dossier.sections[s.key] === "pending_review" || (s.key === "11" && dossier.sections[s.key] === "waiting_for_pr");
-    const open = directRatify.has(s.key)
-      ? sectionLive && mine && !isNotYetLive(dossier, s.persona)
-      : gate?.status === "pending" && (gate.assigned_to === userId || mine);
-    if (open) {
-      items.push({ id: `section-${s.key}`, kind: "signoff", label: s.label, persona: s.persona, section: s });
-    }
-  }
-  for (const a of pageDecisionGates(dossier)) {
-    if (!isMyGate(a, userId ?? undefined, assignedToMe)) continue;
-    items.push({ id: a.id, kind: "question", label: approvalTitle(a), persona: a.persona ?? "", approval: a });
-  }
-  return items;
+// unit U40 (ADR 0221 §1, spec phase-b/83 VD2/VD4): what every pop-up tab opens with — which
+// stage the item holds up and who it is for — so a reader never has to guess either. A
+// question's card repeats who it is for in its own header, so only the stage line is added
+// there; a sign-off has no such header, so both lines are shown.
+function DockItemHeader({
+  item,
+  dossier,
+  membersById,
+}: {
+  item: RequestFlowItem;
+  dossier: Dossier;
+  membersById: Map<string, OrgMember>;
+}) {
+  const stage = stageLabel(dossier, item.stageKey);
+  const who = item.assignedTo ? memberName(membersById.get(item.assignedTo), item.assignedTo) : "Unassigned";
+  return (
+    <div className="flex flex-col gap-0.5 border-b border-border pb-2">
+      {item.kind === "signoff" && <p className="m-0 text-md font-semibold leading-snug text-fg">{item.label}</p>}
+      {stage && <p className="m-0 text-sm text-fg">About: {stage}</p>}
+      {item.kind === "signoff" && (
+        <p className="m-0 text-xs text-muted">
+          For {personaLabel(item.persona)} · {who}
+        </p>
+      )}
+    </div>
+  );
 }
 
-// unit U38 (ADR 0219 §2-§4, VD1): the dock docked bottom-right, mounted once inside
-// `DossierPage` (Review Notes: no module-level or shared state, so two requests open in two
-// browser tabs never cross-contaminate). Renders nothing while its own tab list is empty —
-// an empty dock is not an honest empty state to show (ADR 0187 §3's convention extended).
+// VD2: shown exactly where the buttons would be when the viewer may not act on the item.
+function NotYoursNote({ persona }: { persona: string }) {
+  return (
+    <p className="m-0 rounded-md border border-border bg-surface-sunken px-3 py-2 text-sm leading-relaxed text-muted">
+      For {personaLabel(persona)} — only they or an admin can answer
+    </p>
+  );
+}
+
+// unit U38 (ADR 0219 §2-§4, VD1) + unit U40 (ADR 0221 §1, spec phase-b/83 VD2): the dock
+// docked bottom-right, mounted once inside `DossierPage` (Review Notes: no module-level or
+// shared state, so two requests open in two browser tabs never cross-contaminate). Its tabs
+// are every open item on the request — the page itself carries no controls — each read-only
+// unless the viewer may act on it. Renders nothing while the item list is empty.
 function RequestActionDock({
   dossier,
+  items,
   packets,
   membersById,
-  isAdmin,
-  userId,
-  assignedToMe,
   orgId,
+  activeId,
+  setActiveId,
+  collapsed,
+  setCollapsed,
   onAction,
 }: {
   dossier: Dossier;
+  items: RequestFlowItem[];
   packets: Packet[];
   membersById: Map<string, OrgMember>;
-  isAdmin: boolean;
-  userId: string | undefined;
-  assignedToMe: Set<string>;
   orgId: string | undefined;
+  activeId: string | null;
+  setActiveId: (update: (current: string | null) => string | null) => void;
+  collapsed: boolean;
+  setCollapsed: (update: (current: boolean) => boolean) => void;
   onAction: () => void;
 }) {
-  const tabs = dockItems(dossier, userId, assignedToMe);
-  const idKey = tabs.map((t) => t.id).join("|");
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const idKey = items.map((t) => t.id).join("|");
   const seenIdKey = useRef<string | null>(null);
 
-  // VD2's poll-safety requirement: the active tab survives a poll tick that resolves a
-  // *different* tab, and is only reseated when the id set it was drawn from actually changed.
+  // phase-b/81 VD2's poll-safety requirement: the active tab survives a poll tick that
+  // resolves a *different* tab, and is only reseated when the id set actually changed.
   useEffect(() => {
     if (seenIdKey.current === idKey) return;
     seenIdKey.current = idKey;
-    setActiveId((current) => (current && tabs.some((t) => t.id === current) ? current : (tabs[0]?.id ?? null)));
+    setActiveId((current) => (current && items.some((t) => t.id === current) ? current : (items[0]?.id ?? null)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idKey]);
 
-  if (tabs.length === 0) return null;
-  const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
+  if (items.length === 0) return null;
+  const active = items.find((t) => t.id === activeId) ?? items[0];
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2">
+    <div
+      id="request-dock"
+      className="fixed bottom-4 right-4 z-40 flex w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2"
+    >
       <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <div className="flex flex-1 items-center gap-1 overflow-x-auto">
-          {tabs.map((t) => (
+        <div className="flex flex-1 items-center gap-1 overflow-x-auto" role="tablist">
+          {items.map((t) => (
             <button
               key={t.id}
+              id={`dock-tab-${t.id}`}
               type="button"
-              onClick={() => setActiveId(t.id)}
-              className={`shrink-0 whitespace-nowrap rounded-sm px-2.5 py-1 text-xs font-medium ${
+              role="tab"
+              aria-selected={t.id === active.id}
+              title={t.label}
+              onClick={() => {
+                setActiveId(() => t.id);
+                setCollapsed(() => false);
+              }}
+              className={`max-w-[12rem] shrink-0 truncate rounded-sm px-2.5 py-1 text-xs font-medium ${
                 t.id === active.id ? "bg-accent-soft text-accent-fg" : "text-muted hover:text-fg"
               }`}
             >
@@ -1386,16 +1383,15 @@ function RequestActionDock({
         </Button>
       </div>
       {!collapsed && (
-        <div className="max-h-[70vh] overflow-y-auto p-3">
+        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto p-4 text-sm leading-relaxed">
+          <DockItemHeader item={active} dossier={dossier} membersById={membersById} />
           {active.kind === "question" ? (
             <RequestDecisionCard
               key={active.id}
               approval={active.approval}
               dossier={dossier}
               membersById={membersById}
-              isAdmin={isAdmin}
-              userId={userId}
-              assignedToMe={assignedToMe}
+              canAct={active.canAct}
               onAction={onAction}
             />
           ) : (
@@ -1406,7 +1402,7 @@ function RequestActionDock({
               packets={packets}
               membersById={membersById}
               orgId={orgId}
-              canAct={assignedToMe.has(active.section.persona) || isAdmin}
+              canAct={active.canAct}
               onAction={onAction}
             />
           )}
@@ -2243,24 +2239,19 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
 
 // unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD6 EC3): one gate's card — `EarlierLearnings`,
 // the `ux_intent`/`security_review` unsigned-context brief, the log, then `ApprovalCard`
-// itself — shared by `RequestDecisions`'s "others" list and the dock's question tab, so a
-// tab never shows less context than the same gate used to show inline (structurally
-// identical either way, per the spec's own EC3).
+// itself — the pop-up's question tab body. unit U40 (spec phase-b/83 VD2-VD3): reached only
+// from `RequestActionDock` now; `canAct` comes from `requestFlowController`, not computed here.
 function RequestDecisionCard({
   approval,
   dossier,
   membersById,
-  isAdmin,
-  userId,
-  assignedToMe,
+  canAct,
   onAction,
 }: {
   approval: Approval;
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
-  isAdmin: boolean;
-  userId: string | undefined;
-  assignedToMe: Set<string>;
+  canAct: boolean;
   onAction: () => void;
 }) {
   // unit U30 (ADR 0195 §1, ADR 0214 §5, spec phase-b/73 VD13): §01/§03's brief lead joins
@@ -2302,68 +2293,53 @@ function RequestDecisionCard({
       <ApprovalCard
         approval={approval}
         mode="page"
-        canDecide={isAdmin || isMyGate(approval, userId, assignedToMe)}
+        canDecide={canAct}
         onResolved={onAction}
         members={membersById}
         productId={null}
         productIdFailed={false}
       />
+      {!canAct && !approval.resolved_at && <NotYoursNote persona={approval.persona ?? ""} />}
     </div>
   );
 }
 
-// Spec phase-b/56 (ADR 0184 §2): every other request-bound gate is decided here, with the
-// artifact it signs beside the controls (ADR 0113 §1) — the same card the Inbox summarises.
-// unit U38 (ADR 0219 §2, spec phase-b/81 tasks/02 step 5): the viewer's own pending gates
-// moved to the dock (`RequestActionDock`) — this list is "others" only now, everyone else's
-// gates, still informational here. The server's ADR 0151 checks are the authority; a gate
-// assigned to someone else is shown read-only to anyone who is not its assignee, the persona
-// holder or an admin.
-function RequestDecisions({
-  dossier,
-  membersById,
-  isAdmin,
-  userId,
-  assignedToMe,
-  onAction,
-}: {
-  dossier: Dossier;
-  membersById: Map<string, OrgMember>;
-  isAdmin: boolean;
-  userId: string | undefined;
-  assignedToMe: Set<string>;
-  onAction: () => void;
-}) {
-  const pending = pageDecisionGates(dossier).filter((a) => !isMyGate(a, userId, assignedToMe));
-  if (pending.length === 0) return null;
+// Spec phase-b/56 (ADR 0184 §2) + unit U40 (ADR 0221 §1, spec phase-b/83 VD3): the page
+// carries no controls — every open question on the request is a read-only row here, and is
+// answered from the corner pop-up (`RequestActionDock`). `id="decisions"` stays: the Inbox,
+// Home and Activity rows link to it (`requestPath`).
+function RequestDecisions({ dossier, items }: { dossier: Dossier; items: RequestFlowItem[] }) {
+  const questions = items.filter((i): i is Extract<RequestFlowItem, { kind: "question" }> => i.kind === "question");
+  if (questions.length === 0) return null;
   return (
-    <section id="decisions" className="mb-4 flex flex-col gap-2">
-      <h2 className="m-0 text-md font-semibold text-fg">Decisions</h2>
-      {pending.map((a) => (
-        <RequestDecisionCard
-          key={a.id}
-          approval={a}
-          dossier={dossier}
-          membersById={membersById}
-          isAdmin={isAdmin}
-          userId={userId}
-          assignedToMe={assignedToMe}
-          onAction={onAction}
-        />
-      ))}
+    <section id="decisions" className={CARD}>
+      <header className={CARD_HEAD}>
+        <h2 className={`${CARD_TITLE} flex-1`}>Decisions</h2>
+        <span className="text-xs text-muted">Answered from the pop-up in the corner</span>
+      </header>
+      <ul className={`${CARD_BODY} m-0 list-none`}>
+        {questions.map((q) => {
+          const stage = stageLabel(dossier, q.stageKey);
+          return (
+            <li key={q.id} className="flex flex-col gap-0.5">
+              <span className="text-sm font-medium text-fg">{q.label}</span>
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+                <span>For {personaLabel(q.persona)}</span>
+                {stage && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>About: {stage}</span>
+                  </>
+                )}
+                <span aria-hidden>·</span>
+                <span>{relativeTime(q.approval.created_at)}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
-}
-
-// The pending gates decided in this page's own lists, not in a section card or the scope panel.
-function pageDecisionGates(dossier: Dossier) {
-  return dossier.approvals.filter(
-    (a) => a.status === "pending" && a.type !== "level_1_decision" && !SECTION_GATE_TYPES.has(a.type),
-  );
-}
-
-function isMyGate(a: { assigned_to?: string | null; persona?: string | null }, userId: string | undefined, assignedToMe: Set<string>) {
-  return (!!userId && a.assigned_to === userId) || (!!a.persona && assignedToMe.has(a.persona));
 }
 
 function OtherSignOffs({
@@ -2426,18 +2402,6 @@ function NextStepsHandoffs({ orgId }: { orgId: string }) {
   );
 }
 
-// spec phase-b/57 (ADR 0185): the sequence payload is the one source. A grandfathered request
-// (`sequenced: false`) has no order, so nothing is "not yet live" — it renders exactly as before.
-function sequenceStep(dossier: Dossier, persona: string) {
-  const seq = dossier.request_sequence;
-  return seq?.sequenced ? seq.steps.find((s) => s.persona === persona) : undefined;
-}
-
-function isNotYetLive(dossier: Dossier, persona: string): boolean {
-  // Mirrors the server's ratify guard: on a sequenced request only the live step decides.
-  return !!dossier.request_sequence?.sequenced && sequenceStep(dossier, persona)?.state !== "live";
-}
-
 function stepLabel(persona: string): string {
   return persona === "product_manager" ? "Agree the scope" : `${personaLabel(persona)} sign-off`;
 }
@@ -2453,15 +2417,7 @@ function waitingForLabel(dossier: Dossier, persona: string): string {
   return stage ? `Waiting for the ${stage.label} stage` : `Waiting for the ${personaLabel(key).toLowerCase()}`;
 }
 
-// Request 04 (ADR 0216 §1-§2, ADR 0219 §1, S7 VD dated 2026-09-27): the page is keyed on the
-// server's seven stages. The live stage is the first one the server says has not passed —
-// read from the served `passed` flag, never a client-side stage list.
-function liveStageKey(dossier: Dossier): string | undefined {
-  return dossier.stages?.find((s) => !s.passed)?.key;
-}
-
-function stageStripItems(dossier: Dossier): StageItem[] {
-  const live = liveStageKey(dossier);
+function stageStripItems(dossier: Dossier, live: string | undefined): StageItem[] {
   return (dossier.stages ?? []).map((s) => ({
     key: s.key,
     label: s.label,
@@ -2534,33 +2490,20 @@ function StageBlock({
 
 // What is waiting on the viewer here — their own assignments, which is data, not a
 // rendering branch: every member sees the same page, filled with their own turn
-// (the same rule as the Inbox's "assigned to you", ADR 0163 §4).
+// (the same rule as the Inbox's "assigned to you", ADR 0163 §4). unit U40 (spec phase-b/83
+// VD3): only the level-1 "Agree the scope" link is computed here; the viewer's sign-offs and
+// questions are the controller's `mine` items, rendered beside it and opened in the pop-up.
 function yourTurn(dossier: Dossier, userId: string | null | undefined): { label: string; href: string }[] {
   if (!userId) return [];
-  const items: { label: string; href: string }[] = [];
   const level1 = dossier.level_1;
   if (
     level1?.status === "pending" &&
     !!dossier.primary_run_id &&
     (level1.assigned_to === userId || LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === userId))
   ) {
-    items.push({ label: "Agree the scope", href: "#scope" });
+    return [{ label: "Agree the scope", href: "#scope" }];
   }
-  const directRatify = directRatifySections(dossier);
-  for (const s of dossierSections(dossier)) {
-    const mine = dossier.claims[s.persona] === userId;
-    const gate = findGateApproval(dossier.approvals, s.key);
-    // unit U14 (ADR 0192 §4, VD4b): §11 alone also counts as open from `waiting_for_pr`
-    // (an in-flight no-PR dossier's leftover status) — mirrors `sectionIsLive` above.
-    const sectionLive =
-      dossier.sections[s.key] === "pending_review" ||
-      (s.key === "11" && dossier.sections[s.key] === "waiting_for_pr");
-    const open = directRatify.has(s.key)
-      ? sectionLive && mine && !isNotYetLive(dossier, s.persona)
-      : gate?.status === "pending" && (gate.assigned_to === userId || mine);
-    if (open) items.push({ label: s.label, href: `#section-${s.key}` });
-  }
-  return items;
+  return [];
 }
 
 // ADR 0186: an admin can close a request by hand — for an old or stuck one that will never reach
@@ -2679,6 +2622,10 @@ export default function DossierPage() {
   // unit S7 (ADR 0113 §1/VD9): fetched once here so `Evidence` and the section-03 card
   // (`latestFeatureSpecPacket`) share one request instead of each fetching its own.
   const [packets, setPackets] = useState<Packet[]>([]);
+  // unit U40 (spec phase-b/83 VD2): the pop-up's open tab and collapsed state live here, in
+  // this page instance (never module-level), so a "Waiting on you" link can open a tab.
+  const [dockActiveId, setDockActiveId] = useState<string | null>(null);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
 
   function load() {
     if (!dossierId) return;
@@ -2734,6 +2681,15 @@ export default function DossierPage() {
   // and never blank (the server derives the fallback for a request that predates it).
   const title = dossier.heading ?? "Request";
   const turn = yourTurn(dossier, identity.user_id);
+  // unit U40 (ADR 0221 §1, spec phase-b/83 VD1): the one read of what this viewer can act on
+  // and where — the pop-up, the read-only Decisions rows and "Waiting on you" all use it.
+  const flow = requestFlowController(dossier, { userId: identity.user_id, assignedToMe, isAdmin });
+  const mineItems = flow.items.filter((i) => i.mine);
+  function openInDock(id: string) {
+    setDockActiveId(id);
+    setDockCollapsed(false);
+    window.requestAnimationFrame(() => document.getElementById(`dock-tab-${id}`)?.focus());
+  }
 
   return (
     <div className="max-w-[960px]">
@@ -2801,21 +2757,34 @@ export default function DossierPage() {
 
       {(dossier.stages?.length ?? 0) > 0 && (
         <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The stages">
-          <StageStrip items={stageStripItems(dossier)} />
+          <StageStrip items={stageStripItems(dossier, flow.liveStageKey)} />
         </div>
       )}
 
-      {/* ADR 0219 §2-§4 (spec phase-b/81, superseding ADR 0211 §4's inline action list):
-          the viewer's own action items are answered from the dock (`RequestActionDock`,
-          mounted below) — this box stays only for `yourTurn`'s same-page anchor links
-          ("Agree the scope" / a section's own card), a separate, still-live feature. */}
-      {turn.length > 0 && (
+      {/* ADR 0219 §2-§4 + unit U40 (ADR 0221 §1, spec phase-b/83 VD3): the viewer's own
+          items are the controller's `mine` items, each opening its tab in the pop-up; the
+          level-1 "Agree the scope" link (`yourTurn`) still scrolls to the scope panel. */}
+      {(turn.length > 0 || mineItems.length > 0) && (
         <section id="waiting-on-you" className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
           <h2 className="m-0 text-md font-semibold text-accent-fg">Waiting on you</h2>
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
             {turn.map((t) => (
               <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
                 {t.label}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </a>
+            ))}
+            {mineItems.map((i) => (
+              <a
+                key={i.id}
+                href="#request-dock"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openInDock(i.id);
+                }}
+                className="inline-flex items-center gap-1 font-medium"
+              >
+                {i.label}
                 <ArrowRight className="size-3.5" aria-hidden />
               </a>
             ))}
@@ -2831,7 +2800,7 @@ export default function DossierPage() {
         <StageBlock
           key={stage.key}
           stage={stage}
-          live={stage.key === liveStageKey(dossier)}
+          live={stage.key === flow.liveStageKey}
           empty={stage.key !== "triage" && stageSections.length === 0 && !hasGates}
         >
           {stage.key === "triage" && (
@@ -2862,26 +2831,22 @@ export default function DossierPage() {
         );
       })}
 
-      <RequestDecisions
-        dossier={dossier}
-        membersById={membersById}
-        isAdmin={isAdmin}
-        userId={identity.user_id ?? undefined}
-        assignedToMe={assignedToMe}
-        onAction={load}
-      />
+      <RequestDecisions dossier={dossier} items={flow.items} />
 
-      {/* unit U38 (ADR 0219 §2-§4, spec phase-b/81): every question and sign-off this
-          viewer owns, answered from one docked pop-up — fixed-position, so where it sits
-          in this tree does not matter. */}
+      {/* unit U38 (ADR 0219 §2-§4) + unit U40 (ADR 0221 §1, spec phase-b/83 VD2): every open
+          question and sign-off on this request, answered from one docked pop-up — the page's
+          only action surface (the scope panel excepted). Fixed-position, so where it sits in
+          this tree does not matter. */}
       <RequestActionDock
         dossier={dossier}
+        items={flow.items}
         packets={packets}
         membersById={membersById}
-        isAdmin={isAdmin}
-        userId={identity.user_id ?? undefined}
-        assignedToMe={assignedToMe}
         orgId={orgId}
+        activeId={dockActiveId}
+        setActiveId={setDockActiveId}
+        collapsed={dockCollapsed}
+        setCollapsed={setDockCollapsed}
         onAction={load}
       />
 

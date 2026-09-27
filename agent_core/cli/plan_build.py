@@ -847,7 +847,10 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         recycle_of=recycle_of, recycle_producer_action="level-2", recycle_producer_argv=level2_recycle_argv,
         handoff_packet_id=args.handoff_packet_id,
         stage="level-2",
-        planning_phase="full",
+        # unit U40 (ADR 0221 §2, spec phase-b/83 VD5): hosted planning runs the Analysis
+        # phase (ADR 0217 §3) — the full run writes no acceptance criteria, so §12 could
+        # never be signed. Ratifying §12 enqueues the Design run.
+        planning_phase="analysis",
     )
 
 

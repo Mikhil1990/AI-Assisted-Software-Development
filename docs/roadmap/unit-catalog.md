@@ -119,6 +119,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U37** | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | 🟡 Partial |
 | **U38** | [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md) | ✅ Built |
 | **U39** | [phase-b/82](../constitution/specs/phase-b/82-stage-turn-engine/spec-plan.md) | ✅ Built |
+| **U40** | [phase-b/83](../constitution/specs/phase-b/83-request-flow-controller/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1529,6 +1530,14 @@ Request [04](../constitution/requests/04-dossier-states-and-question-order/reque
 builds ADR 0216 §4: every signer of the live stage acts at once, later stages wait, stages the path
 drops are skipped, Verification waits for the PR and UI review, an answered earlier-stage question
 re-opens the sign-offs AI picks, and the LLM sign-off ordering pass is gone.
+
+### U40 — The corner pop-up is the request's one control surface · `frontend-ux` — **Mode A 2026-09-27: [phase-b/83](../constitution/specs/phase-b/83-request-flow-controller/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S10.
+[ADR 0221](../decisions/0221-the-corner-pop-up-is-a-requests-only-action-surface-hosted-planning-runs-analysis-first-and-every-request-refusal-is-worded-in-the-readers-register.md):
+one client-side flow controller feeds the pop-up (every pending item, not only the viewer's) and a
+control-free page; questions name their stage; hosted planning runs Analysis first so §12 can be
+signed; every request refusal is worded in the refused item's persona register. Two sessions, no migration.
 
 ---
 

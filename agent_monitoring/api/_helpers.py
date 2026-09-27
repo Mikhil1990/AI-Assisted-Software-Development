@@ -1562,14 +1562,6 @@ _GATE_TYPE_STAGE_SECTION: Dict[str, Tuple[str, str]] = {
     for (_persona, _kind, gate_type, section, _conditional, _order) in stage["signers"]
     if gate_type
 }
-# unit U32 (ADR 0216 §3): the 409 reason `api_ratify_dossier_section` shows for each
-# direct-ratify section whose artifact is not yet present (VD1/VD2).
-SECTION_ARTIFACT_MISSING_REASON = {
-    "11": "a spec and task file are not both present yet",
-    "12": "requirements and acceptance criteria are not both present yet",
-}
-
-
 def _dossier_feature_spec_packet(conn, org_id: str, dossier: dict) -> Optional[dict]:
     """The dossier's current `feature_spec` packet, or `None` (unit U32) — same
     last-of-list "current" convention `_test_coverage_test_plan`/`_current_packet_version`
@@ -2348,10 +2340,7 @@ def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity:
         return
     if identity.user_id and db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
         return
-    raise DossierGateForbidden(
-        f"Persona '{persona}' on dossier {dossier['id']} is not assigned to you, "
-        f"and you are not an org admin"
-    )
+    raise DossierGateForbidden(personas.refusal_text("not_yours", persona))
 
 
 def _require_level_1_eligible_or_substitute(conn, dossier: dict, identity: Identity) -> None:
@@ -2372,10 +2361,7 @@ def _require_level_1_eligible_or_substitute(conn, dossier: dict, identity: Ident
         return
     if identity.user_id and db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
         return
-    raise DossierGateForbidden(
-        f"None of {LEVEL_1_ELIGIBLE_PERSONAS} on dossier {dossier['id']} is assigned to "
-        f"you, and you are not an org admin"
-    )
+    raise DossierGateForbidden(personas.refusal_text("level1_not_eligible", None))
 
 
 def _require_not_requester(dossier: dict, identity: Identity) -> None:
@@ -2391,9 +2377,7 @@ def _require_not_requester(dossier: dict, identity: Identity) -> None:
         return
     acting_as = identity.email or identity.user_id if identity else None
     if acting_as and acting_as == requested_by:
-        raise DossierGateForbidden(
-            "The level-1 decision is resolved by another stakeholder, not the requester"
-        )
+        raise DossierGateForbidden(personas.refusal_text("level1_requester", None))
 
 
 # unit R7 (ADR 0063): org-scoped persona slots, first `sre_ops` alone. ADR 0151 §2 (spec
@@ -2604,10 +2588,7 @@ def _require_persona_or_admin(
         return
     if db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
         return
-    raise DossierGateForbidden(
-        f"This step belongs to the '{persona}' slot, which is not assigned to you, "
-        f"and you are not an org admin (ADR 0151 §2)"
-    )
+    raise DossierGateForbidden(personas.refusal_text("not_yours", persona))
 
 
 def _gate_owner_persona(conn, approval: dict, org_id: str) -> Optional[str]:
@@ -2620,6 +2601,12 @@ def _gate_owner_persona(conn, approval: dict, org_id: str) -> Optional[str]:
             return SECTION_ACCOUNTABLE_PERSONA.get(section["arc42_section"])
         return approval.get("persona")
     return GATE_OWNER_PERSONA.get(approval["type"])
+
+
+def _refused_item_persona(approval: dict) -> Optional[str]:
+    """The persona a refusal on this approval is worded for (unit U40, ADR 0221 §3, spec
+    phase-b/83 VD7) — the item's own persona, else its gate type's owner; `None` reads plain."""
+    return approval.get("persona") or GATE_OWNER_PERSONA.get(approval["type"])
 
 
 def _gate_has_own_check(approval: dict) -> bool:
@@ -5117,25 +5104,19 @@ def _approve_level_1_decision(
     _require_not_requester(dossier, identity)
     # ADR 0185 amendment (step zero): the open-dossier pass lands before scope is decidable.
     if not dossier["primary_run_id"]:
-        raise ValueError(
-            "This request is still being prepared — the stakeholder suggestions have not landed yet"
-        )
+        raise ValueError(personas.refusal_text("level1_preparing", None))
     # ADR 0185 §2 amendment: approving scope ratifies the required-persona set as it stands
     # this instant. Doing that before the suggestion pass has landed ratifies an empty/wrong
     # set ("ask 0 people") — wait it out rather than race it. Checked before signoff order
     # since personas compute first in the pipeline (dossier.py's open-dossier flow).
     if required_personas_pending(dossier):
-        raise ValueError(
-            "This request's required sign-offs are still being suggested — try again in a moment"
-        )
+        raise ValueError(personas.refusal_text("level1_signers_pending", None))
     # ADR 0185 §2 amendment: approving scope is what opens every downstream gate
     # (`_open_ratified_persona_gates` below). Doing that before the sign-off order has
     # landed makes it mistake a sequenced request for a legacy one and open every gate at
     # once instead of one at a time — wait it out rather than race it.
     if signoff_order_pending(dossier):
-        raise ValueError(
-            "This request's sign-off order is still being finalized — try again in a moment"
-        )
+        raise ValueError(personas.refusal_text("level1_order_pending", None))
     dispatch = json.loads(approval["patch_data"] or "{}").get("dispatch") or {}
 
     # unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): a corrected kind is
@@ -6010,11 +5991,11 @@ def _require_nonempty_gate_artifact(conn, org_id: str, approval: dict) -> None:
     patch_data = json.loads(approval["patch_data"] or "{}")
     if gate_type == "security_review":
         if not patch_data.get("constraints"):
-            raise ValueError("nothing to approve yet — Product Understanding produces it")
+            raise ValueError(personas.refusal_text("nothing_to_approve", _refused_item_persona(approval)))
         return
     if gate_type == UX_INTENT_GATE:
         if not patch_data.get("ux_intent"):
-            raise ValueError("nothing to approve yet — Product Understanding produces it")
+            raise ValueError(personas.refusal_text("nothing_to_approve", _refused_item_persona(approval)))
         return
     if gate_type == "policy_guardrail":
         from agent_core.context.context_bus import PolicyGuardrailCandidate
@@ -6044,7 +6025,7 @@ def _require_nonempty_gate_artifact(conn, org_id: str, approval: dict) -> None:
     if dossier is None:
         return
     if not section_artifact_ready(stage_key, section_or_gate, dossier, conn, org_id):
-        raise ValueError("nothing to approve yet — its section's artifact does not exist")
+        raise ValueError(personas.refusal_text("nothing_to_approve", _refused_item_persona(approval)))
 
 
 def _content_hash(text: str) -> str:
@@ -6133,7 +6114,7 @@ def _require_current_gate_artifact(
             continue
         shown = (artifact_versions_shown or {}).get(ref.get("kind"), ref.get("version"))
         if shown != current:
-            raise ValueError("it changed — look again")
+            raise ValueError(personas.refusal_text("artifact_changed", _refused_item_persona(approval)))
 
 
 def approve_approval(
@@ -6147,7 +6128,7 @@ def approve_approval(
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
-        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+        raise ValueError(personas.refusal_text("not_pending", _refused_item_persona(approval)))
     # ADR 0151 §2 (spec phase-d/30 Review Note 2): the owner check runs before any write.
     if not _gate_has_own_check(approval):
         _require_gate_owner(conn, approval, org_id, identity)
@@ -6219,7 +6200,7 @@ def reject_approval(
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
-        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+        raise ValueError(personas.refusal_text("not_pending", _refused_item_persona(approval)))
     # ADR 0151 §2: same owner check as `approve_approval`, before any write.
     if not _gate_has_own_check(approval):
         _require_gate_owner(conn, approval, org_id, identity)
@@ -6573,7 +6554,7 @@ def resolve_approval_decision(
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
-        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+        raise ValueError(personas.refusal_text("not_pending", _refused_item_persona(approval)))
     # ADR 0151 §1/§2 (spec phase-d/30 Review Notes 1–2): all six verbs — `hold` included —
     # belong to whoever may resolve the gate, checked before any other validation or write.
     _require_gate_resolver(conn, approval, org_id, identity)

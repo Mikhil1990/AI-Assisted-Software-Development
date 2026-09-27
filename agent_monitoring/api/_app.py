@@ -5495,7 +5495,10 @@ def create_app(
             # never reopens.
             current_status = sections.get(section)
             if current_status != "pending_review" and not (section == "11" and current_status == "waiting_for_pr"):
-                raise HTTPException(status_code=409, detail=f"Section '{section}' is not ready to sign")
+                raise HTTPException(
+                    status_code=409,
+                    detail=personas.refusal_text("not_ready_to_sign", DOSSIER_SECTION_PERSONA[section]),
+                )
             # unit U32 (ADR 0216 §3, spec phase-b/75): §11/§12 have no approvals row to
             # withhold, so the ratify route itself refuses before the section's must-exist
             # artifact (spec + task file for §11, requirements + acceptance criteria for §12)
@@ -5504,7 +5507,7 @@ def create_app(
             if stage_key and not _helpers.section_artifact_ready(stage_key, section, dossier, conn, identity.org_id):
                 raise HTTPException(
                     status_code=409,
-                    detail=_helpers.SECTION_ARTIFACT_MISSING_REASON.get(section, "its artifact does not exist yet"),
+                    detail=personas.refusal_text(f"artifact_missing_{section}", DOSSIER_SECTION_PERSONA[section]),
                 )
             # spec phase-b/57 (ADR 0185 §1): §11/§12 have no approvals row, so absence cannot protect
             # them — a sequenced request refuses the flip until it is that step's turn.
@@ -5512,7 +5515,10 @@ def create_app(
             if seq["sequenced"]:
                 step = next((x for x in seq["steps"] if x["key"] == DOSSIER_SECTION_PERSONA[section]), None)
                 if not step or step["state"] not in ("live", "resolved"):
-                    raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
+                    raise HTTPException(
+                        status_code=409,
+                        detail=personas.refusal_text("not_live_yet", DOSSIER_SECTION_PERSONA[section]),
+                    )
             sections[section] = "ratified"
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
             # unit U24 (ADR 0212 §4, spec phase-b/73 VD4): the signature is written in the
@@ -5550,15 +5556,27 @@ def create_app(
                             conn, identity.org_id, packet["id"],
                             signed_by=identity.email or identity.user_id, signed_against=None,
                         )
-                        db.create_job(
-                            conn, identity.org_id, action="plan",
-                            args_json=json.dumps({"argv": [
-                                "--phase", "design",
-                                "--analysis-packet-id", packet["id"],
-                                "--dossier-id", dossier_id,
-                            ]}),
-                            priority=0, timeout_seconds=1800,
-                        )
+                        # unit U40 (spec phase-b/83 VD8): the Design run reads the same repo
+                        # the Analysis packet was cut for, through its per-run clone — never
+                        # `/app` (ADR 0015/0149). No repo on the packet: enqueue nothing.
+                        repo_connection_id = (packet.get("repo_connection_ids") or [None])[0]
+                        if not repo_connection_id:
+                            logger.warning(
+                                "dossier %s §12 signed but Analysis packet %s names no repo "
+                                "connection — Design run not enqueued", dossier_id, packet["id"],
+                            )
+                        else:
+                            db.create_job(
+                                conn, identity.org_id, action="plan",
+                                args_json=json.dumps({"argv": [
+                                    "--phase", "design",
+                                    "--analysis-packet-id", packet["id"],
+                                    "--dossier-id", dossier_id,
+                                    "--org-id", identity.org_id,
+                                    "--repo-connection-id", repo_connection_id,
+                                ]}),
+                                priority=0, timeout_seconds=1800,
+                            )
                 except Exception:
                     logger.exception(
                         "sign-and-enqueue Design run failed for dossier %s section 12", dossier_id,
@@ -5592,12 +5610,18 @@ def create_app(
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
             if json.loads(dossier["sections_json"]).get(section) != "pending_review":
-                raise HTTPException(status_code=409, detail="This sign-off is not waiting for a decision")
+                raise HTTPException(
+                    status_code=409,
+                    detail=personas.refusal_text("not_waiting", DOSSIER_SECTION_PERSONA[section]),
+                )
             seq = _helpers.request_sequence(dossier, db.list_approvals(conn, identity.org_id))
             if seq["sequenced"]:
                 step = next((x for x in seq["steps"] if x["key"] == DOSSIER_SECTION_PERSONA[section]), None)
                 if not step or step["state"] != "live":
-                    raise HTTPException(status_code=409, detail="This sign-off is not live yet — an earlier step is still open")
+                    raise HTTPException(
+                        status_code=409,
+                        detail=personas.refusal_text("not_live_yet", DOSSIER_SECTION_PERSONA[section]),
+                    )
             claims, meta = _helpers.split_dossier_claims(dossier["claims_json"])
             meta.setdefault("section_sent_back", {})[section] = {
                 "reason": reason, "by": identity.user_id, "at": _now_iso(),

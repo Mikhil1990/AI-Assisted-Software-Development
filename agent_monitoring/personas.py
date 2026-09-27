@@ -400,3 +400,83 @@ GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona, t
 
 
 _validate_gate_question_routing()
+
+
+# unit U40 (ADR 0221 §3, spec phase-b/83 VD7): what a person reads when an action on a
+# request is refused, in the register of the persona the refused item is for — C12's rule
+# (ADR 0218 §7) extended from what the AI drafts to what the app says. Fixed text, no
+# model call. `plain` never names a code identifier, field, section number or "artifact".
+REQUEST_REFUSALS: Dict[str, Dict[str, str]] = {
+    "not_ready_to_sign": {
+        "tech": "This section isn't open for sign-off right now.",
+        "plain": "This isn't ready for your sign-off yet.",
+    },
+    "artifact_missing_11": {
+        "tech": "Spec and task file aren't both drafted yet — sign once Design produces them.",
+        "plain": "The build plan hasn't been fully written yet — you can sign once it is.",
+    },
+    "artifact_missing_12": {
+        "tech": "Requirements and acceptance criteria aren't both drafted yet — sign once Analysis produces them.",
+        "plain": "The requirements and what counts as done haven't been written yet — you can sign once they are.",
+    },
+    "not_live_yet": {
+        "tech": "Not your turn yet — an earlier stage is still open.",
+        "plain": "It's not your turn yet — an earlier step still needs answers or sign-offs.",
+    },
+    "not_waiting": {
+        "tech": "This sign-off isn't awaiting a decision, so it can't be sent back.",
+        "plain": "There's nothing waiting for your decision here right now.",
+    },
+    "not_yours": {
+        "tech": "Assigned to another persona — only its holder or an org admin can act on it.",
+        "plain": "This one is for someone else — only they or an admin can answer it.",
+    },
+    "level1_not_eligible": {
+        "tech": "Only a persona chosen to agree this request's scope, or an org admin, can decide it.",
+        "plain": "Only the people chosen to agree this request's scope, or an admin, can decide it.",
+    },
+    "level1_requester": {
+        "tech": "You raised this request, so another stakeholder has to agree its scope.",
+        "plain": "You raised this request, so someone else has to agree its scope.",
+    },
+    "level1_preparing": {
+        "tech": "This request is still being prepared — try again in a moment.",
+        "plain": "This request is still being prepared — try again in a moment.",
+    },
+    "level1_signers_pending": {
+        "tech": "The required sign-offs are still being suggested — try again in a moment.",
+        "plain": "Who needs to sign this is still being worked out — try again in a moment.",
+    },
+    "level1_order_pending": {
+        "tech": "The sign-off order is still being finalized — try again in a moment.",
+        "plain": "The order people sign in is still being worked out — try again in a moment.",
+    },
+    "not_pending": {
+        "tech": "Already decided — this item is no longer pending.",
+        "plain": "This has already been decided — refresh to see the latest.",
+    },
+    "nothing_to_approve": {
+        "tech": "Nothing to approve yet — its draft hasn't been produced.",
+        "plain": "There's nothing to sign yet — the draft hasn't been written.",
+    },
+    "artifact_changed": {
+        "tech": "The content changed since you opened it — review the new version.",
+        "plain": "This changed while you were looking — please read it again before signing.",
+    },
+}
+
+
+def refusal_text(key: str, persona: Optional[str]) -> str:
+    """The refusal `key` in `persona`'s register: `tech` for `TECHNICAL_PERSONAS`, else
+    `plain` (including `persona=None` — an item with no single owning persona)."""
+    return REQUEST_REFUSALS[key]["tech" if persona in TECHNICAL_PERSONAS else "plain"]
+
+
+def _validate_request_refusals() -> None:
+    for key, wordings in REQUEST_REFUSALS.items():
+        for register in ("tech", "plain"):
+            if not (wordings.get(register) or "").strip():
+                raise RuntimeError(f"REQUEST_REFUSALS[{key!r}] has no {register!r} wording (ADR 0221 §3)")
+
+
+_validate_request_refusals()
