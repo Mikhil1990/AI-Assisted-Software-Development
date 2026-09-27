@@ -517,3 +517,40 @@ else:
     raise ValueError(
         f"Unknown AGENT_MONITORING_DB_BACKEND={_BACKEND!r} (expected 'sqlite' or 'postgres')"
     )
+
+
+_backend_create_job = create_job
+
+
+def create_job(
+    conn,
+    org_id: str,
+    action: str,
+    args_json: str,
+    priority: int = 0,
+    timeout_seconds: int = 1800,
+    initiated_by=None,
+) -> str:
+    """Every job row in the product is written here, so this is where a job that would die
+    on its first run is refused (ADR 0224): the argv is dry-parsed against the real
+    `agent-cli` parser, in the exact shape the worker will run it, before the row exists.
+    Raises `agent_core.cli._main.InvalidJobArgv`; the CLI import is lazy so importing the
+    store never pulls the CLI in."""
+    import json
+    import logging
+
+    from agent_core.cli._main import InvalidJobArgv, validate_job_argv
+
+    argv = (json.loads(args_json or "{}") or {}).get("argv", [])
+    try:
+        validate_job_argv(action, argv, initiated_by)
+    except InvalidJobArgv as exc:
+        logging.getLogger(__name__).error(
+            "job refused at enqueue: invalid argv for %r (org %s): %s — argv=%r",
+            action, org_id, exc.message, argv,
+        )
+        raise
+    return _backend_create_job(
+        conn, org_id, action=action, args_json=args_json, priority=priority,
+        timeout_seconds=timeout_seconds, initiated_by=initiated_by,
+    )

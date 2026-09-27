@@ -2,6 +2,8 @@
 `agent_core.cli` so `agent-cli = "agent_core.cli:main"` (pyproject.toml) is unchanged
 (ADR 0088 §2)."""
 import argparse
+import functools
+from typing import List, Optional
 
 from agent_core.cli.review import cmd_review
 from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product, cmd_understand_product
@@ -26,8 +28,62 @@ from agent_core.cli.logdigest import cmd_logdigest
 from agent_core.cli.proddb import cmd_proddb
 
 
-def main() -> int:
+class InvalidJobArgv(ValueError):
+    """A job's argv does not parse against this CLI — the job would die on its first run
+    (ADR 0224). Carries the action and argparse's own message."""
+
+    def __init__(self, action: str, argv: List[str], message: str):
+        self.action = action
+        self.argv = argv
+        self.message = message
+        super().__init__(f"agent-cli {action}: {message}")
+
+
+class _ParseRefused(Exception):
+    pass
+
+
+def _raise_instead_of_exit(parser: argparse.ArgumentParser) -> None:
+    """Make `parser` and every nested subparser raise rather than print and `sys.exit` —
+    per instance, so the validator never touches process-wide stderr in the threaded
+    server."""
+    def error(message, _prog=parser.prog):
+        raise _ParseRefused(f"{_prog}: error: {message}")
+
+    def exit(status=0, message=None):
+        raise _ParseRefused((message or "argv did not parse").strip())
+
+    parser.error, parser.exit, parser.print_help = error, exit, lambda file=None: None
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                _raise_instead_of_exit(sub)
+
+
+@functools.lru_cache(maxsize=1)
+def _job_parser() -> argparse.ArgumentParser:
+    """A private copy of the CLI parser, built once, that raises instead of exiting."""
+    parser = build_parser()
+    _raise_instead_of_exit(parser)
+    return parser
+
+
+def validate_job_argv(action: str, argv: List[str], initiated_by: Optional[str] = None) -> None:
+    """Dry-parse the exact command the job worker will run — `agent-cli <action>
+    [--initiated-by X] <argv>`, the shape `orchestrator.JobWorkerPool._run_job` builds —
+    and raise `InvalidJobArgv` if argparse would reject it (ADR 0224). Catches unknown
+    actions and flags, bad `choices=`, and argparse-declared required/mutually-exclusive
+    violations; it cannot see a precondition a command checks in its own body."""
+    extra = ["--initiated-by", initiated_by] if initiated_by else []
+    try:
+        _job_parser().parse_args([action, *extra, *argv])
+    except _ParseRefused as exc:
+        raise InvalidJobArgv(action, argv, str(exc)) from None
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        prog="agent-cli",
         description="Central Agent Platform CLI",
         epilog=(
             "Phase 0 entry points:\n"
@@ -572,11 +628,11 @@ def main() -> int:
     )
     plan_parser.set_defaults(func=cmd_plan)
 
-    build_parser = subparsers.add_parser(
+    build_cmd_parser = subparsers.add_parser(
         "build", help="Feature Build: implement an approved task file as code+tests and open a draft PR"
     )
-    build_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
-    build_parser.add_argument(
+    build_cmd_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
+    build_cmd_parser.add_argument(
         "--packet-id",
         required=True,
         help=(
@@ -584,7 +640,7 @@ def main() -> int:
             "The build fails closed without a valid one — there is no override flag."
         ),
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--dossier-id",
         help=(
             "Optional (unit D13, ADR 0103 §2/VD4). Given ⇒ the dossier's whole ratified "
@@ -593,30 +649,30 @@ def main() -> int:
             "is still required (Review Note 5)."
         ),
     )
-    build_parser.add_argument("--repo-path", default=".", help="Path to target repository")
-    build_parser.add_argument(
+    build_cmd_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    build_cmd_parser.add_argument(
         "--test-command", nargs="+", help="Sandbox test command to run on the implementation before opening a draft PR"
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--dry-run", action="store_true", help="Generate and print the proposed patch + self-check only; no branch/apply/tests/PR"
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--no-self-check", action="store_true", help="Skip the Change Impact self-check on the generated diff"
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--recycle-of",
         help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'test_plan' packet this run supersedes "
         "on a recycle. Set by the recycle job enqueue, not by hand.",
     )
-    build_parser.add_argument(
+    build_cmd_parser.add_argument(
         "--recycle-reason",
         help="The QA reviewer's reason for the recycle (unit D12 tasks/02) — folded into the task "
         "file content Feature Build actually sees, not just recorded.",
     )
-    build_parser.set_defaults(func=cmd_build)
+    build_cmd_parser.set_defaults(func=cmd_build)
 
     level_2_parser = subparsers.add_parser(
         "level-2",
@@ -1239,6 +1295,9 @@ def main() -> int:
         "--out", help="Output JSONL path (default: ./proddb-<UTCtimestamp>.jsonl); the `.md` summary sits beside it"
     )
     proddb_parser.set_defaults(func=cmd_proddb)
+    return parser
 
-    args = parser.parse_args()
+
+def main() -> int:
+    args = build_parser().parse_args()
     return args.func(args)

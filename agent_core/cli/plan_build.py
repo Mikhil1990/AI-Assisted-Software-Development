@@ -113,6 +113,11 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         )
         return 2
 
+    # unit U34 (ADR 0217 §3, spec phase-b/77 VD1/VD4/VD5): read before the request-source
+    # guard below — a Design-phase run's content comes from the signed Analysis packet
+    # (admitted further down), not from a request source, so it is exempt from that guard.
+    planning_phase = getattr(args, "phase", "full")
+
     if from_ticket:
         # Webhook worker path (ADR 0059): the ADO handler enqueued only the work-item
         # reference — the blocking `get_ticket` fetch happens here, out of the request
@@ -141,6 +146,11 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         feature_request = request_path.read_text(encoding="utf-8")
     elif args.request:
         feature_request = args.request
+    elif planning_phase == "design":
+        # VD5: the server enqueues Design-phase runs with only --analysis-packet-id — the
+        # signed Analysis packet supplies the content (via analysis_handover_text below and
+        # the packet's own payload_json.summary), so no request source is required here.
+        feature_request = ""
     else:
         print("Error: one of --request, --request-file, --from-ticket is required", file=sys.stderr)
         return 1
@@ -168,6 +178,12 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         plan_recycle_argv += ["--packet-id", packet_id]
     if dossier_id:
         plan_recycle_argv += ["--dossier-id", dossier_id]
+    # unit U34 (ADR 0217 §3): a recycle replays the same phase — without these a recycled
+    # Design run replays as 'full' with the empty request above and dies at the guard.
+    if planning_phase != "full":
+        plan_recycle_argv += ["--phase", planning_phase]
+    if getattr(args, "analysis_packet_id", None):
+        plan_recycle_argv += ["--analysis-packet-id", args.analysis_packet_id]
     if recycle_reason:
         feature_request = (
             "[Recycled — Feature Planning is regenerating this spec from a reviewer's "
@@ -178,7 +194,6 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     # signed Analysis 'feature_spec' packet it supersedes — the 'feature_intent' gate below
     # was already satisfied by the Analysis run that produced it. 'full'/'analysis' keep
     # today's 'feature_intent' gate unchanged.
-    planning_phase = getattr(args, "phase", "full")
     analysis_packet = None
 
     # unit D13 (ADR 0103 §3, VD5): the human-invoked path is admission-checked exactly

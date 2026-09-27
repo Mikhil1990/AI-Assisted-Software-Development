@@ -3844,15 +3844,21 @@ def create_app(
                     )
                 except DossierGateForbidden as exc:
                     raise HTTPException(status_code=403, detail=str(exc))
-            job_id = db.create_job(
-                conn,
-                identity.org_id,
-                action=job.action,
-                args_json=json.dumps({"argv": job.argv}),
-                priority=job.priority,
-                timeout_seconds=job.timeout_seconds,
-                initiated_by=identity.email or "unknown",
-            )
+            from agent_core.cli._main import InvalidJobArgv
+
+            try:
+                job_id = db.create_job(
+                    conn,
+                    identity.org_id,
+                    action=job.action,
+                    args_json=json.dumps({"argv": job.argv}),
+                    priority=job.priority,
+                    timeout_seconds=job.timeout_seconds,
+                    initiated_by=identity.email or "unknown",
+                )
+            except InvalidJobArgv as exc:
+                # ADR 0224: refused before a job row exists, not ~8s into a doomed run.
+                raise HTTPException(status_code=422, detail=f"Job refused: {exc}")
             return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()

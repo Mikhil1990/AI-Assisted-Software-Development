@@ -133,3 +133,21 @@ a dated note if a later step needs to revise one.
   `claude_plugin/skills/feature-planning/SKILL.md`'s generated rules block picks it up automatically
   through `scripts/render_agent_rules.py` (unit D6); no hand-edit needed there, but confirm the
   render ran before closing this spec.
+- **2026-09-28 — VD5's argv only works because the CLI guard now exempts the design phase; this
+  spec's own close-out criteria didn't catch that it didn't.** In production (2026-09-27,
+  dossier `96b54f38-8752-430e-acf2-014541b5fc55`, job submitted 22:31:40Z), the §12-ratify
+  Design-phase job VD5 enqueues (`plan --phase design --analysis-packet-id ... --dossier-id ...
+  --org-id ... --repo-connection-id ...`, no `--request`) failed every time in ~8s with
+  `Error: one of --request, --request-file, --from-ticket is required`. Root cause: `_cmd_plan_against`
+  (`agent_core/cli/plan_build.py`) had an unconditional request-source guard that ran before
+  `planning_phase` was even read, long before the design-phase packet-admission branch that loads
+  the signed Analysis packet — so a `--phase design` call with only `--analysis-packet-id` (the
+  only way VD5 ever invokes it) died at that guard every time. Fixed (Option A): moved the
+  `planning_phase` read earlier and added `elif planning_phase == "design": feature_request = ""`
+  ahead of the `else` guard — the design-phase run's content comes from the admitted Analysis
+  packet (`_analysis_handover_text` / `payload_json.summary`), not from `feature_request`, so this
+  is safe; `full`/`analysis` phases are unaffected (verified byte-for-byte unchanged). VD5's argv
+  itself was not changed. **This spec's own Evaluation Criteria only checked that "a new
+  `plan --phase design ...` job appears in the job log" — not that it succeeds** — which is why
+  this shipped; read that criterion as requiring `status="succeeded"` with an empty error column,
+  not merely an enqueued row.

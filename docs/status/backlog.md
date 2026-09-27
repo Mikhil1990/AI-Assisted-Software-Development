@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 292 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 305 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 307–309 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 267–306 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 255–266 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 107–254 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 320–322 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 280–319 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 268–279 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 107–267 |
 
 <!-- END GENERATED: log-index -->
 
@@ -249,6 +249,19 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
       three-repo fixture (`document.querySelectorAll('a[href*="/vision-sections"]').length` → `1`);
       `npx tsc --noEmit` and `npm run build` exit 0. `npx vitest run` is owed by the user with the
       rest of that session's suite.
+
+- [ ] (agent-context) **Argparse-level validators for hand-written CLI preconditions** (queued
+  2026-09-28, the residual of [ADR 0224](../decisions/0224-a-job-is-refused-at-enqueue-when-its-argv-does-not-parse-against-the-cli.md)).
+  Enqueue now refuses any argv argparse rejects, but a precondition a command checks in its own body —
+  the §12 bug's class, e.g. `_cmd_plan_against`'s `--request`/`--request-file`/`--from-ticket`
+  requirement — still passes and dies in the worker. Done when each conditionally-required input is
+  either expressed in argparse or exposed as a pure check `validate_job_argv` can call; a design
+  conversation first, not a sweep.
+- [ ] (deployment) **ADO Boards webhook argv carries `--initiated-by`** (found 2026-09-28 during the
+  ADR 0224 smoke pass, pre-existing). `ado_boards_webhook.py` puts `--initiated-by ado-boards-webhook`
+  in the `plan` argv; on the hosted branch (`AGENT_PLATFORM_API_URL`+`PAT` set) `POST /api/jobs`
+  refuses any argv containing `--initiated-by` with `400`. The local `enqueue_job` branch is fine.
+  Done when the hosted branch enqueues (drop the flag from argv, or carry it another way).
 
 ## Done
 
