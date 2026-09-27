@@ -190,3 +190,16 @@ the same fix session" — since both are the same root class of bug (a stage-mat
   single stored live stage to match one at a time, unlike gap 1 which has one clear trigger moment.
 
 No change to `request_sequence`'s return shape, no migration, no new signer.
+
+**A third instance of the same gap was found by a follow-up review of this fix, same
+session**: `release_readiness` has `signers: []` by the identical design as `implementation`
+(both are read via a bespoke `stage_gate_passed`/`section_artifact_ready` branch, never a
+signer tuple — ADR 0216 §2's own Review), so it can never be a sequenced `live_stage` either,
+and a question tagged `[persona|kind|release_readiness]` — a value the routing vocabulary
+explicitly teaches the model — queued and was never opened, on a sequenced dossier, exactly
+the same silent-loss shape as gap 1. Fixed the same way: `_maybe_open_closing_gate`
+(`_helpers.py:4266` — the function that opens the closing go/no-go gate, release_readiness's
+one real "this stage is live" moment) now flushes `pending_stage_questions["release_readiness"]`
+itself, immediately after it creates that gate. All three gaps (`implementation`, legacy
+dossiers, `release_readiness`) are now closed; no other `REQUEST_STAGES` key shares this
+`signers: []` shape, so no fourth instance is expected.

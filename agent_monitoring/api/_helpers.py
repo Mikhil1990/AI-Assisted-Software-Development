@@ -4316,6 +4316,14 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         conn, run_id, "feature_scope", None,
         persona=signer, assigned_to=persona_claims.get(signer), tenant_id=org_id,
     )
+    # ADR 0218 §3 Correction 2026-09-27 (found in code review after the Implementation/
+    # legacy flush gaps): `release_readiness` has `signers: []` by the same design as
+    # `implementation` (both read via a bespoke `stage_gate_passed`/`section_artifact_ready`
+    # branch, never a signer tuple), so it can never be a sequenced `live_stage` either —
+    # `_open_next_sequence_step`'s flush never fires for it. This closing-gate open IS
+    # release_readiness's one real "this stage is live" moment, the same shape as
+    # `cmd_build`'s implementation-stage flush, so it is flushed here instead.
+    flush_pending_stage_questions(conn, org_id, dossier_id, "release_readiness")
     # unit U14 (ADR 0192 §2): the version the closing go/no-go reads — every input at its
     # most-real by now, and the guarantee that a no-PR request has a score row by go/no-go
     # time. A scoring failure must not strand the gate that was just opened.
