@@ -56,7 +56,9 @@ export interface SessionRequest {
   signed: number;
   signed_of: number;
   note: string | null;
-  waiting_on: { persona: string; user_ids: string[] } | null;
+  // spec phase-b/82 (ADR 0220 §1): several signers of one stage can be live at once —
+  // `personas` names them all, `user_ids` is their union, `persona` is the first.
+  waiting_on: { persona: string; personas?: string[]; user_ids: string[] } | null;
 }
 
 export interface SessionDetail extends Session {
@@ -599,13 +601,16 @@ export interface SequenceStep {
 // spec phase-b/74 (ADR 0216 §1-§2, VD3): the server's one stage table — Intake, Triage,
 // Analysis, Design, Implementation, Verification, Release readiness. Distinct from
 // `RequestStage` above (the Sessions list's coarse 5-value pipeline stage). `passed`
-// (unit U32, spec phase-b/75, ADR 0216 §4 VD3) is served here but not yet rendered by
-// this SPA — S7's job.
+// (unit U32, spec phase-b/75, ADR 0216 §4 VD3) and `gate_types` (the stage's section-less
+// sign-off gates, derived from the same table) key the request page's stage blocks.
 export interface RequestStageInfo {
   key: string;
   label: string;
   gate_question: string;
   passed: boolean;
+  gate_types?: string[];
+  // spec phase-b/82 (ADR 0220 §2): outside this request's stage path — passes, never live.
+  skipped?: boolean;
 }
 
 // A dossier's ratifiable arc42 section and who signs it — replaces the SPA's own
@@ -633,6 +638,10 @@ export interface RequestSequence {
   sequenced: boolean;
   steps: SequenceStep[];
   live: SequenceStep | null;
+  // spec phase-b/82 (ADR 0216 §4, ADR 0220 §1): every live signer of the live stage (any
+  // order), and that stage's key — `live` is the first of `live_steps`.
+  live_steps?: SequenceStep[];
+  live_stage?: string | null;
 }
 
 export interface Dossier {

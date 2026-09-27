@@ -140,8 +140,8 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         # Spec phase-b/57 (ADR 0185 §2 amendment): mark the sign-off order AND the required-
         # persona set "being computed" the instant `primary_run_id` lands — the same instant
         # `_approve_level_1_decision`'s guards start allowing scope to be approved. Without
-        # this, a fast approval can race ahead of `_compute_and_store_required_personas` and
-        # `_compute_and_store_signoff_order` below (each an LLM call, tens of seconds) and
+        # this, a fast approval can race ahead of `_compute_and_store_required_personas` (an
+        # LLM call, tens of seconds) and `_compute_and_store_signoff_order` below and
         # ratify with an empty/wrong persona set, or fall this dossier through to the legacy
         # sequencing branch — observed in prod on dossier 1d2139ff-a859-48db-a5f0-527be1ff0f93
         # (the order race) and confirmed by the owner for the persona race the same way (the
@@ -174,11 +174,9 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             run_id=run_record.run_id, initiated_by=run_record.initiated_by,
         )
 
-        # Spec phase-b/57 (ADR 0185 §2): finalize this request's sign-off order once, from the
-        # personas just proposed. Fail-open to the default order, recorded; never fails the run.
-        _order_error = _compute_and_store_signoff_order(
-            org_id=org_id, dossier_id=dossier_id, work_kind=_work_kind, request_text=_request_text,
-        )
+        # Spec phase-b/57 (ADR 0185 §2), narrowed by spec phase-b/82 (ADR 0220 §5): mark the
+        # request sequenced — the stages decide the order, no model call.
+        _compute_and_store_signoff_order(org_id=org_id, dossier_id=dossier_id)
 
         # Spec phase-b/55 (ADR 0183 §3): the request's short heading. Fail-open, like the
         # persona pass — a failure keeps the intake fallback and never fails the run.
@@ -194,9 +192,6 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         _report_footer = (
             f"\n\npersona suggestion failed: {_suggestion_error} — ratify by hand"
             if _suggestion_error else ""
-        )
-        _report_footer += (
-            f"\n\nsign-off order failed: {_order_error} — the default order stands" if _order_error else ""
         )
         _report_footer += (
             f"\n\nheading failed: {_heading_error} — the fallback heading stands"
@@ -551,69 +546,22 @@ _HEADING_SYSTEM_PROMPT = (
 )
 
 
-_ORDER_SYSTEM_PROMPT = (
-    "You order the human sign-offs of one work request. You get the personas that must sign, and "
-    "the request. Reply with ONLY a JSON array of those persona keys, each exactly once, in the "
-    "order they should sign — earlier sign-offs settle what later ones rely on. No other text."
-)
-
-
-def _compute_and_store_signoff_order(
-    *, org_id: str, dossier_id: str, work_kind: Optional[str], request_text: Optional[str],
-) -> Optional[str]:
-    """Spec phase-b/57 (ADR 0185 §2): an LLM pass finalizes the sign-off order for this request
-    and stores it (`sequence` in the dossier's meta claims — no migration). It orders the human
-    sign-offs **only**; the build chain after them is fixed. **Fail-open**: any failure stores the
-    default order with the reason as `sequence_error` (ADR 0183 §3's shape) and never blocks the
-    run. Returns the failure reason or None. Personas not proposed keep their default positions
-    after the ordered ones — level-1 ratification only prunes, it never re-orders.
-
-    Fewer than two proposed personas has nothing to order, so no model call is made (the
-    credentials check still runs first, so a missing key is always recorded)."""
-    from agent_monitoring.api._helpers import (
-        _SEQUENCED_SIGNERS, _SIGNOFF_ORDER, dossier_required_personas, merge_dossier_meta,
-    )
-
-    conn = monitoring_db.get_connection()
-    try:
-        proposed = [
-            e["persona"] for e in dossier_required_personas(monitoring_db.get_dossier(conn, org_id, dossier_id))["proposed"]
-            if e.get("persona") in _SEQUENCED_SIGNERS
-        ]
-    finally:
-        conn.close()
-
-    ordered: list = []
-    error: Optional[str] = None
-    try:
-        config = load_config(Path.cwd(), agent="product_understanding")
-        if not config_has_credentials(config):
-            error = "no LLM credentials configured"
-        elif len(proposed) >= 2:
-            raw = build_llm_client(config).call(
-                _ORDER_SYSTEM_PROMPT,
-                f"Kind: {work_kind}\nPersonas: {json.dumps(proposed)}\nRequest: {(request_text or '')[:4000]}",
-            )
-            match = re.search(r"\[.*?\]", raw or "", re.DOTALL)
-            candidate = json.loads(match.group(0)) if match else None
-            if not isinstance(candidate, list) or sorted(map(str, candidate)) != sorted(proposed):
-                error = "the model's order did not name each proposed persona exactly once"
-            else:
-                ordered = list(candidate)
-    except Exception as exc:  # noqa: BLE001 - never blocks dossier open
-        logger.warning("sign-off order skipped during dossier open: %s", exc)
-        error = str(exc) or type(exc).__name__
-    final = ordered + [p for p in _SIGNOFF_ORDER if p not in ordered]
+def _compute_and_store_signoff_order(*, org_id: str, dossier_id: str) -> None:
+    """Mark this request as sequenced (spec phase-b/57's `sequence` meta — its presence is the
+    flag `stored_signoff_order` reads) and clear `sequence_pending` in the same write, so the
+    level-1 race guard (`signoff_order_pending`) still closes. Spec phase-b/82 (ADR 0220 §5,
+    owner ruling 2026-09-27): the stages set who signs when, so the LLM ordering pass ADR 0185
+    §2 ran here is gone — the default order is stored only as the flag, never read for order."""
+    from agent_monitoring.api._helpers import _SIGNOFF_ORDER, merge_dossier_meta
 
     conn = monitoring_db.get_connection()
     try:
         merge_dossier_meta(
             conn, org_id, dossier_id,
-            {"sequence": final, "sequence_error": error, "sequence_pending": False},
+            {"sequence": list(_SIGNOFF_ORDER), "sequence_error": None, "sequence_pending": False},
         )
     finally:
         conn.close()
-    return error
 
 
 def _compute_and_store_heading(
@@ -913,3 +861,75 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
         return 0
     finally:
         conn.close()
+
+
+_RESIGN_SYSTEM_PROMPT = (
+    "A question about one stage of a work request was just answered. You get the stage, the "
+    "question(s), the answer(s), and the stakeholders who already signed that stage. Name who "
+    "must sign again because the answer changes what they signed. Reply with ONLY a JSON array "
+    "of persona keys taken from the given list (an empty array if nobody). No other text."
+)
+
+
+def cmd_resign_pick(args: argparse.Namespace) -> int:
+    """Spec phase-b/82 (ADR 0220 §3): after a question about an already-signed stage is
+    answered, one model pass reads the question and its answer and names which of that
+    stage's signers sign again; `reopen_stage_signoffs` then re-opens them and releases the
+    stage's lock. **Fail-closed:** any model or parse failure re-opens every signer who had
+    signed that stage — the safe side of "did the answer change what they signed?"."""
+    from agent_monitoring.api._helpers import (
+        RESIGN_PENDING_META_KEY, reopen_stage_signoffs, resign_candidates, split_dossier_claims,
+    )
+
+    org_id = args.org_id
+    conn = monitoring_db.get_connection()
+    try:
+        dossier = monitoring_db.get_dossier(conn, org_id, args.dossier_id)
+        question = monitoring_db.get_approval(conn, org_id, args.question_approval_id)
+        pending = (split_dossier_claims((dossier or {}).get("claims_json"))[1].get(RESIGN_PENDING_META_KEY) or {})
+        if not dossier or not question or pending.get(args.stage) != args.question_approval_id:
+            print(json.dumps({"skipped": "no re-sign pending for this stage and question"}))
+            return 0
+        candidates = resign_candidates(dossier, monitoring_db.list_approvals(conn, org_id), args.stage)
+    finally:
+        conn.close()
+
+    payload = json.loads(question.get("patch_data") or "{}")
+    picked: Optional[list] = None
+    error: Optional[str] = None
+    if candidates:
+        try:
+            config = load_config(Path.cwd(), agent="product_understanding")
+            if not config_has_credentials(config):
+                error = "no LLM credentials configured"
+            else:
+                raw = build_llm_client(config).call(
+                    _RESIGN_SYSTEM_PROMPT,
+                    json.dumps({
+                        "stage": args.stage,
+                        "questions": [q.get("question") or q.get("text") for q in payload.get("questions") or []],
+                        "answers": payload.get("answers") or [],
+                        "signed_by": candidates,
+                    })[:8000],
+                )
+                match = re.search(r"\[.*?\]", raw or "", re.DOTALL)
+                candidate = json.loads(match.group(0)) if match else None
+                if not isinstance(candidate, list) or any(p not in candidates for p in candidate):
+                    error = "the model did not name signers from the given list"
+                else:
+                    picked = list(dict.fromkeys(candidate))
+        except Exception as exc:  # noqa: BLE001 - fail-closed below, never leaves the stage locked
+            logger.warning("re-sign pick failed: %s", exc)
+            error = str(exc) or type(exc).__name__
+    if picked is None:
+        picked = list(candidates)
+
+    conn = monitoring_db.get_connection()
+    try:
+        reopen_stage_signoffs(
+            conn, org_id, args.dossier_id, args.stage, picked, args.question_approval_id, pick_error=error,
+        )
+    finally:
+        conn.close()
+    print(json.dumps({"stage": args.stage, "resign": picked, "error": error}))
+    return 0

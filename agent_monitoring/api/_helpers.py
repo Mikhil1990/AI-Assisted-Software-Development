@@ -1203,6 +1203,11 @@ def _approve_ui_review(conn, approval: dict, org_id: str, resolved_by: str, iden
             from agent_monitoring.notifications import notify_approval_created
 
             notify_approval_created("feature_build_pr", run_id, pr_url=pr_url)
+    # spec phase-b/82 (ADR 0220 §4, VD1): a signed UI review passes Implementation, which
+    # is what opens Verification's turn — strict stage order, never before.
+    dossier = _ui_review_dossier(conn, approval, org_id)
+    if dossier:
+        _open_next_sequence_step(conn, org_id, dossier["id"])
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -1637,15 +1642,16 @@ def section_artifact_ready(stage_key: str, section_or_gate: str, dossier: dict, 
     return True
 
 
-def _stage_gate_approved(conn, org_id: str, dossier: dict, gate_type: str) -> bool:
-    """Has an approvals-backed, section-less stage gate (`ux_intent`, `security_review`,
-    `ui_review`) been approved for this dossier (unit U32)? `ui_review`'s `run_id` is the
+def _newest_stage_gate(approvals: List[dict], dossier: dict, gate_type: str) -> Optional[dict]:
+    """The newest row of an approvals-backed stage gate for this dossier, or None.
+    `approvals` is `list_approvals`' newest-first list. `ui_review`'s `run_id` is the
     *build* run, not the dossier's `primary_run_id` (`_ui_review_dossier`'s own docstring),
-    so it is matched by `patch_data.dossier_id` instead — the same field that function
-    reads in the other direction."""
+    so it is matched by `patch_data.dossier_id` instead. Spec phase-b/82 (ADR 0220): the
+    newest row decides, never "any approved" — a sent-back or re-sign-reopened gate has a
+    newer pending/rejected row that must hold the stage."""
     run_id = dossier.get("primary_run_id")
-    for a in db.list_approvals(conn, org_id):
-        if a["type"] != gate_type or a["status"] != "approved":
+    for a in approvals:
+        if a["type"] != gate_type:
             continue
         if gate_type == UI_REVIEW_GATE:
             try:
@@ -1653,11 +1659,18 @@ def _stage_gate_approved(conn, org_id: str, dossier: dict, gate_type: str) -> bo
             except (TypeError, ValueError):
                 data = {}
             if data.get("dossier_id") == dossier["id"]:
-                return True
+                return a
             continue
         if run_id and a.get("run_id") == run_id:
-            return True
-    return False
+            return a
+    return None
+
+
+def _stage_gate_approved(approvals: List[dict], dossier: dict, gate_type: str) -> bool:
+    """Is the newest row of a section-less stage gate (`ux_intent`, `security_review`,
+    `ui_review`) approved for this dossier (unit U32; newest-row rule spec phase-b/82)?"""
+    newest = _newest_stage_gate(approvals, dossier, gate_type)
+    return bool(newest and newest["status"] == "approved")
 
 
 def _pending_planning_question_target_stages(conn, org_id: str, dossier_id: str) -> set:
@@ -1665,13 +1678,23 @@ def _pending_planning_question_target_stages(conn, org_id: str, dossier_id: str)
     this dossier (unit U36, ADR 0218 §2/§5, VD4) — a resolved (approved/rejected/
     withdrawn) row never contributes, only a pending one. Read fresh each call, never
     cached, mirroring `stage_gate_passed`'s own derived-read discipline."""
+    return _pending_question_stages(
+        db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id), dossier_id,
+    )
+
+
+def _pending_question_stages(approvals: List[dict], dossier_id: str) -> set:
+    """`_pending_planning_question_target_stages` over an already-read approvals list (spec
+    phase-b/82) — so `request_sequence`, which has no connection, reads the same lock."""
     stages: set = set()
-    for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id):
-        if a["status"] != "pending":
+    for a in approvals:
+        if a["type"] != "planning_question" or a["status"] != "pending":
             continue
         try:
             payload = json.loads(a.get("patch_data") or "{}")
         except (TypeError, ValueError):
+            continue
+        if payload.get("dossier_id") != dossier_id:
             continue
         for q in payload.get("questions") or []:
             stage = q.get("target_stage")
@@ -1680,48 +1703,49 @@ def _pending_planning_question_target_stages(conn, org_id: str, dossier_id: str)
     return stages
 
 
-def stage_gate_passed(stage_key: str, dossier: dict, conn, org_id: str) -> bool:
-    """Does this stage's gate pass — every required section resolved-approved or ratified
-    (unit U32, ADR 0216 §4, VD3)? A derived read, computed fresh each call — no stored
-    flag, mirroring how `request_sequence` already derives live/resolved/upcoming without
-    one. A stage with no signers (Intake) is `True` by definition — nothing left to wait
-    on in this spec's scope. Release readiness has no signers either, but unit U35 (spec
-    phase-b/78 VD2) gives it a bespoke branch below instead of the `True` shortcut: its two
-    real conditions — a per-repo, multi-valued merge decision and a second, un-typed
-    `feature_scope` approval — do not fit the generic `(persona, kind, gate_type, section,
-    conditional, order)` signer tuple.
+# spec phase-b/82 (ADR 0220 §3): a stage an answered earlier-stage question sent back for
+# re-signing, keyed stage -> the question approval id, held until `resign-pick` has named
+# who re-signs. It locks that stage exactly like a pending question does.
+RESIGN_PENDING_META_KEY = "resign_pending"
+# spec phase-b/82 (ADR 0220 §2, VD5): stages the intake stage path can never drop.
+_NEVER_SKIPPED_STAGES = frozenset({"intake", "triage", "release_readiness"})
 
-    unit U36 (ADR 0218 §2/§5, VD4): prepended before either of the above — a pending
-    `planning_question` about this stage or an earlier one locks this stage's gate,
-    regardless of what its own branches would otherwise say. One guard realizes both "a
-    question about an earlier or the live stage locks the live stage" (§2) and "a
-    question about the live stage blocks its own gate" (§5) — they are the same
-    condition asked from two different callers, never two mechanisms."""
+
+def _stage_locked(stage_key: str, dossier: dict, approvals: List[dict]) -> bool:
+    """unit U36 (ADR 0218 §2/§5, VD4): a pending `planning_question` about this stage or an
+    earlier one locks this stage's gate. One guard realizes both "a question about an
+    earlier or the live stage locks the live stage" (§2) and "a question about the live
+    stage blocks its own gate" (§5). Spec phase-b/82 (ADR 0220 §3): a stage awaiting its
+    re-sign pick locks the same way."""
     order = list(REQUEST_STAGES)
-    if stage_key in order:
-        stage_index = order.index(stage_key)
-        for pending_stage in _pending_planning_question_target_stages(conn, org_id, dossier["id"]):
-            if pending_stage in order and order.index(pending_stage) <= stage_index:
-                return False
-    if stage_key == "release_readiness":
-        # unit U35 (spec phase-b/78 VD2, VD3): "decision recorded" (approved or
-        # rejected/killed), never a positive-outcome check — a killed feature still closes
-        # its request (ADR 0153 §4, mirrors `dossier_merge_gate_ledger`'s own state and
-        # `_maybe_open_closing_gate`'s own close condition, neither edited here).
-        handoffs = dossier_merge_gate_ledger(conn, org_id, dossier["id"])["handoffs"]
-        if any(h["merge_gate_state"] != "decision_recorded" for h in handoffs):
-            return False
-        run_approvals = [
-            a for a in db.list_approvals(conn, org_id)
-            if a["run_id"] == dossier.get("primary_run_id") and a["type"] == "feature_scope"
-        ]
-        # `list_approvals` is newest-first (`ORDER BY created_at DESC`), so the closing
-        # gate (opened after the opening one, at close time) is index 0, not 1.
-        closing = run_approvals[0] if len(run_approvals) >= 2 else None
-        return closing is not None and closing["status"] != "pending"
+    if stage_key not in order:
+        return False
+    stage_index = order.index(stage_key)
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    locks = _pending_question_stages(approvals, dossier["id"]) | set(meta.get(RESIGN_PENDING_META_KEY) or {})
+    return any(s in order and order.index(s) <= stage_index for s in locks)
+
+
+def _stage_skipped(stage_key: str, dossier: dict) -> bool:
+    """Spec phase-b/82 (ADR 0220 §2, VD5): is this stage outside the request's stage path —
+    `stage_path.ratified` when the PM edited it at level-1, else the intake pass's
+    `.proposed` (ADR 0217 §2)? No path at all (a request older than the intake pass, or an
+    empty one) skips nothing. Intake, Triage and Release readiness are never skipped."""
+    if stage_key in _NEVER_SKIPPED_STAGES:
+        return False
+    stage_path = split_dossier_claims(dossier.get("claims_json"))[1].get("stage_path") or {}
+    path = stage_path.get("ratified") or stage_path.get("proposed")
+    return bool(path) and stage_key not in path
+
+
+def _stage_signers_passed(stage_key: str, dossier: dict, approvals: List[dict]) -> bool:
+    """Every required signer of this stage resolved-approved or ratified (unit U32, ADR 0216
+    §4, VD3). Spec phase-b/82 (ADR 0220 §4, VD1): Implementation also needs its must-exist
+    artifact, an actual PR, and its `ui_review` passes when the newest row is approved **or
+    no row exists** — `cmd_build` opens it only on a UI-touching diff."""
+    if stage_key == "implementation" and not dossier.get("pr_url"):
+        return False
     signers = REQUEST_STAGES[stage_key]["signers"]
-    if not signers:
-        return True
     sections = json.loads(dossier.get("sections_json") or "{}")
     ratified = dossier_required_personas(dossier)["ratified"]
     for (persona, _kind, gate_type, section, conditional, _order) in signers:
@@ -1734,20 +1758,63 @@ def stage_gate_passed(stage_key: str, dossier: dict, conn, org_id: str) -> bool:
         # satisfied by definition, mirroring the section case's own treatment.
         if conditional and ratified is not None and persona not in ratified:
             continue
-        if not _stage_gate_approved(conn, org_id, dossier, gate_type):
+        if gate_type == UI_REVIEW_GATE and _newest_stage_gate(approvals, dossier, gate_type) is None:
+            continue
+        if not _stage_gate_approved(approvals, dossier, gate_type):
             return False
     return True
+
+
+def stage_gate_passed(
+    stage_key: str, dossier: dict, conn, org_id: str, *, approvals: Optional[List[dict]] = None,
+) -> bool:
+    """Does this stage's gate pass — every required section resolved-approved or ratified
+    (unit U32, ADR 0216 §4, VD3)? A derived read, computed fresh each call — no stored
+    flag. Layer order is load-bearing: the question lock (unit U36) first, then a skipped
+    stage passes (spec phase-b/82), then Release readiness's bespoke branch (unit U35, spec
+    phase-b/78 VD2 — its per-repo merge decisions and second `feature_scope` do not fit the
+    signer tuple), then the signer loop. `approvals` lets a caller that already read the
+    org's approvals pass them in; `request_sequence` reads the same pure helpers, so the
+    live stage there and here is one notion (spec phase-b/82 VD2)."""
+    if approvals is None:
+        approvals = db.list_approvals(conn, org_id)
+    if _stage_locked(stage_key, dossier, approvals):
+        return False
+    if _stage_skipped(stage_key, dossier):
+        return True
+    if stage_key == "release_readiness":
+        # unit U35 (spec phase-b/78 VD2, VD3): "decision recorded" (approved or
+        # rejected/killed), never a positive-outcome check — a killed feature still closes
+        # its request (ADR 0153 §4, mirrors `dossier_merge_gate_ledger`'s own state and
+        # `_maybe_open_closing_gate`'s own close condition, neither edited here).
+        handoffs = dossier_merge_gate_ledger(conn, org_id, dossier["id"])["handoffs"]
+        if any(h["merge_gate_state"] != "decision_recorded" for h in handoffs):
+            return False
+        run_approvals = [
+            a for a in approvals
+            if a["run_id"] == dossier.get("primary_run_id") and a["type"] == "feature_scope"
+        ]
+        # `list_approvals` is newest-first (`ORDER BY created_at DESC`), so the closing
+        # gate (opened after the opening one, at close time) is index 0, not 1.
+        closing = run_approvals[0] if len(run_approvals) >= 2 else None
+        return closing is not None and closing["status"] != "pending"
+    return _stage_signers_passed(stage_key, dossier, approvals)
 
 
 def request_stages_view(dossier: dict, conn, org_id: str) -> list:
     """`REQUEST_STAGES`, served to the SPA (spec phase-b/74 ADR 0216 §1-§2 VD3; `passed`
     added by spec phase-b/75 unit U32 ADR 0216 §4 VD3): one entry per stage,
     `key`/`label`/`gate_question`/`passed` — replaces the SPA's own hardcoded stage
-    grouping."""
+    grouping. Request 04 S7 VD6 (spec phase-b/80): `gate_types` = the stage's section-less
+    sign-off gate types, derived from its signer tuples. Spec phase-b/82 (ADR 0220):
+    `skipped` = the stage is outside this request's stage path."""
+    approvals = db.list_approvals(conn, org_id)
     return [
         {
             "key": key, "label": stage["label"], "gate_question": stage["gate_question"],
-            "passed": stage_gate_passed(key, dossier, conn, org_id),
+            "passed": stage_gate_passed(key, dossier, conn, org_id, approvals=approvals),
+            "skipped": _stage_skipped(key, dossier),
+            "gate_types": [g for (_p, _k, g, section, _c, _o) in stage["signers"] if g and not section],
         }
         for key, stage in REQUEST_STAGES.items()
     ]
@@ -1761,8 +1828,9 @@ def current_live_stage_key(dossier: dict, conn, org_id: str) -> str:
     §2/§5): the earliest `REQUEST_STAGES` key not yet passed. A dossier with every stage
     passed (a fully closed request) reads as its last stage still "live" — there is
     nothing later left to defer a question to."""
+    approvals = db.list_approvals(conn, org_id)
     for key in REQUEST_STAGES:
-        if not stage_gate_passed(key, dossier, conn, org_id):
+        if not stage_gate_passed(key, dossier, conn, org_id, approvals=approvals):
             return key
     return next(reversed(REQUEST_STAGES))
 
@@ -1898,10 +1966,15 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
     """Which step of this request is live, and what is ahead (spec phase-b/57, ADR 0185 §1).
 
     `approvals` is the org's approvals (tenant-filtered by the caller). Returns
-    `{"sequenced", "steps", "live"}`. A step is `resolved | live | upcoming | skipped`;
-    `live` is `{key, persona, kind, state, user_ids}` or None. A dossier with no stored order is
-    **legacy** (`sequenced: False`, `steps: []`): every open gate is visible, nothing is
-    enforced, and `live` is the first open item exactly as the Sessions list always derived it."""
+    `{"sequenced", "steps", "live", "live_steps", "live_stage"}`. A step is
+    `resolved | live | upcoming | skipped`. Spec phase-b/82 (ADR 0216 §4, ADR 0220 §1): turns
+    follow the stages — `live_stage` is the first stage (after Intake) not passed, by the
+    same pure helpers `stage_gate_passed` reads; `live_steps` is every unresolved in-play
+    signer of it (several at once, any order); `live` is the first of them, kept for readers
+    that only ask "is anything live". An upcoming step's `waiting_for` is the live stage key
+    (or `level_1`). A dossier with no stored order is **legacy** (`sequenced: False`,
+    `steps: []`): every open gate is visible, nothing is enforced, and `live` is the first
+    open item exactly as the Sessions list always derived it (VD6: legacy is unchanged)."""
     claims, _meta = split_dossier_claims(dossier.get("claims_json"))
     sections = json.loads(dossier.get("sections_json") or "{}")
     dossier_id = dossier["id"]
@@ -1923,7 +1996,8 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
                 if open_item:
                     live = {"key": p, "persona": p, "kind": "legacy", "state": "live", "user_ids": who}
                     break
-        return {"sequenced": False, "steps": [], "live": live}
+        return {"sequenced": False, "steps": [], "live": live,
+                "live_steps": [live] if live else [], "live_stage": None}
 
     rp = dossier_required_personas(dossier)
     ratified = rp["ratified"]
@@ -1937,51 +2011,68 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
         "state": "resolved" if level_1_resolved else "live",
         "user_ids": [(level_1 or {}).get("assigned_to") or claims.get(LEVEL_1_DECISION_PERSONA)],
     }]
-    live = steps[0] if not level_1_resolved else None
-    prev_label = "level_1"
-    for persona in order:
-        if persona not in in_play:
+    live_steps = [] if level_1_resolved else [steps[0]]
+    # spec phase-b/82 (ADR 0216 §4, ADR 0220 §1): stages hand out turns — walk the stages top
+    # to bottom; the first one not passed is live, and every unresolved in-play signer of it
+    # is live at once, in any order. The stored order is only the "sequenced" flag now.
+    live_stage: Optional[str] = None
+    for stage_key, stage in REQUEST_STAGES.items():
+        if stage_key == "intake":
             continue
-        kind, gate_type, section = _SEQUENCED_SIGNERS[persona]
-        if ratified is not None and persona not in ratified:
-            continue
-        if section and sections.get(section) in _SECTION_RESOLVED_FOR_CLOSE:
-            resolved = True
-        elif gate_type and not section:
-            resolved = any(g["type"] == gate_type and g["status"] == "approved" for g in gates)
+        skipped = _stage_skipped(stage_key, dossier)
+        if level_1_resolved and live_stage is None and not skipped:
+            if stage_key == "release_readiness" or _stage_locked(stage_key, dossier, approvals) \
+                    or not _stage_signers_passed(stage_key, dossier, approvals):
+                live_stage = stage_key
+            is_live_stage = live_stage == stage_key
         else:
-            resolved = False
-        gate = next((g for g in gates if g["type"] == gate_type and g["status"] == "pending"), None) if gate_type else None
-        step = {
-            "key": persona, "persona": persona, "kind": kind, "stage": STAGE_OF_PERSONA[persona],
-            "user_ids": [gate.get("assigned_to") if gate else None, claims.get(persona)],
-            "waiting_for": None,
-        }
-        if resolved:
-            step["state"] = "resolved"
-        elif live is None and level_1_resolved:
-            step["state"] = "live"
-            live = step
-        else:
-            step["state"] = "upcoming"
-            step["waiting_for"] = prev_label
-        if step["state"] != "resolved":
-            prev_label = persona
-        steps.append(step)
+            is_live_stage = False
+        for (persona, kind, gate_type, section, _conditional, _order) in stage["signers"]:
+            if _order is None or persona not in in_play:
+                continue
+            if ratified is not None and persona not in ratified:
+                continue
+            gate = next((g for g in gates if g["type"] == gate_type and g["status"] == "pending"), None) if gate_type else None
+            step = {
+                "key": persona, "persona": persona, "kind": kind, "stage": stage_key,
+                "user_ids": [gate.get("assigned_to") if gate else None, claims.get(persona)],
+                "waiting_for": None,
+            }
+            if section:
+                resolved = sections.get(section) in _SECTION_RESOLVED_FOR_CLOSE
+            else:
+                resolved = _stage_gate_approved(approvals, dossier, gate_type)
+            if skipped:
+                step["state"] = "skipped"
+            elif resolved:
+                step["state"] = "resolved"
+            elif is_live_stage:
+                step["state"] = "live"
+                live_steps.append(step)
+            else:
+                step["state"] = "upcoming"
+                step["waiting_for"] = live_stage if level_1_resolved else "level_1"
+            steps.append(step)
     # a not-ratified persona is skipped, never a turn (ADR 0185 §4) — shown so the page can say so
     if ratified is not None:
-        for persona in order:
+        for persona in _SIGNOFF_ORDER:
             if persona not in ratified:
                 steps.append({"key": persona, "persona": persona, "kind": _SEQUENCED_SIGNERS[persona][0],
                               "stage": STAGE_OF_PERSONA[persona],
                               "state": "skipped", "user_ids": [], "waiting_for": None})
-    return {"sequenced": True, "steps": steps, "live": live}
+    return {
+        "sequenced": True, "steps": steps,
+        "live": live_steps[0] if live_steps else None,
+        "live_steps": live_steps, "live_stage": live_stage,
+    }
 
 
 def request_summary(dossier: dict, approvals: List[dict]) -> dict:
     """One request as the Sessions list shows it: heading, kind, stage and who it waits on.
     `approvals` is the org's approvals (already tenant-filtered by the caller). "Who it waits
-    on" is `request_sequence`'s live step — the one source (spec phase-b/57)."""
+    on" is `request_sequence`'s live steps — the one source (spec phase-b/57). Spec
+    phase-b/82 (ADR 0220 §1): several signers can be live at once, so `waiting_on` carries
+    `personas` (every live signer) and `user_ids` is their union; `persona` stays the first."""
     claims, _meta = split_dossier_claims(dossier.get("claims_json"))
     sections = json.loads(dossier.get("sections_json") or "{}")
     dossier_id = dossier["id"]
@@ -2004,18 +2095,22 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
     waiting = None
     note = None
     if not closed:
-        persona, user_ids = "product_manager", []
+        personas, user_ids = ["product_manager"], []
         if level_1 and level_1["status"] == "pending":
             user_ids = [level_1.get("assigned_to") or claims.get("product_manager")]
         else:
             if level_1 and not scope_done:
                 note = "Sent back"
-            live = request_sequence(dossier, approvals)["live"]
-            if scope_done and live:
-                persona, user_ids = live["persona"], live["user_ids"]
+            live_steps = request_sequence(dossier, approvals)["live_steps"]
+            if scope_done and live_steps:
+                personas = [s["persona"] for s in live_steps]
+                user_ids = [u for s in live_steps for u in s["user_ids"]]
             elif not scope_done:
                 user_ids = [claims.get("product_manager")]
-        waiting = {"persona": persona, "user_ids": [u for u in dict.fromkeys(user_ids) if u]}
+        waiting = {
+            "persona": personas[0], "personas": personas,
+            "user_ids": [u for u in dict.fromkeys(user_ids) if u],
+        }
 
     return {
         "dossier_id": dossier_id,
@@ -4290,7 +4385,9 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     if seq["sequenced"]:
         # spec phase-b/57: gates open in turn, so "none pending" proves nothing — close waits
         # until the sequence is exhausted (a not-yet-open step is still live-to-be).
-        if seq["live"] is not None:
+        # spec phase-b/82 (ADR 0220 §1): a stage with no turn of its own (Implementation
+        # waiting on its PR) or one held by a question has no live step but is still live.
+        if seq["live"] is not None or seq["live_stage"] not in (None, "release_readiness"):
             return
     elif any(
         a["status"] == "pending"
@@ -4810,6 +4907,13 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
         if persona not in ratified_set and sections.get(section) != "ratified":
             sections[section] = "not_required"
             changed = True
+    # spec phase-b/82 (ADR 0220 §2, VD5): a section whose stage the stage path dropped is
+    # not required either, so the close condition stays reachable — same marking as above.
+    if sequenced:
+        for signer in request_section_signers():
+            if _stage_skipped(signer["stage"], dossier) and sections.get(signer["key"]) != "ratified":
+                sections[signer["key"]] = "not_required"
+                changed = True
     if changed:
         db.update_dossier_sections(conn, org_id, dossier["id"], sections)
     if sequenced:  # spec phase-b/57: only the first live step opens; each resolve opens the next
@@ -4896,17 +5000,23 @@ def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
     dossier = db.get_dossier(conn, org_id, dossier_id)
     if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
         return []
-    seq = request_sequence(dossier, db.list_approvals(conn, org_id))
-    live = seq["live"]
+    approvals = db.list_approvals(conn, org_id)
+    seq = request_sequence(dossier, approvals)
     opened: list = []
-    if seq["sequenced"] and live and live["kind"] == "gate":
-        gate_type = RATIFIED_PERSONA_APPROVAL_GATE[live["persona"]]
-        if not any(
-            a["run_id"] == dossier["primary_run_id"] and a["type"] == gate_type and a["status"] == "pending"
-            for a in db.list_approvals(conn, org_id)
-        ):
-            opened = [_open_persona_gate(conn, org_id, dossier, live["persona"], notify=True)]
-    live_stage = (live or {}).get("stage")
+    if seq["sequenced"]:
+        # spec phase-b/82 (ADR 0216 §4, ADR 0220 §1): every live signer of the live stage
+        # gets its gate at once — each still opened only when no pending row of its type
+        # exists, so a second call never double-opens.
+        for live in seq["live_steps"]:
+            if live["kind"] != "gate":
+                continue
+            gate_type = RATIFIED_PERSONA_APPROVAL_GATE[live["persona"]]
+            if not any(
+                a["run_id"] == dossier["primary_run_id"] and a["type"] == gate_type and a["status"] == "pending"
+                for a in approvals
+            ):
+                opened.append(_open_persona_gate(conn, org_id, dossier, live["persona"], notify=True))
+    live_stage = seq["live_stage"]
     if live_stage:
         flush_pending_stage_questions(conn, org_id, dossier_id, live_stage)
     elif not seq["sequenced"]:
@@ -5504,10 +5614,118 @@ def _approve_planning_question(
     sibling_runs = _resolve_duplicate_questions(
         conn, org_id, approval, list(answers), status="approved", reason=None, resolved_by=resolved_by,
     )
+    _maybe_queue_resign(conn, org_id, approval, payload, resolved_by)
     _maybe_resume_planning(conn, org_id, approval["run_id"])
     for run_id in sibling_runs:
         _maybe_resume_planning(conn, org_id, run_id)
     return db.get_approval(conn, org_id, approval["id"])
+
+
+# spec phase-b/82 (ADR 0220 §3): the stages an answered question can send back for
+# re-signing. Triage is changed through the level-1 re-cut instead (ADR 0100 §6), and
+# Implementation's one signer is build-bound (a rebuild opens a new `ui_review`).
+_RESIGN_STAGES = ("analysis", "design", "verification")
+
+
+def resign_candidates(dossier: dict, approvals: List[dict], stage_key: str) -> List[str]:
+    """The ratified signers of `stage_key` who have already signed it (spec phase-b/82, ADR
+    0220 §3) — the only people an answered question about that stage can ask to sign again.
+    A section counts as signed only when `ratified` (never `not_required`); a section-less
+    gate when its newest row is approved."""
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    ratified = set(dossier_required_personas(dossier)["ratified"] or [])
+    out: List[str] = []
+    for (persona, _kind, gate_type, section, _conditional, order) in REQUEST_STAGES[stage_key]["signers"]:
+        if order is None or persona not in ratified:
+            continue
+        signed = (
+            sections.get(section) == "ratified" if section
+            else _stage_gate_approved(approvals, dossier, gate_type)
+        )
+        if signed:
+            out.append(persona)
+    return out
+
+
+def _maybe_queue_resign(conn, org_id: str, approval: dict, payload: dict, resolved_by: Optional[str]) -> None:
+    """Spec phase-b/82 (ADR 0220 §3, owner ruling 2026-09-27): an answered question about a
+    stage someone already signed may change what they signed. For each such stage, lock it
+    (`resign_pending`, read by `_stage_locked`) and enqueue one `resign-pick` job — the model
+    reads the question and its answer and names who signs again. Sequenced requests only
+    (legacy requests are unchanged, VD6); a stage nobody has signed yet needs no re-sign."""
+    dossier_id = payload.get("dossier_id")
+    dossier = db.get_dossier(conn, org_id, dossier_id) if dossier_id else None
+    if not dossier or dossier["status"] != "open" or stored_signoff_order(dossier) is None:
+        return
+    targets = {q.get("target_stage") for q in payload.get("questions") or []}
+    approvals = db.list_approvals(conn, org_id)
+    for stage_key in _RESIGN_STAGES:
+        if stage_key not in targets or not resign_candidates(dossier, approvals, stage_key):
+            continue
+        _, meta = split_dossier_claims(dossier.get("claims_json"))
+        pending = dict(meta.get(RESIGN_PENDING_META_KEY) or {})
+        pending[stage_key] = approval["id"]
+        merge_dossier_meta(conn, org_id, dossier_id, {RESIGN_PENDING_META_KEY: pending})
+        dossier = db.get_dossier(conn, org_id, dossier_id)
+        db.create_job(
+            conn, org_id, action="resign-pick",
+            args_json=json.dumps({"argv": [
+                "--dossier-id", dossier_id, "--org-id", org_id,
+                "--stage", stage_key, "--question-approval-id", approval["id"],
+            ]}),
+            initiated_by=resolved_by or "resign-pick",
+        )
+
+
+def reopen_stage_signoffs(
+    conn, org_id: str, dossier_id: str, stage_key: str, personas: List[str], question_id: str,
+    *, pick_error: Optional[str] = None,
+) -> None:
+    """Spec phase-b/82 (ADR 0220 §3): re-open the named signers' sign-offs of `stage_key`
+    after an answered question, then release the stage's `resign_pending` lock and let the
+    sequence re-open whatever is live. A section goes back to `pending_review` (its old
+    signature kept in `section_signatures_history`); `ux_intent`/`security_review` get a
+    fresh pending row, which is the newest row the stage reads. An empty `personas` (the
+    model named nobody) only releases the lock. One feature-brief line records it."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        return
+    allowed = set(resign_candidates(dossier, db.list_approvals(conn, org_id), stage_key))
+    personas = [p for p in personas if p in allowed]
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    signatures = dict(meta.get("section_signatures") or {})
+    history = list(meta.get("section_signatures_history") or [])
+    reopen_gates: List[str] = []
+    for (persona, _kind, gate_type, section, _conditional, order) in REQUEST_STAGES[stage_key]["signers"]:
+        if order is None or persona not in personas:
+            continue
+        if section:
+            sections[section] = "pending_review"
+            if section in signatures:
+                history.append({"section": section, **signatures.pop(section), "reopened_by_question": question_id})
+        else:
+            reopen_gates.append(persona)
+    db.update_dossier_sections(conn, org_id, dossier_id, sections)
+    pending = dict(meta.get(RESIGN_PENDING_META_KEY) or {})
+    pending.pop(stage_key, None)
+    merge_dossier_meta(conn, org_id, dossier_id, {
+        "section_signatures": signatures, "section_signatures_history": history,
+        RESIGN_PENDING_META_KEY: pending,
+    })
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    for persona in reopen_gates:
+        _open_persona_gate(conn, org_id, dossier, persona, notify=True)
+    try:
+        who = ", ".join(personas) if personas else "nobody"
+        note = f" (picker failed: {pick_error} — everyone who signed re-signs)" if pick_error else ""
+        db.append_dossier_feature_brief(conn, org_id, dossier_id, {
+            "gate": "planning_question",
+            "text": f"An answered question about {REQUEST_STAGES[stage_key]['label']} asks {who} to sign again{note}",
+        })
+    except Exception:  # noqa: BLE001 - the brief line never fails the re-open
+        pass
+    _open_next_sequence_step(conn, org_id, dossier_id)
 
 
 def _resolve_duplicate_questions(

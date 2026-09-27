@@ -34,11 +34,12 @@ It closes only when shown on **Shown on**, covering **Walk**, and accepted by th
 | S4 [phase-b/77](../../specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | Analysis run, then Design run reading the signed Analysis handover | decisions closed 2026-09-27; ready to schedule |
 | S5 [phase-b/78](../../specs/phase-b/78-build-chain-as-stages/spec-plan.md) | Implementation's PR-must-exist check, Verification confirmed build-ordered, Release readiness reads the merge ledger + closing go/no-go | decisions closed 2026-09-27; ready to schedule |
 | S6 [phase-b/79](../../specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md) | stage tag on every question; left locks, right absent, Implementation line, all blocking, registers extend to handovers | decisions closed 2026-09-27; ready to schedule |
-| S7 [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md) | read-only top-to-bottom gate blocks, live expanded, the action footer removed | `tasks/01` built 2026-09-27, uncommitted; S8 has now landed too, so its build-order constraint is satisfied — **still not deployed** (a separate deploy step) |
+| S7 [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md) | read-only top-to-bottom gate blocks, live expanded, the action footer removed | `tasks/01` built 2026-09-27; blocks **re-keyed per stage** 2026-09-27 (VD6 — one block per served stage, sign-offs inside their stage, persona strip removed), uncommitted — **still not deployed** (a separate deploy step) |
 | S8 [phase-b/81](../../specs/phase-b/81-request-corner-pop-up/spec-plan.md) | every question and sign-off answered from one corner pop-up, tabbed, scoped to the request | `tasks/01`+`tasks/02` built 2026-09-27, uncommitted, **not deployed** |
+| S9 [phase-b/82](../../specs/phase-b/82-stage-turn-engine/spec-plan.md) | turns follow the stages: every signer of the live stage at once, later stages wait; skipped stages pass; an answered earlier-stage question re-opens the sign-offs AI picks ([ADR 0220](../../../decisions/0220-stages-hand-out-turns-an-answered-earlier-stage-question-re-opens-the-sign-offs-ai-picks-and-the-ordering-pass-is-retired.md)) | `tasks/01`+`tasks/02` built 2026-09-27, uncommitted, **not deployed**; no `pytest` run (owner) |
 
-**Not yet covered:** nothing — S1–S8 are all specced; S1–S6 and S8 are built (S7+S8 together, not yet
-deployed). S1's slice of ADR 0216 (§1–§2) reviewed and closed 2026-09-26; S2's slice (§3–§5) reviewed
+**Not yet covered:** nothing — S1–S9 are all specced; S1–S9 are built (S7, S8 and S9 not yet
+deployed; S9 added 2026-09-27 to build ADR 0216 §4's turn-taking, which S2 never picked up). S1's slice of ADR 0216 (§1–§2) reviewed and closed 2026-09-26; S2's slice (§3–§5) reviewed
 and closed the same day (see ADR 0216's second Review section); S3's slice of ADR 0217 (§1, §2, §4)
 reviewed and closed 2026-09-27; S4's slice of ADR 0217 (§3) reviewed and closed the same day (see ADR
 0217's second Review section); S5's slice of ADR 0216 (§2's Implementation/Release readiness rows)

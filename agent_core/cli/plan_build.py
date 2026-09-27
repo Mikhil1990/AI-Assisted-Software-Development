@@ -1205,6 +1205,13 @@ def cmd_build(args: argparse.Namespace) -> int:
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.create_approval(conn, run_record.run_id, "feature_build_pr", result.pr_url)
+            # spec phase-b/82 (ADR 0220 §4, VD1): the PR exists and no UI review is owed, so
+            # Implementation has passed — open Verification's turn now, strictly after it.
+            # (A UI-touching build returned above; `_approve_ui_review` opens it instead.)
+            if dossier_id:
+                from agent_monitoring.api._helpers import _open_next_sequence_step
+
+                _open_next_sequence_step(conn, run_record.tenant_id, dossier_id)
         finally:
             conn.close()
         notify_approval_created("feature_build_pr", run_record.run_id, pr_url=result.pr_url)

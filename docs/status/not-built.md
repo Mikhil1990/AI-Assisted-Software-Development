@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-9 of 147 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+9 of 148 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|

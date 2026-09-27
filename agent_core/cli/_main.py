@@ -5,7 +5,7 @@ import argparse
 
 from agent_core.cli.review import cmd_review
 from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product, cmd_understand_product
-from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
+from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision, cmd_resign_pick
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.qe_draft import cmd_qe_draft
@@ -1014,6 +1014,19 @@ def main() -> int:
     auto_persona_parser.add_argument("--approval-id", required=True, help="The pending approvals row to resolve")
     auto_persona_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
     auto_persona_parser.set_defaults(func=cmd_auto_persona_decision)
+
+    resign_pick_parser = subparsers.add_parser(
+        "resign-pick",
+        help="spec phase-b/82: after an answered question about an already-signed stage, name who signs again (ADR 0220 §3)",
+    )
+    resign_pick_parser.add_argument("--dossier-id", required=True, help="Feature Dossier the question belongs to")
+    resign_pick_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    resign_pick_parser.add_argument(
+        "--stage", required=True, choices=["analysis", "design", "verification"], help="The stage to re-sign",
+    )
+    resign_pick_parser.add_argument("--question-approval-id", required=True, help="The answered planning_question")
+    resign_pick_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
+    resign_pick_parser.set_defaults(func=cmd_resign_pick)
 
     eval_parser = subparsers.add_parser(
         "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"

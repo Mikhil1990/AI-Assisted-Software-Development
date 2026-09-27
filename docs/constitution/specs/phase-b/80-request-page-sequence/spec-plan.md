@@ -80,6 +80,22 @@ revise one.
 - **VD5 — no server change, no migration.** Confirmed against `_helpers.py:1897`'s `request_sequence`
   shape — every field this spec's SPA change reads already exists and is already returned.
 
+- **VD6 — 2026-09-27, owner re-key: the blocks are per stage, not per section** (request 04 statements
+  #29–#34). The owner judged the per-section blocks a miss of the scenario ("gates top to bottom" =
+  one gate per stage, C1/C13). Now the page renders one read-only `StageBlock` per entry of the served
+  `stages`, in server order; the persona strip ("The steps, one at a time") and the client-derived
+  `featureStages` strip are gone, replaced by one strip over `stages`. Owner rulings: (a) the block open
+  by default is the **first stage whose served `passed` is false** — not the stage of the sequence's live
+  turn, which can sit ahead (UX designer's Design turn precedes Analysis's domain expert, 74 VD2); (b)
+  **every request gets the blocks, legacy ones too** — a knowing override of phase-b/74's "legacy renders
+  as before"; (c) **all 7 stages always show**, no stage-path field (`stage_path.ratified` still has no
+  reader, 76 VD5/VD8); (d) recorded here, no new spec. Inside a block, `SectionCard`s (grouped by
+  `section_signers[].stage`) keep VD1's own live seed; the Triage block also holds `ScopePanel`; the
+  section-less gates (`OtherSignOffs`) land in their stage via a new derived `stages[].gate_types` list —
+  **this supersedes VD5's "no server change" by exactly one additive, table-derived field**, so no
+  client-side stage map is reintroduced. A collapsed block keeps its content mounted and opens itself
+  when the URL hash points inside it, so the "Waiting on you" anchors still land.
+
 ## Steps
 
 1. **`tasks/01` — collapsible blocks, live expanded, footer removed.** Wrap `SectionCard` in a

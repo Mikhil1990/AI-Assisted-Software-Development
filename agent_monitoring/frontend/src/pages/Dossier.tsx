@@ -89,6 +89,7 @@ import type {
   RequiredPacketsResponse,
   RiskScore,
   WorkKind,
+  RequestStageInfo,
 } from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the
@@ -163,13 +164,14 @@ function safeParse<T>(raw: string | null): T | null {
 // ratifies by a plain status flip (`direct_ratify`, no approvals row, D5) or by resolving an
 // `approvals`-backed gate, now comes from the server's `section_signers` — the one owner of
 // that mapping, replacing this file's own hardcoded copy (the R19-orphan failure mode).
-type DossierSection = { key: string; label: string; ref: string; persona: string; personaLabel: string };
+type DossierSection = { key: string; label: string; ref: string; persona: string; personaLabel: string; stage: string };
 function dossierSections(dossier: Dossier): DossierSection[] {
   return (dossier.section_signers ?? []).map((s) => ({
     key: s.key,
     ...DOSSIER_SECTION_LABEL[s.key],
     persona: s.persona,
     personaLabel: personaLabel(s.persona),
+    stage: s.stage,
   }));
 }
 function directRatifySections(dossier: Dossier): Set<string> {
@@ -1067,7 +1069,7 @@ function SectionCard({
         <DisclosureToggle
           open={expanded}
           onToggle={() => setExpanded((v) => !v)}
-          className="h-auto min-w-48 flex-1 items-start gap-2 self-stretch whitespace-normal py-0 text-left"
+          className="h-auto min-w-48 flex-1 items-start justify-start gap-2 self-stretch whitespace-normal py-0 text-left"
           label={
             <span className="flex flex-col gap-0.5">
               <h3 className={CARD_TITLE}>{section.label}</h3>
@@ -2275,7 +2277,7 @@ function RequestDecisionCard({
           live={
             dossier.request_sequence?.sequenced
               ? sequenceStep(dossier, approval.persona ?? "")?.state === "live" ||
-                dossier.request_sequence.live?.key === GATE_STEP[approval.type]
+                !!dossier.request_sequence.live_steps?.some((s) => s.key === GATE_STEP[approval.type])
               : true
           }
           membersById={membersById}
@@ -2367,11 +2369,14 @@ function isMyGate(a: { assigned_to?: string | null; persona?: string | null }, u
 function OtherSignOffs({
   dossier,
   membersById,
+  types,
 }: {
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
+  // the stage's own section-less gate types, as the server serves them (`stages[].gate_types`)
+  types: string[];
 }) {
-  const rows = SECTIONLESS_GATES.map((g) => ({
+  const rows = SECTIONLESS_GATES.filter((g) => types.includes(g.type)).map((g) => ({
     ...g,
     gate: dossier.approvals.find((a: Approval) => a.type === g.type),
   })).filter((r): r is typeof r & { gate: Approval } => Boolean(r.gate));
@@ -2442,46 +2447,89 @@ function waitingForLabel(dossier: Dossier, persona: string): string {
   if (!step || step.state === "skipped") return "Not one of this request's sign-offs";
   const key = step.waiting_for;
   if (!key) return "Not yet its turn";
-  return `Waiting for ${key === "level_1" ? "the scope decision" : `the ${personaLabel(key).toLowerCase()}`}`;
+  if (key === "level_1") return "Waiting for the scope decision";
+  // spec phase-b/82 (ADR 0220 §1): an upcoming turn waits on a stage, not a person.
+  const stage = dossier.stages?.find((s) => s.key === key);
+  return stage ? `Waiting for the ${stage.label} stage` : `Waiting for the ${personaLabel(key).toLowerCase()}`;
 }
 
-// The whole journey of a sequenced request, from the server's order — never hidden, never re-derived.
-function sequenceStages(dossier: Dossier): StageItem[] {
-  const seq = dossier.request_sequence;
-  if (!seq?.sequenced) return [];
-  const state = { resolved: "done", live: "current", upcoming: "todo", skipped: "skipped" } as const;
-  return seq.steps.map((s) => ({
+// Request 04 (ADR 0216 §1-§2, ADR 0219 §1, S7 VD dated 2026-09-27): the page is keyed on the
+// server's seven stages. The live stage is the first one the server says has not passed —
+// read from the served `passed` flag, never a client-side stage list.
+function liveStageKey(dossier: Dossier): string | undefined {
+  return dossier.stages?.find((s) => !s.passed)?.key;
+}
+
+function stageStripItems(dossier: Dossier): StageItem[] {
+  const live = liveStageKey(dossier);
+  return (dossier.stages ?? []).map((s) => ({
     key: s.key,
-    label: stepLabel(s.persona),
-    state: state[s.state],
-    note: s.state === "live" ? "Waiting for a decision" : s.state === "upcoming" ? waitingForLabel(dossier, s.persona) : s.state === "skipped" ? "Not needed" : undefined,
+    label: s.label,
+    state: s.skipped ? "skipped" : s.passed ? "done" : s.key === live ? "current" : "todo",
+    note: s.skipped ? "Skipped for this request" : undefined,
   }));
 }
 
-// Where the feature is, derived only from fields the dossier already carries.
-function featureStages(dossier: Dossier): StageItem[] {
-  const sections = dossierSections(dossier);
-  const level1 = dossier.level_1 ?? null;
-  const signed = sections.filter((s) => dossier.sections[s.key] === "ratified").length;
-  const scopeDone = level1?.status === "approved";
-  const closed = dossier.status === "closed";
-  const building = sections.some((s) => ["waiting_for_pr", "waiting_for_build"].includes(dossier.sections[s.key]));
-  return [
-    { key: "request", label: "Request", state: dossier.request_text || level1 ? "done" : "current" },
-    {
-      key: "scope",
-      label: "Scope agreed",
-      state: scopeDone ? "done" : level1?.status === "pending" ? "current" : level1 ? "failed" : "todo",
-      note: level1?.status === "pending" ? (dossier.primary_run_id ? "Waiting for a decision" : "Preparing the request…") : level1 && !scopeDone ? "Sent back" : undefined,
-    },
-    {
-      key: "signoffs",
-      label: `Sign-offs ${signed}/${sections.length}`,
-      state: signed === sections.length ? "done" : scopeDone && !closed ? "current" : "todo",
-    },
-    { key: "built", label: "Built", state: dossier.pr_url ? "done" : building ? "current" : "todo" },
-    { key: "closed", label: "Closed", state: closed ? "done" : "todo" },
-  ];
+// One stage's block: read-only, the live one open, any viewer toggles any block. Its content
+// stays mounted while collapsed so a "Waiting on you" link into it still resolves — the
+// block opens itself when the page's hash points inside it.
+function StageBlock({
+  stage,
+  live,
+  empty,
+  children,
+}: {
+  stage: RequestStageInfo;
+  live: boolean;
+  empty: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(live);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    function reveal() {
+      const hash = window.location.hash;
+      if (hash.length > 1 && ref.current?.querySelector(`[id="${CSS.escape(hash.slice(1))}"]`)) setOpen(true);
+    }
+    reveal();
+    window.addEventListener("hashchange", reveal);
+    return () => window.removeEventListener("hashchange", reveal);
+  }, []);
+  return (
+    <section ref={ref} id={`stage-${stage.key}`} className="mb-4 rounded-lg border border-border bg-surface-sunken/40">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+        <DisclosureToggle
+          open={open}
+          onToggle={() => setOpen((v) => !v)}
+          className="h-auto min-w-48 flex-1 items-start justify-start gap-2 self-stretch whitespace-normal py-0 text-left"
+          label={
+            <span className="flex flex-col gap-0.5">
+              <h2 className="m-0 text-md font-semibold leading-tight text-fg">{stage.label}</h2>
+              <span className="text-xs text-muted">{stage.gate_question}</span>
+            </span>
+          }
+        />
+        {stage.skipped ? (
+          <Badge tone="neutral">Skipped for this request</Badge>
+        ) : stage.passed ? (
+          <Badge tone="success">
+            <CheckCircle2 aria-hidden />
+            Passed
+          </Badge>
+        ) : live ? (
+          <Badge tone="accent">
+            <CircleEllipsis aria-hidden />
+            In progress
+          </Badge>
+        ) : (
+          <Badge tone="neutral">Not yet</Badge>
+        )}
+      </header>
+      <div hidden={!open} className="px-4 pb-1">
+        {empty ? <p className="m-0 mb-3 text-sm text-muted">Nothing to show at this stage yet.</p> : children}
+      </div>
+    </section>
+  );
 }
 
 // What is waiting on the viewer here — their own assignments, which is data, not a
@@ -2751,17 +2799,9 @@ export default function DossierPage() {
         )}
       </header>
 
-      {/* spec phase-b/58 (VD7): a sequenced open request shows the sequence's strip alone. */}
-      {!(dossier.request_sequence?.sequenced && dossier.status === "open") && (
-        <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
-          <StageStrip items={featureStages(dossier)} />
-        </div>
-      )}
-
-      {dossier.request_sequence?.sequenced && dossier.status === "open" && (
-        <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The steps ahead">
-          <h2 className="m-0 mb-3 text-sm font-medium text-muted">The steps, one at a time</h2>
-          <StageStrip items={sequenceStages(dossier)} />
+      {(dossier.stages?.length ?? 0) > 0 && (
+        <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The stages">
+          <StageStrip items={stageStripItems(dossier)} />
         </div>
       )}
 
@@ -2783,28 +2823,44 @@ export default function DossierPage() {
         </section>
       )}
 
-      <ScopePanel
-        dossier={dossier}
-        isAdmin={isAdmin}
-        identityUserId={identity.user_id}
-        membersById={membersById}
-        onAction={load}
-      />
-
-      {dossierSections(dossier).map((section) => (
-        <SectionCard
-          key={section.key}
-          section={section}
-          dossier={dossier}
-          assignedToMe={assignedToMe}
-          isAdmin={isAdmin}
-          members={members}
-          membersById={membersById}
-          packets={packets}
-          orgId={orgId}
-          onAction={load}
-        />
-      ))}
+      {(dossier.stages ?? []).map((stage) => {
+        const stageSections = dossierSections(dossier).filter((section) => section.stage === stage.key);
+        const stageGateTypes = stage.gate_types ?? [];
+        const hasGates = stageGateTypes.some((t) => dossier.approvals.some((a) => a.type === t));
+        return (
+        <StageBlock
+          key={stage.key}
+          stage={stage}
+          live={stage.key === liveStageKey(dossier)}
+          empty={stage.key !== "triage" && stageSections.length === 0 && !hasGates}
+        >
+          {stage.key === "triage" && (
+            <ScopePanel
+              dossier={dossier}
+              isAdmin={isAdmin}
+              identityUserId={identity.user_id}
+              membersById={membersById}
+              onAction={load}
+            />
+          )}
+          {stageSections.map((section) => (
+              <SectionCard
+                key={section.key}
+                section={section}
+                dossier={dossier}
+                assignedToMe={assignedToMe}
+                isAdmin={isAdmin}
+                members={members}
+                membersById={membersById}
+                packets={packets}
+                orgId={orgId}
+                onAction={load}
+              />
+            ))}
+          {hasGates && <OtherSignOffs dossier={dossier} membersById={membersById} types={stageGateTypes} />}
+        </StageBlock>
+        );
+      })}
 
       <RequestDecisions
         dossier={dossier}
@@ -2814,8 +2870,6 @@ export default function DossierPage() {
         assignedToMe={assignedToMe}
         onAction={load}
       />
-
-      <OtherSignOffs dossier={dossier} membersById={membersById} />
 
       {/* unit U38 (ADR 0219 §2-§4, spec phase-b/81): every question and sign-off this
           viewer owns, answered from one docked pop-up — fixed-position, so where it sits

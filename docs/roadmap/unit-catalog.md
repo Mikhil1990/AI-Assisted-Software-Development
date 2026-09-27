@@ -118,6 +118,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U36** | [phase-b/79](../constitution/specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md) | ✅ Built |
 | **U37** | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | 🟡 Partial |
 | **U38** | [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md) | ✅ Built |
+| **U39** | [phase-b/82](../constitution/specs/phase-b/82-stage-turn-engine/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1520,6 +1521,14 @@ including its §01/§03 label and reason-suggestion overrides. The tab list is t
 and `pageDecisionGates`'s `"mine"` filter, re-projected client-side — no new server field, no
 migration. This is the unit whose landing satisfies U37/S7's own build-order note: only once its
 `tasks/02` (sign-off tabs) is in place can S7's footer removal safely reach production.
+
+### U39 — Stages hand out turns · `frontend-ux` — **built 2026-09-27: [phase-b/82](../constitution/specs/phase-b/82-stage-turn-engine/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S9.
+[ADR 0220](../decisions/0220-stages-hand-out-turns-an-answered-earlier-stage-question-re-opens-the-sign-offs-ai-picks-and-the-ordering-pass-is-retired.md)
+builds ADR 0216 §4: every signer of the live stage acts at once, later stages wait, stages the path
+drops are skipped, Verification waits for the PR and UI review, an answered earlier-stage question
+re-opens the sign-offs AI picks, and the LLM sign-off ordering pass is gone.
 
 ---
 

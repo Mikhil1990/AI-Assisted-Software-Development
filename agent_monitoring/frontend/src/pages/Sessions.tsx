@@ -16,7 +16,7 @@ export function stripFrontmatter(md: string): string {
   return md.replace(/^---\n[\s\S]*?\n---\n?/, "");
 }
 
-// The same five stages the request page's stage strip shows (`featureStages` in Dossier.tsx).
+// The Sessions list's own coarse five-value stage (`RequestStage`), not the request page's seven.
 const STAGE_LABEL: Record<RequestStage, string> = {
   request: "Request",
   scope: "Scope agreed",
@@ -29,6 +29,9 @@ const STAGE_LABEL: Record<RequestStage, string> = {
 // a named person when the pending step is assigned to one, else the persona's role.
 function waitingLine(req: SessionRequest, members: Map<string, OrgMember>): string {
   if (!req.waiting_on) return req.status === "closed" ? "Done" : "";
+  // spec phase-b/82 (ADR 0220 §1): a stage's signers act at once, so several can be waited on.
+  const many = (req.waiting_on.personas?.length ?? 1) > 1;
+  if (many) return `${req.note ? `${req.note} — ` : ""}Waiting on ${req.waiting_on.personas!.length} people`;
   const [userId] = req.waiting_on.user_ids;
   const who = userId
     ? memberName(members.get(userId), "someone")
