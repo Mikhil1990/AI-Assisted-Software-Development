@@ -91,7 +91,15 @@ Return a single JSON object, nothing else:
     "ux_intent": [
       {"intent": "<the intended look or behaviour a UX designer should sign off on>",
        "source": "<the document this intent comes from>"}
-    ]
+    ],
+    "stage_path": ["<ordered subset of: intake, triage, analysis, design, implementation, \
+verification, release_readiness — only the stages this request genuinely needs, in that \
+fixed order>"],
+    "suggested_kind": "<only when it disagrees with the requester's own kind label below — \
+one of feature, enhancement, bug, incident, security, tech_debt, hotfix, compliance, \
+other; omit or null when you agree with the requester>",
+    "suggested_kind_reason": "<one line: why you'd call it a different kind — omit or null \
+when suggested_kind is omitted>"
   }
 
 Allowed persona values (use no others): business_stakeholder, product_manager, \
@@ -136,6 +144,16 @@ UX designer should sign off on — what the feature should look and feel like, n
 technical implementation detail. Both entries MUST carry a non-empty "source"; an entry with \
 no source is dropped, never guessed. Both lists are legal empty — most features carry no \
 new security constraint or UX-specific intent worth naming.
+- "stage_path" names only the stages this request genuinely needs, from the seven listed \
+above, in that fixed order — never invent a stage outside that list and never reorder them. \
+A trivial fix may need only intake/triage/implementation/verification/release_readiness; a \
+genuinely new capability likely needs all seven. This judgment is independent of every other \
+field above — do not let your own kind or persona-set calls talk you out of a stage a \
+different part of the evidence supports.
+- "suggested_kind" is your own independent second opinion on the requester's KIND label, not \
+a restatement of it. Return it, with "suggested_kind_reason", ONLY when you would genuinely \
+call it something else than the requester did; when you agree, omit both fields entirely (or \
+set them null) — a suggestion that just restates the input is noise, not a second opinion.
 """
 
 # The three org/repo documents come first and the per-feature blocks last, deliberately.
@@ -504,10 +522,19 @@ class ProductUnderstandingAgent(BaseAgent):
         vocabulary or ``"other"``) and ``request_text`` (the requester's own write-up).
         Both are **optional and a seed, never a rule** — a pre-D15 dossier has neither and
         must keep computing exactly as before; the prompt is told what a kind *is*, never
-        what each kind *implies* (VD3). Neither parameter is validated against the kind
-        vocabulary here — that bounded-vocabulary check already happens at intake
-        (`agent_monitoring/api/_app.py::api_open_dossier`), and this class-A pass reads
-        `agent_monitoring/api/_helpers` from nowhere (module-graph edge table).
+        what each kind *implies* (VD3). The given ``work_kind`` itself is not re-validated
+        against the kind vocabulary here — that bounded-vocabulary check already happens at
+        intake (`agent_monitoring/api/_app.py::api_open_dossier`).
+
+        Unit U33 (ADR 0217 §1/§2, spec phase-b/76 VD1/VD3) adds two more independent
+        side-channels to the same reply: ``stage_path`` (the ordered subset of
+        `REQUEST_STAGES`'s seven keys this request needs) and, only when it disagrees with
+        the given ``work_kind``, ``suggested_kind``/``suggested_kind_reason``. Both are
+        checked against their closed vocabularies at this method's own level — the one
+        narrow reason this class-A pass now imports `REQUEST_STAGES`/`WORK_KINDS` from
+        `agent_monitoring.api._helpers` (a local import, the same late-binding convention
+        `agent_core/cli/dossier.py` already uses for the same module), never a business
+        rule from that layer.
 
         Returns ``{"required_personas": [{"persona", "reason", "confidence_note"}],
         "over_inclusive": bool, "over_inclusive_note": Optional[str], "brief": Optional[dict],
@@ -538,6 +565,11 @@ class ProductUnderstandingAgent(BaseAgent):
             "constraints_error": None,
             "ux_intent": [],
             "ux_intent_error": None,
+            "stage_path": [],
+            "stage_path_error": None,
+            "suggested_kind": None,
+            "suggested_kind_reason": None,
+            "kind_suggestion_error": None,
         }
         if self.llm_client is None:
             raise ValueError(
@@ -710,6 +742,67 @@ class ProductUnderstandingAgent(BaseAgent):
             ux_intent = []
             ux_intent_error = str(exc) or type(exc).__name__
 
+        # unit U33 (ADR 0217 §1, spec phase-b/76 VD1/VD4): a sixth independent half — the
+        # stage path this request needs, drawn only from `REQUEST_STAGES`'s seven keys.
+        # Parsed the same way `terms`/`constraints` are; VD2's "fail open to the full
+        # path, not an empty one" is enforced one layer up, in storage, not here.
+        from agent_monitoring.api._helpers import REQUEST_STAGES, WORK_KINDS
+
+        stage_path: List[str] = []
+        stage_path_error: Optional[str] = None
+        try:
+            raw_stage_path = obj.get("stage_path")
+            if raw_stage_path is None:
+                stage_path_error = "the model returned no stage_path"
+            elif not isinstance(raw_stage_path, list):
+                stage_path_error = "stage_path was not a JSON list"
+            else:
+                seen_stages: set = set()
+                for entry in raw_stage_path:
+                    stage = str(entry).strip() if entry is not None else ""
+                    if stage not in REQUEST_STAGES:
+                        logger.warning(
+                            "product_understanding.compute_required_personas: dropping "
+                            "stage %r — outside the closed vocabulary %s.",
+                            stage,
+                            sorted(REQUEST_STAGES),
+                        )
+                        continue
+                    if stage in seen_stages:
+                        continue
+                    seen_stages.add(stage)
+                    stage_path.append(stage)
+        except Exception as exc:  # noqa: BLE001 - the stage_path half must never raise
+            stage_path = []
+            stage_path_error = str(exc) or type(exc).__name__
+
+        # unit U33 (ADR 0217 §1, VD3/VD4): a seventh independent half — the model's own
+        # kind judgment, present only when it disagrees with the requester's own kind.
+        # Never touches `stage_path` or any other half on failure.
+        suggested_kind: Optional[str] = None
+        suggested_kind_reason: Optional[str] = None
+        kind_suggestion_error: Optional[str] = None
+        try:
+            raw_suggested_kind = obj.get("suggested_kind")
+            if raw_suggested_kind is not None:
+                candidate_kind = str(raw_suggested_kind).strip()
+                if candidate_kind not in WORK_KINDS:
+                    logger.warning(
+                        "product_understanding.compute_required_personas: dropping "
+                        "suggested_kind %r — outside the closed vocabulary %s.",
+                        candidate_kind,
+                        WORK_KINDS,
+                    )
+                elif candidate_kind == work_kind:
+                    pass  # VD3's dedup — agreeing with the seed is not a suggestion
+                else:
+                    suggested_kind = candidate_kind
+                    suggested_kind_reason = str(obj.get("suggested_kind_reason") or "").strip()
+        except Exception as exc:  # noqa: BLE001 - the kind-suggestion half must never raise
+            suggested_kind = None
+            suggested_kind_reason = None
+            kind_suggestion_error = str(exc) or type(exc).__name__
+
         return {
             "required_personas": cleaned,
             "over_inclusive": over_inclusive,
@@ -722,4 +815,9 @@ class ProductUnderstandingAgent(BaseAgent):
             "constraints_error": constraints_error,
             "ux_intent": ux_intent,
             "ux_intent_error": ux_intent_error,
+            "stage_path": stage_path,
+            "stage_path_error": stage_path_error,
+            "suggested_kind": suggested_kind,
+            "suggested_kind_reason": suggested_kind_reason,
+            "kind_suggestion_error": kind_suggestion_error,
         }

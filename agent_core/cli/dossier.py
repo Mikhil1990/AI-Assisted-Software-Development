@@ -322,10 +322,17 @@ def _compute_and_store_required_personas(
     Fails open per-item and never over the whole brief (Review Note 3): any exception is
     caught, recorded as `intake_question_error` on the dossier's meta, and this function
     still returns normally. ``initiated_by`` is the run's `initiated_by`, threaded through
-    as VD9's `asked_by`."""
+    as VD9's `asked_by`.
+
+    unit U33 (ADR 0217 §1/§2, spec phase-b/76 VD1–VD3): the same call also proposes a
+    `stage_path` (which of `REQUEST_STAGES`'s seven keys this request needs) and,
+    independently, a `kind_suggestion`. **VD2 is the one place `stage_path` differs from
+    every sibling field on this call**: an empty or unparseable `stage_path` is not a legal
+    stored answer — it is stored as `list(REQUEST_STAGES)` (the full path), never the empty
+    list `compute_required_personas` itself may have returned on a parse failure."""
     from agent_core.agents.product_import import _load_product_inputs
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
-    from agent_monitoring.api._helpers import merge_dossier_meta, store_dossier_proposed_personas
+    from agent_monitoring.api._helpers import REQUEST_STAGES, merge_dossier_meta, store_dossier_proposed_personas
 
     proposed: list = []
     over_inclusive = False
@@ -339,6 +346,11 @@ def _compute_and_store_required_personas(
     constraints_error: Optional[str] = None
     ux_intent: list = []
     ux_intent_error: Optional[str] = None
+    stage_path: list = []
+    stage_path_error: Optional[str] = None
+    suggested_kind: Optional[str] = None
+    suggested_kind_reason: Optional[str] = None
+    kind_suggestion_error: Optional[str] = None
     try:
         config = load_config(Path.cwd(), agent="product_understanding")
         if not config_has_credentials(config):
@@ -347,6 +359,8 @@ def _compute_and_store_required_personas(
             terms_error = "no LLM credentials configured"
             constraints_error = "no LLM credentials configured"
             ux_intent_error = "no LLM credentials configured"
+            stage_path_error = "no LLM credentials configured"
+            kind_suggestion_error = "no LLM credentials configured"
         else:
             conn = monitoring_db.get_connection()
             try:
@@ -386,6 +400,11 @@ def _compute_and_store_required_personas(
             constraints_error = result.get("constraints_error")
             ux_intent = result.get("ux_intent") or []
             ux_intent_error = result.get("ux_intent_error")
+            stage_path = result.get("stage_path") or []
+            stage_path_error = result.get("stage_path_error")
+            suggested_kind = result.get("suggested_kind")
+            suggested_kind_reason = result.get("suggested_kind_reason")
+            kind_suggestion_error = result.get("kind_suggestion_error")
     except Exception as exc:  # noqa: BLE001 - never blocks dossier open
         logger.warning("required-persona computation skipped during dossier open: %s", exc)
         suggestion_error = str(exc) or type(exc).__name__
@@ -397,6 +416,10 @@ def _compute_and_store_required_personas(
             constraints_error = suggestion_error
         if ux_intent_error is None:
             ux_intent_error = suggestion_error
+        if stage_path_error is None:
+            stage_path_error = suggestion_error
+        if kind_suggestion_error is None:
+            kind_suggestion_error = suggestion_error
 
     conn = monitoring_db.get_connection()
     try:
@@ -476,6 +499,28 @@ def _compute_and_store_required_personas(
             conn, org_id, dossier_id,
             {"ux_intent": ux_intent or [], "ux_intent_error": ux_intent_error},
         )
+        # unit U33 (ADR 0217 §1, spec phase-b/76 VD2): fail-open to the FULL path, not an
+        # empty one — an empty/unparseable stage_path would make every stage's gate look
+        # unreachable, unlike every other side-channel on this call. Enforced here, at
+        # storage, not inside `compute_required_personas` itself.
+        _valid_stage_path = bool(stage_path) and not stage_path_error
+        merge_dossier_meta(
+            conn, org_id, dossier_id,
+            {"stage_path": {
+                "proposed": stage_path if _valid_stage_path else list(REQUEST_STAGES),
+                "suggestion_error": stage_path_error,
+            }},
+        )
+        # unit U33 (ADR 0217 §1, VD3/VD4): stored independently of `stage_path` and every
+        # other half above — a failure in one never blocks or blanks the other.
+        merge_dossier_meta(
+            conn, org_id, dossier_id,
+            {"kind_suggestion": {
+                "suggested": suggested_kind,
+                "reason": suggested_kind_reason,
+                "error": kind_suggestion_error,
+            }},
+        )
     finally:
         conn.close()
     return suggestion_error, brief_error
@@ -507,14 +552,14 @@ def _compute_and_store_signoff_order(
     Fewer than two proposed personas has nothing to order, so no model call is made (the
     credentials check still runs first, so a missing key is always recorded)."""
     from agent_monitoring.api._helpers import (
-        DEFAULT_SIGNOFF_ORDER, SIGNOFF_STEPS, dossier_required_personas, merge_dossier_meta,
+        _SEQUENCED_SIGNERS, _SIGNOFF_ORDER, dossier_required_personas, merge_dossier_meta,
     )
 
     conn = monitoring_db.get_connection()
     try:
         proposed = [
             e["persona"] for e in dossier_required_personas(monitoring_db.get_dossier(conn, org_id, dossier_id))["proposed"]
-            if e.get("persona") in SIGNOFF_STEPS
+            if e.get("persona") in _SEQUENCED_SIGNERS
         ]
     finally:
         conn.close()
@@ -539,7 +584,7 @@ def _compute_and_store_signoff_order(
     except Exception as exc:  # noqa: BLE001 - never blocks dossier open
         logger.warning("sign-off order skipped during dossier open: %s", exc)
         error = str(exc) or type(exc).__name__
-    final = ordered + [p for p in DEFAULT_SIGNOFF_ORDER if p not in ordered]
+    final = ordered + [p for p in _SIGNOFF_ORDER if p not in ordered]
 
     conn = monitoring_db.get_connection()
     try:

@@ -174,6 +174,13 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
             f"reason]\nReason: {recycle_reason}\n\n{feature_request}"
         )
 
+    # unit U34 (ADR 0217 §3, spec phase-b/77 VD1/VD4): a Design-phase run's gate is the
+    # signed Analysis 'feature_spec' packet it supersedes — the 'feature_intent' gate below
+    # was already satisfied by the Analysis run that produced it. 'full'/'analysis' keep
+    # today's 'feature_intent' gate unchanged.
+    planning_phase = getattr(args, "phase", "full")
+    analysis_packet = None
+
     # unit D13 (ADR 0103 §3, VD5): the human-invoked path is admission-checked exactly
     # as `cmd_build` is — before any LLM client is built and before any run record is
     # started. The ticket ingress path is exempt: it *produces* a packet (below), it does
@@ -187,7 +194,34 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
             require_admitted_packet,
         )
 
-        if not packet_id:
+        if planning_phase == "design":
+            analysis_packet_id = getattr(args, "analysis_packet_id", None)
+            if not analysis_packet_id:
+                print(
+                    format_refusal(
+                        PacketAdmissionError(
+                            reason=REFUSAL_MISSING,
+                            expected_type="feature_spec",
+                            detail=(
+                                "agent-cli plan --phase design requires --analysis-packet-id "
+                                "naming the signed 'feature_spec' packet from the Analysis "
+                                "run this Design run supersedes (unit U34, VD4)."
+                            ),
+                        )
+                    ),
+                    file=sys.stderr,
+                )
+                return 1
+            try:
+                admitted = require_admitted_packet(
+                    analysis_packet_id, expected_type="feature_spec",
+                    org_id=getattr(args, "org_id", None),
+                )
+            except PacketAdmissionError as err:
+                print(format_refusal(err), file=sys.stderr)
+                return 1
+            analysis_packet = admitted.packet
+        elif not packet_id:
             print(
                 format_refusal(
                     PacketAdmissionError(
@@ -203,11 +237,12 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
                 file=sys.stderr,
             )
             return 1
-        try:
-            require_admitted_packet(packet_id, expected_type="feature_intent")
-        except PacketAdmissionError as err:
-            print(format_refusal(err), file=sys.stderr)
-            return 1
+        else:
+            try:
+                require_admitted_packet(packet_id, expected_type="feature_intent")
+            except PacketAdmissionError as err:
+                print(format_refusal(err), file=sys.stderr)
+                return 1
         if dossier_id:
             from agent_core.cli.native import _admit_ratified_set
 
@@ -289,6 +324,8 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         recycle_of=recycle_of, recycle_producer_action="plan", recycle_producer_argv=plan_recycle_argv,
         supersedes_packet_id=getattr(args, "supersedes_packet_id", None),
         stage="plan",
+        planning_phase=planning_phase,
+        analysis_packet=analysis_packet,
     )
 
 
@@ -308,6 +345,8 @@ def _run_feature_planning(
     supersedes_packet_id: Optional[str] = None,
     handoff_packet_id: Optional[str] = None,
     stage: str = "plan",
+    planning_phase: str = "full",
+    analysis_packet: Optional[dict] = None,
 ) -> int:
     """Run Feature Planning against an already-built `ContextBus` and an open run record,
     write `spec.md` / `task.md`, and submit the drafted plan through the one shared
@@ -337,7 +376,15 @@ def _run_feature_planning(
     `stage` (unit U16, ADR 0197 §2) names the producing stage — `"plan"` from `cmd_plan`,
     `"level-2"` from `cmd_level_2` — written onto any clarifying-question payload this
     call submits, so `GATE_QUESTION_ROUTING` validates against the row that actually
-    produced the question."""
+    produced the question.
+
+    `planning_phase` (unit U34, ADR 0217 §3, spec phase-b/77 VD1) is `"full"` (default,
+    today's single-run behaviour, byte-identical), `"analysis"` (requirements/acceptance
+    criteria only, no `feature_spec_build` gate opened), or `"design"` (drafts only the
+    Spec Plan/Task File against the admitted `analysis_packet`, superseding it and opening
+    `feature_spec_build` as today). `cmd_level_2` always passes `"full"`. `analysis_packet`
+    is the admitted, signed Analysis `feature_spec` packet dict — required (by the caller)
+    when `planning_phase == "design"`, unused otherwise."""
     ticket_key = getattr(args, "ticket_key", None)
     ticket_url = getattr(args, "ticket_url", None)
     ticket_provider = getattr(args, "ticket_provider", None)
@@ -368,7 +415,12 @@ def _run_feature_planning(
 
     def _submit(submission_body: dict) -> Optional[dict]:
         """The one place either shape writes (unit R19 tasks/07, VD13) — over HTTP for a
-        developer's machine, DB-direct (system identity) for a hosted/local run."""
+        developer's machine, DB-direct (system identity) for a hosted/local run.
+
+        unit U34 (ADR 0217 §3, spec phase-b/77 VD3): `submission_body["analysis_only"]`,
+        when set, rides the HTTP body as a `PlanSubmissionRequest` field for the
+        client-dispatched Analysis run; the DB-direct branch passes the same flag as
+        `submit_plan`'s own keyword instead, since it calls the function in-process."""
         if pat:
             from agent_core import hosted_client
 
@@ -381,13 +433,20 @@ def _run_feature_planning(
         try:
             return submit_plan(
                 conn, run_record.tenant_id, None, submission_body, run_id=run_record.run_id,
+                analysis_only=bool(submission_body.get("analysis_only")),
             )
         finally:
             conn.close()
 
     try:
         planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
-        planning_agent.execute(context)
+        planning_agent.execute(
+            context,
+            phase=planning_phase,
+            analysis_handover_text=(
+                _analysis_handover_text(analysis_packet) if planning_phase == "design" else None
+            ),
+        )
         if context.feature_plan:
             context.metadata.setdefault("produced_by", {})["feature_plan"] = "plan"
 
@@ -420,51 +479,62 @@ def _run_feature_planning(
             finish_run_record(run_record.run_id, status="pending_clarification", context=context)
             return 0
 
-        output_dir = Path(args.output_dir)
-        if not output_dir.is_absolute():
-            output_dir = repo_root / output_dir
-        output_dir.mkdir(parents=True, exist_ok=True)
-        spec_path = output_dir / "spec.md"
-        task_path = output_dir / "task.md"
+        # unit U34 (ADR 0217 §3, spec phase-b/77 VD3): an Analysis-phase run has no
+        # Spec Plan/Task File yet — `result.spec_plan`/`result.task_file` are empty (the
+        # Analysis format has neither heading), so writing/printing them would only be
+        # misleading. Skip the local artifact and console output for this phase only.
+        is_analysis_phase = planning_phase == "analysis"
 
         task_file_text = result.task_file
-        if ticket_key:
-            # Carries the ticket through to `agent-cli build --task-file ...` without a
-            # second flag a human would have to remember to pass — build extracts this
-            # marker straight back out of the task file it already reads (Verified
-            # Decision D6, phase-2/03 task 03 step 4).
-            task_file_text += (
-                f"\n\n{TICKET_MARKER_PREFIX}key={ticket_key} "
-                f"url={ticket_url or ''} -->\n"
-            )
-        spec_path.write_text(result.spec_plan, encoding="utf-8")
-        task_path.write_text(task_file_text, encoding="utf-8")
+        if not is_analysis_phase:
+            output_dir = Path(args.output_dir)
+            if not output_dir.is_absolute():
+                output_dir = repo_root / output_dir
+            output_dir.mkdir(parents=True, exist_ok=True)
+            spec_path = output_dir / "spec.md"
+            task_path = output_dir / "task.md"
 
-        print("\n=== SPEC PLAN ===\n")
-        print(result.spec_plan)
-        print("\n=== TASK FILE ===\n")
-        print(result.task_file)
-        print(f"\nWritten to {spec_path} and {task_path}")
+            if ticket_key:
+                # Carries the ticket through to `agent-cli build --task-file ...` without a
+                # second flag a human would have to remember to pass — build extracts this
+                # marker straight back out of the task file it already reads (Verified
+                # Decision D6, phase-2/03 task 03 step 4).
+                task_file_text += (
+                    f"\n\n{TICKET_MARKER_PREFIX}key={ticket_key} "
+                    f"url={ticket_url or ''} -->\n"
+                )
+            spec_path.write_text(result.spec_plan, encoding="utf-8")
+            task_path.write_text(task_file_text, encoding="utf-8")
 
-        if ticket_key and ticket_url and ticket_provider:
-            # Non-fatal by design (task 03 step 3) — the spec artifact above already
-            # exists whether or not the write-back comment lands.
-            if ticket_provider == "ado":
-                try:
-                    from agent_core.integrations import ado_boards
-                    from agent_core.models.ticket import Ticket
+            print("\n=== SPEC PLAN ===\n")
+            print(result.spec_plan)
+            print("\n=== TASK FILE ===\n")
+            print(result.task_file)
+            print(f"\nWritten to {spec_path} and {task_path}")
 
-                    ticket = Ticket(
-                        id=ticket_key, key=ticket_key, title="",
-                        url=ticket_url, provider="ado",
-                    )
-                    ado_boards.post_spec(ticket, result.spec_plan, thin=ticket_thin)
-                    print(f"Spec written back as a comment on {ticket_key}.")
-                except Exception as exc:
-                    logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", ticket_key, exc)
-                    print(f"Warning: could not write the spec back to {ticket_key}: {exc}", file=sys.stderr)
-            else:
-                logger.warning("No write-back client for ticket provider '%s'; skipping.", ticket_provider)
+            if ticket_key and ticket_url and ticket_provider:
+                # Non-fatal by design (task 03 step 3) — the spec artifact above already
+                # exists whether or not the write-back comment lands.
+                if ticket_provider == "ado":
+                    try:
+                        from agent_core.integrations import ado_boards
+                        from agent_core.models.ticket import Ticket
+
+                        ticket = Ticket(
+                            id=ticket_key, key=ticket_key, title="",
+                            url=ticket_url, provider="ado",
+                        )
+                        ado_boards.post_spec(ticket, result.spec_plan, thin=ticket_thin)
+                        print(f"Spec written back as a comment on {ticket_key}.")
+                    except Exception as exc:
+                        logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", ticket_key, exc)
+                        print(f"Warning: could not write the spec back to {ticket_key}: {exc}", file=sys.stderr)
+                else:
+                    logger.warning("No write-back client for ticket provider '%s'; skipping.", ticket_provider)
+        else:
+            print("\n=== ACCEPTANCE CRITERIA ===\n")
+            for c in result.acceptance_criteria:
+                print(f"- {c}")
 
         # phase-2/04, amended by ADR 0151 §1 / ADR 0152 §3/§4: submitted through the one
         # shared helper (`_submit`, unit R19 tasks/07, VD13) — a plan drafted here and one
@@ -472,45 +542,62 @@ def _run_feature_planning(
         # `feature_spec_build` approval shape, never two copies (ADR 0149 §3). Marking it
         # ready in the app queues nothing and writes no task file — the build runs in the
         # developer's own Claude Code (`_approve_feature_spec_build_approval`).
-        feature_spec_payload = {
-            "summary": spec_approval_summary(feature_request),
-            "acceptance_criteria": [],
-            "spec_markdown": result.spec_plan,
-        }
+        #
+        # unit U34 (ADR 0217 §3, spec phase-b/77 VD2/VD4): 'design' does not re-derive or
+        # re-emit the requirements the Analysis phase already produced and a person
+        # already signed — those fields are carried forward verbatim from the admitted
+        # `analysis_packet`, never from this run's own (Design-only) LLM result.
+        analysis_payload = (analysis_packet or {}).get("payload_json") or {} if planning_phase == "design" else {}
+        if planning_phase == "design":
+            feature_spec_payload = {
+                "summary": analysis_payload.get("summary", spec_approval_summary(feature_request)),
+                "acceptance_criteria": analysis_payload.get("acceptance_criteria", []),
+                "spec_markdown": result.spec_plan,
+            }
+        else:
+            feature_spec_payload = {
+                "summary": spec_approval_summary(feature_request),
+                "acceptance_criteria": result.acceptance_criteria if planning_phase == "analysis" else [],
+            }
+            if not is_analysis_phase:
+                feature_spec_payload["spec_markdown"] = result.spec_plan
         # unit A7 (ADR 0114 §1/§2, VD4, VD7): optional payload keys, omitted (never
-        # ""/[]) when the agent produced nothing.
-        if result.plain_summary:
-            feature_spec_payload["plain_summary"] = result.plain_summary
-        if result.alternatives:
-            feature_spec_payload["alternatives_considered"] = result.alternatives
-        # unit U21 (ADR 0208 §2, VD4/VD6): the spec-writing risks layer, signed with the
-        # spec — omitted, never [], when the model named none.
-        if result.risks:
-            feature_spec_payload["risks"] = result.risks
-        # unit U24 (ADR 0212 §4, spec phase-b/73 VD2): the spec-writing terms layer,
-        # signed with the spec — omitted, never [], when the model named none.
-        if result.terms:
-            feature_spec_payload["terms"] = result.terms
-        # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): same optional-key pattern.
-        if result.constraints:
-            feature_spec_payload["constraints"] = result.constraints
-        if result.ux_intent:
-            feature_spec_payload["ux_intent"] = result.ux_intent
-        # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
-        # resolved from the recorded answers the model cited — its own words never become an
-        # answer, and a citation that resolves to nothing stays an open row (Review Note 3).
-        verified_rows, unresolved_rows = resolve_decision_claims(
-            result.decisions_closed_claims,
-            context.metadata.get("clarifying_answers") or "",
-            context.metadata.get("dossier_learnings") or "",
-        )
-        open_rows = list(result.decisions_required) + unresolved_rows
-        if open_rows:
-            feature_spec_payload["decisions_required"] = open_rows
-        if verified_rows:
-            feature_spec_payload["decisions_verified"] = verified_rows
+        # ""/[]) when the agent (or, for 'design', the admitted Analysis packet) produced
+        # nothing.
+        _optional_carry = analysis_payload if planning_phase == "design" else {
+            "plain_summary": result.plain_summary,
+            "alternatives_considered": result.alternatives,
+            "risks": result.risks,
+            "terms": result.terms,
+            "constraints": result.constraints,
+            "ux_intent": result.ux_intent,
+        }
+        for key in ("plain_summary", "alternatives_considered", "risks", "terms", "constraints", "ux_intent"):
+            if _optional_carry.get(key):
+                feature_spec_payload[key] = _optional_carry[key]
+        if planning_phase == "design":
+            if analysis_payload.get("decisions_required"):
+                feature_spec_payload["decisions_required"] = analysis_payload["decisions_required"]
+            if analysis_payload.get("decisions_verified"):
+                feature_spec_payload["decisions_verified"] = analysis_payload["decisions_verified"]
+        else:
+            # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
+            # resolved from the recorded answers the model cited — its own words never become an
+            # answer, and a citation that resolves to nothing stays an open row (Review Note 3).
+            verified_rows, unresolved_rows = resolve_decision_claims(
+                result.decisions_closed_claims,
+                context.metadata.get("clarifying_answers") or "",
+                context.metadata.get("dossier_learnings") or "",
+            )
+            open_rows = list(result.decisions_required) + unresolved_rows
+            if open_rows:
+                feature_spec_payload["decisions_required"] = open_rows
+            if verified_rows:
+                feature_spec_payload["decisions_verified"] = verified_rows
 
-        submission_body: Dict = {"feature_spec": feature_spec_payload, "task_file": task_file_text}
+        submission_body: Dict = {"feature_spec": feature_spec_payload}
+        if not is_analysis_phase:
+            submission_body["task_file"] = task_file_text
         if subject_type == "dossier":
             submission_body["dossier_id"] = subject_id
         else:
@@ -529,17 +616,25 @@ def _run_feature_planning(
             # a *future* recycle of this one has something to replay.
             submission_body["replay_action"] = recycle_producer_action
             submission_body["replay_argv"] = recycle_producer_argv
-        if recycle_of or supersedes_packet_id:
+        if planning_phase == "design":
+            # unit U34 (VD4): the Design submission always supersedes the Analysis packet
+            # it was admitted against — the existing supersede mechanic (Tech-Lead-resubmit),
+            # no new code path.
+            submission_body["supersedes_packet_id"] = analysis_packet["id"]
+        elif recycle_of or supersedes_packet_id:
             submission_body["supersedes_packet_id"] = recycle_of or supersedes_packet_id
+        if is_analysis_phase:
+            submission_body["analysis_only"] = True
 
         try:
             submit_result = _submit(submission_body)
         except Exception as exc:  # noqa: BLE001 - hosted_client.HostedClientError, or a submit_plan error
             finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
             print(f"Error: could not submit the plan: {exc}", file=sys.stderr)
-            if pat:
+            if pat and not is_analysis_phase:
                 # ADR 0152 §3: a failed submit is an error, never spooled — the drafted
                 # task file stays on disk for the developer to retry the submit from.
+                # (An Analysis-phase run writes no local task file to keep — VD3.)
                 print(f"The drafted task file is kept at {task_path}", file=sys.stderr)
             return 1
         # A plan submission that produces no packet must never look like a success (the
@@ -556,6 +651,59 @@ def _run_feature_planning(
         raise
     finish_run_record(run_record.run_id, status="succeeded", context=context)
     return 0
+
+
+def _analysis_handover_text(packet: dict) -> str:
+    """Turn an admitted, signed Analysis `feature_spec` packet into the settled-input
+    context a Design-phase run is given — the requirements a Domain Expert already signed
+    off on, so it reads them rather than re-deriving them (unit U34, ADR 0217 §3, spec
+    phase-b/77 VD2, mirrors `_handoff_scope_text`'s shape for a different packet type)."""
+    payload = packet.get("payload_json") or {}
+    lines = [
+        payload.get("summary") or "(the Analysis handover carried no summary)",
+    ]
+    if payload.get("plain_summary"):
+        lines += ["", "## Plain-language summary", payload["plain_summary"]]
+    criteria = payload.get("acceptance_criteria") or []
+    if criteria:
+        lines += ["", "## Acceptance Criteria"] + [f"- {c}" for c in criteria]
+    alternatives = payload.get("alternatives_considered") or []
+    if alternatives:
+        lines += ["", "## Alternatives considered"] + [
+            f"- {a.get('alternative')} — why not: {a.get('why_not')}" for a in alternatives
+        ]
+    risks = payload.get("risks") or []
+    if risks:
+        lines += ["", "## Risks"] + [
+            f"- {r.get('risk')} — why: {r.get('why')} — source: {r.get('source')}" for r in risks
+        ]
+    terms = payload.get("terms") or []
+    if terms:
+        lines += ["", "## Terms"] + [
+            f"- {t.get('term')} — meaning: {t.get('meaning')} — source: {t.get('source')}" for t in terms
+        ]
+    constraints = payload.get("constraints") or []
+    if constraints:
+        lines += ["", "## Constraints"] + [
+            f"- {c.get('constraint')} — source: {c.get('source')}" for c in constraints
+        ]
+    ux_intent = payload.get("ux_intent") or []
+    if ux_intent:
+        lines += ["", "## UX intent"] + [
+            f"- {u.get('intent')} — source: {u.get('source')}" for u in ux_intent
+        ]
+    decisions_required = payload.get("decisions_required") or []
+    if decisions_required:
+        lines += ["", "## Decisions required"] + [
+            f"- [{d.get('owner_persona')}] {d.get('question')} — blocks: {d.get('why_blocks')}"
+            for d in decisions_required
+        ]
+    decisions_verified = payload.get("decisions_verified") or []
+    if decisions_verified:
+        lines += ["", "## Decisions verified"] + [
+            f"- {d.get('question')} — closed by: {d.get('origin_id')}" for d in decisions_verified
+        ]
+    return "\n".join(lines)
 
 
 def _handoff_scope_text(packet: dict) -> str:
@@ -699,6 +847,7 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         recycle_of=recycle_of, recycle_producer_action="level-2", recycle_producer_argv=level2_recycle_argv,
         handoff_packet_id=args.handoff_packet_id,
         stage="level-2",
+        planning_phase="full",
     )
 
 

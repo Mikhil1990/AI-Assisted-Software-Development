@@ -1791,7 +1791,7 @@ def create_app(
             try:
                 result = submit_plan(
                     conn, identity.org_id, identity, body.model_dump(exclude_none=True),
-                    check_only=check_only,
+                    check_only=check_only, analysis_only=bool(body.analysis_only),
                 )
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
@@ -4414,6 +4414,7 @@ def create_app(
                     conn, identity.org_id, approval_id, identity.email or "unknown", identity,
                     ratified_personas=body.ratified_personas if body else None,
                     ratified_repos=body.ratified_repos if body else None,
+                    ratified_stages=body.ratified_stages if body else None,
                     work_kind=body.work_kind if body else None,
                     answers=body.answers if body else None,
                     artifact_versions_shown=body.artifact_versions_shown if body else None,
@@ -4485,7 +4486,7 @@ def create_app(
                     reason=body.reason, resolved_by=identity.email or "unknown", identity=identity,
                     conditions=body.conditions, packet_id=body.packet_id,
                     ratified_personas=body.ratified_personas, answers=body.answers,
-                    ratified_repos=body.ratified_repos,
+                    ratified_repos=body.ratified_repos, ratified_stages=body.ratified_stages,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -4811,6 +4812,11 @@ def create_app(
                 # spec phase-b/57 (ADR 0185 §8): the one source for which step is live — the page
                 # strip, "your turn" and the section controls all read it.
                 "request_sequence": _helpers.request_sequence(dossier, org_approvals),
+                # spec phase-b/74 (ADR 0216 §1-§2 VD3): the server-owned stage table and its
+                # section/persona/direct-ratify grouping — the SPA reads these instead of its
+                # own hardcoded `SECTIONS`/`featureStages` copy.
+                "stages": _helpers.request_stages_view(dossier, conn, identity.org_id),
+                "section_signers": _helpers.request_section_signers(),
                 "level_1": level_1_gates[0] if level_1_gates else None,
                 "handoffs": [
                     _helpers._handoff_view(p)
@@ -5475,6 +5481,16 @@ def create_app(
             current_status = sections.get(section)
             if current_status != "pending_review" and not (section == "11" and current_status == "waiting_for_pr"):
                 raise HTTPException(status_code=409, detail=f"Section '{section}' is not ready to sign")
+            # unit U32 (ADR 0216 §3, spec phase-b/75): §11/§12 have no approvals row to
+            # withhold, so the ratify route itself refuses before the section's must-exist
+            # artifact (spec + task file for §11, requirements + acceptance criteria for §12)
+            # is present — the same readiness check an approvals-backed gate's Approve runs.
+            stage_key = _helpers.STAGE_OF_PERSONA.get(DOSSIER_SECTION_PERSONA[section])
+            if stage_key and not _helpers.section_artifact_ready(stage_key, section, dossier, conn, identity.org_id):
+                raise HTTPException(
+                    status_code=409,
+                    detail=_helpers.SECTION_ARTIFACT_MISSING_REASON.get(section, "its artifact does not exist yet"),
+                )
             # spec phase-b/57 (ADR 0185 §1): §11/§12 have no approvals row, so absence cannot protect
             # them — a sequenced request refuses the flip until it is that step's turn.
             seq = _helpers.request_sequence(dossier, db.list_approvals(conn, identity.org_id))
@@ -5506,6 +5522,32 @@ def create_app(
             _helpers.merge_dossier_meta(conn, identity.org_id, dossier_id, {"section_signatures": signatures})
             _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
+            if section == "12":
+                # unit U34 (ADR 0217 §3, spec phase-b/77 VD5): ratifying §12 signs the
+                # Analysis packet and enqueues the Design-phase run, in this same call,
+                # once — best-effort, mirroring `api_sign_packet`'s own QA-check-enqueue
+                # shape: a failure here must never turn this ratify's 200 into an error,
+                # only be logged, since the signer's sign-off already landed above.
+                try:
+                    packet = _helpers._dossier_feature_spec_packet(conn, identity.org_id, dossier)
+                    if packet and packet["status"] != "signed":
+                        db.sign_packet(
+                            conn, identity.org_id, packet["id"],
+                            signed_by=identity.email or identity.user_id, signed_against=None,
+                        )
+                        db.create_job(
+                            conn, identity.org_id, action="plan",
+                            args_json=json.dumps({"argv": [
+                                "--phase", "design",
+                                "--analysis-packet-id", packet["id"],
+                                "--dossier-id", dossier_id,
+                            ]}),
+                            priority=0, timeout_seconds=1800,
+                        )
+                except Exception:
+                    logger.exception(
+                        "sign-and-enqueue Design run failed for dossier %s section 12", dossier_id,
+                    )
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()

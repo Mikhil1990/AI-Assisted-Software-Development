@@ -110,6 +110,10 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U20** | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | 🟡 Partial |
 | **U21** | [phase-b/71](../constitution/specs/phase-b/71-a-features-risks-are-filled-in-as-its-spec-develops/spec-plan.md) | ✅ Built |
 | **U23** | [phase-b/72](../constitution/specs/phase-b/72-a-dossiers-cards-fill-in-as-the-work-moves/spec-plan.md) | ✅ Built |
+| **U31** | [phase-b/74](../constitution/specs/phase-b/74-stage-table-and-sequence-engine/spec-plan.md) | ✅ Built |
+| **U32** | [phase-b/75](../constitution/specs/phase-b/75-stage-handover-and-section-signatures/spec-plan.md) | ✅ Built |
+| **U33** | [phase-b/76](../constitution/specs/phase-b/76-stage-path-at-intake/spec-plan.md) | ✅ Built |
+| **U34** | [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | 🟡 Decisions closed |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1393,6 +1397,56 @@ under request 03; ADRs 0212–0214 are closed and are not re-asked.
 | **U28** Currency for attach-once gates | QA / UX / Tech Lead see the current evidence, test plan, change and plan, with "changed since vN → vM"; stale approve refused; the staleness re-open of §11 keeps its digest | 0214 §1–§4 | pointer + version on `test_coverage`, `ui_review`, `feature_spec_build`; one shared attach step |
 | **U29** Product headings | Every product block on §01/§11/§12 says it is the product's, with version and link | 0213 §1 | SPA only, from `artifact.source` |
 | **U30** §03 binding, brief on every card, empty states | A re-cut spec says so instead of swapping silently; learnings on UX/Security cards; §12/§10 empty states name who and link where | 0214 §3/§5, 0187 §3 | SPA + bind pointer; may merge into U28 |
+
+### U31 — Stage table + sequence engine · `frontend-ux` — **decisions closed 2026-09-26: [phase-b/74](../constitution/specs/phase-b/74-stage-table-and-sequence-engine/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S1.
+`SIGNOFF_STEPS`/`DEFAULT_SIGNOFF_ORDER`/`_REQUEST_SECTIONS` (server) and `SECTIONS`/`featureStages`
+(SPA) collapse into one server-owned seven-stage table (ADR [0216](../decisions/0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md)
+§1–§2, reviewed and closed for this unit only — §3–§5 stay Proposed for S2). A relabeling of today's
+existing gate order, not a reorder; no migration. S2–S8 (handover documents, stage path, split
+planning, build-chain stages, question ordering, the read-only request page, the corner pop-up) are
+separate units, each pending its own Mode A review before it is specced.
+
+### U32 — Stage handover + section signatures · `frontend-ux` — **decisions closed 2026-09-26: [phase-b/75](../constitution/specs/phase-b/75-stage-handover-and-section-signatures/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S2.
+ADR 0216 §3–§5, reviewed and closed for this unit (see the ADR's second Review section): a
+section's approval row waits for its own artifact (extends ADR 0185 §3's absence rule); Approve on
+an empty section refuses everywhere, not only the four gate types ADR 0212 §3 covers today; a
+stage's gate is a derived read — it passes only once every required section has signed. No new
+packet type, no new "handover" document row, no migration — the handover is a computed view over
+artifacts that already exist. S3–S8 remain separate units, each pending its own Mode A review.
+
+### U33 — Stage path at intake · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/76](../constitution/specs/phase-b/76-stage-path-at-intake/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S3.
+ADR 0217 §1, §2, §4, reviewed and closed for this unit (see the ADR's Review section; §3 stays
+Proposed for S4): the open-dossier LLM pass gains two more independent, fail-open fields on the
+same call that already proposes personas — `stage_path` (fails open to the *full* seven-key path,
+not an empty one) and `kind_suggestion` (only when it disagrees with the requester's own kind). The
+Triage `level_1_decision` approve call gains a fourth parameter, `ratified_stages`, alongside its
+existing `ratified_personas`/`ratified_repos`/`work_kind`, filtered through the proposed set and
+re-sorted to the stage table's own fixed order — confirming never reorders. No migration; nothing
+here yet makes any stage's gate or planning run actually skip on the confirmed path — that
+consumption is S4's/S5's open gap, not this unit's. S4–S8 remain separate units, each pending its
+own Mode A review.
+
+---
+
+### U34 — Split planning: Analysis then Design · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S4.
+ADR 0217 §3, reviewed and closed for this unit (see the ADR's second Review section): `agent-cli
+plan` gains a `--phase {analysis,design,full}` flag, default `full` (today's unchanged single-run
+behaviour). An Analysis-phase run submits a `feature_spec` packet with acceptance criteria populated
+and no Spec Plan/Task File, opening no `feature_spec_build` gate; ratifying Domain Expert's §12
+signs that packet (the same server-side sign shape `repo_handoff` already uses) and enqueues a
+Design-phase job; the Design run admits the signed Analysis packet exactly as `cmd_level_2` admits a
+`repo_handoff`, then submits a packet that supersedes it with the Spec Plan and Task File added,
+opening `feature_spec_build` as today. One packet type reused twice, not a seventh `PACKET_TYPES`
+entry (ADR 0099 §3 calls a new type a decision change). No migration. S5–S8 remain separate units,
+each pending its own Mode A review.
 
 ---
 

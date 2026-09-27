@@ -295,10 +295,17 @@ class ApproveRequest(BaseModel):
     `answers` is only meaningful on a `planning_question` gate (unit D16, ADR 0108 §3,
     VD5) — the reviewer's answer text, one per question on that approval's `patch_data`,
     in the same order. `approve` on a `planning_question` with none is a **422**, never a
-    silent success (Review Note 4)."""
+    silent success (Review Note 4).
+
+    `ratified_stages` (unit U33, ADR 0217 §2, spec phase-b/76 VD5) is also only meaningful
+    on a `level_1_decision` gate — the PM's edited `stage_path` set, filtered through the
+    computed `stage_path.proposed` (never inventing a stage outside it, same discipline as
+    `ratified_repos`) and re-sorted to `REQUEST_STAGES`'s own key order. Omit it and the
+    computed `stage_path.proposed` stands."""
 
     ratified_personas: Optional[List[str]] = None
     ratified_repos: Optional[List[str]] = None
+    ratified_stages: Optional[List[str]] = None
     work_kind: Optional[str] = None
     answers: Optional[List[str]] = None
     # unit U28 (ADR 0214 §1/§3, spec phase-b/73 VD10/VD11): keyed by `artifact_refs[].kind`
@@ -327,6 +334,7 @@ class DecisionRequest(BaseModel):
     packet_id: Optional[str] = None
     ratified_personas: Optional[List[str]] = None
     ratified_repos: Optional[List[str]] = None
+    ratified_stages: Optional[List[str]] = None
     answers: Optional[List[str]] = None
 
 
@@ -421,6 +429,12 @@ class PlanSubmissionRequest(BaseModel):
     task_file: Optional[str] = None
     feature_spec: Optional[dict] = None
     questions: Optional[List[dict]] = None
+    # unit U34 (ADR 0217 §3, spec phase-b/77 VD3): set only by an Analysis-phase
+    # `agent-cli plan --phase analysis` run, dispatched client-side (a developer's own
+    # Claude Code, ADR 0149) so it reaches this HTTP route rather than the DB-direct path
+    # a hosted-worker Design run uses. Writes the `feature_spec` packet with no
+    # `feature_spec_build` gate opened.
+    analysis_only: Optional[bool] = False
 
 
 class SeamChangeRequest(BaseModel):
@@ -1411,29 +1425,285 @@ def dossier_heading_error(dossier: Optional[dict]) -> Optional[str]:
     return split_dossier_claims((dossier or {}).get("claims_json"))[1].get("heading_error")
 
 
-# Spec phase-b/57 (ADR 0185): the request's sign-off sequence. This block is the ONE owner of
-# the sign-off step vocabulary and the default order; `request_sequence` is the ONE owner of
-# "which step is live". `request_summary`, the resolve paths and every surface read it — a
-# second copy of the order is the bug this spec exists to prevent.
+# Spec phase-b/74 (unit U31, ADR 0216 §1-§2, VD1-VD4): REQUEST_STAGES is the ONE server-owned
+# stage table — Intake, Triage, Analysis, Design, Implementation, Verification, Release
+# readiness. It replaces the three persona-keyed lists spec phase-b/57 (ADR 0185) used to
+# carry the same meaning, plus the SPA's own fourth copy (`Dossier.tsx`'s `SECTIONS`/
+# `featureStages`) — the duplication that let unit R19 leave a card pointing at a gate type
+# that no longer opens.
+#
+# Each stage entry's `signers` is a list of
+# `(persona, kind, gate_type_or_None, section_or_None, conditional, sequence_order_or_None)`
+# tuples. `sequence_order` is the ONLY place the historical sign-off order lives — it is
+# **not** derived from stage order (Design's `ux_designer` fires before Analysis's
+# `domain_expert` today; stage order is Analysis-then-Design) — VD2 is a relabeling of that
+# existing order, never a reorder (spec Review Notes). A signer with `sequence_order is None`
+# is display/future metadata only (ADR 0216 §3-§5, not enforced by this spec — VD4) and takes
+# no turn in `request_sequence` today: the PM's Triage entry (ratified via level-1, never a
+# turn of its own), `ux_designer`'s Implementation `ui_review` (a build-time gate, ADR 0109
+# §3-§4, never part of this sequence), and Release readiness's merge/go-no-go (the build
+# chain, S5's job). The Implementation stage's "Tech Lead: the change" signer (ADR 0216
+# Review) has no backing gate anywhere in this codebase yet — it is recorded in the spec's
+# Start Here section, not fabricated here (Review Notes: do not reuse `feature_build_pr`
+# early to fill it).
 SEQUENCE_META_KEY = "sequence"              # stored order (list of persona keys); presence == sequenced
 SEQUENCE_ERROR_META_KEY = "sequence_error"  # why the default order stands (ADR 0183 §3 shape)
-# persona -> (kind, gate type, dossier section). `section` kind steps ratify by a plain status flip
-# and never have an approvals row (D5). §03 is never a turn: the PM's level-1 approval ratifies it.
-SIGNOFF_STEPS = {
-    "business_stakeholder": ("gate", "feature_scope", "01"),
-    "ux_designer": ("gate", UX_INTENT_GATE, None),
-    "domain_expert": ("section", None, "12"),
-    "tech_lead": ("section", None, "11"),
-    "security_compliance": ("gate", SECURITY_REVIEW_GATE, None),
-    "qa_test_owner": ("gate", "test_coverage", "10"),
+REQUEST_STAGES: Dict[str, Dict[str, Any]] = {
+    "intake": {
+        "label": "Intake",
+        "gate_question": "Is the request captured?",
+        "must_exist": "the open-dossier pass finished",
+        "signers": [],  # machine check only (`primary_run_id` set) — no approvals row
+    },
+    "triage": {
+        "label": "Triage",
+        "gate_question": "Do we know what this is and which path it takes?",
+        "must_exist": "intake handover",
+        "signers": [
+            ("business_stakeholder", "gate", "feature_scope", "01", False, 0),
+            ("product_manager", "section", None, "03", False, None),
+        ],
+    },
+    "analysis": {
+        "label": "Analysis",
+        "gate_question": "Do we know what must change and why?",
+        "must_exist": "requirements and acceptance criteria",
+        "signers": [("domain_expert", "section", None, "12", False, 2)],
+    },
+    "design": {
+        "label": "Design",
+        "gate_question": "Is there an acceptable approach?",
+        "must_exist": "spec and task file",
+        "signers": [
+            ("tech_lead", "section", None, "11", False, 3),
+            ("ux_designer", "gate", UX_INTENT_GATE, None, True, 1),
+            ("security_compliance", "gate", SECURITY_REVIEW_GATE, None, True, 4),
+        ],
+    },
+    "implementation": {
+        "label": "Implementation",
+        "gate_question": "Is the change built?",
+        "must_exist": "an actual PR",
+        # Tech Lead "the change" is deliberately absent, not fabricated (see block comment).
+        "signers": [("ux_designer", "gate", UI_REVIEW_GATE, None, True, None)],
+    },
+    "verification": {
+        "label": "Verification",
+        "gate_question": "Does it meet its acceptance criteria?",
+        "must_exist": "test plan and results",
+        "signers": [("qa_test_owner", "gate", "test_coverage", "10", False, 5)],
+    },
+    "release_readiness": {
+        "label": "Release readiness",
+        "gate_question": "Is it cleared to merge and close?",
+        "must_exist": "every live repo's merge decision recorded",
+        "signers": [],  # feature_build_pr (merge) + closing go/no-go — not sequenced here, S5's job
+    },
 }
-DEFAULT_SIGNOFF_ORDER = tuple(SIGNOFF_STEPS)  # scope -> (ux) -> domain -> tech lead -> (security) -> tests
-_REQUEST_SECTIONS = ("01", "03", "12", "11", "10")
+# persona -> (kind, gate type, dossier section): the six sequenced sign-off steps, derived
+# from the `REQUEST_STAGES` signers that carry a `sequence_order` — never hand-duplicated.
+_SEQUENCED_SIGNERS: Dict[str, Tuple[str, Optional[str], Optional[str]]] = {
+    persona: (kind, gate_type, section)
+    for _stage in REQUEST_STAGES.values()
+    for (persona, kind, gate_type, section, _conditional, _order) in _stage["signers"]
+    if _order is not None
+}
+# persona -> stage key, for the six sequenced personas only (derived the same way).
+STAGE_OF_PERSONA: Dict[str, str] = {
+    persona: stage_key
+    for stage_key, _stage in REQUEST_STAGES.items()
+    for (persona, _kind, _gate_type, _section, _conditional, _order) in _stage["signers"]
+    if _order is not None
+}
+_SIGNOFF_ORDER: Tuple[str, ...] = tuple(
+    persona
+    for persona, _order in sorted(
+        (
+            (persona, _order)
+            for _stage in REQUEST_STAGES.values()
+            for (persona, _kind, _gate_type, _section, _conditional, _order) in _stage["signers"]
+            if _order is not None
+        ),
+        key=lambda pair: pair[1],
+    )
+)  # scope -> (ux) -> domain -> tech lead -> (security) -> tests — the same order as before this spec
+# the five dossier sections a persona signs off, in the order the legacy branch below checks
+# them — derived from `REQUEST_STAGES`' own signer sections (triage, analysis, design,
+# verification, in that order), same content and order as before this spec.
+_REQUEST_SIGNOFF_SECTIONS: Tuple[str, ...] = tuple(
+    section
+    for _stage in REQUEST_STAGES.values()
+    for (_persona, _kind, _gate_type, section, _conditional, _order) in _stage["signers"]
+    if section
+)
 _LEGACY_SECTION_PERSONA = {
     "01": "business_stakeholder", "03": "product_manager", "12": "domain_expert",
     "11": "tech_lead", "10": "qa_test_owner",
 }
 _LEGACY_GATE_SECTION = {"feature_scope": "01", "feature_spec": "03", "test_coverage": "10"}
+# unit U32 (ADR 0216 §3-§5, spec phase-b/75): gate_type -> (stage_key, section_or_gate) for
+# every signer that carries a gate_type, derived from `REQUEST_STAGES` — never hand-duplicated.
+# `section_artifact_ready`'s dispatch key is the section when one exists (a gate can carry
+# both, e.g. `feature_scope`/"01"), else the gate_type itself (`ux_intent`, `security_review`,
+# `ui_review` have no section).
+_GATE_TYPE_STAGE_SECTION: Dict[str, Tuple[str, str]] = {
+    gate_type: (stage_key, section or gate_type)
+    for stage_key, stage in REQUEST_STAGES.items()
+    for (_persona, _kind, gate_type, section, _conditional, _order) in stage["signers"]
+    if gate_type
+}
+# unit U32 (ADR 0216 §3): the 409 reason `api_ratify_dossier_section` shows for each
+# direct-ratify section whose artifact is not yet present (VD1/VD2).
+SECTION_ARTIFACT_MISSING_REASON = {
+    "11": "a spec and task file are not both present yet",
+    "12": "requirements and acceptance criteria are not both present yet",
+}
+
+
+def _dossier_feature_spec_packet(conn, org_id: str, dossier: dict) -> Optional[dict]:
+    """The dossier's current `feature_spec` packet, or `None` (unit U32) — same
+    last-of-list "current" convention `_test_coverage_test_plan`/`_current_packet_version`
+    already use; a superseding submission replaces which packet is last, not this read."""
+    packets = db.list_packets(
+        conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="feature_spec",
+    )
+    return packets[-1] if packets else None
+
+
+def _feature_spec_build_task_file(conn, org_id: str, packet_id: str) -> str:
+    """The task file text Feature Planning submitted alongside `packet_id` (unit U32,
+    VD5) — stashed as `patch_data.task_file_content` on the `feature_spec_build` approval
+    that packet opened (`plan_submissions.submit_plan`), since the task file itself has no
+    packet or column of its own. Mirrors `plan_submissions._find_feature_spec_build_approval`
+    without importing it (that module imports from this one)."""
+    for approval in db.list_approvals(conn, org_id):
+        if approval["type"] != "feature_spec_build":
+            continue
+        try:
+            data = json.loads(approval.get("patch_data") or "{}")
+        except (TypeError, ValueError):
+            continue
+        if data.get("feature_spec_packet_id") == packet_id:
+            return data.get("task_file_content") or ""
+    return ""
+
+
+def section_artifact_ready(stage_key: str, section_or_gate: str, dossier: dict, conn, org_id: str) -> bool:
+    """Does this stage section's must-exist artifact (ADR 0216 §2's table) already exist
+    (unit U32, spec phase-b/75 VD1)? Called both to refuse a direct-ratify flip (§11/§12,
+    no approvals row to withhold) and, via `_require_nonempty_gate_artifact`'s fallthrough,
+    to refuse Approve on an approvals-backed section. Triage's two sections, the two Design
+    gates already covered by `_require_nonempty_gate_artifact`'s hand-coded checks, and
+    Implementation's UI gate are all already-true-today no-op branches (VD2, VD4) — this
+    function does not move when any of them opens, only names the condition explicitly."""
+    if stage_key == "triage":
+        return True
+    if stage_key == "analysis":  # "12": requirements + acceptance criteria (a required
+        # field of the feature_spec packet type, packet_types.py). Unit U34 (ADR 0217 §3,
+        # spec phase-b/77 VD6): the field is now genuinely checked, not assumed populated
+        # just because the packet exists — an Analysis-phase submission writes it for real
+        # (`_run_feature_planning`'s hard-coded `[]` is gone), so a packet with an empty
+        # list is not yet ready (correcting phase-b/75's own recorded placeholder, VD1
+        # there — not a reopening of that spec).
+        packet = _dossier_feature_spec_packet(conn, org_id, dossier)
+        return bool(packet and (packet.get("payload_json") or {}).get("acceptance_criteria"))
+    if stage_key == "design":
+        if section_or_gate == "11":  # spec AND task file (VD5, the one genuinely new check)
+            packet = _dossier_feature_spec_packet(conn, org_id, dossier)
+            return bool(packet) and bool(_feature_spec_build_task_file(conn, org_id, packet["id"]))
+        if section_or_gate in (UX_INTENT_GATE, SECURITY_REVIEW_GATE):
+            # unchanged from `_require_nonempty_gate_artifact`'s own hand-coded check on
+            # the same dossier-meta origin the gate's frozen patch_data was copied from at
+            # open time (never re-checked here — those two branches stay untouched).
+            _, meta = split_dossier_claims(dossier.get("claims_json"))
+            key = "ux_intent" if section_or_gate == UX_INTENT_GATE else "constraints"
+            return bool(meta.get(key))
+        return True
+    if stage_key == "implementation":  # ui_review already only opens on a UI-touching diff
+        return True
+    if stage_key == "verification":  # "10": test plan AND results present
+        return (
+            _test_coverage_test_plan(conn, org_id, dossier) is not None
+            and _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url")) is not None
+        )
+    return True
+
+
+def _stage_gate_approved(conn, org_id: str, dossier: dict, gate_type: str) -> bool:
+    """Has an approvals-backed, section-less stage gate (`ux_intent`, `security_review`,
+    `ui_review`) been approved for this dossier (unit U32)? `ui_review`'s `run_id` is the
+    *build* run, not the dossier's `primary_run_id` (`_ui_review_dossier`'s own docstring),
+    so it is matched by `patch_data.dossier_id` instead — the same field that function
+    reads in the other direction."""
+    run_id = dossier.get("primary_run_id")
+    for a in db.list_approvals(conn, org_id):
+        if a["type"] != gate_type or a["status"] != "approved":
+            continue
+        if gate_type == UI_REVIEW_GATE:
+            try:
+                data = json.loads(a.get("patch_data") or "{}")
+            except (TypeError, ValueError):
+                data = {}
+            if data.get("dossier_id") == dossier["id"]:
+                return True
+            continue
+        if run_id and a.get("run_id") == run_id:
+            return True
+    return False
+
+
+def stage_gate_passed(stage_key: str, dossier: dict, conn, org_id: str) -> bool:
+    """Does this stage's gate pass — every required section resolved-approved or ratified
+    (unit U32, ADR 0216 §4, VD3)? A derived read, computed fresh each call — no stored
+    flag, mirroring how `request_sequence` already derives live/resolved/upcoming without
+    one. A stage with no signers (Intake, Release readiness) is `True` by definition —
+    nothing left to wait on in this spec's scope."""
+    signers = REQUEST_STAGES[stage_key]["signers"]
+    if not signers:
+        return True
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    ratified = dossier_required_personas(dossier)["ratified"]
+    for (persona, _kind, gate_type, section, conditional, _order) in signers:
+        if section:
+            if sections.get(section) not in _SECTION_RESOLVED_FOR_CLOSE:
+                return False
+            continue
+        # a section-less gate (ux_intent, security_review, ui_review) has nowhere to carry
+        # `not_required` — a conditional signer never required for this dossier is
+        # satisfied by definition, mirroring the section case's own treatment.
+        if conditional and ratified is not None and persona not in ratified:
+            continue
+        if not _stage_gate_approved(conn, org_id, dossier, gate_type):
+            return False
+    return True
+
+
+def request_stages_view(dossier: dict, conn, org_id: str) -> list:
+    """`REQUEST_STAGES`, served to the SPA (spec phase-b/74 ADR 0216 §1-§2 VD3; `passed`
+    added by spec phase-b/75 unit U32 ADR 0216 §4 VD3): one entry per stage,
+    `key`/`label`/`gate_question`/`passed` — replaces the SPA's own hardcoded stage
+    grouping."""
+    return [
+        {
+            "key": key, "label": stage["label"], "gate_question": stage["gate_question"],
+            "passed": stage_gate_passed(key, dossier, conn, org_id),
+        }
+        for key, stage in REQUEST_STAGES.items()
+    ]
+
+
+def request_section_signers() -> list:
+    """The dossier's ratifiable arc42 sections and who signs each, in sign-off order — the
+    server's single source (spec phase-b/74, ADR 0216 §1-§2 VD3), replacing `Dossier.tsx`'s
+    hardcoded `SECTIONS` persona list. `direct_ratify` is true for a section that ratifies by a
+    plain status flip with no approvals row (today: `tech_lead`'s §11, `domain_expert`'s §12) —
+    replacing `Dossier.tsx`'s standalone `DIRECT_RATIFY_SECTIONS` set."""
+    return [
+        {"key": section, "persona": persona, "direct_ratify": kind == "section", "stage": stage_key}
+        for stage_key, stage in REQUEST_STAGES.items()
+        for (persona, kind, _gate_type, section, _conditional, _order) in stage["signers"]
+        if section
+    ]
 
 
 def stored_signoff_order(dossier: Optional[dict]) -> Optional[list]:
@@ -1443,7 +1713,7 @@ def stored_signoff_order(dossier: Optional[dict]) -> Optional[list]:
     if not isinstance(order, list):
         return None
     # a persona the stored order lacks keeps its default position at the tail, never lost
-    return [p for p in order if p in SIGNOFF_STEPS] + [p for p in DEFAULT_SIGNOFF_ORDER if p not in order]
+    return [p for p in order if p in _SEQUENCED_SIGNERS] + [p for p in _SIGNOFF_ORDER if p not in order]
 
 
 def signoff_order_pending(dossier: Optional[dict]) -> bool:
@@ -1498,7 +1768,7 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
     if order is None:  # legacy: the first open item, in the pre-sequence order
         live = None
         if not (level_1 and level_1["status"] == "pending") and scope_done:
-            for key in _REQUEST_SECTIONS:
+            for key in _REQUEST_SIGNOFF_SECTIONS:
                 p = _LEGACY_SECTION_PERSONA[key]
                 if key in ("11", "12"):
                     open_item, who = sections.get(key) == "pending_review", [claims.get(p)]
@@ -1527,7 +1797,7 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
     for persona in order:
         if persona not in in_play:
             continue
-        kind, gate_type, section = SIGNOFF_STEPS[persona]
+        kind, gate_type, section = _SEQUENCED_SIGNERS[persona]
         if ratified is not None and persona not in ratified:
             continue
         if section and sections.get(section) in _SECTION_RESOLVED_FOR_CLOSE:
@@ -1538,7 +1808,7 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
             resolved = False
         gate = next((g for g in gates if g["type"] == gate_type and g["status"] == "pending"), None) if gate_type else None
         step = {
-            "key": persona, "persona": persona, "kind": kind,
+            "key": persona, "persona": persona, "kind": kind, "stage": STAGE_OF_PERSONA[persona],
             "user_ids": [gate.get("assigned_to") if gate else None, claims.get(persona)],
             "waiting_for": None,
         }
@@ -1557,7 +1827,8 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
     if ratified is not None:
         for persona in order:
             if persona not in ratified:
-                steps.append({"key": persona, "persona": persona, "kind": SIGNOFF_STEPS[persona][0],
+                steps.append({"key": persona, "persona": persona, "kind": _SEQUENCED_SIGNERS[persona][0],
+                              "stage": STAGE_OF_PERSONA[persona],
                               "state": "skipped", "user_ids": [], "waiting_for": None})
     return {"sequenced": True, "steps": steps, "live": live}
 
@@ -1572,7 +1843,7 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
     level_1 = _dossier_level_1(approvals, dossier_id)
     closed = dossier.get("status") == "closed"
     scope_done = bool(level_1 and level_1["status"] == "approved")
-    signed = sum(1 for k in _REQUEST_SECTIONS if sections.get(k) == "ratified")
+    signed = sum(1 for k in _REQUEST_SIGNOFF_SECTIONS if sections.get(k) == "ratified")
 
     if closed:
         stage = "closed"
@@ -1610,7 +1881,7 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
         "status": dossier.get("status"),
         "stage": stage,
         "signed": signed,
-        "signed_of": len(_REQUEST_SECTIONS),
+        "signed_of": len(_REQUEST_SIGNOFF_SECTIONS),
         "note": note,
         "waiting_on": waiting,
     }
@@ -4538,7 +4809,7 @@ def _withdraw_dropped_repo_handoffs(conn, org_id: str, dossier: dict, effective_
 def _approve_level_1_decision(
     conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
-    ratified_repos: Optional[list] = None,
+    ratified_repos: Optional[list] = None, ratified_stages: Optional[list] = None,
 ) -> dict:
     """Resolve a `level_1_decision` gate (unit D8, ADR 0094 §2/§3). On approval:
 
@@ -4604,6 +4875,24 @@ def _approve_level_1_decision(
         patch = json.loads(approval["patch_data"] or "{}")
         patch["ratified_repos"] = effective_repos
         patch["computed_repos"] = computed_repos
+        db.update_approval_patch_data(conn, approval["id"], json.dumps(patch))
+
+    # unit U33 (ADR 0217 §2, spec phase-b/76 VD5): the PM's stage-path edit, filtered
+    # through `stage_path.proposed` (trim or restore, never invent — same discipline as
+    # `ratified_repos`) and, unlike `ratified_repos`, re-sorted to `REQUEST_STAGES`'s own
+    # key order — the ratified stages carry no order worth preserving from the request body.
+    computed_stages = list(
+        (split_dossier_claims(dossier.get("claims_json")))[1].get("stage_path", {}).get("proposed", [])
+    )
+    if ratified_stages is None:
+        effective_stages = computed_stages
+    else:
+        _filtered_stages = {s for s in ratified_stages if s in computed_stages}
+        effective_stages = [k for k in REQUEST_STAGES if k in _filtered_stages]
+        # re-read: the repos block above may already have written `patch_data` this call
+        patch = json.loads(db.get_approval(conn, org_id, approval["id"])["patch_data"] or "{}")
+        patch["ratified_stages"] = effective_stages
+        patch["computed_stages"] = computed_stages
         db.update_approval_patch_data(conn, approval["id"], json.dumps(patch))
 
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
@@ -4729,6 +5018,19 @@ def _approve_level_1_decision(
         "ratified_by": resolved_by,
         "history": history,
     }})
+
+    # unit U33 (ADR 0217 §2, spec phase-b/76 VD5): only written on an explicit edit —
+    # `ratified_stages=None` leaves `stage_path.ratified` unset and `.proposed` standing,
+    # mirroring `ratified_repos=None`'s behavior exactly (Evaluation Criterion 2), unlike
+    # `required_personas` above which always records a ratified set.
+    if ratified_stages is not None:
+        _current_stage_path = split_dossier_claims(dossier.get("claims_json"))[1].get("stage_path") or {}
+        merge_dossier_meta(conn, org_id, dossier["id"], {"stage_path": {
+            **_current_stage_path,
+            "ratified": effective_stages,
+            "ratified_at": datetime.now(timezone.utc).isoformat(),
+            "ratified_by": resolved_by,
+        }})
 
     # unit U15 (ADR 0195 §1): level-1 stays LLM-free — a deterministic sentence built
     # from this resolution's own data, never a model call. Best-effort: it must never
@@ -5307,7 +5609,7 @@ _EMPTY_GATE_CHECK_EXEMPT = {
 }
 
 
-def _require_nonempty_gate_artifact(approval: dict) -> None:
+def _require_nonempty_gate_artifact(conn, org_id: str, approval: dict) -> None:
     """A pending gate opened before this spec shipped has no `constraints`/`ux_intent` in
     its `patch_data` — treated exactly like a real empty answer (Review Note 7): the
     approve is refused, never crashes."""
@@ -5337,6 +5639,21 @@ def _require_nonempty_gate_artifact(approval: dict) -> None:
         if not patch_data.get("target_versions"):
             raise ValueError("nothing to approve yet — the onboarding interview produces it")
         return
+    # unit U32 (ADR 0216 §3, spec phase-b/75 VD1/VD2): every other stage-section gate
+    # (today: `feature_scope`, `test_coverage`, `ui_review`) falls through to the same
+    # per-section readiness check §11/§12's ratify route refuses on — Approve is refused,
+    # not just a ratify click. A gate type not attributed to any `REQUEST_STAGES` section
+    # (e.g. `pr_review`, `feature_spec_build`) has no dispatch entry and is a no-op here,
+    # same as before this spec.
+    dispatch = _GATE_TYPE_STAGE_SECTION.get(gate_type)
+    if dispatch is None:
+        return
+    stage_key, section_or_gate = dispatch
+    dossier = _gate_dossier(conn, approval, org_id)
+    if dossier is None:
+        return
+    if not section_artifact_ready(stage_key, section_or_gate, dossier, conn, org_id):
+        raise ValueError("nothing to approve yet — its section's artifact does not exist")
 
 
 def _content_hash(text: str) -> str:
@@ -5432,7 +5749,7 @@ def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
     answers: Optional[List[str]] = None, decision: str = "approve",
-    ratified_repos: Optional[list] = None,
+    ratified_repos: Optional[list] = None, ratified_stages: Optional[list] = None,
     artifact_versions_shown: Optional[Dict[str, object]] = None,
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
@@ -5443,7 +5760,7 @@ def approve_approval(
     # ADR 0151 §2 (spec phase-d/30 Review Note 2): the owner check runs before any write.
     if not _gate_has_own_check(approval):
         _require_gate_owner(conn, approval, org_id, identity)
-    _require_nonempty_gate_artifact(approval)
+    _require_nonempty_gate_artifact(conn, org_id, approval)
     _require_current_gate_artifact(conn, org_id, approval, artifact_versions_shown)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
@@ -5480,7 +5797,7 @@ def approve_approval(
         return _approve_level_1_decision(
             conn, approval, org_id, resolved_by, identity,
             ratified_personas=ratified_personas, work_kind=work_kind,
-            ratified_repos=ratified_repos,
+            ratified_repos=ratified_repos, ratified_stages=ratified_stages,
         )
     if approval["type"] == SEAM_CHANGE_GATE:
         return _approve_seam_change(conn, approval, org_id, resolved_by, identity)
@@ -5852,6 +6169,7 @@ def resolve_approval_decision(
     ratified_personas: Optional[list] = None,
     answers: Optional[List[str]] = None,
     ratified_repos: Optional[list] = None,
+    ratified_stages: Optional[list] = None,
 ) -> dict:
     """The one entry point for the six ADR 0102 §1 verbs. Shared reason validation for the
     three rejecting verbs (Review Note 3) happens before any of them touches the row."""
@@ -5877,7 +6195,7 @@ def resolve_approval_decision(
         approve_approval(
             conn, org_id, approval_id, resolved_by, identity=identity,
             ratified_personas=ratified_personas, answers=answers,
-            ratified_repos=ratified_repos,
+            ratified_repos=ratified_repos, ratified_stages=ratified_stages,
         )
         conditions_json = json.dumps(conditions) if decision == "approve_with_conditions" and conditions else None
         db.set_approval_decision(conn, approval_id, decision, conditions_json=conditions_json)

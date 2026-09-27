@@ -493,6 +493,25 @@ def main() -> int:
             "⇒ run-subjected packets and the single unconditional type only."
         ),
     )
+    plan_parser.add_argument(
+        "--phase",
+        choices=["analysis", "design", "full"],
+        default="full",
+        help=(
+            "Unit U34 (ADR 0217 §3, spec phase-b/77): 'full' (default) is today's single-run "
+            "behaviour, unchanged. 'analysis' drafts requirements/acceptance-criteria only, "
+            "opening no 'feature_spec_build' gate. 'design' admits a signed Analysis "
+            "'feature_spec' packet (--analysis-packet-id) and drafts only the Spec Plan/Task "
+            "File against it, superseding it and opening 'feature_spec_build' as today."
+        ),
+    )
+    plan_parser.add_argument(
+        "--analysis-packet-id",
+        help=(
+            "Required with --phase design: the signed 'feature_spec' packet from the "
+            "Analysis run this Design run supersedes."
+        ),
+    )
     plan_parser.add_argument("--ado-organization", help="ADO organization (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument("--ado-project", help="ADO project (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument(

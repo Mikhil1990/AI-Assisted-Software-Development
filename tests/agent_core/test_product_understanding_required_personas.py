@@ -55,6 +55,8 @@ def test_dependency_bump_returns_an_explicit_empty_set():
         "terms": [], "terms_error": "the model returned no terms",
         "constraints": [], "constraints_error": "the model returned no constraints",
         "ux_intent": [], "ux_intent_error": "the model returned no ux_intent",
+        "stage_path": [], "stage_path_error": "the model returned no stage_path",
+        "suggested_kind": None, "suggested_kind_reason": None, "kind_suggestion_error": None,
     }
     assert result["required_personas"] == []  # explicit list, not None
     assert isinstance(result["required_personas"], list)
@@ -176,6 +178,8 @@ def test_malformed_json_degrades_to_an_empty_set():
         "required_personas": [], "over_inclusive": False, "over_inclusive_note": None,
         "brief": None, "brief_error": None, "terms": [], "terms_error": None,
         "constraints": [], "constraints_error": None, "ux_intent": [], "ux_intent_error": None,
+        "stage_path": [], "stage_path_error": None,
+        "suggested_kind": None, "suggested_kind_reason": None, "kind_suggestion_error": None,
     }
 
 

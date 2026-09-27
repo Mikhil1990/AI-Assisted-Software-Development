@@ -187,6 +187,10 @@ class FeaturePlanResult(BaseModel):
     # same omit-when-empty, drop-unsourced discipline as `terms`/`risks`.
     constraints: List[Dict[str, str]] = Field(default_factory=list)
     ux_intent: List[Dict[str, str]] = Field(default_factory=list)
+    # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): zero or more plain-string criteria,
+    # parsed from an `## Acceptance Criteria` section — required in the Analysis-phase
+    # format, absent (empty list) from every other phase's format.
+    acceptance_criteria: List[str] = Field(default_factory=list)
     raw_output: str = ""
 
 

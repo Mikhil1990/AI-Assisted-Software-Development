@@ -158,26 +158,23 @@ function safeParse<T>(raw: string | null): T | null {
   }
 }
 
-// The five fixed arc42 sections a dossier amends (D5) — never a generic Section graph.
-// `key` is sent to the API unchanged.
-const SECTIONS: {
-  key: string;
-  label: string;
-  ref: string;
-  persona: string;
-  personaLabel: string;
-}[] = [
-  { key: "01", ...DOSSIER_SECTION_LABEL["01"], persona: "business_stakeholder" },
-  { key: "03", ...DOSSIER_SECTION_LABEL["03"], persona: "product_manager" },
-  { key: "12", ...DOSSIER_SECTION_LABEL["12"], persona: "domain_expert" },
-  { key: "11", ...DOSSIER_SECTION_LABEL["11"], persona: "tech_lead" },
-  { key: "10", ...DOSSIER_SECTION_LABEL["10"], persona: "qa_test_owner" },
-].map((s) => ({ ...s, personaLabel: personaLabel(s.persona) }));
-
-// Sections 11/12 ratify via a plain status flip (POST .../sections/{s}/ratify — no
-// blocking `approvals` row, D5). Sections 01/03/10 ratify only by resolving their
-// `approvals`-backed gate (feature_scope/feature_spec/test_coverage).
-const DIRECT_RATIFY_SECTIONS = new Set(["11", "12"]);
+// The dossier's ratifiable arc42 sections (01/03/12/11/10, D5) — never a generic Section
+// graph. spec phase-b/74 (ADR 0216 §1-§2 VD3): who signs each section, and whether it
+// ratifies by a plain status flip (`direct_ratify`, no approvals row, D5) or by resolving an
+// `approvals`-backed gate, now comes from the server's `section_signers` — the one owner of
+// that mapping, replacing this file's own hardcoded copy (the R19-orphan failure mode).
+type DossierSection = { key: string; label: string; ref: string; persona: string; personaLabel: string };
+function dossierSections(dossier: Dossier): DossierSection[] {
+  return (dossier.section_signers ?? []).map((s) => ({
+    key: s.key,
+    ...DOSSIER_SECTION_LABEL[s.key],
+    persona: s.persona,
+    personaLabel: personaLabel(s.persona),
+  }));
+}
+function directRatifySections(dossier: Dossier): Set<string> {
+  return new Set((dossier.section_signers ?? []).filter((s) => s.direct_ratify).map((s) => s.key));
+}
 
 // A section's state as a Badge: a word and an icon, never the colour alone (ADR 0145).
 function SectionStatusBadge({ status }: { status: DossierSectionStatus | undefined }) {
@@ -645,7 +642,7 @@ function SectionCard({
   orgId,
   onAction,
 }: {
-  section: (typeof SECTIONS)[number];
+  section: DossierSection;
   dossier: Dossier;
   assignedToMe: Set<string>;
   isAdmin: boolean;
@@ -664,7 +661,7 @@ function SectionCard({
   const assignedUserId = dossier.claims[section.persona];
   const iAmAssigned = assignedToMe.has(section.persona);
   const gate = findGateApproval(dossier.approvals, section.key);
-  const isDirectRatify = DIRECT_RATIFY_SECTIONS.has(section.key);
+  const isDirectRatify = directRatifySections(dossier).has(section.key);
   const canAct = iAmAssigned || isAdmin;
 
   // phase-b/17 (unit S6): the standing auto delegation for this persona, if any. An
@@ -1955,8 +1952,8 @@ function Evidence({
   );
 }
 
-// The persona gates that ratify something OTHER than an arc42 section, so `SECTIONS`
-// above — which finds a gate by section key — could never show them (added 2026-09-18).
+// The persona gates that ratify something OTHER than an arc42 section, so the section
+// cards above — which find a gate by section key — could never show them (added 2026-09-18).
 // `ux_intent` and `security_review` are conditional on the ratified set (ADR 0100 §3,
 // ADR 0109 §1); `ui_review` opens at build time when the diff is UI-touching (ADR 0109
 // §3). A status overview only — the controls for any pending one are in "Decisions" below
@@ -2150,11 +2147,12 @@ function sequenceStages(dossier: Dossier): StageItem[] {
 
 // Where the feature is, derived only from fields the dossier already carries.
 function featureStages(dossier: Dossier): StageItem[] {
+  const sections = dossierSections(dossier);
   const level1 = dossier.level_1 ?? null;
-  const signed = SECTIONS.filter((s) => dossier.sections[s.key] === "ratified").length;
+  const signed = sections.filter((s) => dossier.sections[s.key] === "ratified").length;
   const scopeDone = level1?.status === "approved";
   const closed = dossier.status === "closed";
-  const building = SECTIONS.some((s) => ["waiting_for_pr", "waiting_for_build"].includes(dossier.sections[s.key]));
+  const building = sections.some((s) => ["waiting_for_pr", "waiting_for_build"].includes(dossier.sections[s.key]));
   return [
     { key: "request", label: "Request", state: dossier.request_text || level1 ? "done" : "current" },
     {
@@ -2165,8 +2163,8 @@ function featureStages(dossier: Dossier): StageItem[] {
     },
     {
       key: "signoffs",
-      label: `Sign-offs ${signed}/${SECTIONS.length}`,
-      state: signed === SECTIONS.length ? "done" : scopeDone && !closed ? "current" : "todo",
+      label: `Sign-offs ${signed}/${sections.length}`,
+      state: signed === sections.length ? "done" : scopeDone && !closed ? "current" : "todo",
     },
     { key: "built", label: "Built", state: dossier.pr_url ? "done" : building ? "current" : "todo" },
     { key: "closed", label: "Closed", state: closed ? "done" : "todo" },
@@ -2187,7 +2185,8 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
   ) {
     items.push({ label: "Agree the scope", href: "#scope" });
   }
-  for (const s of SECTIONS) {
+  const directRatify = directRatifySections(dossier);
+  for (const s of dossierSections(dossier)) {
     const mine = dossier.claims[s.persona] === userId;
     const gate = findGateApproval(dossier.approvals, s.key);
     // unit U14 (ADR 0192 §4, VD4b): §11 alone also counts as open from `waiting_for_pr`
@@ -2195,7 +2194,7 @@ function yourTurn(dossier: Dossier, userId: string | null | undefined): { label:
     const sectionLive =
       dossier.sections[s.key] === "pending_review" ||
       (s.key === "11" && dossier.sections[s.key] === "waiting_for_pr");
-    const open = DIRECT_RATIFY_SECTIONS.has(s.key)
+    const open = directRatify.has(s.key)
       ? sectionLive && mine && !isNotYetLive(dossier, s.persona)
       : gate?.status === "pending" && (gate.assigned_to === userId || mine);
     if (open) items.push({ label: s.label, href: `#section-${s.key}` });
@@ -2490,7 +2489,7 @@ export default function DossierPage() {
         onAction={load}
       />
 
-      {SECTIONS.map((section) => (
+      {dossierSections(dossier).map((section) => (
         <SectionCard
           key={section.key}
           section={section}

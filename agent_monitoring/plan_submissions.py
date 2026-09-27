@@ -260,6 +260,7 @@ def submit_plan(
     *,
     check_only: bool = False,
     run_id: Optional[str] = None,
+    analysis_only: bool = False,
 ) -> Optional[dict]:
     """ADR 0152 §3. `identity=None` is the system identity for an automatic trigger (a
     level-1 approval queueing level-2, a ticket ingress, a recycle replay) — those run on
@@ -281,6 +282,12 @@ def submit_plan(
     opened `planning_question` gates instead of a plan (VD2). A repeat with the same
     `submission_key` (in the same org, same subject) is idempotent: no new row, the
     existing ids returned, `idempotent=True`.
+
+    `analysis_only=True` (unit U34, ADR 0217 §3, spec phase-b/77 VD3) writes the
+    `feature_spec` packet as usual but opens no `feature_spec_build` gate — the packet is
+    signed by a Domain Expert ratifying dossier section 12, not built from directly. In
+    that case `approval_id` is `None` and `questions` is `None` (not the `False` a normal
+    plan submission returns) — there is no gate here to answer either question about.
     """
     subject_type, subject_id = _subject(body)
     if identity is not None:
@@ -428,6 +435,17 @@ def submit_plan(
             db.append_dossier_feature_brief(conn, org_id, subject_id, entry)
         except Exception:  # noqa: BLE001 - fail-open (ADR 0194 §2)
             logger.warning("feature brief append failed for dossier %s", subject_id, exc_info=True)
+
+    # unit U34 (ADR 0217 §3, spec phase-b/77 VD3): an Analysis-phase submission writes only
+    # the `feature_spec` packet above — it is signed by a Domain Expert ratifying §12, not
+    # a Tech Lead marking a build ready, so no `feature_spec_build` gate opens here.
+    if analysis_only:
+        return {
+            "packet_id": feature_spec_packet["id"],
+            "approval_id": None,
+            "idempotent": False,
+            "questions": None,
+        }
 
     # ADR 0151 §1 (spec phase-d/30 VD7): the plan is the Tech Lead's to mark ready — the
     # dossier's Tech Lead claim, else the org `tech_lead` slot, else the earliest admin as

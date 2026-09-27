@@ -589,9 +589,32 @@ export interface SequenceStep {
   key: string;
   persona: string;
   kind: string;
+  // spec phase-b/74 (ADR 0216 §1-§2): which of the 7 stages this step belongs to.
+  stage?: string;
   state: SequenceStepState;
   user_ids: (string | null)[];
   waiting_for?: string | null;
+}
+
+// spec phase-b/74 (ADR 0216 §1-§2, VD3): the server's one stage table — Intake, Triage,
+// Analysis, Design, Implementation, Verification, Release readiness. Distinct from
+// `RequestStage` above (the Sessions list's coarse 5-value pipeline stage). `passed`
+// (unit U32, spec phase-b/75, ADR 0216 §4 VD3) is served here but not yet rendered by
+// this SPA — S7's job.
+export interface RequestStageInfo {
+  key: string;
+  label: string;
+  gate_question: string;
+  passed: boolean;
+}
+
+// A dossier's ratifiable arc42 section and who signs it — replaces the SPA's own
+// hardcoded `SECTIONS`/`DIRECT_RATIFY_SECTIONS`.
+export interface RequestSectionSigner {
+  key: string;
+  persona: string;
+  direct_ratify: boolean;
+  stage: string;
 }
 export type LearningEvent = "sent_back" | "approved_with_conditions" | "rejected" | "recommendation_promoted";
 export interface DossierLearning {
@@ -670,6 +693,10 @@ export interface Dossier {
   // spec phase-b/57 (ADR 0185): which step is live and what is ahead. `sequenced: false` is a
   // request submitted before the sequence shipped — rendered exactly as before. Absent on older API responses.
   request_sequence?: RequestSequence;
+  // spec phase-b/74 (ADR 0216 §1-§2 VD3): the server-owned stage table — the one source for the
+  // stage strip and the section cards' grouping. Absent on older API responses.
+  stages?: RequestStageInfo[];
+  section_signers?: RequestSectionSigner[];
   // spec phase-b/60 (ADR 0189): the request's append-only learning ledger, newest first.
   // Absent on older API responses.
   learnings?: DossierLearning[];

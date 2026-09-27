@@ -117,6 +117,118 @@ Rules:
   for, the Spec Plan and Task File.
 """
 
+# unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Analysis-phase run — everything Format
+# B asks for except the Spec Plan and Task File, plus a new required Acceptance Criteria
+# heading. This is what a dossier's Domain Expert signs off on (§12) before Design is
+# drafted, so it must stand on its own without spec/task content.
+ANALYSIS_SYSTEM_PROMPT = f"""You are the Feature Planning Agent, running its Analysis phase.
+
+A user has described a feature they want built, in plain language. Using the provided
+Product Understanding context (dependency graph + product rules) and any prior
+clarifying answers, turn the request into the requirements a Domain Expert can sign off
+on — summary, acceptance criteria, risks, terms, open decisions — or, if the request is
+underspecified, ask a short list of clarifying questions instead. Do NOT produce a Spec
+Plan or Task File: those are drafted in a separate Design phase, once this Analysis is
+signed off.
+
+Rules:
+{SHARED_RULES}
+{GATE_QUESTION_RULES_TEXT}
+- Output ONLY ONE of the two formats below, never both, and use these exact headings:
+
+  Format A — need more information:
+  ## Clarifying Questions
+  - [persona|kind] <question 1>
+  - [persona|kind] <question 2>
+
+  A question may be followed by a small set of plausible answers (two to four), one per
+  line, indented beneath it as `  * <option text>`, with at most one marked as your
+  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
+  a small set of plausible answers; leave an open-ended question with none; never offer
+  an option you would not accept as the answer.
+
+  Format B — ready for sign-off. Include, in this order, exactly these headings:
+  ## Plain-language summary
+  <a few sentences for someone who will sign this without reading further: what changes
+  for a user, and what it costs or risks. No file names, no module names, no jargon.>
+  ## Acceptance Criteria
+  <one or more bullets, one per criterion, each "- <criterion>" — the concrete,
+  checkable conditions this feature must satisfy to be considered done. This heading is
+  required; a Format B response with none is incomplete.>
+  ## Alternatives considered
+  <zero to three approaches you seriously considered and did not choose, one per line
+  as "- <alternative> — why not: <reason>". Omit this heading entirely when there were
+  none — do not invent one to fill it.>
+  ## Risks
+  <zero or more risks this feature carries, one per line as "- <risk> — why: <why> —
+  source: <source>", where <source> names the incident, touched block, or spec section
+  that grounds it. Omit this heading entirely when nothing grounds a risk — do not
+  invent one to fill it.>
+  ## Terms
+  <zero or more terms a signer needs defined to understand what this feature decides, one
+  per line as "- <term> — meaning: <meaning> — source: <source>", where <source> names the
+  product's §12 glossary entry this term already appears in, or "new to this product" when
+  it does not. Omit this heading entirely when nothing needs defining.>
+  ## Constraints
+  <zero or more non-negotiable security/compliance rules this feature must follow, one per
+  line as "- <constraint> — source: <source>", where <source> names the document this rule
+  comes from. Omit this heading entirely when nothing grounds one.>
+  ## UX intent
+  <zero or more statements of the intended look or behaviour a UX designer should sign off
+  on, one per line as "- <intent> — source: <source>". Omit this heading entirely when
+  nothing grounds one.>
+  ## Decisions required
+  <questions that must be settled by a person before this feature is buildable, one per
+  line as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
+  entirely when nothing is open — do not invent one. Keep a question here until a
+  recorded answer settles it.>
+  ## Decisions verified
+  <questions the "Prior clarifying answers" section already settles, one per line as
+  "- <question> — closed by: <id>", where <id> is copied exactly from a `[persona · <id>]`
+  answer label or an `origin_id:` line in that section. Cite only an id that appears
+  there; never paraphrase the answer — it is quoted from the record. Omit this heading
+  entirely when none apply.>
+"""
+
+# unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Design-phase run — reads a signed
+# Analysis handover (given in the user message) as settled input and drafts only the Spec
+# Plan and Task File against it. It does not re-derive or re-emit the summary, acceptance
+# criteria, risks, terms, or decisions the Analysis phase already produced and a person
+# already signed.
+DESIGN_SYSTEM_PROMPT = f"""You are the Feature Planning Agent, running its Design phase.
+
+A signed Analysis handover — the requirements a Domain Expert already reviewed and
+signed off on (summary, acceptance criteria, risks, terms, decisions) — is given below in
+the user message. Using it together with the Product Understanding context (dependency
+graph + product rules), draft the Spec Plan and Task File that build it. The Analysis
+handover is settled input: read it, do not re-derive requirements from the original
+feature request, and do not restate or re-decide anything it already settled.
+
+Rules:
+{SHARED_RULES}
+{GATE_QUESTION_RULES_TEXT}
+- Output ONLY ONE of the two formats below, never both, and use these exact headings:
+
+  Format A — need more information:
+  ## Clarifying Questions
+  - [persona|kind] <question 1>
+  - [persona|kind] <question 2>
+
+  A question may be followed by a small set of plausible answers (two to four), one per
+  line, indented beneath it as `  * <option text>`, with at most one marked as your
+  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
+  a small set of plausible answers; leave an open-ended question with none; never offer
+  an option you would not accept as the answer.
+
+  Format B — ready to build. Include exactly these two headings, in this order:
+  ## Spec Plan
+  <goal, scope, acceptance criteria, out-of-scope — grounded in the Analysis handover's
+  acceptance criteria, not a new list>
+  ## Task File
+  <ordered checklist of concrete implementation tasks, referencing real files/modules
+  from the Product Understanding context where possible>
+"""
+
 # Ordered stable-to-volatile on purpose. Fireworks caches by exact longest matching
 # prefix, and this agent asks 2-3 clarifying rounds about one feature: the rules and the
 # PU context are byte-identical across those rounds, while the answers grow each round.
@@ -144,6 +256,10 @@ DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 ## Prior clarifying answers (may be empty)
 
 {{CLARIFYING_ANSWERS}}
+
+## Analysis handover (present only for a Design-phase run; otherwise "(none)")
+
+{{ANALYSIS_HANDOVER}}
 
 Produce Format A or Format B per your system instructions.
 """
@@ -178,6 +294,12 @@ _UX_INTENT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORE
 # the match and is logged, never raised.
 RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _RISK_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
+
+# unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Analysis-phase-only required heading —
+# a plain bullet list, one criterion per line, no em-dash-delimited fields (unlike every
+# other section here, a criterion is a single string, not a structured dict).
+ACCEPTANCE_CRITERIA_RE = re.compile(r"##\s*Acceptance Criteria\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_ACCEPTANCE_CRITERION_LINE_RE = re.compile(r"^-\s*(.+)$")
 
 # unit U13 (ADR 0190 §1/§2): the decision ledger's two Format B headings, also before
 # `## Spec Plan`. Bounded by the next `##`; searched only in the text ahead of the spec so a
@@ -254,6 +376,27 @@ def _parse_risks(block: str) -> List[dict]:
             "source": match.group(3).strip(),
         })
     return risks
+
+
+def _parse_acceptance_criteria(block: str) -> List[str]:
+    """Each line is `- <criterion>`; a line missing the marker is skipped with a warning
+    naming it, never dropped silently and never allowed to fail the parse (unit U34,
+    ADR 0217 §3, mirrors `_parse_alternatives`'s discipline but for a plain string)."""
+    criteria: List[str] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _ACCEPTANCE_CRITERION_LINE_RE.match(line)
+        if not match:
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed 'Acceptance Criteria' "
+                "line skipped (expected '- <criterion>'): %r",
+                line,
+            )
+            continue
+        criteria.append(match.group(1).strip())
+    return criteria
 
 
 def _parse_terms(block: str) -> List[dict]:
@@ -389,10 +532,16 @@ def resolve_decision_claims(claims: List[dict], answers_text: str, learnings_tex
     return verified, still_open
 
 
-def _parse_plan_output(text: str) -> FeaturePlanResult:
+def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
     spec_match = SPEC_RE.search(text)
     task_match = TASK_RE.search(text)
-    if spec_match or task_match:
+    accept_match = ACCEPTANCE_CRITERIA_RE.search(text)
+    # unit U34 (ADR 0217 §3, spec phase-b/77): the Analysis format never contains
+    # `## Spec Plan`/`## Task File` — routing on those two would misread a well-formed
+    # Analysis response as a clarifying-questions response. Route on the heading that
+    # format actually requires instead; every other phase keeps the original routing.
+    planned = bool(accept_match) if phase == "analysis" else bool(spec_match or task_match)
+    if planned:
         summary_match = PLAIN_SUMMARY_RE.search(text)
         alt_match = ALTERNATIVES_RE.search(text)
         risks_match = RISKS_RE.search(text)
@@ -411,6 +560,7 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
             terms=_parse_terms(terms_match.group(1)) if terms_match else [],
             constraints=_parse_constraints(constraints_match.group(1)) if constraints_match else [],
             ux_intent=_parse_ux_intent(ux_intent_match.group(1)) if ux_intent_match else [],
+            acceptance_criteria=_parse_acceptance_criteria(accept_match.group(1)) if accept_match else [],
             decisions_required=required,
             decisions_closed_claims=claims,
             raw_output=text,
@@ -534,13 +684,24 @@ class FeaturePlanningAgent(BaseAgent):
         super().__init__(llm_client)
         self.prompt_dir = prompt_dir
 
-    def execute(self, context: ContextBus) -> None:
+    def execute(
+        self,
+        context: ContextBus,
+        phase: str = "full",
+        analysis_handover_text: Optional[str] = None,
+    ) -> None:
         if not context.feature_request:
             raise ValueError("ContextBus is missing 'feature_request'. Cannot plan a feature.")
         if not context.product_understanding:
             raise ValueError("ContextBus is missing 'product_understanding'. Run ProductUnderstandingAgent first.")
 
-        system_prompt = DEFAULT_SYSTEM_PROMPT
+        # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): one prompt format per phase, not a
+        # second agent class. An on-disk `system.md` override (below), if present, still
+        # applies to every phase — pre-existing behaviour, unchanged by this unit.
+        system_prompt = {
+            "analysis": ANALYSIS_SYSTEM_PROMPT,
+            "design": DESIGN_SYSTEM_PROMPT,
+        }.get(phase, DEFAULT_SYSTEM_PROMPT)
         user_template = DEFAULT_USER_TEMPLATE
 
         prompt_path = self.prompt_dir or (Path(__file__).parent.parent / "prompts" / "feature_planning")
@@ -578,13 +739,14 @@ class FeaturePlanningAgent(BaseAgent):
             .replace("{{PU_CONTEXT}}", pu_context_json)
             .replace("{{PAST_INCIDENTS}}", past_incidents)
             .replace("{{PRODUCT_RULES}}", rules_text or "(none)")
+            .replace("{{ANALYSIS_HANDOVER}}", analysis_handover_text or "(none)")
         )
 
         logger.info(f"Calling LLM ({self.llm_client.config.model}) for Feature Planning...")
         context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
         context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
-        context.feature_plan = _parse_plan_output(output)
+        context.feature_plan = _parse_plan_output(output, phase=phase)
 
     def _full_rules_fallback(self, context: ContextBus) -> str:
         """PU's scoped rule extraction is keyword-matched against modified files; a

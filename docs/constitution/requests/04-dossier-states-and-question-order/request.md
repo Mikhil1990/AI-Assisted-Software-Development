@@ -1,0 +1,50 @@
+# Request 04 — Every dossier step is a state with a defined input and output document, and questions wait their turn
+
+**State:** `open` — only the owner flips this to accepted
+**Opened:** 2026-09-26 · **Stream:** `frontend-ux` · **Governing ADR:** [0209](../../../decisions/0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md)
+
+## Objective
+
+"we seriously need artifacts at each gate maybe we need to define artifacts persona and before after
+what would be those documents... instead of persona lets define the state" (statement #1), and
+questions from other stakeholders stop "popping up left and right of the live gate" (statement #2).
+
+## Scenario — the done condition
+
+> I open a request and see its gates top to bottom, the live one open. When something needs me, a
+> corner pop-up shows my question or sign-off, short and in my language, and nothing moves to the
+> next gate until everyone required has answered and signed.
+
+(decider drafted; owner agreed verbatim 2026-09-26, statement #20)
+
+**Shown on:** app.vyomgrid.com after deploy — one new feature request and one new bug request in the owner's org, walked from intake to release readiness (decider proposes — tick at read-back)
+**Walk:** (a) a persona attached to both requests sees only that request's items in the pop-up of each; (b) a question raised against an already-signed stage locks the live stage until answered; (c) a question for a later stage is nowhere until that stage goes live; (d) Implementation does not start while any pre-implementation question is open; (e) a stage with two required signers does not move until both sign, and the admin can sign either; (f) the bug's suggested stage path (e.g. no Design) is shown at intake and confirmed at Triage (decider proposes — tick at read-back)
+
+Scenario: the owner's words. Shown on / Walk: the owner's if given at Open, else `decider proposes`;
+the decider fills them and the owner ticks them at read-back. Nothing to watch → `command output`.
+It closes only when shown on **Shown on**, covering **Walk**, and accepted by the owner; tests never close it.
+
+## Steps (specs under this request)
+
+| Spec | The part of the scenario it moves | Status |
+|---|---|---|
+| S1 [phase-b/74](../../specs/phase-b/74-stage-table-and-sequence-engine/spec-plan.md) | one server stage table; `request_sequence` reads it | decisions closed 2026-09-26 (read-back done); ready to schedule |
+| S2 [phase-b/75](../../specs/phase-b/75-stage-handover-and-section-signatures/spec-plan.md) | a section's row waits for its own artifact; Approve refuses an empty one; a stage's gate is derived from all its sections | decisions closed 2026-09-26; ready to schedule |
+| S3 [phase-b/76](../../specs/phase-b/76-stage-path-at-intake/spec-plan.md) | AI-suggested stage path at intake, confirmed at Triage | decisions closed 2026-09-27; ready to schedule |
+| S4 [phase-b/77](../../specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | Analysis run, then Design run reading the signed Analysis handover | decisions closed 2026-09-27; ready to schedule |
+| S5–S8 (not yet specced) | see [contract.md](contract.md#steps--each-its-own-review-mode-a-and-its-own-build) — each gets its own Mode A review first (#22) | proposed |
+
+**Not yet covered:** S5–S8 — draft contract and Proposed ADRs 0216–0219 written 2026-09-26; S1's slice
+of ADR 0216 (§1–§2) reviewed and closed 2026-09-26; S2's slice (§3–§5) reviewed and closed the same
+day (see ADR 0216's second Review section); S3's slice of ADR 0217 (§1, §2, §4) reviewed and closed
+2026-09-27; S4's slice of ADR 0217 (§3) reviewed and closed the same day (see ADR 0217's second
+Review section); each remaining step is reviewed separately before it is specced.
+
+## Checks and corrections
+
+| date | demo/correction | what was shown or reported (owner's words) | result or cause | kind → step returned to | log entry |
+|---|---|---|---|---|---|
+
+## Files
+
+- [statements.md](statements.md) · [evidence.md](evidence.md) · [contract.md](contract.md)
