@@ -49,24 +49,36 @@ export function Clamped({ children }: { children: React.ReactNode }) {
   );
 }
 
+// The chevron-button visual shared by every disclosure control on a card (Reveal below,
+// and SectionCard's whole-block collapse — phase-b/80, ADR 0219 §1): a ghost button whose
+// caller owns the open/closed state. whitespace-normal + max-w-full: a label is a sentence
+// and must wrap on a phone; the Button primitive's nowrap is for short action-button labels.
+export function DisclosureToggle({
+  open,
+  onToggle,
+  label,
+  className = "max-w-full self-start whitespace-normal text-left",
+}: {
+  open: boolean;
+  onToggle: () => void;
+  label: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <Button variant="ghost" size="sm" className={className} aria-expanded={open} onClick={onToggle}>
+      <ChevronDown className={`size-3.5 shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
+      {label}
+    </Button>
+  );
+}
+
 // A quiet reveal for background material that is *not* what is being signed. It always
 // starts closed — never opened by who is looking (ADR 0018/0037).
 export function Reveal({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      {/* whitespace-normal + max-w-full: a Reveal label is a sentence and must wrap on a
-          phone; the Button primitive's nowrap is for short action-button labels. */}
-      <Button
-        variant="ghost"
-        size="sm"
-        className="max-w-full self-start whitespace-normal text-left"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <ChevronDown className={`size-3.5 transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />
-        {label}
-      </Button>
+      <DisclosureToggle open={open} onToggle={() => setOpen((v) => !v)} label={label} />
       {open && <div className="rounded-md border border-border bg-surface-sunken p-3 text-sm">{children}</div>}
     </div>
   );

@@ -29,10 +29,10 @@ import {
   fetchRequiredPackets,
   openLevel1Decision,
   closeDossier,
-  sendBackDossierSection,
-  ratifyDossierSection,
   rejectApproval,
   rescoreFeatureScore,
+  ratifyDossierSection,
+  sendBackDossierSection,
   setAutoDelegation,
   signPacket,
   uploadPacket,
@@ -44,7 +44,7 @@ import RecommendationsBlock from "../components/RecommendationsBlock";
 import PacketContents from "../components/PacketContents";
 import UnifiedDiff from "../components/UnifiedDiff";
 import { StageStrip, type StageItem } from "../components/PipelineStages";
-import { Clamped, INPUT, Reveal, SubHeading } from "../components/card-parts";
+import { Clamped, DisclosureToggle, INPUT, Reveal, SubHeading } from "../components/card-parts";
 import { memberName, memberNameForEmail } from "../members";
 import {
   ARC42_SECTION_LABEL,
@@ -63,7 +63,7 @@ import {
 import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
-import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
+import { ApprovalCard, FeatureBriefLogView, approvalTitle } from "./Approvals";
 import { stripFrontmatter } from "./Sessions";
 import Markdown from "../components/Markdown";
 import { requestPath, SECTION_GATE_TYPES } from "../requestLinks";
@@ -631,63 +631,42 @@ function promotedIdsOf(dossier: Dossier): Set<string> {
   return new Set((dossier.learnings ?? []).filter((l) => l.event === "recommendation_promoted").map((l) => l.origin_id));
 }
 
-function SectionCard({
+// unit U38 (ADR 0219 §2-§5 Review, spec phase-b/81 VD4): the section's own content —
+// everything a signer is asked to read before deciding. Factored out of `SectionCard` so
+// there is exactly one render path for it: `SectionCard` calls this read-only, from the
+// page; the sign-off pop-up tab (`SignoffTabBody`, below) calls it interactively, rendering
+// the action control beneath it itself (VD5) — this function never renders a control, so
+// the two callers can never silently fork what a signer is shown (ADR 0113 §1).
+function SectionCardBody({
   section,
   dossier,
-  assignedToMe,
-  isAdmin,
-  members,
-  membersById,
   packets,
+  gate,
+  artifact,
+  interactive,
   orgId,
+  membersById,
+  canAct,
   onAction,
+  error,
 }: {
   section: DossierSection;
   dossier: Dossier;
-  assignedToMe: Set<string>;
-  isAdmin: boolean;
-  members: OrgMember[];
-  membersById: Map<string, OrgMember>;
   packets: Packet[];
+  gate: Approval | undefined;
+  artifact: NonNullable<Dossier["section_artifacts"]>[string] | undefined;
+  // Documents the two call sites' intent (VD4): the action control it gates is rendered by
+  // the caller, beneath this function's output — carried here only as a test/review hook
+  // (the `data-interactive` attribute below), never a content branch.
+  interactive: boolean;
   orgId: string | undefined;
+  membersById: Map<string, OrgMember>;
+  canAct: boolean;
   onAction: () => void;
+  error: string | null;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sendingBack, setSendingBack] = useState(false);
-  const [backReason, setBackReason] = useState("");
-
   const status = dossier.sections[section.key];
-  const assignedUserId = dossier.claims[section.persona];
-  const iAmAssigned = assignedToMe.has(section.persona);
-  const gate = findGateApproval(dossier.approvals, section.key);
   const isDirectRatify = directRatifySections(dossier).has(section.key);
-  const canAct = iAmAssigned || isAdmin;
-
-  // phase-b/17 (unit S6): the standing auto delegation for this persona, if any. An
-  // assigned human or an admin can still act on an unresolved gate (VD6) — auto locks
-  // no one out — so `canAct` is untouched.
-  const autoDeleg = dossier.auto_delegations?.[section.persona];
-  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
-
-  async function run(fn: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleAssign(userId: string) {
-    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
-    run(() => assignDossierPersona(dossier.id, section.persona, userId));
-  }
-
   // spec phase-b/57 (ADR 0185): a sequenced request's §11/§12 sign-off is only decidable on its turn
   // (an approvals-backed gate simply does not exist before it), so no control renders early.
   const notYetLive = isNotYetLive(dossier, section.persona);
@@ -697,8 +676,6 @@ function SectionCard({
   // sign-off is not stranded. Every other direct-ratify section keeps `pending_review`-only.
   const sectionIsLive =
     status === "pending_review" || (section.key === "11" && status === "waiting_for_pr");
-  const canActDirectly = isDirectRatify && sectionIsLive && canAct && !notYetLive;
-  const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && canAct;
   const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
   const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
   const autoPayload = parsedPayload?.auto === true ? parsedPayload : null;
@@ -707,9 +684,6 @@ function SectionCard({
   // (unit U21, ADR 0208 §2 VD6) for the spec-writing risks layer.
   const specPacket =
     section.key === "03" || section.key === "11" || section.key === "12" ? latestFeatureSpecPacket(packets) : undefined;
-  const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
-    ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
-    : [];
   // unit U21 (ADR 0208 §2 VD6): §11's spec-writing risks layer reads the current
   // `feature_spec` packet's own `risks`; the after-build layer reads the newest
   // `test_coverage` brief append entry that carries `risks`.
@@ -750,9 +724,6 @@ function SectionCard({
   const showFeatureScore =
     section.key === "01" &&
     ((gate?.status === "pending" && status !== "pending_review") || dossier.status === "closed");
-  // spec phase-b/58 (ADR 0187): the artifact this card's step acts on, and the links to where
-  // it was produced. A link renders only when its id exists (Review Note 8).
-  const artifact = dossier.section_artifacts?.[section.key];
   // unit U15 (ADR 0196 §2): §01/§03's brief lead joins the level-1 gate's own already-computed
   // dispatch for block/seam names — the same source `ScopePanel` reads, never re-derived.
   const briefDispatch = dossier.level_1
@@ -775,14 +746,335 @@ function SectionCard({
   const waitingOnEarlier = notYetLive && isDirectRatify && sectionIsLive;
   const waitingOnSomeone =
     !canAct && !waitingOnEarlier && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && status !== "ratified";
+  const isLive = dossier.request_sequence?.sequenced
+    ? sequenceStep(dossier, section.persona)?.state === "live"
+    : isDirectRatify
+      ? status === "pending_review"
+      : gate?.status === "pending";
+
+  return (
+    <div className={CARD_BODY} data-interactive={interactive}>
+      {(section.key === "01" || section.key === "03") && (
+        <FeatureBriefLead
+          brief={dossier.feature_brief}
+          briefError={dossier.feature_brief_error}
+          sectionArtifacts={dossier.section_artifacts}
+          dispatch={briefDispatch}
+        />
+      )}
+      <FeatureBriefLogView
+        entries={dossier.feature_brief_log?.filter((e) => e.gate != null && GATE_SECTION[e.gate] === section.key)}
+      />
+
+      {section.key === "03" &&
+        (specPacket ? (
+          <div className="rounded-md border border-border bg-surface-sunken px-4 py-3">
+            <Clamped>
+              <PacketContents packet={specPacket} />
+            </Clamped>
+          </div>
+        ) : (
+          <ArtifactEmpty>
+            No spec yet — it is written when the tech lead marks the plan ready to build.{" "}
+            {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+          </ArtifactEmpty>
+        ))}
+
+      {/* unit U24 (ADR 0213 §2): §12 leads with the terms this feature uses, never the
+          full product glossary — a spec-layer list when a spec exists, the intake-layer
+          list beneath it as history. §11 shows three layers — product incidents, then
+          the feature's own risks from the spec call and the after-build QE call (Review
+          Note 3: neither feature layer waits on the other; both render as soon as their
+          source exists). */}
+      {section.key === "12" &&
+        (specTerms.length === 0 && intakeTerms.length === 0 ? (
+          <ArtifactEmpty>
+            {BUSINESS_TERMS_EMPTY} {productHref && <Link to={productHref}>Open on Product</Link>}
+          </ArtifactEmpty>
+        ) : (
+          <>
+            {specTerms.length > 0 && (
+              <FeatureTermLayer
+                heading={FEATURE_TERMS.specHeading}
+                terms={specTerms}
+                productVersion={artifact?.version}
+                productHref={productHref}
+              />
+            )}
+            <FeatureTermLayer
+              heading={FEATURE_TERMS.intakeHeading}
+              terms={intakeTerms}
+              productVersion={artifact?.version}
+              productHref={productHref}
+            />
+          </>
+        ))}
+
+      {section.key === "11" && (
+        <>
+          {artifact?.text != null ? (
+            <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
+          ) : (
+            <ArtifactEmpty>{FEATURE_RISKS.productEmpty}</ArtifactEmpty>
+          )}
+          {specRisks.length === 0 && buildRisks.length === 0 ? (
+            <ArtifactEmpty>{FEATURE_RISKS.bothEmpty}</ArtifactEmpty>
+          ) : (
+            <>
+              <FeatureRiskLayer heading={FEATURE_RISKS.specHeading} risks={specRisks} />
+              <FeatureRiskLayer heading={FEATURE_RISKS.buildHeading} risks={buildRisks} />
+            </>
+          )}
+        </>
+      )}
+
+      {/* unit U14 (ADR 0192 §1/§3, VD7, Review Note 9): while §01 is pending_review the
+          card carries the product's own §01 words plus honest framing — never a number,
+          never an input, on a PR and a no-PR request alike. */}
+      {section.key === "01" && status === "pending_review" && (
+        <>
+          {artifact?.text != null && (
+            <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
+          )}
+          <ArtifactEmpty>
+            The value estimate is completed when the final go/no-go opens, where it is decided.
+            {sessionLink && <> Follow the work in {sessionLink}.</>}
+          </ArtifactEmpty>
+        </>
+      )}
+
+      {section.key === "10" &&
+        (buildEvidence ? (
+          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+            <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+              <span>The build&apos;s test run</span>
+              <span aria-hidden>·</span>
+              <span>{buildEvidence.status}</span>
+              {orgId && buildEvidence.run_id && (
+                <>
+                  <span aria-hidden>·</span>
+                  <Link to={`/orgs/${orgId}/runs/${buildEvidence.run_id}`}>Open the run</Link>
+                </>
+              )}
+            </p>
+            {buildEvidence.report ? (
+              <Clamped>
+                <Markdown>{buildEvidence.report}</Markdown>
+              </Clamped>
+            ) : (
+              <ArtifactEmpty>The run recorded no report.</ArtifactEmpty>
+            )}
+          </div>
+        ) : status === "waiting_for_build" ? (
+          <ArtifactEmpty>
+            No test results yet — the build produces them.{" "}
+            {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+          </ArtifactEmpty>
+        ) : status === "waiting_for_pr" ? (
+          <ArtifactEmpty>
+            No test results — no pull request was given when this request opened. They arrive once a build run
+            exists for a pull request.
+          </ArtifactEmpty>
+        ) : gate ? (
+          <ArtifactEmpty>
+            No build test run is attached to this sign-off — the build attaches it when it runs.{" "}
+            {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
+          </ArtifactEmpty>
+        ) : null)}
+
+      {/* unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure
+          marker — beside the build evidence above, never merged into it. Never a
+          persona-keyed branch (ADR 0113 §4's one-card rule). */}
+      {section.key === "10" && testPlan?.test_plan_error && (
+        <ArtifactEmpty>
+          {TEST_PLAN.errorPrefix} {testPlan.test_plan_error}
+          <br />
+          {TEST_PLAN.errorNote}
+        </ArtifactEmpty>
+      )}
+      {section.key === "10" && testPlan && !testPlan.test_plan_error && (
+        <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
+          <p className="m-0 text-xs font-medium text-muted">{TEST_PLAN.panelLabel}</p>
+          {testPlan.plain_summary && <p className="m-0 text-sm">{testPlan.plain_summary}</p>}
+          {testPlan.coverage_notes && (
+            <p className="m-0 text-sm">
+              <strong>{TEST_PLAN.coverageNotesLabel}:</strong> {testPlan.coverage_notes}
+            </p>
+          )}
+          {testPlan.cases && testPlan.cases.length > 0 && (
+            <ul className="m-0 list-disc pl-5 text-sm">
+              {testPlan.cases.map((c, i) => (
+                <li key={i}>
+                  <strong>{c.name}</strong>
+                  {c.description ? ` — ${c.description}` : ""}
+                  {c.source ? (
+                    <span className="text-muted">
+                      {" "}
+                      ({TEST_PLAN.caseSourceLabel}: {c.source})
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+      {/* unit U30 (ADR 0187 §3, spec phase-b/73 `tasks/08`): the one case Approvals.tsx's
+          own `test_coverage` card already names (`TEST_PLAN.noneYet`) but this card
+          didn't — no packet and no failed `qe-draft` run means the QE agent hasn't run
+          yet, never a bare gap. */}
+      {section.key === "10" && gate && !testPlan && (
+        <ArtifactEmpty>{TEST_PLAN.noneYet}</ArtifactEmpty>
+      )}
+
+      {showFeatureScore && (
+        <FeatureScoreBlock
+          dossier={dossier}
+          canEdit={canAct}
+          onAction={onAction}
+          runHref={orgId && dossier.primary_run_id ? `/orgs/${orgId}/runs/${dossier.primary_run_id}` : null}
+        />
+      )}
+
+      {gate && gate.status !== "pending" && resolved && (
+        <p className="m-0 flex items-center gap-1.5 text-xs text-muted">
+          {autoPayload && <Bot className="size-3.5 text-info" aria-hidden />}
+          {resolved}
+        </p>
+      )}
+      {section.key === "03" && !gate && status === "ratified" && (
+        <p className="m-0 text-xs text-muted">
+          There is no separate spec sign-off — the scope decision ratified this section.
+        </p>
+      )}
+
+      {gate && autoPayload && (
+        <Reveal label="Why the agent decided this">
+          <p className="m-0 whitespace-pre-wrap">{autoPayload.rationale}</p>
+        </Reveal>
+      )}
+
+      {showLedger && ledger && (
+        <Reveal label={closingGateOpen ? "Where each repository stands" : "Why the final go/no-go has not opened"}>
+          {!closingGateOpen && (
+            <p className="m-0 mb-2 text-xs text-muted">
+              It opens once every repository&apos;s merge decision is recorded, or a repository is dropped when the
+              feature is re-scoped.
+            </p>
+          )}
+          <MergeGateLedgerBlock ledger={ledger} membersById={membersById} />
+        </Reveal>
+      )}
+
+      <EarlierLearnings dossier={dossier} stepKey={section.persona} live={isLive} membersById={membersById} />
+
+      {gate && (
+        <RecommendationsBlock
+          approval={gate}
+          recommendations={dossier.recommendations?.[gate.id] ?? []}
+          membersById={membersById}
+          onAction={onAction}
+          promote={canAct && dossier.status === "open" ? { dossierId: dossier.id, promotedIds: promotedIdsOf(dossier) } : undefined}
+        />
+      )}
+
+      {sentBack && status === "pending_review" && (
+        <p className="m-0 text-sm text-muted">
+          Sent back by {memberName(membersById.get(sentBack.by), sentBack.by)}: {sentBack.reason}
+        </p>
+      )}
+      {/* phase-b/80 (VD3): informational only, kept as read-only text now the action
+          footer these lines used to sit inside is gone. */}
+      {waitingOnEarlier && (
+        <p className="m-0 text-sm text-muted">{waitingForLabel(dossier, section.persona)}.</p>
+      )}
+      {waitingOnSomeone && (
+        <p className="m-0 text-sm text-muted">Waiting on the {section.personaLabel.toLowerCase()} or an org admin.</p>
+      )}
+      {error && <p role="alert" className={ALERT}>{error}</p>}
+    </div>
+  );
+}
+
+function SectionCard({
+  section,
+  dossier,
+  assignedToMe,
+  isAdmin,
+  members,
+  membersById,
+  packets,
+  orgId,
+  onAction,
+}: {
+  section: DossierSection;
+  dossier: Dossier;
+  assignedToMe: Set<string>;
+  isAdmin: boolean;
+  members: OrgMember[];
+  membersById: Map<string, OrgMember>;
+  packets: Packet[];
+  orgId: string | undefined;
+  onAction: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const status = dossier.sections[section.key];
+  const assignedUserId = dossier.claims[section.persona];
+  const iAmAssigned = assignedToMe.has(section.persona);
+  const gate = findGateApproval(dossier.approvals, section.key);
+  const isDirectRatify = directRatifySections(dossier).has(section.key);
+  const canAct = iAmAssigned || isAdmin;
+
+  // phase-b/17 (unit S6): the standing auto delegation for this persona, if any. An
+  // assigned human or an admin can still act on an unresolved gate (VD6) — auto locks
+  // no one out — so `canAct` is untouched.
+  const autoDeleg = dossier.auto_delegations?.[section.persona];
+  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleAssign(userId: string) {
+    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
+    run(() => assignDossierPersona(dossier.id, section.persona, userId));
+  }
+
+  // phase-b/80 (ADR 0219 §1): the same "is this the live one" read `EarlierLearnings` and the
+  // `StageStrip` already show on this page — reused here as the collapse/expand seed so there
+  // is exactly one source of truth for it, not a second one derived for the toggle.
+  const isLive = dossier.request_sequence?.sequenced
+    ? sequenceStep(dossier, section.persona)?.state === "live"
+    : isDirectRatify
+      ? status === "pending_review"
+      : gate?.status === "pending";
+  const [expanded, setExpanded] = useState(() => isLive);
 
   return (
     <article id={`section-${section.key}`} className={CARD}>
       <header className={CARD_HEAD}>
-        <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-          <h3 className={CARD_TITLE}>{section.label}</h3>
-          <span className="text-xs text-muted">Signed by the {section.personaLabel.toLowerCase()}</span>
-        </div>
+        <DisclosureToggle
+          open={expanded}
+          onToggle={() => setExpanded((v) => !v)}
+          className="h-auto min-w-48 flex-1 items-start gap-2 self-stretch whitespace-normal py-0 text-left"
+          label={
+            <span className="flex flex-col gap-0.5">
+              <h3 className={CARD_TITLE}>{section.label}</h3>
+              <span className="text-xs text-muted">Signed by the {section.personaLabel.toLowerCase()}</span>
+            </span>
+          }
+        />
         <SectionStatusBadge status={status} />
         {/* The assignee, as a compact control. Everyone sees who holds the role; only
             the assign route is admin-only, so only the select is (ADR 0050). */}
@@ -838,262 +1130,107 @@ function SectionCard({
         )}
       </header>
 
-      <div className={CARD_BODY}>
-        {(section.key === "01" || section.key === "03") && (
-          <FeatureBriefLead
-            brief={dossier.feature_brief}
-            briefError={dossier.feature_brief_error}
-            sectionArtifacts={dossier.section_artifacts}
-            dispatch={briefDispatch}
-          />
-        )}
-        <FeatureBriefLogView
-          entries={dossier.feature_brief_log?.filter((e) => e.gate != null && GATE_SECTION[e.gate] === section.key)}
-        />
-
-        {section.key === "03" &&
-          (specPacket ? (
-            <div className="rounded-md border border-border bg-surface-sunken px-4 py-3">
-              <Clamped>
-                <PacketContents packet={specPacket} />
-              </Clamped>
-            </div>
-          ) : (
-            <ArtifactEmpty>
-              No spec yet — it is written when the tech lead marks the plan ready to build.{" "}
-              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
-            </ArtifactEmpty>
-          ))}
-
-        {/* unit U24 (ADR 0213 §2): §12 leads with the terms this feature uses, never the
-            full product glossary — a spec-layer list when a spec exists, the intake-layer
-            list beneath it as history. §11 shows three layers — product incidents, then
-            the feature's own risks from the spec call and the after-build QE call (Review
-            Note 3: neither feature layer waits on the other; both render as soon as their
-            source exists). */}
-        {section.key === "12" &&
-          (specTerms.length === 0 && intakeTerms.length === 0 ? (
-            <ArtifactEmpty>
-              {BUSINESS_TERMS_EMPTY} {productHref && <Link to={productHref}>Open on Product</Link>}
-            </ArtifactEmpty>
-          ) : (
-            <>
-              {specTerms.length > 0 && (
-                <FeatureTermLayer
-                  heading={FEATURE_TERMS.specHeading}
-                  terms={specTerms}
-                  productVersion={artifact?.version}
-                  productHref={productHref}
-                />
-              )}
-              <FeatureTermLayer
-                heading={FEATURE_TERMS.intakeHeading}
-                terms={intakeTerms}
-                productVersion={artifact?.version}
-                productHref={productHref}
-              />
-            </>
-          ))}
-
-        {section.key === "11" && (
-          <>
-            {artifact?.text != null ? (
-              <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
-            ) : (
-              <ArtifactEmpty>{FEATURE_RISKS.productEmpty}</ArtifactEmpty>
-            )}
-            {specRisks.length === 0 && buildRisks.length === 0 ? (
-              <ArtifactEmpty>{FEATURE_RISKS.bothEmpty}</ArtifactEmpty>
-            ) : (
-              <>
-                <FeatureRiskLayer heading={FEATURE_RISKS.specHeading} risks={specRisks} />
-                <FeatureRiskLayer heading={FEATURE_RISKS.buildHeading} risks={buildRisks} />
-              </>
-            )}
-          </>
-        )}
-
-        {/* unit U14 (ADR 0192 §1/§3, VD7, Review Note 9): while §01 is pending_review the
-            card carries the product's own §01 words plus honest framing — never a number,
-            never an input, on a PR and a no-PR request alike. */}
-        {section.key === "01" && status === "pending_review" && (
-          <>
-            {artifact?.text != null && (
-              <BaselineArtifact sectionNumber={section.key} artifact={artifact} productHref={productHref} membersById={membersById} />
-            )}
-            <ArtifactEmpty>
-              The value estimate is completed when the final go/no-go opens, where it is decided.
-              {sessionLink && <> Follow the work in {sessionLink}.</>}
-            </ArtifactEmpty>
-          </>
-        )}
-
-        {section.key === "10" &&
-          (buildEvidence ? (
-            <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
-              <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-                <span>The build&apos;s test run</span>
-                <span aria-hidden>·</span>
-                <span>{buildEvidence.status}</span>
-                {orgId && buildEvidence.run_id && (
-                  <>
-                    <span aria-hidden>·</span>
-                    <Link to={`/orgs/${orgId}/runs/${buildEvidence.run_id}`}>Open the run</Link>
-                  </>
-                )}
-              </p>
-              {buildEvidence.report ? (
-                <Clamped>
-                  <Markdown>{buildEvidence.report}</Markdown>
-                </Clamped>
-              ) : (
-                <ArtifactEmpty>The run recorded no report.</ArtifactEmpty>
-              )}
-            </div>
-          ) : status === "waiting_for_build" ? (
-            <ArtifactEmpty>
-              No test results yet — the build produces them.{" "}
-              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
-            </ArtifactEmpty>
-          ) : status === "waiting_for_pr" ? (
-            <ArtifactEmpty>
-              No test results — no pull request was given when this request opened. They arrive once a build run
-              exists for a pull request.
-            </ArtifactEmpty>
-          ) : gate ? (
-            <ArtifactEmpty>
-              No build test run is attached to this sign-off — the build attaches it when it runs.{" "}
-              {sessionLink ? <>Follow it in {sessionLink}.</> : "No session is attached to this request."}
-            </ArtifactEmpty>
-          ) : null)}
-
-        {/* unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure
-            marker — beside the build evidence above, never merged into it. Never a
-            persona-keyed branch (ADR 0113 §4's one-card rule). */}
-        {section.key === "10" && testPlan?.test_plan_error && (
-          <ArtifactEmpty>
-            {TEST_PLAN.errorPrefix} {testPlan.test_plan_error}
-            <br />
-            {TEST_PLAN.errorNote}
-          </ArtifactEmpty>
-        )}
-        {section.key === "10" && testPlan && !testPlan.test_plan_error && (
-          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
-            <p className="m-0 text-xs font-medium text-muted">{TEST_PLAN.panelLabel}</p>
-            {testPlan.plain_summary && <p className="m-0 text-sm">{testPlan.plain_summary}</p>}
-            {testPlan.coverage_notes && (
-              <p className="m-0 text-sm">
-                <strong>{TEST_PLAN.coverageNotesLabel}:</strong> {testPlan.coverage_notes}
-              </p>
-            )}
-            {testPlan.cases && testPlan.cases.length > 0 && (
-              <ul className="m-0 list-disc pl-5 text-sm">
-                {testPlan.cases.map((c, i) => (
-                  <li key={i}>
-                    <strong>{c.name}</strong>
-                    {c.description ? ` — ${c.description}` : ""}
-                    {c.source ? (
-                      <span className="text-muted">
-                        {" "}
-                        ({TEST_PLAN.caseSourceLabel}: {c.source})
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-        {/* unit U30 (ADR 0187 §3, spec phase-b/73 `tasks/08`): the one case Approvals.tsx's
-            own `test_coverage` card already names (`TEST_PLAN.noneYet`) but this card
-            didn't — no packet and no failed `qe-draft` run means the QE agent hasn't run
-            yet, never a bare gap. */}
-        {section.key === "10" && gate && !testPlan && (
-          <ArtifactEmpty>{TEST_PLAN.noneYet}</ArtifactEmpty>
-        )}
-
-        {showFeatureScore && (
-          <FeatureScoreBlock
-            dossier={dossier}
-            canEdit={canAct}
-            onAction={onAction}
-            runHref={orgId && dossier.primary_run_id ? `/orgs/${orgId}/runs/${dossier.primary_run_id}` : null}
-          />
-        )}
-
-        {gate && gate.status !== "pending" && resolved && (
-          <p className="m-0 flex items-center gap-1.5 text-xs text-muted">
-            {autoPayload && <Bot className="size-3.5 text-info" aria-hidden />}
-            {resolved}
-          </p>
-        )}
-        {section.key === "03" && !gate && status === "ratified" && (
-          <p className="m-0 text-xs text-muted">
-            There is no separate spec sign-off — the scope decision ratified this section.
-          </p>
-        )}
-
-        {gate && autoPayload && (
-          <Reveal label="Why the agent decided this">
-            <p className="m-0 whitespace-pre-wrap">{autoPayload.rationale}</p>
-          </Reveal>
-        )}
-
-        {showLedger && ledger && (
-          <Reveal label={closingGateOpen ? "Where each repository stands" : "Why the final go/no-go has not opened"}>
-            {!closingGateOpen && (
-              <p className="m-0 mb-2 text-xs text-muted">
-                It opens once every repository&apos;s merge decision is recorded, or a repository is dropped when the
-                feature is re-scoped.
-              </p>
-            )}
-            <MergeGateLedgerBlock ledger={ledger} membersById={membersById} />
-          </Reveal>
-        )}
-
-        <EarlierLearnings
+      {expanded && (
+        <SectionCardBody
+          section={section}
           dossier={dossier}
-          stepKey={section.persona}
-          live={
-            dossier.request_sequence?.sequenced
-              ? sequenceStep(dossier, section.persona)?.state === "live"
-              : isDirectRatify
-                ? status === "pending_review"
-                : gate?.status === "pending"
-          }
+          packets={packets}
+          gate={gate}
+          artifact={dossier.section_artifacts?.[section.key]}
+          interactive={false}
+          orgId={orgId}
           membersById={membersById}
+          canAct={canAct}
+          onAction={onAction}
+          error={error}
         />
+      )}
+    </article>
+  );
+}
 
-        {gate && (
-          <RecommendationsBlock
-            approval={gate}
-            recommendations={dossier.recommendations?.[gate.id] ?? []}
-            membersById={membersById}
-            onAction={onAction}
-            promote={canAct && dossier.status === "open" ? { dossierId: dossier.id, promotedIds: promotedIdsOf(dossier) } : undefined}
-          />
-        )}
+// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD5): the sign-off tab's own action control,
+// recovered from what phase-b/80 (S7) deleted from `SectionCard`'s footer — now the
+// pop-up's, not the page's. `SectionCardBody` above renders the same content the page's
+// (now read-only) block shows; this component adds exactly the control that used to sit
+// beneath it, moved verbatim.
+function SignoffTabBody({
+  section,
+  dossier,
+  packets,
+  membersById,
+  orgId,
+  canAct,
+  onAction,
+}: {
+  section: DossierSection;
+  dossier: Dossier;
+  packets: Packet[];
+  membersById: Map<string, OrgMember>;
+  orgId: string | undefined;
+  canAct: boolean;
+  onAction: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sendingBack, setSendingBack] = useState(false);
+  const [backReason, setBackReason] = useState("");
 
-        {sentBack && status === "pending_review" && (
-          <p className="m-0 text-sm text-muted">
-            Sent back by {memberName(membersById.get(sentBack.by), sentBack.by)}: {sentBack.reason}
-          </p>
-        )}
-        {error && <p role="alert" className={ALERT}>{error}</p>}
-      </div>
+  const gate = findGateApproval(dossier.approvals, section.key);
+  const artifact = dossier.section_artifacts?.[section.key];
+  const status = dossier.sections[section.key];
+  const isDirectRatify = directRatifySections(dossier).has(section.key);
+  // unit A7 (ADR 0114 §4, VD10, spec phase-b/81 VD5): the same one-click recycle-reason
+  // suggestions §03's card carried before S7 deleted them — re-derived here from the
+  // current `feature_spec` packet, since nothing stores them anywhere else.
+  const specPacket =
+    section.key === "03" || section.key === "11" || section.key === "12" ? latestFeatureSpecPacket(packets) : undefined;
+  const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
+    ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
+    : [];
 
-      {(canActDirectly || (canActOnGate && gate) || waitingOnSomeone || waitingOnEarlier) && (
-        <footer className={CARD_FOOT}>
-          {canActDirectly && (
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <SectionCardBody
+        section={section}
+        dossier={dossier}
+        packets={packets}
+        gate={gate}
+        artifact={artifact}
+        interactive={true}
+        orgId={orgId}
+        membersById={membersById}
+        canAct={canAct}
+        onAction={onAction}
+        error={null}
+      />
+      {isDirectRatify ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
             <Button variant="success" loading={busy} onClick={() => run(() => ratifyDossierSection(dossier.id, section.key))}>
               <CheckCircle2 className="size-4" aria-hidden />
               Sign off
             </Button>
-          )}
-          {canActDirectly && !sendingBack && (
-            <Button variant="secondary" onClick={() => setSendingBack(true)}>Send back…</Button>
-          )}
-          {canActDirectly && sendingBack && (
+            {!sendingBack && (
+              <Button variant="secondary" onClick={() => setSendingBack(true)}>
+                Send back…
+              </Button>
+            )}
+          </div>
+          {sendingBack && (
             <div className="flex w-full flex-col gap-2">
               <textarea
                 className="min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
@@ -1107,35 +1244,173 @@ function SectionCard({
                   variant="danger"
                   loading={busy}
                   disabled={!backReason.trim()}
-                  onClick={() => run(async () => { await sendBackDossierSection(dossier.id, section.key, backReason.trim()); setSendingBack(false); setBackReason(""); })}
+                  onClick={() =>
+                    run(async () => {
+                      await sendBackDossierSection(dossier.id, section.key, backReason.trim());
+                      setSendingBack(false);
+                      setBackReason("");
+                    })
+                  }
                 >
                   Send back
                 </Button>
-                <Button variant="secondary" onClick={() => setSendingBack(false)}>Cancel</Button>
+                <Button variant="secondary" onClick={() => setSendingBack(false)}>
+                  Cancel
+                </Button>
               </div>
             </div>
           )}
-          {canActOnGate && gate && (
-            <DecisionActions
-              approval={gate}
-              onResolved={onAction}
-              approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
-              suggestedReasons={
-                section.key === "03" && specAlternatives.length > 0
-                  ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
-                  : undefined
-              }
+        </div>
+      ) : (
+        gate && (
+          <DecisionActions
+            approval={gate}
+            onResolved={onAction}
+            approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
+            suggestedReasons={
+              section.key === "03" && specAlternatives.length > 0
+                ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
+                : undefined
+            }
+          />
+        )
+      )}
+      {error && <p role="alert" className={ALERT}>{error}</p>}
+    </div>
+  );
+}
+
+// unit U38 (ADR 0219 §2-§5 Review, spec phase-b/81 VD2): a tab is a plain client-side
+// projection of data already on `Dossier` — never a new wire type. `id` is stable across a
+// poll (VD2's poll-safety requirement): `approval.id` for a question, `"section-" + key` for
+// a sign-off, matching the section anchor `yourTurn` already links to.
+type DockTab =
+  | { id: string; kind: "question"; label: string; persona: string; approval: Approval }
+  | { id: string; kind: "signoff"; label: string; persona: string; section: DossierSection };
+
+// unit U38 (VD3): the union of `yourTurn`'s section half and `pageDecisionGates`'s
+// `part="mine"` filter, re-expressed as dock tabs — one shared read, replacing both call
+// sites' private "is this mine" logic. `yourTurn` itself is untouched (Review Notes: its
+// anchor-link output is a separate, still-live feature, not folded into this).
+function dockItems(dossier: Dossier, userId: string | null | undefined, assignedToMe: Set<string>): DockTab[] {
+  const items: DockTab[] = [];
+  const directRatify = directRatifySections(dossier);
+  for (const s of dossierSections(dossier)) {
+    const mine = dossier.claims[s.persona] === userId;
+    const gate = findGateApproval(dossier.approvals, s.key);
+    // unit U14 (ADR 0192 §4, VD4b): §11 alone also counts as open from `waiting_for_pr`
+    // (an in-flight no-PR dossier's leftover status) — mirrors `sectionIsLive` elsewhere.
+    const sectionLive =
+      dossier.sections[s.key] === "pending_review" || (s.key === "11" && dossier.sections[s.key] === "waiting_for_pr");
+    const open = directRatify.has(s.key)
+      ? sectionLive && mine && !isNotYetLive(dossier, s.persona)
+      : gate?.status === "pending" && (gate.assigned_to === userId || mine);
+    if (open) {
+      items.push({ id: `section-${s.key}`, kind: "signoff", label: s.label, persona: s.persona, section: s });
+    }
+  }
+  for (const a of pageDecisionGates(dossier)) {
+    if (!isMyGate(a, userId ?? undefined, assignedToMe)) continue;
+    items.push({ id: a.id, kind: "question", label: approvalTitle(a), persona: a.persona ?? "", approval: a });
+  }
+  return items;
+}
+
+// unit U38 (ADR 0219 §2-§4, VD1): the dock docked bottom-right, mounted once inside
+// `DossierPage` (Review Notes: no module-level or shared state, so two requests open in two
+// browser tabs never cross-contaminate). Renders nothing while its own tab list is empty —
+// an empty dock is not an honest empty state to show (ADR 0187 §3's convention extended).
+function RequestActionDock({
+  dossier,
+  packets,
+  membersById,
+  isAdmin,
+  userId,
+  assignedToMe,
+  orgId,
+  onAction,
+}: {
+  dossier: Dossier;
+  packets: Packet[];
+  membersById: Map<string, OrgMember>;
+  isAdmin: boolean;
+  userId: string | undefined;
+  assignedToMe: Set<string>;
+  orgId: string | undefined;
+  onAction: () => void;
+}) {
+  const tabs = dockItems(dossier, userId, assignedToMe);
+  const idKey = tabs.map((t) => t.id).join("|");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const seenIdKey = useRef<string | null>(null);
+
+  // VD2's poll-safety requirement: the active tab survives a poll tick that resolves a
+  // *different* tab, and is only reseated when the id set it was drawn from actually changed.
+  useEffect(() => {
+    if (seenIdKey.current === idKey) return;
+    seenIdKey.current = idKey;
+    setActiveId((current) => (current && tabs.some((t) => t.id === current) ? current : (tabs[0]?.id ?? null)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idKey]);
+
+  if (tabs.length === 0) return null;
+  const active = tabs.find((t) => t.id === activeId) ?? tabs[0];
+
+  return (
+    <div className="fixed bottom-4 right-4 z-40 flex w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2">
+      <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+        <div className="flex flex-1 items-center gap-1 overflow-x-auto">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveId(t.id)}
+              className={`shrink-0 whitespace-nowrap rounded-sm px-2.5 py-1 text-xs font-medium ${
+                t.id === active.id ? "bg-accent-soft text-accent-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={collapsed ? "Expand" : "Minimize"}
+          onClick={() => setCollapsed((v) => !v)}
+        >
+          <ChevronDown className={`size-4 transition-transform ${collapsed ? "-rotate-90" : ""}`} aria-hidden />
+        </Button>
+      </div>
+      {!collapsed && (
+        <div className="max-h-[70vh] overflow-y-auto p-3">
+          {active.kind === "question" ? (
+            <RequestDecisionCard
+              key={active.id}
+              approval={active.approval}
+              dossier={dossier}
+              membersById={membersById}
+              isAdmin={isAdmin}
+              userId={userId}
+              assignedToMe={assignedToMe}
+              onAction={onAction}
+            />
+          ) : (
+            <SignoffTabBody
+              key={active.id}
+              section={active.section}
+              dossier={dossier}
+              packets={packets}
+              membersById={membersById}
+              orgId={orgId}
+              canAct={assignedToMe.has(active.section.persona) || isAdmin}
+              onAction={onAction}
             />
           )}
-          {waitingOnEarlier && (
-            <p className="m-0 text-sm text-muted">{waitingForLabel(dossier, section.persona)}.</p>
-          )}
-          {waitingOnSomeone && (
-            <p className="m-0 text-sm text-muted">Waiting on the {section.personaLabel.toLowerCase()} or an org admin.</p>
-          )}
-        </footer>
+        </div>
       )}
-    </article>
+    </div>
   );
 }
 
@@ -1964,43 +2239,45 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
   { type: "ui_review", persona: "ux_designer", ratifies: "What the build actually changed on screen" },
 ];
 
-// Spec phase-b/56 (ADR 0184 §2): every other request-bound gate is decided here, with the
-// artifact it signs beside the controls (ADR 0113 §1) — the same card the Inbox summarises.
-// The server's ADR 0151 checks are the authority; a gate assigned to someone else is shown
-// read-only to anyone who is not its assignee, the persona holder or an admin.
-// ADR 0211 §4: rendered twice — `part="mine"` inside "Waiting on you" (the gates assigned to
-// the viewer or their persona slot, planning questions included), `part="others"` as Decisions.
-function RequestDecisions({
+// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD6 EC3): one gate's card — `EarlierLearnings`,
+// the `ux_intent`/`security_review` unsigned-context brief, the log, then `ApprovalCard`
+// itself — shared by `RequestDecisions`'s "others" list and the dock's question tab, so a
+// tab never shows less context than the same gate used to show inline (structurally
+// identical either way, per the spec's own EC3).
+function RequestDecisionCard({
+  approval,
   dossier,
   membersById,
   isAdmin,
   userId,
   assignedToMe,
   onAction,
-  part,
 }: {
+  approval: Approval;
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
   isAdmin: boolean;
   userId: string | undefined;
   assignedToMe: Set<string>;
   onAction: () => void;
-  part: "mine" | "others";
 }) {
-  const pending = pageDecisionGates(dossier).filter((a) => isMyGate(a, userId, assignedToMe) === (part === "mine"));
-  if (pending.length === 0) return null;
   // unit U30 (ADR 0195 §1, ADR 0214 §5, spec phase-b/73 VD13): §01/§03's brief lead joins
   // the level-1 gate's own already-computed dispatch — same source, never re-derived.
   const briefDispatch = dossier.level_1
     ? safeParse<{ dispatch: Level1Dispatch }>(dossier.level_1.patch_data)?.dispatch ?? null
     : null;
-  const cards = pending.map((a) => (
-    <div key={a.id} className="flex flex-col gap-2">
-      {GATE_STEP[a.type] && (
+  return (
+    <div className="flex flex-col gap-2">
+      {GATE_STEP[approval.type] && (
         <EarlierLearnings
           dossier={dossier}
-          stepKey={GATE_STEP[a.type]}
-          live={dossier.request_sequence?.sequenced ? sequenceStep(dossier, a.persona ?? "")?.state === "live" || dossier.request_sequence.live?.key === GATE_STEP[a.type] : true}
+          stepKey={GATE_STEP[approval.type]}
+          live={
+            dossier.request_sequence?.sequenced
+              ? sequenceStep(dossier, approval.persona ?? "")?.state === "live" ||
+                dossier.request_sequence.live?.key === GATE_STEP[approval.type]
+              : true
+          }
           membersById={membersById}
         />
       )}
@@ -2008,7 +2285,7 @@ function RequestDecisions({
           unsigned context, above the signed content `ApprovalCard` itself renders — every
           request-bound gate carries "what earlier steps learned" (`FeatureBriefLogView`
           below) already; `ux_intent`/`security_review` lacked the brief itself. */}
-      {(a.type === "ux_intent" || a.type === "security_review") && (
+      {(approval.type === "ux_intent" || approval.type === "security_review") && (
         <div className="flex flex-col gap-1">
           <p className="m-0 text-xs font-medium text-muted">Unsigned context — not part of what you sign</p>
           <FeatureBriefLead
@@ -2021,21 +2298,57 @@ function RequestDecisions({
       )}
       <FeatureBriefLogView entries={dossier.feature_brief_log} />
       <ApprovalCard
-        approval={a}
+        approval={approval}
         mode="page"
-        canDecide={isAdmin || isMyGate(a, userId, assignedToMe)}
+        canDecide={isAdmin || isMyGate(approval, userId, assignedToMe)}
         onResolved={onAction}
         members={membersById}
         productId={null}
         productIdFailed={false}
       />
     </div>
-  ));
-  if (part === "mine") return <>{cards}</>;
+  );
+}
+
+// Spec phase-b/56 (ADR 0184 §2): every other request-bound gate is decided here, with the
+// artifact it signs beside the controls (ADR 0113 §1) — the same card the Inbox summarises.
+// unit U38 (ADR 0219 §2, spec phase-b/81 tasks/02 step 5): the viewer's own pending gates
+// moved to the dock (`RequestActionDock`) — this list is "others" only now, everyone else's
+// gates, still informational here. The server's ADR 0151 checks are the authority; a gate
+// assigned to someone else is shown read-only to anyone who is not its assignee, the persona
+// holder or an admin.
+function RequestDecisions({
+  dossier,
+  membersById,
+  isAdmin,
+  userId,
+  assignedToMe,
+  onAction,
+}: {
+  dossier: Dossier;
+  membersById: Map<string, OrgMember>;
+  isAdmin: boolean;
+  userId: string | undefined;
+  assignedToMe: Set<string>;
+  onAction: () => void;
+}) {
+  const pending = pageDecisionGates(dossier).filter((a) => !isMyGate(a, userId, assignedToMe));
+  if (pending.length === 0) return null;
   return (
     <section id="decisions" className="mb-4 flex flex-col gap-2">
       <h2 className="m-0 text-md font-semibold text-fg">Decisions</h2>
-      {cards}
+      {pending.map((a) => (
+        <RequestDecisionCard
+          key={a.id}
+          approval={a}
+          dossier={dossier}
+          membersById={membersById}
+          isAdmin={isAdmin}
+          userId={userId}
+          assignedToMe={assignedToMe}
+          onAction={onAction}
+        />
+      ))}
     </section>
   );
 }
@@ -2373,7 +2686,6 @@ export default function DossierPage() {
   // and never blank (the server derives the fallback for a request that predates it).
   const title = dossier.heading ?? "Request";
   const turn = yourTurn(dossier, identity.user_id);
-  const myDecisions = pageDecisionGates(dossier).some((a) => isMyGate(a, identity.user_id ?? undefined, assignedToMe));
 
   return (
     <div className="max-w-[960px]">
@@ -2453,31 +2765,21 @@ export default function DossierPage() {
         </div>
       )}
 
-      {/* ADR 0211 §4: everything on this request that needs the viewer, first and on its own.
-          The Inbox row links here. Scope and section sign-offs are decided in their own cards,
-          so they are listed as links; every other gate of theirs renders here with its controls. */}
-      {(turn.length > 0 || myDecisions) && (
+      {/* ADR 0219 §2-§4 (spec phase-b/81, superseding ADR 0211 §4's inline action list):
+          the viewer's own action items are answered from the dock (`RequestActionDock`,
+          mounted below) — this box stays only for `yourTurn`'s same-page anchor links
+          ("Agree the scope" / a section's own card), a separate, still-live feature. */}
+      {turn.length > 0 && (
         <section id="waiting-on-you" className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
           <h2 className="m-0 text-md font-semibold text-accent-fg">Waiting on you</h2>
-          {turn.length > 0 && (
-            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
-              {turn.map((t) => (
-                <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
-                  {t.label}
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </a>
-              ))}
-            </p>
-          )}
-          <RequestDecisions
-            dossier={dossier}
-            membersById={membersById}
-            isAdmin={isAdmin}
-            userId={identity.user_id ?? undefined}
-            assignedToMe={assignedToMe}
-            onAction={load}
-            part="mine"
-          />
+          <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
+            {turn.map((t) => (
+              <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
+                {t.label}
+                <ArrowRight className="size-3.5" aria-hidden />
+              </a>
+            ))}
+          </p>
         </section>
       )}
 
@@ -2511,10 +2813,23 @@ export default function DossierPage() {
         userId={identity.user_id ?? undefined}
         assignedToMe={assignedToMe}
         onAction={load}
-        part="others"
       />
 
       <OtherSignOffs dossier={dossier} membersById={membersById} />
+
+      {/* unit U38 (ADR 0219 §2-§4, spec phase-b/81): every question and sign-off this
+          viewer owns, answered from one docked pop-up — fixed-position, so where it sits
+          in this tree does not matter. */}
+      <RequestActionDock
+        dossier={dossier}
+        packets={packets}
+        membersById={membersById}
+        isAdmin={isAdmin}
+        userId={identity.user_id ?? undefined}
+        assignedToMe={assignedToMe}
+        orgId={orgId}
+        onAction={load}
+      />
 
       {dossier.status === "open" && (dossier.learnings?.length ?? 0) > 0 && (
         <section id="learnings" className={CARD}>

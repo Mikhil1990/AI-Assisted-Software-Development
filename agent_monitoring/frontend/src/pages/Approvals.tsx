@@ -244,6 +244,26 @@ export function FeatureBriefLogView({ entries }: { entries: FeatureBriefLogEntry
   );
 }
 
+// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD2/VD6): the dock's question-tab label reads
+// this same title a card's own header already computes — one source, shared with the
+// dock's tab strip, instead of a second re-derivation of "is this a question thread".
+export function approvalTitle(approval: Approval): string {
+  let hasQuestionThread = false;
+  let stage = "plan";
+  if (approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      hasQuestionThread = Array.isArray(data.questions) && data.questions.length > 0;
+      stage = typeof data.stage === "string" ? data.stage : "plan";
+    } catch {
+      // patch_data wasn't valid JSON — fall through to the type-keyed title
+    }
+  }
+  return hasQuestionThread
+    ? PLANNING_QUESTION_TITLE_BY_STAGE[stage] ?? PLANNING_QUESTION_TITLE_BY_STAGE.plan
+    : APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
+}
+
 export function ApprovalCard({
   approval,
   onResolved,
@@ -602,14 +622,12 @@ export function ApprovalCard({
   }[] = [];
   let pqRound = 1;
   let pqAnswers: string[] = [];
-  let pqStage = "plan";
   if (approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       pqQuestions = Array.isArray(data.questions) ? data.questions : [];
       pqRound = typeof data.round === "number" ? data.round : 1;
       pqAnswers = Array.isArray(data.answers) ? data.answers : [];
-      pqStage = typeof data.stage === "string" ? data.stage : "plan";
     } catch {
       // patch_data wasn't valid JSON — leave the thread empty rather than crash
     }
@@ -673,9 +691,7 @@ export function ApprovalCard({
   }
 
 
-  const title = hasQuestionThread
-    ? PLANNING_QUESTION_TITLE_BY_STAGE[pqStage] ?? PLANNING_QUESTION_TITLE_BY_STAGE.plan
-    : APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
+  const title = approvalTitle(approval);
   const icon = isPatch
     ? <FileWarning size={15} />
     : isFeatureSpecBuild || isSeamChange || isDriftCheck || hasQuestionThread || isSecurityReview || isCloudChange

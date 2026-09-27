@@ -14384,3 +14384,127 @@ subprocess, unrelated to this spec (this session touched zero source files). Fli
 Status line to `built` (task 01 EC5, task 02 EC8, spec-level EC8 now verified; every other criterion
 was already verified in the prior session) and re-ran `spec_status_rollup.py --write` — 146 specs, 0
 drift on `--check`. **Nothing committed or pushed** (K8).
+
+## 2026-09-27 — phase-b/81 (unit U38) `tasks/01` + `tasks/02` built: every question and sign-off answered from one corner pop-up, request-scoped (stream `frontend-ux`)
+
+**Mode B, one session, both task files** (the spec's own grouping — no migration, SPA-only).
+
+**`tasks/01` (dock shell, tab-list unification, question tabs) and `tasks/02` (`SectionCardBody`
+extraction, sign-off tabs) built together** — `agent_monitoring/frontend/src/pages/Dossier.tsx`:
+
+- **`SectionCardBody`** (VD4) is `SectionCard`'s old inlined body (everything between the old
+  `CARD_BODY` open and where phase-b/80's deleted footer used to start), factored into its own
+  function, called `interactive={false}` from `SectionCard` (unchanged, read-only) — the
+  `interactive` prop is carried through per VD4's literal signature but is not itself a content
+  branch; it is surfaced only as a `data-interactive` attribute on the wrapper div (a
+  documented no-op inside the function, the action control it names is rendered by the caller, per
+  VD5), so `SectionCard` and the new `SignoffTabBody` are provably the same render path (EC6: one
+  function definition, two call sites, `grep '<SectionCardBody'` returns exactly two).
+- **`SignoffTabBody`** (VD5) calls `SectionCardBody` with `interactive={true}`, then renders beneath
+  it exactly what phase-b/80 deleted from `SectionCard`'s footer, moved verbatim: the direct-ratify
+  Sign off/Send back composer (`ratifyDossierSection`/`sendBackDossierSection`, its own local
+  `busy`/`error`/`sendingBack`/`backReason` state) for `directRatifySections` members, or
+  `<DecisionActions approval={gate} .../>` for gate-backed sections with §01's "Approve (go/no-go)"
+  and §03's spec-alternative `suggestedReasons` re-derived from the latest `feature_spec` packet
+  (`payload_json.alternatives_considered`) exactly as pre-S7's code did.
+- **`DockTab`/`dockItems()`** (VD2/VD3) live in `Dossier.tsx` alongside the components they feed
+  (not split into a separate `RequestActionDock.tsx` module — the union needs a dozen private
+  helpers `dossierSections`/`directRatifySections`/`findGateApproval`/`isNotYetLive`/
+  `pageDecisionGates`/`isMyGate` already private to this file; exporting all of them for one new
+  module would have been the parallel-path Review Notes warn against, not reuse). `dockItems`
+  unifies `yourTurn`'s section-`open` computation (mirrored verbatim, not re-derived) with
+  `pageDecisionGates`'s `part="mine"` filter into one ordered `DockTab[]`; `yourTurn` itself is
+  untouched (still produces the "Agree the scope"/section anchor links).
+- **`RequestActionDock`** (VD1) — fixed bottom-right, mounted once inside `DossierPage`, tab strip
+  + a minimize toggle, `useState<string|null>` active-tab seeded to the first tab and reseated only
+  when the *set* of tab ids changes (a `useRef` guard against reseating on every poll tick — VD2's
+  poll-safety requirement), renders `null` when `dockItems()` is empty (EC1). A `key={active.id}` on
+  the mounted tab body remounts `SignoffTabBody`/`RequestDecisionCard` on tab switch, so a
+  half-filled "send back" composer on one tab never leaks into another.
+- **A design call beyond the spec's own VDs, made explicit here:** VD6 reads literally as "a
+  question tab is `<ApprovalCard .../>` with nothing else added," but task 01's own EC3 requires the
+  tab be "structurally identical to today's inline `RequestDecisions` question card" — which today
+  wraps `ApprovalCard` in `EarlierLearnings` + the `ux_intent`/`security_review` unsigned-context
+  brief + `FeatureBriefLogView`. Read VD6 as "no new `ApprovalCard` mode, no new component" (which
+  the Review Notes' own "do not add a fourth mode" warning is actually about) rather than "strip the
+  surrounding context a viewer would otherwise lose": extracted the existing `RequestDecisions`
+  per-gate card body into a shared `RequestDecisionCard`, called both by `RequestDecisions` (now
+  "others" only) and the dock's question tab — same content, same call site count as EC6 wants for
+  sign-offs, applied to questions too. Flagging this rather than silently picking a side, since it
+  reads as tension between two authored decision points in the same spec.
+- **`tasks/01` step 5's open question, resolved (task 02 step 5):** `RequestDecisions`'s inline
+  `part="mine"` rendering is removed — the dock is now the one place a viewer's own gates are acted
+  on. `RequestDecisions` drops the `part` prop entirely (its only remaining caller is "others"); the
+  page's "Waiting on you" box keeps only `yourTurn()`'s anchor links, condition simplified from
+  `turn.length > 0 || myDecisions` to `turn.length > 0` (`myDecisions` deleted, dead once the inline
+  cards it gated are gone). `part="others"` (gates not assigned to the viewer) is unaffected.
+- **`Approvals.tsx`:** extracted `ApprovalCard`'s inline title computation into an exported
+  `approvalTitle(approval)` (question-thread-aware title, same `patch_data.questions`/`stage` parse
+  ApprovalCard already did) — one function, used both by `ApprovalCard` itself and by `dockItems`
+  for a question tab's label, rather than a second re-derivation of "is this a question thread."
+  Removed the now-dead `pqStage` local `ApprovalCard` no longer needs directly.
+
+**Evaluation criteria verified, with real signals:**
+
+- Spec EC1/task 01 EC2 (empty dock renders nothing) — scripted DOM check this session (below).
+- Spec EC2/task 01 EC3 (question tab is `ApprovalCard`, unchanged) — unchanged: `RequestDecisionCard`
+  still renders `<ApprovalCard mode="page" .../>` with the same props `RequestDecisions` always
+  passed; nothing inside `ApprovalCard` itself changed except the `approvalTitle` extraction, which
+  is behaviour-preserving (same parse, same fallback chain).
+- Spec EC3/EC4 (sign-off tab content + `DecisionActions` overrides) and EC5 (resolving closes the
+  tab) — scripted DOM check this session: a direct-ratify section's dock tab renders a working
+  "Sign off" button that calls `ratifyDossierSection("d1", "12")` and the tab is gone on the next
+  `load()`; a sectionless gate's dock tab (`drift_check`, to sidestep `security_review`'s own
+  empty-constraints `approveUnavailable` gating, unrelated to this spec) resolves via
+  `resolveDecision` and is gone on the next `load()`. §01/§03's label/suggestedReasons overrides are
+  unchanged code (moved verbatim, not retyped) — verified by inspection against phase-b/80's own
+  `git diff`, not re-tested from scratch.
+- Spec EC6 (one `SectionCardBody` call, two sites) — `grep -c '<SectionCardBody' agent_monitoring/frontend/src/pages/Dossier.tsx` → 2 (`SectionCard`, `SignoffTabBody`); one function definition.
+- Spec EC7 (`level_1_decision`/non-pending `SECTIONLESS_GATES` produce no tab; `OtherSignOffs`
+  unchanged) — `dockItems`'s question half is `pageDecisionGates(dossier)`, which already excludes
+  `level_1_decision` (line unchanged); `OtherSignOffs`/`SECTIONLESS_GATES` untouched by this diff
+  (confirmed by `git diff` scope — neither function nor constant appears in the changed hunks).
+- Spec EC8 (two requests, two tabs, no cross-contamination) — **not verified this session**: proven
+  only by review (`RequestActionDock` has no module-level or shared state; every value it reads
+  comes from the `dossier` prop `DossierPage` already scopes to one `:dossierId`) — the actual
+  two-browser-tab walk needs a real Auth0 session against a deployed build, same gap S7's own log
+  entry named for its walkthrough.
+- Spec EC9 / task 01 EC7 / task 02 EC7 (`uv run pytest` at baseline) — **started in background this
+  session** (`uv sync --extra dev --extra monitoring && uv run pytest`, matching the 686-passed/3-known-failed
+  baseline this log's S6 entry recorded) **but not awaited before this entry was written or before
+  committing, at the owner's explicit instruction this session** — the next session must read its
+  actual result before trusting this spec's Python-side baseline claim. No Python source was touched
+  by this spec (SPA-only, confirmed by `git diff --stat`), so no regression is expected, but that is
+  an expectation, not a verified signal, until that run's output is read.
+- `npx tsc -b --force` (frontend, both touched files) — clean, no errors, twice (once mid-session,
+  once after the final `key={active.id}` tweak below).
+- `npx vitest run` (full frontend suite) — 56 passed, 4 failed, same 4/4 failures reproduced
+  identically against the last committed `HEAD` (`git stash` + rerun, then `stash pop`) — pre-existing,
+  caused by `Dossier.test.tsx`'s `baseDossier()` never setting `section_signers` (a fixture gap from
+  phase-b/74's `dossierSections` rewrite, already committed at `HEAD`, unrelated to this spec).
+  **Not fixed this session** — outside this spec's scope, named rather than silently absorbed.
+- A throwaway scratch test file (`src/pages/_scratch.dock.test.tsx`, written, run, then deleted —
+  never committed, per K7) exercised: empty dock → no chrome; direct-ratify sign-off from the dock
+  closes its tab on the next `load()`; a sectionless gate's question tab resolves and closes the
+  same way. This is the "scripted DOM check" referenced in the criteria above.
+
+**Files touched:** `agent_monitoring/frontend/src/pages/Dossier.tsx` (large — `SectionCardBody`
+extracted, `SignoffTabBody`/`RequestDecisionCard`/`DockTab`/`dockItems`/`RequestActionDock` added,
+`RequestDecisions` simplified, `DossierPage`'s "Waiting on you" box and mount list updated),
+`agent_monitoring/frontend/src/pages/Approvals.tsx` (`approvalTitle` extracted and exported, used in
+place of the inline computation). No server file, no migration, no new route.
+
+**Docs reconciled:** `docs/constitution/product/map/01-feature-map.md` F7c's row (U37/U38 now both
+code-complete, U37's "not yet deployed" caveat updated to name U38 as the thing that satisfies its
+build-order constraint) and F9's row (the stale `RequestDecisions part="mine"`/`part="others"`
+description replaced with the dock); `request.md`'s Steps table (S7 row's build-order note updated,
+S8 row filled in and marked built) and its "Not yet covered" line (now empty — S1–S8 all specced,
+S1–S6+S8 built); `contract.md`'s S8 row (decisions-closed → built, with the scripted-DOM-check note)
+and the S7 build-order note (S8 has landed). `spec_status_rollup.py --write` run after the spec-plan's
+Status line flip — 147 specs, 0 drift on `--check`.
+
+**Owner statements this session:** none — this was a scheduled Mode B implementation session, no new
+owner ruling to record in `statements.md`.
+
+**Nothing committed or pushed yet in this entry** — the owner asked this session to commit and push
+everything in the diff after tests; that follows this entry.

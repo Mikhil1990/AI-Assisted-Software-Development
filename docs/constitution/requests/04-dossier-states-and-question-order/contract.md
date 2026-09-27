@@ -39,15 +39,17 @@ At most one migration per step.
 | S4 Split planning — **decisions closed 2026-09-27: [phase-b/77](../../specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md)** | Analysis run, then Design run reading the signed Analysis handover | S2 | Design run does not start before the Analysis gate passes | Job log order on a new request |
 | S5 Build chain as stages — **decisions closed 2026-09-27: [phase-b/78](../../specs/phase-b/78-build-chain-as-stages/spec-plan.md)** | Implementation (PR must exist), Verification (after build), Release readiness | S2 | No Implementation gate without a PR URL; tests signed only after the build | Demo with a real draft PR |
 | S6 Question ordering — **decisions closed 2026-09-27: [phase-b/79](../../specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md)** | Stage tag on every question; left locks, right absent, Implementation line, all blocking, two registers | S1, S2 | The 422e003c pattern cannot recur: a later-stage question has no row | Local demo of each of Walk (b)–(d) |
-| S7 Request page sequence — **decisions closed 2026-09-27: [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md)** | Read-only gate blocks, live expanded | S1 | Blocks have no action controls | Browser walkthrough |
-| S8 Corner pop-up | Questions + sign-offs as tabs, request-scoped | S2, S6 | A persona on two requests sees only the open request's items | Walk (a), (e) |
+| S7 Request page sequence — **built 2026-09-27, uncommitted, not deployed: [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md)** | Read-only gate blocks, live expanded | S1 | Blocks have no action controls | Browser walkthrough (owed — real Auth0 sign-in needed; substituted a scripted DOM check this session) |
+| S8 Corner pop-up — **built 2026-09-27, uncommitted, not deployed: [phase-b/81](../../specs/phase-b/81-request-corner-pop-up/spec-plan.md)** | Questions + sign-offs as tabs, request-scoped | S2, S6 | A persona on two requests sees only the open request's items | Walk (a), (e) — scripted DOM check this session (empty dock renders nothing; a direct-ratify sign-off from the dock calls the API and closes its tab; a sectionless gate's question tab resolves and closes); the two-open-requests Walk itself is owed a real browser session (Auth0 sign-in needed) |
 
 The last step's proof is the scenario on **Shown on**, covering **Walk**.
 
 **S7 build-order note (spec's own call, 2026-09-27):** S7 removes `SectionCard`'s only action footer;
 `RequestDecisions`'s "Waiting on you" box does not cover section-backed gates, so S7 must not deploy
 to production ahead of S8 — landing S7's code on `main` is fine, going live before S8's pop-up exists
-is not.
+is not. **S8 has now landed** (`RequestActionDock` restores sign-off/send-back/approve for every
+section-backed gate), so the constraint is satisfied once both deploy together — neither is deployed
+yet.
 
 ## Out of scope
 

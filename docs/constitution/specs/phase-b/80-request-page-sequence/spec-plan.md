@@ -9,7 +9,7 @@
 consumed unchanged), [phase-b/75](../75-stage-handover-and-section-signatures/spec-plan.md) (the
 `SectionCard` this spec edits). No dependency on S6/phase-b/79 (question ordering) — this spec touches
 no question-related code.
-**Status:** `decisions-closed` · 2026-09-27 · unit U37 · `tasks/01` not started.
+**Status:** `partial` · 2026-09-27 · unit U37 · `tasks/01` code-complete, uncommitted, `uv run pytest` pending; not deployed — do not ship ahead of S8.
 
 ---
 

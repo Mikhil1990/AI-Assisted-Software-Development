@@ -34,18 +34,17 @@ It closes only when shown on **Shown on**, covering **Walk**, and accepted by th
 | S4 [phase-b/77](../../specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | Analysis run, then Design run reading the signed Analysis handover | decisions closed 2026-09-27; ready to schedule |
 | S5 [phase-b/78](../../specs/phase-b/78-build-chain-as-stages/spec-plan.md) | Implementation's PR-must-exist check, Verification confirmed build-ordered, Release readiness reads the merge ledger + closing go/no-go | decisions closed 2026-09-27; ready to schedule |
 | S6 [phase-b/79](../../specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md) | stage tag on every question; left locks, right absent, Implementation line, all blocking, registers extend to handovers | decisions closed 2026-09-27; ready to schedule |
-| S7 [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md) | read-only top-to-bottom gate blocks, live expanded, the action footer removed | decisions closed 2026-09-27; ready to schedule (**do not deploy ahead of S8** — see the spec's own build-order constraint) |
-| S8 (not yet specced) | see [contract.md](contract.md#steps--each-its-own-review-mode-a-and-its-own-build) — its own Mode A review first (#22) | proposed |
+| S7 [phase-b/80](../../specs/phase-b/80-request-page-sequence/spec-plan.md) | read-only top-to-bottom gate blocks, live expanded, the action footer removed | `tasks/01` built 2026-09-27, uncommitted; S8 has now landed too, so its build-order constraint is satisfied — **still not deployed** (a separate deploy step) |
+| S8 [phase-b/81](../../specs/phase-b/81-request-corner-pop-up/spec-plan.md) | every question and sign-off answered from one corner pop-up, tabbed, scoped to the request | `tasks/01`+`tasks/02` built 2026-09-27, uncommitted, **not deployed** |
 
-**Not yet covered:** S6–S8 — draft contract and Proposed ADRs 0216–0219 written 2026-09-26; S1's slice
-of ADR 0216 (§1–§2) reviewed and closed 2026-09-26; S2's slice (§3–§5) reviewed and closed the same
-day (see ADR 0216's second Review section); S3's slice of ADR 0217 (§1, §2, §4) reviewed and closed
-2026-09-27; S4's slice of ADR 0217 (§3) reviewed and closed the same day (see ADR 0217's second
-Review section); S5's slice of ADR 0216 (§2's Implementation/Release readiness rows) reviewed and
-closed 2026-09-27 (see ADR 0216's third Review section); S6's slice of ADR 0218 (all of §1-§7)
-reviewed and closed 2026-09-27 (see that ADR's Review section); S7's slice of ADR 0219 (§1) reviewed
-and closed 2026-09-27 (see that ADR's Review section); S8 (ADR 0219 §2-§5) is reviewed separately
-before it is specced.
+**Not yet covered:** nothing — S1–S8 are all specced; S1–S6 and S8 are built (S7+S8 together, not yet
+deployed). S1's slice of ADR 0216 (§1–§2) reviewed and closed 2026-09-26; S2's slice (§3–§5) reviewed
+and closed the same day (see ADR 0216's second Review section); S3's slice of ADR 0217 (§1, §2, §4)
+reviewed and closed 2026-09-27; S4's slice of ADR 0217 (§3) reviewed and closed the same day (see ADR
+0217's second Review section); S5's slice of ADR 0216 (§2's Implementation/Release readiness rows)
+reviewed and closed 2026-09-27 (see ADR 0216's third Review section); S6's slice of ADR 0218 (all of
+§1-§7) reviewed and closed 2026-09-27 (see that ADR's Review section); S7's slice of ADR 0219 (§1) and
+S8's slice (§2-§5) both reviewed and closed 2026-09-27 (see that ADR's two Review sections).
 
 ## Checks and corrections
 

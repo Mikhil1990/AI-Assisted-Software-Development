@@ -1,9 +1,9 @@
 # 0219. The request page is a read-only top-to-bottom gate sequence, and every question and sign-off is taken in a corner pop-up scoped to that request
 
-**Status:** Proposed — §1 reviewed and closed for spec S7 2026-09-27 (see Review section below).
-§2–§5 remain Proposed, pending S8's own review, per the owner's ruling that every ADR here is
-reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26, request 04
-statement #22).
+**Status:** Proposed — §1 reviewed and closed for spec S7 2026-09-27; §2–§5 reviewed and closed for
+spec S8 2026-09-27 (see Review sections below). Still Proposed overall per the owner's ruling that
+every ADR here is reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26,
+request 04 statement #22) — S8's own read-back has not yet run.
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #11, #13, #16, #17, #19, #20
 **Builds on:** [ADR 0216](0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md);
@@ -84,3 +84,71 @@ open question blocks writing S7's spec:
   approval set, untouched by this review.
 
 This closes the review S7 needs. §2–§5 (the pop-up itself) remain S8's own review.
+
+## Review 2026-09-27 — §2–§5 closed for spec S8
+
+Reviewed against source, now that S7 (phase-b/80) has landed its footer removal in the working
+tree: `agent_monitoring/frontend/src/pages/Dossier.tsx` — `SectionCard` (`directRatifySections`
+line 172, `findGateApproval` line 278, the component itself line 631, its body line 848 onward,
+its now-empty action surface confirmed absent by `git diff` — the "Sign off"/"Send back…" composer
+and the per-section `DecisionActions` call, with §01/§03's `approveLabel`/`suggestedReasons`
+overrides, are gone from the page entirely); `RequestDecisions`/`pageDecisionGates` (lines
+1924/1995, the sectionless-gate and question action surface, split into `part="mine"`/`"others"`);
+`OtherSignOffs`/`SECTIONLESS_GATES` (lines 1912/2005, read-only status only, never actionable);
+`yourTurn` (line 2128, enumerates level-1 + section items only, not sectionless gates/questions);
+`ApprovalCard` (`agent_monitoring/frontend/src/pages/Approvals.tsx:247`, `mode="page"` at line 791
+only suppresses the `RequestLine` "which request is this" header — nothing else keys off `mode`);
+the question-thread render path (`hasQuestionThread`, line 617, data-driven off
+`patch_data.questions`, not off `approval.type` — already generic across any gate type). Checked
+against the contract's S8 row ("Corner pop-up: Questions + sign-offs as tabs, request-scoped";
+acceptance: "A persona on two requests sees only the open request's items"; proven by "Walk (a),
+(e)") and against the reference image. No open product-shape question blocks writing S8's spec —
+what follows is implementation-shape, recorded as that spec's own Verified Decisions:
+
+- **Nothing new needs inventing for a question tab's content.** The clarifying-question thread
+  (options-as-chips that fill, never auto-submit, a draft the reviewer still owns; "Other"; a submit
+  action) is already fully built inside `ApprovalCard` and is already type-agnostic (`hasQuestionThread`
+  keys off `patch_data.questions`, not `approval.type`). **Accepted**: a question tab's body is
+  `<ApprovalCard approval={...} mode="page" .../>` unchanged — the pop-up supplies only the dock,
+  the tab strip, and per-tab width; no new question-answering UI is written.
+- **A sign-off tab has two different backing shapes today, and S7 removed the only place either
+  was rendered.** Direct-ratify sections (`directRatifySections`) carry no `Approval` row at all —
+  their action was two bare calls, `ratifyDossierSection`/`sendBackDossierSection`, keyed by
+  `(dossier.id, section.key)`. Gate-backed sections (`findGateApproval`) carry a real `Approval` and
+  were actioned through `<DecisionActions approval={gate} .../>` called directly inside
+  `SectionCard` with per-section `approveLabel`/`suggestedReasons` overrides for §01/§03 — never
+  through `ApprovalCard` (that component's own header/badge chrome duplicates what `SectionCard`
+  already renders around it). **Accepted, as this spec's own call**: `SectionCard`'s body-rendering
+  (the `FeatureBriefLead`/`EarlierLearnings`/artifact panels between `CARD_BODY` and the deleted
+  footer) is factored into one shared render function callable from both `SectionCard` (read-only,
+  page context) and a new sign-off tab body (interactive, pop-up context) — one content renderer, an
+  `interactive` boolean deciding whether the direct-ratify composer or the per-section
+  `DecisionActions` call appears beneath it. This is reuse of exactly what S7 deleted, not new
+  design; duplicating that content into a second copy inside the pop-up would violate ADR 0113 §1
+  (the signer sees what they sign) the moment the two copies drifted.
+- **The "my tabs" set merges two enumerations that exist separately today and neither is
+  request-scoping-aware in the way S8 needs.** `yourTurn` (level-1 + section items) and
+  `pageDecisionGates` filtered to `part="mine"` (every other pending gate, sectionless gates and
+  questions alike) are today two different code paths feeding two different renderers on the same
+  page. **Accepted**: the pop-up's tab list is the union of both, re-expressed as one ordered list
+  of `{tab-id, kind: "question" | "signoff", persona, ...}` entries, computed once per page load from
+  `dossier` alone — no new server field, no migration (mirrors phase-b/74's `passed`/phase-b/79's
+  "no consumer yet" shape: the union is a pure client-side re-projection of data already on the
+  `Dossier` payload). `level_1_decision` stays out of this list exactly as it is excluded from
+  `pageDecisionGates` today (line 1997) — the owner's statements (#11–#20) and the contract's Walk
+  scenarios never name the scope gate, and it already has its own affordance (`ScopePanel` plus the
+  "Agree the scope" anchor); reopening that carve-out is a scope surprise to flag, not to decide here.
+- **"Only that request's items" (#19) is already true by construction, not something to add.**
+  Every entry the union above produces is read off one `dossier` object already scoped to the one
+  request the page is rendering — there is no cross-request query to filter, and no existing
+  mechanism (Inbox, `yourTurn`, `pageDecisionGates`) ever mixes two requests' items today. The
+  acceptance line ("a persona on two requests sees only the open request's items") is proven simply
+  by the pop-up mounting inside `DossierPage` and unmounting when the viewer navigates away — no new
+  guard is invented for a leak that cannot occur from this data source.
+- **The dock is new UI, not a reused primitive** — nothing in the SPA today docks fixed-position
+  content in a viewport corner with a tab strip. This is the one genuinely new component the spec
+  writes; it owns only the tabs-and-position chrome, over the two content shapes named above.
+- **`OtherSignOffs` (line 2005) is untouched.** It was already read-only status, never a control
+  surface; ADR 0219 does not ask it to change and this review finds no reason to touch it.
+
+This closes the review S8 needs. The spec is [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md).

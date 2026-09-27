@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-9 of 146 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+9 of 147 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -19,7 +19,7 @@
 | [phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md) | U19 | 🟡 Decisions closed | decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`, its dialog half retired 2026-09-25 by [ADR 0211](../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md)), no migration · ADRs [0203](../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) |
 | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | U20 | 🟡 Partial | tests 683 → 683 (6 pre-existing failures unrelated to this spec, unchanged before/after) · decisions closed 2026-09-24 ([ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md)). **Session A `tasks/01`+`tasks/02` built** — the check calls (`create_check_run`/`update_check_run`/`GitHubPermissionMissing`/`QA_CHECK_NAME` in `github_api.py`), the `qe-draft` opener (`qe_draft._open_qa_check`), the `qa-check` closer (`agent_core/cli/qa_check.py`, new), the two close points (`api_sign_packet`, `resolve_approval_decision`), §10's `qa_check_error` surface, and the permission/help docs — all evaluation criteria verified against a stubbed GitHub client and a real `TestClient`; no new tests (K7); no migration. **`tasks/03` is the only step left** — live deploy + accepting `Checks: write` on installation `161611809` + a signed-check `200` verification against a real PR, a separate session; it flips this line to `built`. |
 | [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | U34 | 🟡 Decisions closed | decisions closed 2026-09-27; ready to schedule · one session, `tasks/01` → `tasks/02`, no migration. |
-| [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | U37 | 🟡 Decisions closed | `tasks/01` not started. |
+| [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | U37 | 🟡 Partial | `tasks/01` code-complete, uncommitted, `uv run pytest` pending; not deployed — do not ship ahead of S8. |
 
 <!-- END GENERATED: spec-status -->
 

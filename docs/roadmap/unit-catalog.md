@@ -116,7 +116,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U34** | [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | 🟡 Decisions closed |
 | **U35** | [phase-b/78](../constitution/specs/phase-b/78-build-chain-as-stages/spec-plan.md) | ✅ Built |
 | **U36** | [phase-b/79](../constitution/specs/phase-b/79-question-stage-tags-and-ordering/spec-plan.md) | ✅ Built |
-| **U37** | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | 🟡 Decisions closed |
+| **U37** | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | 🟡 Partial |
+| **U38** | [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -1504,7 +1505,21 @@ any viewer can flip any block) seeded from `request_sequence`'s existing live-st
 constraint carried into the spec, not a re-opened decision**: this must not deploy to production
 ahead of S8, since the page's only other action surface (`RequestDecisions`'s "Waiting on you" box)
 explicitly excludes section-backed gates and cannot stand in for the footer this unit removes. S8
-(the corner pop-up, ADR 0219 §2–§5) remains its own unit, pending its own Mode A review.
+(the corner pop-up, ADR 0219 §2–§5) is its own unit — see U38, its own Mode A review now closed.
+
+### U38 — Request corner pop-up · `frontend-ux` — **decisions closed 2026-09-27: [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md)**
+
+Request [04](../constitution/requests/04-dossier-states-and-question-order/request.md), step S8.
+ADR 0219 §2–§5, reviewed and closed for this unit (see that ADR's Review section): every question
+and sign-off moves into one bottom-right pop-up, tabbed, scoped to the request it opens inside. A
+question tab reuses `ApprovalCard`'s already-built, already type-agnostic question-thread render
+unchanged; a sign-off tab reuses a newly-shared piece of `SectionCard`'s own content (factored into
+`SectionCardBody`, called with `interactive={true}`) beside the action control S7 deleted — the
+direct-ratify Sign-off/Send-back composer or `DecisionActions`, whichever backs that section,
+including its §01/§03 label and reason-suggestion overrides. The tab list is the union of `yourTurn`
+and `pageDecisionGates`'s `"mine"` filter, re-projected client-side — no new server field, no
+migration. This is the unit whose landing satisfies U37/S7's own build-order note: only once its
+`tasks/02` (sign-off tabs) is in place can S7's footer removal safely reach production.
 
 ---
 
