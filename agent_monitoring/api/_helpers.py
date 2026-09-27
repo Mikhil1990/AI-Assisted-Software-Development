@@ -2138,13 +2138,16 @@ def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org
         if live_stage is not None:
             # ADR 0218 §2/§5: a pending question about the live (or an earlier, still-open)
             # stage locks it and goes first — the signer waits on the answer, not the
-            # reverse.
-            stage_question = next(
+            # reverse. ADR 0222 §2: among several pending stage questions, the one offered
+            # is the ratified sequence's first signer, not the newest row (`list_approvals`
+            # orders `created_at DESC`, which is recency, not sign-off order).
+            stage_questions = sorted(
                 (a for a in approvals if a["type"] == "planning_question" and a["status"] == "pending"
                  and json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id
                  and live_stage in {q.get("target_stage") for q in (json.loads(a.get("patch_data") or "{}").get("questions") or [])}),
-                None,
+                key=lambda a: (_signoff_rank(a.get("persona")), a["created_at"]),
             )
+            stage_question = stage_questions[0] if stage_questions else None
             if stage_question:
                 candidate = {"item_id": stage_question["id"], "kind": "question", "persona": stage_question.get("persona"), "stage_key": live_stage, "section_or_gate": None}
             else:

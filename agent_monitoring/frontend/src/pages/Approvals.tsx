@@ -1498,6 +1498,7 @@ export function ApprovalCard({
           <DecisionActions
             approval={approval}
             onResolved={onResolved}
+            canDecide={canDecide}
             approveLabel={APPROVE_LABEL[approval.type] ?? DECISION.approve.label}
             rejectLabel={isDriftCheck ? "Something's wrong" : DECISION.reject.label}
             reasonPlaceholder={

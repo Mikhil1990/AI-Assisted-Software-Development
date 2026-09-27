@@ -104,3 +104,12 @@ at once within a stage" should stay concurrent given the owner's "never more tha
   sections, claims). No new tests were added this session (K7); a scratchpad fixture script against
   a real `TestClient` + local SQLite DB verified the job-running, turn-order and artifact-missing
   paths (see the implementation log).
+
+**2026-09-28 review note:** the `stage_question` branch's own pick among several pending questions
+for the live stage had not been implementing §2's tie-break — it picked `list_approvals`'
+`created_at DESC` order (newest first), not `_signoff_rank`. Fixed the same way the `live_steps`
+branch already worked: `compute_request_action_state` now sorts stage-question candidates by
+`(_signoff_rank(persona), created_at)` before taking the first. Diagnosed and fixed against
+production dossier `229ee667` (request 04 statement #70; `docs/status/frontend-ux.md` 2026-09-27).
+Regression test added this session (K7 test (a)):
+`tests/agent_monitoring/test_request_action_state_stage_question_order.py`.

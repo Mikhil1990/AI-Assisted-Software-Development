@@ -53,6 +53,7 @@ const DECISION_TOAST: Record<Verb, string> = {
 export default function DecisionActions({
   approval,
   onResolved,
+  canDecide,
   approveLabel = DECISION.approve.label,
   rejectLabel = DECISION.reject.label,
   reasonPlaceholder,
@@ -66,6 +67,10 @@ export default function DecisionActions({
 }: {
   approval: Approval;
   onResolved: () => void;
+  // request 04 statement #72 (ADR 0222/0223): the one source of "may this card's approve
+  // button ever be enabled" — the request-flow controller's `canAct`, threaded down to the
+  // button itself rather than left to whatever wraps this component. Never re-derived here.
+  canDecide: boolean;
   approveLabel?: string;
   rejectLabel?: string;
   /** What the reason means for this gate type, shown in the send-back composer. */
@@ -179,7 +184,12 @@ export default function DecisionActions({
                 </span>
               </Tooltip>
             ) : (
-              <Button variant="success" disabled={busy || approveBlocked} loading={busy} onClick={() => run("approve")}>
+              <Button
+                variant="success"
+                disabled={busy || approveBlocked || !canDecide}
+                loading={busy}
+                onClick={() => run("approve")}
+              >
                 {approveLabel}
               </Button>
             ))}

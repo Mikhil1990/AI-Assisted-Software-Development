@@ -403,7 +403,7 @@ createRoot(document.getElementById("root")!).render(
               <hr />
               {/* A DecisionActions on its own, outside a card. */}
               <h2>DecisionActions story</h2>
-              <DecisionActions approval={APPROVALS[2]} onResolved={() => {}} />
+              <DecisionActions approval={APPROVALS[2]} onResolved={() => {}} canDecide={true} />
             </div>
           )}
         </ToastProvider>

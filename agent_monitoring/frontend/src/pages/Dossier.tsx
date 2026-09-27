@@ -73,6 +73,7 @@ import {
   dossierSections,
   findGateApproval,
   isNotYetLive,
+  orgAdminId,
   requestFlowController,
   sequenceStep,
   stageLabel,
@@ -1265,6 +1266,7 @@ function SignoffTabBody({
           <DecisionActions
             approval={gate}
             onResolved={onAction}
+            canDecide={canAct}
             approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
             suggestedReasons={
               section.key === "03" && specAlternatives.length > 0
@@ -1410,6 +1412,8 @@ function RequestActionDock({
               key={active.id}
               approval={active.approval}
               dossier={dossier}
+              isAdmin={isAdmin}
+              members={members}
               membersById={membersById}
               canAct={active.canAct}
               waitingReason={active.waitingReason}
@@ -2268,6 +2272,8 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
 function RequestDecisionCard({
   approval,
   dossier,
+  isAdmin,
+  members,
   membersById,
   canAct,
   waitingReason,
@@ -2275,6 +2281,8 @@ function RequestDecisionCard({
 }: {
   approval: Approval;
   dossier: Dossier;
+  isAdmin: boolean;
+  members: OrgMember[];
   membersById: Map<string, OrgMember>;
   canAct: boolean;
   waitingReason: string | undefined;
@@ -2287,6 +2295,20 @@ function RequestDecisionCard({
     : null;
   return (
     <div className="flex flex-col gap-2">
+      {/* ADR 0223: statement #71's "keep admin as default" — the question card had no
+          assignee picker at all, unlike a sign-off (ADR 0222 §Consequences). Only ever
+          shown on the card the controller designated (never on a card the viewer may not
+          act on); admins get the control, everyone else the resolved name. */}
+      {canAct && !approval.resolved_at && (
+        <QuestionAssigneeRow
+          approval={approval}
+          dossier={dossier}
+          isAdmin={isAdmin}
+          members={members}
+          membersById={membersById}
+          onAction={onAction}
+        />
+      )}
       {GATE_STEP[approval.type] && (
         <EarlierLearnings
           dossier={dossier}
@@ -2328,6 +2350,77 @@ function RequestDecisionCard({
       {!canAct && !approval.resolved_at && (
         <NotYoursNote persona={approval.persona ?? ""} reason={waitingReason} />
       )}
+    </div>
+  );
+}
+
+// ADR 0223 (request 04 statement #71): a question's own "Assigned to" row — the sign-off
+// picker's mirror, but for a `planning_question` gate's `assigned_to` rather than a
+// dossier-claim persona. Admin-only edit (ADR 0050); everyone else sees the resolved name.
+// Reuses `assignDossierPersona` exactly as the sign-off picker does: it sets the dossier's
+// persona claim *and* backfills this approval's `assigned_to` (`set_pending_approvals_assignee`),
+// so there is no new endpoint. Never rendered unless `canAct` is already true (the caller's job).
+function QuestionAssigneeRow({
+  approval,
+  dossier,
+  isAdmin,
+  members,
+  membersById,
+  onAction,
+}: {
+  approval: Approval;
+  dossier: Dossier;
+  isAdmin: boolean;
+  members: OrgMember[];
+  membersById: Map<string, OrgMember>;
+  onAction: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!approval.persona) return null;
+  const persona: string = approval.persona;
+  const resolvedUserId = approval.assigned_to ?? dossier.claims[persona] ?? orgAdminId(members) ?? null;
+  const isDefaultedToAdmin = !approval.assigned_to && !dossier.claims[persona];
+
+  async function handleAssign(userId: string) {
+    if (!userId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await assignDossierPersona(dossier.id, persona, userId);
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      <span>Answered by</span>
+      {isAdmin ? (
+        <select
+          aria-label={`Who answers as ${personaLabel(persona)}`}
+          className={`${INPUT} h-7 max-w-44 py-0 text-xs`}
+          disabled={busy}
+          value={approval.assigned_to ?? dossier.claims[persona] ?? ""}
+          onChange={(e) => handleAssign(e.target.value)}
+        >
+          <option value="">— unassigned —</option>
+          {members.map((m) => (
+            <option key={m.user_id} value={m.user_id}>
+              {memberName(m, m.user_id)}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span>
+          {resolvedUserId ? memberName(membersById.get(resolvedUserId), resolvedUserId) : "Unassigned"}
+          {isDefaultedToAdmin && resolvedUserId ? " (org admin, default)" : ""}
+        </span>
+      )}
+      {error && <span role="alert" className="text-danger">{error}</span>}
     </div>
   );
 }

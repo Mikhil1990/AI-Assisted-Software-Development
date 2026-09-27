@@ -1,6 +1,6 @@
 import { DOSSIER_SECTION_LABEL, personaLabel, WAITING_REASON } from "../copy";
 import { SECTION_GATE_TYPES } from "../requestLinks";
-import type { Approval, Dossier } from "../types";
+import type { Approval, Dossier, OrgMember } from "../types";
 import { approvalTitle } from "./Approvals";
 
 // Request 04 / unit U40 (ADR 0221 §1, spec phase-b/83 VD1-VD4): the one owner of "what can
@@ -194,4 +194,12 @@ function waitingReasonText(waiting: NonNullable<Dossier["waiting"]>): string {
 // VD4: the served stage label for an item, or undefined — the caller omits the line then.
 export function stageLabel(dossier: Dossier, stageKey: string | undefined): string | undefined {
   return stageKey ? dossier.stages?.find((s) => s.key === stageKey)?.label : undefined;
+}
+
+// ADR 0223 (request 04 statement #71): the org's earliest admin — the default assignee shown
+// on a question card whose persona nobody has claimed. Display + default-assignment only; the
+// server's own admin checks (ADR 0045) are the permission authority, unchanged by this.
+export function orgAdminId(members: OrgMember[]): string | null {
+  const admins = members.filter((m) => m.role === "admin").sort((a, b) => a.joined_at.localeCompare(b.joined_at));
+  return admins[0]?.user_id ?? null;
 }

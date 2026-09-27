@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 276 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 294 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 291–293 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 251–290 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 239–250 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 91–238 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 309–311 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 269–308 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 257–268 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 109–256 |
 
 <!-- END GENERATED: log-index -->
 
@@ -37,6 +37,22 @@ and appends its outcome to that stream's ledger.
       2026-09-25 live-data review). Done when a `_ActivityStreamLoop`/subscriber whose auth
       session has expired stops receiving rows rather than continuing to poll on a stale
       identity. Code lane, `agent_monitoring/api/_app.py`.
+
+- [x] (frontend-ux) **`next_action` picks the newest pending stage question, not the sign-off order** (queued
+      2026-09-27, diagnosis in [frontend-ux.md](frontend-ux.md) 2026-09-27; done 2026-09-28, see
+      frontend-ux.md's dated entry). `compute_request_action_state`'s `stage_question` branch now
+      sorts candidate planning questions by `_signoff_rank` then `created_at` instead of inheriting
+      `list_approvals`' `created_at DESC`. Regression test added:
+      `tests/agent_monitoring/test_request_action_state_stage_question_order.py`.
+
+- [ ] (frontend-ux) **Say what a waiting request is waiting on; one "check what's the issue" affordance when
+      nothing is running** (queued 2026-09-27, owner request, diagnosis in
+      [frontend-ux.md](frontend-ux.md) 2026-09-27). Done when: the stage strip's live-stage label no longer
+      reads "In progress" while no job is queued/running for the request (the `waiting` payload's
+      `reason_code` already distinguishes `job_running` / `artifact_missing` / `not_live_yet`); and when a
+      viewer holds no clickable item (every card `canAct: false`, nothing running), the page surfaces one
+      plain-words "what's the issue" row naming the blocking item and who can act on it — instead of a
+      "Waiting on you" link to a card that then says it isn't their turn.
 
 - [ ] (frontend-ux) **Request page's 3s poll** (queued 2026-09-26, item 9 of the 2026-09-25
       live-data review). Done when the request page's own polling loop is reviewed against the
