@@ -79,6 +79,23 @@ def spec_approval_summary(feature_request: str) -> str:
     return feature_request.strip().splitlines()[0][:200] if feature_request.strip() else ""
 
 
+def _generate_map_fail_open(clone_dir: Path) -> None:
+    """Regenerate codebase-map.json into an ephemeral per-run clone so Product
+    Understanding's blast-radius score isn't graph-blind (mirrors dossier.py's
+    open-dossier path, agent_core/cli/dossier.py:100). Unlike that path, a
+    generation failure here doesn't fail the run: Level 2/Plan already fail open
+    to a graph-blind score when no map exists at all (product_understanding.py),
+    so this can only improve the score, never regress a run that works today."""
+    from agent_core.agents.onboarding import RepoOnboarder
+
+    try:
+        RepoOnboarder()._generate_map(clone_dir, "src")
+    except Exception as exc:
+        logger.warning(
+            "codebase-map.json generation failed for per-run clone %s: %s", clone_dir, exc
+        )
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
     File, or a short list of clarifying questions if the request is underspecified.
@@ -92,6 +109,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
         from agent_core.cli._clone import per_run_checkout
 
         with per_run_checkout(args.org_id, connection_id) as clone_dir:
+            _generate_map_fail_open(clone_dir)
             return _cmd_plan_against(args, clone_dir)
     return _cmd_plan_against(args, Path(args.repo_path or ".").resolve())
 
@@ -788,6 +806,7 @@ def cmd_level_2(args: argparse.Namespace) -> int:
         from agent_core.cli._clone import per_run_checkout
 
         with per_run_checkout(admitted.packet.get("tenant_id"), args.repo_connection_id) as clone_dir:
+            _generate_map_fail_open(clone_dir)
             return _cmd_level_2_against(args, admitted, clone_dir)
     return _cmd_level_2_against(args, admitted, Path(args.repo_path).resolve())
 
