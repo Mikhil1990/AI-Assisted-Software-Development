@@ -2059,6 +2059,129 @@ def request_sequence(dossier: dict, approvals: List[dict]) -> dict:
     }
 
 
+# unit U40 (ADR 0222): job actions that carry a dossier's id directly in their argv.
+_DOSSIER_ARGV_JOB_ACTIONS = ("open-dossier", "plan", "qe-draft", "qa-check")
+
+
+def _job_argv_value(job: dict, flag: str) -> Optional[str]:
+    try:
+        argv = json.loads(job.get("args_json") or "{}").get("argv") or []
+    except (TypeError, ValueError):
+        return None
+    if flag not in argv:
+        return None
+    idx = argv.index(flag)
+    return argv[idx + 1] if idx + 1 < len(argv) else None
+
+
+def _running_job_for_dossier(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    """unit U40 (ADR 0222): a queued or running job that would still change this request's
+    state — the class of "background processing" the owner saw a button live through
+    (statement #64). `open-dossier`/`plan`/`qe-draft`/`qa-check` carry `--dossier-id`
+    directly; `level-2` names only a handoff packet, resolved through that packet's own
+    dossier row. `None` for a dossier with nothing in flight."""
+    for status in ("queued", "running"):
+        for job in db.list_jobs(conn, org_id, status=status):
+            if job["action"] in _DOSSIER_ARGV_JOB_ACTIONS:
+                if _job_argv_value(job, "--dossier-id") == dossier_id:
+                    return job
+            elif job["action"] == "level-2":
+                packet_id = _job_argv_value(job, "--handoff-packet-id")
+                packet = db.get_packet(conn, org_id, packet_id) if packet_id else None
+                if packet and packet.get("subject_type") == "dossier" and packet.get("subject_id") == dossier_id:
+                    return job
+    return None
+
+
+def _next_action_item_for_persona(dossier: dict, approvals: List[dict], persona: str) -> Optional[dict]:
+    """The one open item `persona`'s sequenced step (ADR 0185/0220) actually stands for —
+    a section sign-off (`_SEQUENCED_SIGNERS`' `section`) or a section-less gate's pending
+    approval row. `None` when the step is marked live but nothing has opened yet (a
+    conditional gate not yet created) — `compute_request_action_state` then waits rather
+    than guessing."""
+    kind, gate_type, section = _SEQUENCED_SIGNERS.get(persona, (None, None, None))
+    if section:
+        return {"item_id": f"section-{section}", "kind": "signoff", "persona": persona, "stage_key": STAGE_OF_PERSONA.get(persona), "section_or_gate": section}
+    if gate_type:
+        gate = next((a for a in approvals if a["type"] == gate_type and a["status"] == "pending"), None)
+        if gate is None:
+            return None
+        return {"item_id": gate["id"], "kind": "question", "persona": persona, "stage_key": STAGE_OF_PERSONA.get(persona), "section_or_gate": gate_type}
+    return None
+
+
+def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org_id: str) -> Tuple[Optional[dict], Optional[dict]]:
+    """unit U40 (ADR 0222): the one item on this request that may ever be clickable, and why
+    every other pending item waits. Never more than one, by the owner's explicit ruling
+    (request 04 statement #64/#66) — including within a single live stage that has more
+    than one required signer (ADR 0220 §1's "several at once" is narrowed here to "several
+    at once in the DB, at most one ever offered to click"), broken by the same `_order` the
+    onboarding pass already assigns each sequenced signer (`_SIGNOFF_ORDER`).
+
+    Returns `(next_action, waiting)` — exactly one is non-`None`, or both are `None` when
+    there is nothing pending at all. `next_action` is `{"item_id", "kind"}`. `waiting` is
+    `{"item_id", "reason_code", ...}` — `reason_code` one of `job_running` (a queued/running
+    job on this dossier), `artifact_missing` (the server's own ratify guard, unchanged), or
+    `not_live_yet` (a real item exists but an earlier item hasn't resolved)."""
+    dossier_id = dossier["id"]
+    pending_l1 = next(
+        (a for a in approvals if a["type"] == LEVEL_1_DECISION_GATE and a["status"] == "pending"
+         and json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id),
+        None,
+    )
+    candidate: Optional[dict] = None
+    if pending_l1:
+        candidate = {"item_id": pending_l1["id"], "kind": "level_1_decision", "persona": None, "stage_key": None, "section_or_gate": None}
+    else:
+        seq = request_sequence(dossier, approvals)
+        live_stage = seq["live_stage"]
+        if live_stage is not None:
+            # ADR 0218 §2/§5: a pending question about the live (or an earlier, still-open)
+            # stage locks it and goes first — the signer waits on the answer, not the
+            # reverse.
+            stage_question = next(
+                (a for a in approvals if a["type"] == "planning_question" and a["status"] == "pending"
+                 and json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id
+                 and live_stage in {q.get("target_stage") for q in (json.loads(a.get("patch_data") or "{}").get("questions") or [])}),
+                None,
+            )
+            if stage_question:
+                candidate = {"item_id": stage_question["id"], "kind": "question", "persona": stage_question.get("persona"), "stage_key": live_stage, "section_or_gate": None}
+            else:
+                live_steps = sorted(seq["live_steps"], key=lambda s: _signoff_rank(s["persona"]))
+                for step in live_steps:
+                    candidate = _next_action_item_for_persona(dossier, approvals, step["persona"])
+                    if candidate is not None:
+                        break
+        elif seq["live"] is not None:  # legacy (unsequenced) request — already one item
+            legacy = seq["live"]
+            candidate = _next_action_item_for_persona(dossier, approvals, legacy["persona"]) or {
+                "item_id": f"section-{legacy['persona']}", "kind": "signoff", "persona": legacy["persona"],
+                "stage_key": None, "section_or_gate": None,
+            }
+
+    if candidate is None:
+        return None, None
+
+    running_job = _running_job_for_dossier(conn, org_id, dossier_id)
+    if running_job:
+        return None, {"item_id": candidate["item_id"], "reason_code": "job_running", "job_kind": running_job["action"]}
+
+    stage_key, section_or_gate = candidate.get("stage_key"), candidate.get("section_or_gate")
+    if candidate["kind"] != "level_1_decision" and stage_key and section_or_gate:
+        if not section_artifact_ready(stage_key, section_or_gate, dossier, conn, org_id):
+            return None, {"item_id": candidate["item_id"], "reason_code": "artifact_missing", "section": section_or_gate}
+
+    return {"item_id": candidate["item_id"], "kind": candidate["kind"]}, None
+
+
+def _signoff_rank(persona: Optional[str]) -> int:
+    try:
+        return _SIGNOFF_ORDER.index(persona) if persona else len(_SIGNOFF_ORDER)
+    except ValueError:
+        return len(_SIGNOFF_ORDER)
+
+
 def request_summary(dossier: dict, approvals: List[dict]) -> dict:
     """One request as the Sessions list shows it: heading, kind, stage and who it waits on.
     `approvals` is the org's approvals (already tenant-filtered by the caller). "Who it waits
@@ -6117,6 +6240,42 @@ def _require_current_gate_artifact(
             raise ValueError(personas.refusal_text("artifact_changed", _refused_item_persona(approval)))
 
 
+# unit U40 (ADR 0222): the gate types `compute_request_action_state` actually orders — the
+# ones a viewer would find inside the corner pop-up's single `next_action`. Every other gate
+# type (`pr_review`, `cloud_change`, `feature_spec_build`, …) sits outside the one-clickable-
+# item rule entirely and is never checked here.
+_TURN_CHECKED_GATE_TYPES = {
+    LEVEL_1_DECISION_GATE, PLANNING_QUESTION_GATE, "feature_scope", "test_coverage",
+    UX_INTENT_GATE, SECURITY_REVIEW_GATE,
+}
+
+
+def _expected_next_action_id(approval: dict) -> str:
+    """The `next_action.item_id` this approval would show up as (unit U40, ADR 0222) — the
+    client's synthetic `"section-" + key` for a section-backed gate (matching the id
+    `requestFlowController` gives every signoff item, direct-ratify or not), else the
+    approval's own id (a plain question, `ux_intent`, `security_review`)."""
+    section = _LEGACY_GATE_SECTION.get(approval["type"])
+    return f"section-{section}" if section else approval["id"]
+
+
+def _require_current_turn(conn, org_id: str, approval: dict) -> None:
+    """unit U40 (ADR 0222): refuses an approve/reject on a request-bound gate that is not
+    the request's one `next_action` right now — background work still running, its own
+    artifact not ready, or simply not its turn (statement #64: the server must refuse this,
+    not just hide the button). A gate type outside `_TURN_CHECKED_GATE_TYPES`, or one bound
+    to no dossier, is unaffected."""
+    if approval["type"] not in _TURN_CHECKED_GATE_TYPES:
+        return
+    dossier = _gate_dossier(conn, approval, org_id)
+    if dossier is None:
+        return
+    approvals = dossier_gate_approvals(conn, org_id, dossier, db.list_approvals(conn, org_id))
+    next_action, _waiting = compute_request_action_state(dossier, approvals, conn, org_id)
+    if next_action is None or next_action["item_id"] != _expected_next_action_id(approval):
+        raise ValueError(personas.refusal_text("out_of_turn", _refused_item_persona(approval)))
+
+
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
@@ -6134,6 +6293,7 @@ def approve_approval(
         _require_gate_owner(conn, approval, org_id, identity)
     _require_nonempty_gate_artifact(conn, org_id, approval)
     _require_current_gate_artifact(conn, org_id, approval, artifact_versions_shown)
+    _require_current_turn(conn, org_id, approval)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
         return _approve_planning_question(conn, approval, org_id, resolved_by, answers)

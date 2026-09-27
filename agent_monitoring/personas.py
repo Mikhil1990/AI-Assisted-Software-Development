@@ -463,6 +463,12 @@ REQUEST_REFUSALS: Dict[str, Dict[str, str]] = {
         "tech": "The content changed since you opened it — review the new version.",
         "plain": "This changed while you were looking — please read it again before signing.",
     },
+    # unit U40 (ADR 0222): a different item on this request is the one live right now —
+    # nothing else is decidable, whoever is asking, until it resolves.
+    "out_of_turn": {
+        "tech": "A different item on this request is live right now — this one isn't yet.",
+        "plain": "Something else on this request needs answering first — this isn't your turn yet.",
+    },
 }
 
 

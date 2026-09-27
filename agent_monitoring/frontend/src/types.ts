@@ -721,6 +721,18 @@ export interface Dossier {
   // while either is true, instead of showing a stale "ask 0 people" as ready to click.
   required_personas_pending?: boolean;
   signoff_order_pending?: boolean;
+  // ADR 0222: the one item on this request that may ever be clickable right now — computed
+  // server-side (`compute_request_action_state`), never derived in the SPA. Exactly one of
+  // `next_action`/`waiting` is set, or both are null when nothing is pending.
+  next_action?: { item_id: string; kind: "signoff" | "question" | "level_1_decision" } | null;
+  // `waiting` names why the item that would otherwise be `next_action` isn't yet — every
+  // OTHER open item's reason is simply "not this one" (derived client-side, no server field).
+  waiting?: {
+    item_id: string;
+    reason_code: "job_running" | "artifact_missing";
+    job_kind?: string;
+    section?: string;
+  } | null;
   // unit D10 (ADR 0099 §4): a derived label — any required packet absent, unsigned, or a
   // customer upload with a thin/missing shape review. Recomputed on every read, never
   // stored; blocks nothing (ADR 0039). Absent on older API responses.

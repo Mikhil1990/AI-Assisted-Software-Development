@@ -112,6 +112,15 @@ the owner; Mode B records whatever baseline it finds and says so if it differs.
   says who it is for. Tab labels are truncated, with the full text on hover, and a sign-off tab reads
   `<section> sign-off`. Question and answer **wording** for a technical or non-technical reader is
   the server's job (ADR 0203, ADR 0221 §3); this SPA-only spec lays the text out and does not reword it.
+- **VD10 — the assignee picker lives only in the pop-up, and every waiting item says why in plain
+  words** (added 2026-09-28, request 04 statement #64/#66–#70; ADR 0222). The page's `SectionCard`
+  drops its admin `<select>`/auto-delegation toggle and shows the assignee as read-only text or the
+  `Auto` badge — the last control left on the page besides the scope panel. `SignoffTabBody` gains
+  that same control, admin-only, under `DockItemHeader`. Every item the controller does not mark
+  `canAct` shows a plain-words `waitingReason` (`copy.ts::WAITING_REASON`) instead of, or alongside,
+  the existing "For X — only they or an admin can answer" line: the specific server-named reason
+  (`Dossier.waiting`) when this is the one item it targets, else a generic "an earlier item on this
+  request needs answering first."
 
 ## Review Notes
 

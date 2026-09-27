@@ -983,7 +983,6 @@ function SectionCard({
   dossier,
   assignedToMe,
   isAdmin,
-  members,
   membersById,
   packets,
   orgId,
@@ -993,15 +992,11 @@ function SectionCard({
   dossier: Dossier;
   assignedToMe: Set<string>;
   isAdmin: boolean;
-  members: OrgMember[];
   membersById: Map<string, OrgMember>;
   packets: Packet[];
   orgId: string | undefined;
   onAction: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
   const status = dossier.sections[section.key];
   const assignedUserId = dossier.claims[section.persona];
   const iAmAssigned = assignedToMe.has(section.persona);
@@ -1013,25 +1008,6 @@ function SectionCard({
   // assigned human or an admin can still act on an unresolved gate (VD6) — auto locks
   // no one out — so `canAct` is untouched.
   const autoDeleg = dossier.auto_delegations?.[section.persona];
-  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
-
-  async function run(fn: () => Promise<unknown>) {
-    setBusy(true);
-    setError(null);
-    try {
-      await fn();
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function handleAssign(userId: string) {
-    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
-    run(() => assignDossierPersona(dossier.id, section.persona, userId));
-  }
 
   // phase-b/80 (ADR 0219 §1): the same "is this the live one" read `EarlierLearnings` and the
   // `StageStrip` already show on this page — reused here as the collapse/expand seed so there
@@ -1058,8 +1034,8 @@ function SectionCard({
           }
         />
         <SectionStatusBadge status={status} />
-        {/* The assignee, as a compact control. Everyone sees who holds the role; only
-            the assign route is admin-only, so only the select is (ADR 0050). */}
+        {/* ADR 0222: read-only, everywhere on the page — assigning is now a pop-up-only
+            control (`SignoffTabBody`), same as every other action on this request. */}
         {autoDeleg ? (
           <Tooltip
             content={`An agent decides for this role. Turned on by ${memberName(membersById.get(autoDeleg.enabled_by), autoDeleg.enabled_by)}.`}
@@ -1071,44 +1047,10 @@ function SectionCard({
               </Badge>
             </span>
           </Tooltip>
-        ) : isAdmin ? (
-          <select
-            aria-label={`Who signs as ${section.personaLabel}`}
-            className={`${INPUT} h-7 max-w-44 py-0 text-xs`}
-            disabled={busy}
-            value={assignedUserId ?? ""}
-            onChange={(e) => handleAssign(e.target.value)}
-          >
-            <option value="">— unassigned —</option>
-            {members.map((m) => (
-              <option key={m.user_id} value={m.user_id}>
-                {memberName(m, m.user_id)}
-              </option>
-            ))}
-          </select>
         ) : (
           <span className="text-xs text-muted">
             {assignedUserId ? memberName(membersById.get(assignedUserId), assignedUserId) : "Unassigned"}
           </span>
-        )}
-        {isAdmin && autoEligible && (
-          <Tooltip content="Let an agent decide for this role when nobody else does.">
-            <label className="flex cursor-pointer items-center gap-1 text-xs text-muted">
-              <input
-                type="checkbox"
-                disabled={busy}
-                checked={Boolean(autoDeleg)}
-                onChange={(e) =>
-                  run(() =>
-                    e.target.checked
-                      ? setAutoDelegation(dossier.id, section.persona)
-                      : clearAutoDelegation(dossier.id, section.persona),
-                  )
-                }
-              />
-              Auto
-            </label>
-          </Tooltip>
         )}
       </header>
 
@@ -1124,7 +1066,7 @@ function SectionCard({
           membersById={membersById}
           canAct={canAct}
           onAction={onAction}
-          error={error}
+          error={null}
         />
       )}
     </article>
@@ -1140,17 +1082,23 @@ function SignoffTabBody({
   section,
   dossier,
   packets,
+  isAdmin,
+  members,
   membersById,
   orgId,
   canAct,
+  waitingReason,
   onAction,
 }: {
   section: DossierSection;
   dossier: Dossier;
   packets: Packet[];
+  isAdmin: boolean;
+  members: OrgMember[];
   membersById: Map<string, OrgMember>;
   orgId: string | undefined;
   canAct: boolean;
+  waitingReason: string | undefined;
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1162,6 +1110,14 @@ function SignoffTabBody({
   const artifact = dossier.section_artifacts?.[section.key];
   const status = dossier.sections[section.key];
   const isDirectRatify = directRatifySections(dossier).has(section.key);
+  const assignedUserId = dossier.claims[section.persona];
+  const autoDeleg = dossier.auto_delegations?.[section.persona];
+  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
+
+  function handleAssign(userId: string) {
+    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
+    run(() => assignDossierPersona(dossier.id, section.persona, userId));
+  }
   // unit A7 (ADR 0114 §4, VD10, spec phase-b/81 VD5): the same one-click recycle-reason
   // suggestions §03's card carried before S7 deleted them — re-derived here from the
   // current `feature_spec` packet, since nothing stores them anywhere else.
@@ -1199,9 +1155,66 @@ function SignoffTabBody({
         onAction={onAction}
         error={null}
       />
-      {/* unit U40 (spec phase-b/83 VD2): a viewer who may not act sees the content, and
-          this one line where the controls would be. */}
-      {!canAct ? (
+      {/* ADR 0222: assignment moved here from the page (`SectionCard`) — the pop-up is
+          the request's only control surface now, this included. Admin-only, per ADR 0050. */}
+      {isAdmin && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <span>Assigned to</span>
+          {autoDeleg ? (
+            <Tooltip
+              content={`An agent decides for this role. Turned on by ${memberName(membersById.get(autoDeleg.enabled_by), autoDeleg.enabled_by)}.`}
+            >
+              <span tabIndex={0}>
+                <Badge tone="info">
+                  <Bot aria-hidden />
+                  Auto
+                </Badge>
+              </span>
+            </Tooltip>
+          ) : (
+            <select
+              aria-label={`Who signs as ${section.personaLabel}`}
+              className={`${INPUT} h-7 max-w-44 py-0 text-xs`}
+              disabled={busy}
+              value={assignedUserId ?? ""}
+              onChange={(e) => handleAssign(e.target.value)}
+            >
+              <option value="">— unassigned —</option>
+              {members.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {memberName(m, m.user_id)}
+                </option>
+              ))}
+            </select>
+          )}
+          {autoEligible && (
+            <Tooltip content="Let an agent decide for this role when nobody else does.">
+              <label className="flex cursor-pointer items-center gap-1">
+                <input
+                  type="checkbox"
+                  disabled={busy}
+                  checked={Boolean(autoDeleg)}
+                  onChange={(e) =>
+                    run(() =>
+                      e.target.checked
+                        ? setAutoDelegation(dossier.id, section.persona)
+                        : clearAutoDelegation(dossier.id, section.persona),
+                    )
+                  }
+                />
+                Auto
+              </label>
+            </Tooltip>
+          )}
+        </div>
+      )}
+      {/* unit U40 (spec phase-b/83 VD2, ADR 0222): a viewer who may not act sees the
+          content, and this one line where the controls would be — a request-level reason
+          (background work, a missing artifact, someone else's turn) takes priority over
+          the plain "not yours" note. */}
+      {waitingReason ? (
+        <NotYoursNote persona={section.persona} reason={waitingReason} />
+      ) : !canAct ? (
         <NotYoursNote persona={section.persona} />
       ) : isDirectRatify ? (
         <div className="flex flex-col gap-2">
@@ -1294,11 +1307,14 @@ function DockItemHeader({
   );
 }
 
-// VD2: shown exactly where the buttons would be when the viewer may not act on the item.
-function NotYoursNote({ persona }: { persona: string }) {
+// VD2 + ADR 0222: shown exactly where the buttons would be when the viewer may not act on
+// the item — `reason` (a request-level wait, e.g. background work or a missing artifact)
+// takes priority over the plain persona-ownership line, since it explains something an
+// admin needs to hear too, not just a non-holder.
+function NotYoursNote({ persona, reason }: { persona: string; reason?: string }) {
   return (
     <p className="m-0 rounded-md border border-border bg-surface-sunken px-3 py-2 text-sm leading-relaxed text-muted">
-      For {personaLabel(persona)} — only they or an admin can answer
+      {reason ?? <>For {personaLabel(persona)} — only they or an admin can answer</>}
     </p>
   );
 }
@@ -1312,6 +1328,8 @@ function RequestActionDock({
   dossier,
   items,
   packets,
+  isAdmin,
+  members,
   membersById,
   orgId,
   activeId,
@@ -1323,6 +1341,8 @@ function RequestActionDock({
   dossier: Dossier;
   items: RequestFlowItem[];
   packets: Packet[];
+  isAdmin: boolean;
+  members: OrgMember[];
   membersById: Map<string, OrgMember>;
   orgId: string | undefined;
   activeId: string | null;
@@ -1392,6 +1412,7 @@ function RequestActionDock({
               dossier={dossier}
               membersById={membersById}
               canAct={active.canAct}
+              waitingReason={active.waitingReason}
               onAction={onAction}
             />
           ) : (
@@ -1400,9 +1421,12 @@ function RequestActionDock({
               section={active.section}
               dossier={dossier}
               packets={packets}
+              isAdmin={isAdmin}
+              members={members}
               membersById={membersById}
               orgId={orgId}
               canAct={active.canAct}
+              waitingReason={active.waitingReason}
               onAction={onAction}
             />
           )}
@@ -2246,12 +2270,14 @@ function RequestDecisionCard({
   dossier,
   membersById,
   canAct,
+  waitingReason,
   onAction,
 }: {
   approval: Approval;
   dossier: Dossier;
   membersById: Map<string, OrgMember>;
   canAct: boolean;
+  waitingReason: string | undefined;
   onAction: () => void;
 }) {
   // unit U30 (ADR 0195 §1, ADR 0214 §5, spec phase-b/73 VD13): §01/§03's brief lead joins
@@ -2299,7 +2325,9 @@ function RequestDecisionCard({
         productId={null}
         productIdFailed={false}
       />
-      {!canAct && !approval.resolved_at && <NotYoursNote persona={approval.persona ?? ""} />}
+      {!canAct && !approval.resolved_at && (
+        <NotYoursNote persona={approval.persona ?? ""} reason={waitingReason} />
+      )}
     </div>
   );
 }
@@ -2819,7 +2847,6 @@ export default function DossierPage() {
                 dossier={dossier}
                 assignedToMe={assignedToMe}
                 isAdmin={isAdmin}
-                members={members}
                 membersById={membersById}
                 packets={packets}
                 orgId={orgId}
@@ -2841,6 +2868,8 @@ export default function DossierPage() {
         dossier={dossier}
         items={flow.items}
         packets={packets}
+        isAdmin={isAdmin}
+        members={members}
         membersById={membersById}
         orgId={orgId}
         activeId={dockActiveId}

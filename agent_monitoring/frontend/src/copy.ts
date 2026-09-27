@@ -563,6 +563,26 @@ export const ARTIFACT_CHANGED = {
   lead: "Changed since this sign-off was asked:",
 } as const;
 
+// unit U40 (ADR 0222): plain words for why the request's one live item isn't this tab yet —
+// the server names the reason (`Dossier.waiting`), this file only supplies its wording.
+export const WAITING_REASON = {
+  jobRunning: {
+    "open-dossier": "Waiting for the request to finish being prepared.",
+    plan: "Waiting for the planning run to finish.",
+    "level-2": "Waiting for the planning run to finish.",
+    "qe-draft": "Waiting for the QA draft to finish.",
+    "qa-check": "Waiting for the QA check to finish.",
+  } as Record<string, string>,
+  jobRunningDefault: "Waiting for background work on this request to finish.",
+  artifactMissing: {
+    "12": "Waiting for the requirements and acceptance criteria to be written.",
+    "11": "Waiting for the spec and task file to be written.",
+    "10": "Waiting for the test plan and results to be recorded.",
+  } as Record<string, string>,
+  artifactMissingDefault: "Waiting for its content to be written.",
+  notYourTurn: "Waiting for an earlier item on this request to be answered first.",
+} as const;
+
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at
  * hand to read `option_labels` from — only what a person reads.

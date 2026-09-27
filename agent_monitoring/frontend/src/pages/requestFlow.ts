@@ -1,4 +1,4 @@
-import { DOSSIER_SECTION_LABEL, personaLabel } from "../copy";
+import { DOSSIER_SECTION_LABEL, personaLabel, WAITING_REASON } from "../copy";
 import { SECTION_GATE_TYPES } from "../requestLinks";
 import type { Approval, Dossier } from "../types";
 import { approvalTitle } from "./Approvals";
@@ -79,6 +79,9 @@ type ItemBase = {
   assignedTo: string | null;
   mine: boolean;
   canAct: boolean;
+  // ADR 0222: plain words for why this item isn't clickable, when it isn't — undefined only
+  // when `canAct` is true. Every request has at most one item without this set.
+  waitingReason: string | undefined;
   label: string;
 };
 export type RequestFlowItem =
@@ -128,7 +131,8 @@ export function requestFlowController(
       persona: s.persona,
       assignedTo,
       mine,
-      canAct: isAdmin || mine,
+      canAct: isAdmin || mine, // narrowed below once next_action is known
+      waitingReason: undefined,
       label: `${s.label} sign-off`,
       section: s,
     });
@@ -144,10 +148,32 @@ export function requestFlowController(
       persona,
       assignedTo,
       mine,
-      canAct: isAdmin || mine,
+      canAct: isAdmin || mine, // narrowed below once next_action is known
+      waitingReason: undefined,
       label: approvalTitle(a),
       approval: a,
     });
+  }
+
+  // ADR 0222: server-computed — at most one item is ever the request's live action, and
+  // every other one says why in plain words. `next_action`/`waiting` absent entirely (not
+  // just null — an older cached payload from before this shipped) keeps the old per-item
+  // rule rather than hiding every button.
+  if (dossier.next_action !== undefined || dossier.waiting !== undefined) {
+    const nextId = dossier.next_action?.item_id;
+    const waiting = dossier.waiting;
+    for (const item of items) {
+      if (item.id === nextId) {
+        item.canAct = isAdmin || item.mine;
+        item.waitingReason = undefined;
+      } else if (waiting && waiting.item_id === item.id) {
+        item.canAct = false;
+        item.waitingReason = waitingReasonText(waiting);
+      } else {
+        item.canAct = false;
+        item.waitingReason = WAITING_REASON.notYourTurn;
+      }
+    }
   }
 
   const stageOrder = (key: string | undefined) => {
@@ -156,6 +182,13 @@ export function requestFlowController(
   };
   items.sort((x, y) => Number(y.mine) - Number(x.mine) || stageOrder(x.stageKey) - stageOrder(y.stageKey));
   return { liveStageKey: liveStageKey(dossier), items };
+}
+
+function waitingReasonText(waiting: NonNullable<Dossier["waiting"]>): string {
+  if (waiting.reason_code === "job_running") {
+    return WAITING_REASON.jobRunning[waiting.job_kind ?? ""] ?? WAITING_REASON.jobRunningDefault;
+  }
+  return WAITING_REASON.artifactMissing[waiting.section ?? ""] ?? WAITING_REASON.artifactMissingDefault;
 }
 
 // VD4: the served stage label for an item, or undefined — the caller omits the line then.

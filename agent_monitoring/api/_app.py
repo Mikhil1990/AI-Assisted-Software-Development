@@ -4745,6 +4745,11 @@ def create_app(
             level_1_gates = db.find_level_1_decisions(conn, identity.org_id, dossier_id)
             from agent_monitoring import feature_score, yellow
             bound_session = db.get_session_by_dossier_id(conn, identity.org_id, dossier_id)
+            # unit U40 (ADR 0222): the one item on this request that may ever be clickable,
+            # computed once server-side so the SPA carries no rule of its own (statement #64).
+            next_action, waiting = _helpers.compute_request_action_state(
+                dossier, gate_approvals, conn, identity.org_id,
+            )
             return {
                 **dossier,
                 "sections": json.loads(dossier["sections_json"]),
@@ -4792,6 +4797,10 @@ def create_app(
                 # ready to click (the server already refuses the approve itself either way).
                 "required_personas_pending": _helpers.required_personas_pending(dossier),
                 "signoff_order_pending": _helpers.signoff_order_pending(dossier),
+                # unit U40 (ADR 0222): the one clickable item, and why every other one waits —
+                # exactly one of the two is non-null, or both null when nothing is pending.
+                "next_action": next_action,
+                "waiting": waiting,
                 # unit U15 (ADR 0194 §1, ADR 0196 §3): the living, dossier-scoped context
                 # document — `None` when intake has not drafted one yet or the pass
                 # failed (`meta.brief_error` names why). Never signed, never blocking.
@@ -5519,6 +5528,14 @@ def create_app(
                         status_code=409,
                         detail=personas.refusal_text("not_live_yet", DOSSIER_SECTION_PERSONA[section]),
                     )
+            # unit U40 (ADR 0222): the one remaining gap the sequence check above misses —
+            # a queued/running job that would still change this request (statement #64).
+            running_job = _helpers._running_job_for_dossier(conn, identity.org_id, dossier_id)
+            if running_job:
+                raise HTTPException(
+                    status_code=409,
+                    detail=personas.refusal_text("out_of_turn", DOSSIER_SECTION_PERSONA[section]),
+                )
             sections[section] = "ratified"
             db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
             # unit U24 (ADR 0212 §4, spec phase-b/73 VD4): the signature is written in the
