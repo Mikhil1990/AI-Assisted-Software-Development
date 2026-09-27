@@ -1965,6 +1965,24 @@ def update_dossier_work_kind(conn: sqlite3.Connection, org_id: str, dossier_id: 
     return cur.rowcount > 0
 
 
+def update_dossier_pr_url(conn: sqlite3.Connection, run_id: str, dossier_id: str, pr_url: str) -> bool:
+    """ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a): `dossiers.pr_url`
+    was write-once at `create_dossier`, so a non-PR-originated request's build never had
+    its own PR recorded on the dossier — `section_artifact_ready`'s `implementation` and
+    `verification` checks read `dossier.get("pr_url")` and could never pass. `cmd_build`
+    calls this once its own PR exists, resolving the tenant from the run the same way
+    `create_ui_review_approval`/`create_approval` already do (`_run_tenant_id` —
+    `cmd_build` has no `--org-id`), so it overwrites whatever `pr_url` the dossier started
+    with with the build's actual PR."""
+    tenant_id = _run_tenant_id(conn, run_id)
+    cur = conn.execute(
+        "UPDATE dossiers SET pr_url = ? WHERE id = ? AND tenant_id = ?",
+        (pr_url, dossier_id, tenant_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def get_dossier_feature_brief(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> Optional[dict]:
     """unit U15 (ADR 0194 §1): the living, dossier-scoped context document. A missing row
     or a corrupt column is never an error into a render — both return `None`."""

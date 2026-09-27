@@ -983,8 +983,14 @@ def cmd_build(args: argparse.Namespace) -> int:
         context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
 
     logger.info("Running Feature Build Agent...")
+    # ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27): this used to be a bare
+    # "local" — unlike `cmd_plan`/`cmd_level2` above, which both derive the real org from
+    # their admitted packet's own `tenant_id`. That meant every `ui_review`/
+    # `feature_build_pr` approval this command creates (via `_run_tenant_id`, below) was
+    # silently stamped "local" for every org, not just the dev-local case, and the fix for
+    # the `dossiers.pr_url` deadlock (below) would have inherited the same mismatch.
     run_record = start_run_record(
-        tenant_id="local",
+        tenant_id=admitted_spec.packet.get("tenant_id") or "local",
         repo=repo_root.name,
         pr_number=0,
         action="build",
@@ -1049,6 +1055,31 @@ def cmd_build(args: argparse.Namespace) -> int:
     )
     if result.status == "proposed" and result.pr_url:
         from agent_monitoring.notifications import notify_approval_created
+
+        # ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a): write the
+        # build's own PR back onto the dossier the moment it exists, before either
+        # conditional gate below runs. Without this, `dossiers.pr_url` stays whatever it
+        # was at `create_dossier` (usually empty for a non-PR-originated request), and
+        # `section_artifact_ready`'s `implementation`/`verification` checks can never
+        # pass — `ui_review`/`test_coverage` approve is refused forever
+        # (`_require_nonempty_gate_artifact`), `_approve_ui_review` (the only creator of
+        # the `feature_build_pr` merge gate once `ui_review` has opened) is unreachable,
+        # and the request can never close.
+        #
+        # Same call also flushes any question queued for the Implementation stage
+        # (unit U36, ADR 0218 §3 Correction 2026-09-27): Implementation has no sequenced
+        # signer (its only signer, `ux_designer`/`ui_review`, has `sequence_order=None`),
+        # so `_open_next_sequence_step`'s flush never fires for `stage="implementation"` —
+        # this is that stage's one real "gate opens" moment, so it is flushed here instead.
+        if dossier_id:
+            conn = monitoring_db.get_connection()
+            try:
+                monitoring_db.update_dossier_pr_url(conn, run_record.run_id, dossier_id, result.pr_url)
+                from agent_monitoring.api._helpers import flush_pending_stage_questions
+
+                flush_pending_stage_questions(conn, run_record.tenant_id, dossier_id, "implementation")
+            finally:
+                conn.close()
 
         # unit D13 (ADR 0103 §4, VD8): the QA merge gate IS this `feature_build_pr`
         # approval. Immediately before it is created, and only when `qa_test_owner` is

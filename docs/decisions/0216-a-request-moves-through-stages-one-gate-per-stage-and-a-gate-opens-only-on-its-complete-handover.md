@@ -261,3 +261,34 @@ gap is recorded in `map/05`'s `POST /api/approvals/{id}/approve` row and the pha
 log. The Review's other conclusions (the Tech Lead ordering conflict, the bespoke
 `stage_gate_passed` branch, VD3's decision-recorded asymmetry) are unaffected — they were verified
 against source and hold.
+
+## Ruling 2026-09-27 — owner chose (a): write the build's PR back to the dossier
+
+Owner's own words: "the pr is only needed after actual code implementation to verify its complete
+but in initial request it's never required" — confirming (a) over (b)/(c): a non-PR-originated
+request correctly has no PR at intake, and the gap is that nothing ever records the one the build
+itself produces. Owner ruling: "send pr later in the process which also marks the gate in that
+request as done" — the write-back is also what lets the gate resolve, not a separate step.
+
+Implemented same session, `agent_core/cli/plan_build.py`'s `cmd_build`: the moment
+`result.status == "proposed" and result.pr_url` (the same point that already creates the
+`ui_review`/`feature_build_pr` approvals), and only when `--dossier-id` was given, a new
+`agent_monitoring.db.update_dossier_pr_url(conn, run_id, dossier_id, pr_url)` writes the build's PR
+onto `dossiers.pr_url`, overwriting whatever it held (empty for a non-PR-originated request, or the
+request's own origin PR — the build's PR is the one `section_artifact_ready`'s checks need). No
+change to `section_artifact_ready` or `_require_nonempty_gate_artifact` — the existing `pr_url`
+reads now simply find something.
+
+**A second, underlying bug surfaced while implementing this and is fixed in the same session**: the
+tenant resolution this write depends on (`_run_tenant_id`, the same helper
+`create_ui_review_approval`/`create_approval` already use) reads the `runs` table's own
+`tenant_id`, which `cmd_build`'s `start_run_record` call stamped with a bare `"local"` — unlike its
+siblings `cmd_plan` and `cmd_level2` in the same file, which both derive the real org from their
+admitted packet's `tenant_id`. That meant every `ui_review`/`feature_build_pr` approval `cmd_build`
+has ever created was tenant-stamped `"local"`, not the dossier's real org, for every org — not only
+local dev use. Without this fix the new `pr_url` write-back would have inherited the same mismatch
+and silently no-op'd (`UPDATE ... WHERE tenant_id = 'local'` matching nothing) for every real
+customer request, i.e. exactly the case this correction exists to fix. `cmd_build` now stamps
+`admitted_spec.packet.get("tenant_id") or "local"`, mirroring `cmd_level2`'s pattern exactly. This
+was not previously named in any ADR or spec; recorded here because it was found in the course of
+closing this one, not as a separate ruling.

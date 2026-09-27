@@ -155,3 +155,38 @@ no row"). No open question blocks writing S6's spec:
   whether `cmd_build`'s own client-side check already covers every build entry point — this spec's own
   read of `plan_build.py`'s call graph, not a fresh product question.
 - This closes the review S6 needs. S7–S8 remain their own reviews.
+
+## Correction 2026-09-27 — two flush gaps strand queued questions permanently (review of the built code, units U35/U36)
+
+The review session that found ADR 0216's `pr_url` provenance error (its Correction, above) also
+found two independent gaps in `_open_next_sequence_step`'s flush (`_helpers.py:4901-4903`), the one
+choke point this ADR's §3 relies on to drain `pending_stage_questions`. Neither was named in this
+ADR's own Review section above; both are silent, permanent loss, not a crash:
+
+1. **A question tagged `[persona|kind|implementation]` is never opened.** Implementation's only
+   signer (`ux_designer`/`ui_review`) has `sequence_order=None` by design (ADR 0216 §2's own Review:
+   the Tech Lead ordering conflict left it deliberately unbuilt), so `STAGE_OF_PERSONA` never maps
+   anything to `stage="implementation"`, and no sequenced step can ever carry that value. The flush
+   line only fires for the current `live_stage` — which can therefore never be `"implementation"` —
+   so a question queued under that key sits in `pending_stage_questions["implementation"]` forever;
+   confirmed the only reader of that meta key anywhere in the repo is this one flush call.
+2. **A legacy (pre-sequence, ADR 0185 §7) dossier never flushes any queued question, for any
+   stage.** Its live-step dict (`_helpers.py:1924`, `request_sequence`'s legacy branch) carries no
+   `stage` key at all — only `key/persona/kind/state/user_ids` — so `live_stage` is always `None` for
+   these dossiers and the same flush line never runs, independent of gap 1.
+
+**Owner ruling 2026-09-27**: fix in the same session as ADR 0216's `pr_url` correction — "include in
+the same fix session" — since both are the same root class of bug (a stage-matching gap in
+`_open_next_sequence_step`'s flush), not two separate rulings.
+
+**Implemented same session**, both in `_open_next_sequence_step` (`agent_monitoring/api/_helpers.py`):
+
+- Gap 1: `cmd_build` now flushes `pending_stage_questions["implementation"]` itself, at the same
+  point it writes the build's PR back to the dossier (ADR 0216's Correction, above) — that call is
+  Implementation's one real "this stage is live" moment even though it has no sequenced signer step,
+  so there is no second flush site added to `_open_next_sequence_step` for this case.
+- Gap 2: `_open_next_sequence_step` now flushes every stage the legacy dossier's queue holds, at
+  once, when `live_stage` is empty and the dossier is not `sequenced` — a legacy dossier has no
+  single stored live stage to match one at a time, unlike gap 1 which has one clear trigger moment.
+
+No change to `request_sequence`'s return shape, no migration, no new signer.

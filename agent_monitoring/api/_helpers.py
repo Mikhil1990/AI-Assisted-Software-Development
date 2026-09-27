@@ -4901,6 +4901,18 @@ def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
     live_stage = (live or {}).get("stage")
     if live_stage:
         flush_pending_stage_questions(conn, org_id, dossier_id, live_stage)
+    elif not seq["sequenced"]:
+        # ADR 0218 §3 Correction 2026-09-27 (owner ruling 2026-09-27): a legacy
+        # (pre-sequence) dossier's live step carries no `stage` key at all
+        # (`request_sequence`'s legacy branch returns `{"key", "persona", "kind":
+        # "legacy", ...}`), so `live_stage` is always None here and no queued question
+        # was ever drained for these dossiers — permanently stranded, same failure mode
+        # as the sequenced-Implementation gap above. A legacy dossier has no single live
+        # stage to match one at a time (it has no stored order at all), so every queued
+        # stage is flushed at once instead.
+        _, _legacy_meta = split_dossier_claims(dossier.get("claims_json"))
+        for _stage_key in list((_legacy_meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).keys()):
+            flush_pending_stage_questions(conn, org_id, dossier_id, _stage_key)
     return opened
 
 
