@@ -150,7 +150,11 @@ export function requestFlowController(
       mine,
       canAct: isAdmin || mine, // narrowed below once next_action is known
       waitingReason: undefined,
-      label: approvalTitle(a),
+      // request 04 (owner report 2026-09-28): several questions in the same stage share
+      // `approvalTitle`'s generic per-stage text ("There's a question before planning can
+      // finish") — the persona prefix is what tells otherwise-identical "Waiting on you"
+      // links apart before a viewer opens one.
+      label: persona ? `${personaLabel(persona)} — ${approvalTitle(a)}` : approvalTitle(a),
       approval: a,
     });
   }

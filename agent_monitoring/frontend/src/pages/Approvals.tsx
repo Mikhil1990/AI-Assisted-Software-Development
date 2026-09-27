@@ -1213,6 +1213,7 @@ export function ApprovalCard({
                             // Long option texts ("Each person's own timezone") must wrap at
                             // 320px, where the Button primitive's nowrap would overflow.
                             className="whitespace-normal"
+                            disabled={!canDecide}
                             onClick={() => {
                               const next = [...answerDraft];
                               next[i] = opt.text;
@@ -1229,12 +1230,17 @@ export function ApprovalCard({
                         ))}
                       </div>
                     )}
+                    {/* request 04 statement #72: the controller — not text content — is the
+                        one gate. `approveBlocked` below only checks that text exists; without
+                        this, a viewer on a card that isn't theirs could still type an answer
+                        that looked live even though the approve button stayed disabled. */}
                     <textarea
                       id={`pq-${approval.id}-${i}`}
                       rows={2}
                       placeholder="Your answer"
-                      className="w-full resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 font-sans text-sm leading-normal text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft"
+                      className="w-full resize-y rounded-sm border border-border-strong bg-surface px-3 py-2 font-sans text-sm leading-normal text-fg outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:cursor-not-allowed disabled:opacity-60"
                       value={answerDraft[i] ?? ""}
+                      disabled={!canDecide}
                       onChange={(e) => {
                         const next = [...answerDraft];
                         next[i] = e.target.value;
