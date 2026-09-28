@@ -112,6 +112,7 @@ the owner; Mode B records whatever baseline it finds and says so if it differs.
   says who it is for. Tab labels are truncated, with the full text on hover, and a sign-off tab reads
   `<section> sign-off`. Question and answer **wording** for a technical or non-technical reader is
   the server's job (ADR 0203, ADR 0221 §3); this SPA-only spec lays the text out and does not reword it.
+  *Amended 2026-09-28 (owner, stream `frontend-ux`, defect report):* the card lists the viewer's **clickable** items (`canAct`, the pop-up's predicate), not `mine` items — a claimed item that isn't the request's `next_action` is not listed, and an admin's clickable unclaimed item is. The card is always visible, with an explicit nothing-waiting line when empty; a not-yet-live stage's item is never listed.
 - **VD10 — the assignee picker lives only in the pop-up, and every waiting item says why in plain
   words** (added 2026-09-28, request 04 statement #64/#66–#70; ADR 0222). The page's `SectionCard`
   drops its admin `<select>`/auto-delegation toggle and shows the assignee as read-only text or the

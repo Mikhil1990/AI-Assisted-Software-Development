@@ -56,6 +56,7 @@ import {
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
   TEST_PLAN,
+  WAITING_ON_YOU_NONE,
   humaniseKey,
   personaLabel,
 } from "../copy";
@@ -2614,13 +2615,22 @@ function StageBlock({
 // (the same rule as the Inbox's "assigned to you", ADR 0163 §4). unit U40 (spec phase-b/83
 // VD3): only the level-1 "Agree the scope" link is computed here; the viewer's sign-offs and
 // questions are the controller's `mine` items, rendered beside it and opened in the pop-up.
-function yourTurn(dossier: Dossier, userId: string | null | undefined): { label: string; href: string }[] {
+// 2026-09-28: the admin counts too (the scope panel's own `canAct`, ADR 0151 §1), and the
+// requester never does — the server's `_require_not_requester` — so the link matches both
+// the scope panel's live buttons and the Inbox's `your_turn`.
+function yourTurn(
+  dossier: Dossier,
+  viewer: { userId: string | null | undefined; email: string | null | undefined; isAdmin: boolean },
+): { label: string; href: string }[] {
+  const { userId, email, isAdmin } = viewer;
   if (!userId) return [];
   const level1 = dossier.level_1;
+  const iAmRequester = !!dossier.requested_by && (dossier.requested_by === userId || dossier.requested_by === email);
   if (
     level1?.status === "pending" &&
     !!dossier.primary_run_id &&
-    (level1.assigned_to === userId || LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === userId))
+    !iAmRequester &&
+    (isAdmin || level1.assigned_to === userId || LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === userId))
   ) {
     return [{ label: "Agree the scope", href: "#scope" }];
   }
@@ -2801,11 +2811,12 @@ export default function DossierPage() {
   // Spec phase-b/55 (ADR 0183): the system-written `<Kind>: …` heading — never edited here,
   // and never blank (the server derives the fallback for a request that predates it).
   const title = dossier.heading ?? "Request";
-  const turn = yourTurn(dossier, identity.user_id);
+  const turn = yourTurn(dossier, { userId: identity.user_id, email: identity.email, isAdmin });
   // unit U40 (ADR 0221 §1, spec phase-b/83 VD1): the one read of what this viewer can act on
   // and where — the pop-up, the read-only Decisions rows and "Waiting on you" all use it.
   const flow = requestFlowController(dossier, { userId: identity.user_id, assignedToMe, isAdmin });
-  const mineItems = flow.items.filter((i) => i.mine);
+  // The card lists exactly what the pop-up offers to click (`canAct`), so the two never disagree.
+  const actionable = flow.items.filter((i) => i.canAct);
   function openInDock(id: string) {
     setDockActiveId(id);
     setDockCollapsed(false);
@@ -2882,12 +2893,15 @@ export default function DossierPage() {
         </div>
       )}
 
-      {/* ADR 0219 §2-§4 + unit U40 (ADR 0221 §1, spec phase-b/83 VD3): the viewer's own
-          items are the controller's `mine` items, each opening its tab in the pop-up; the
-          level-1 "Agree the scope" link (`yourTurn`) still scrolls to the scope panel. */}
-      {(turn.length > 0 || mineItems.length > 0) && (
-        <section id="waiting-on-you" className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
-          <h2 className="m-0 text-md font-semibold text-accent-fg">Waiting on you</h2>
+      {/* ADR 0219 §2-§4 + unit U40 (ADR 0221 §1, spec phase-b/83 VD3/VD9 as amended
+          2026-09-28): the items the viewer can click right now, each opening its tab in the
+          pop-up; the level-1 "Agree the scope" link (`yourTurn`) still scrolls to the scope
+          panel. Always shown — with nothing clickable it says so. */}
+      <section id="waiting-on-you" className="mb-5 flex flex-col gap-3 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
+        <h2 className="m-0 text-md font-semibold text-accent-fg">Waiting on you</h2>
+        {turn.length === 0 && actionable.length === 0 ? (
+          <p className="m-0 text-sm text-muted">{WAITING_ON_YOU_NONE}</p>
+        ) : (
           <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-fg">
             {turn.map((t) => (
               <a key={t.href} href={t.href} className="inline-flex items-center gap-1 font-medium">
@@ -2895,7 +2909,7 @@ export default function DossierPage() {
                 <ArrowRight className="size-3.5" aria-hidden />
               </a>
             ))}
-            {mineItems.map((i) => (
+            {actionable.map((i) => (
               <a
                 key={i.id}
                 href="#request-dock"
@@ -2910,8 +2924,8 @@ export default function DossierPage() {
               </a>
             ))}
           </p>
-        </section>
-      )}
+        )}
+      </section>
 
       {(dossier.stages ?? []).map((stage) => {
         const stageSections = dossierSections(dossier).filter((section) => section.stage === stage.key);

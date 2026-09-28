@@ -166,6 +166,7 @@ export function requestFlowController(
   if (dossier.next_action !== undefined || dossier.waiting !== undefined) {
     const nextId = dossier.next_action?.item_id;
     const waiting = dossier.waiting;
+    const liveIndex = (dossier.stages ?? []).findIndex((s) => s.key === liveStageKey(dossier));
     for (const item of items) {
       if (item.id === nextId) {
         item.canAct = isAdmin || item.mine;
@@ -175,7 +176,12 @@ export function requestFlowController(
         item.waitingReason = waitingReasonText(waiting);
       } else {
         item.canAct = false;
-        item.waitingReason = WAITING_REASON.notYourTurn;
+        // `waiting` only ever names the one candidate, so an item in a stage the request hasn't
+        // reached yet says which stage it waits for rather than the generic line.
+        const stageIndex = item.stageKey ? (dossier.stages ?? []).findIndex((s) => s.key === item.stageKey) : -1;
+        const label = stageLabel(dossier, item.stageKey);
+        item.waitingReason =
+          liveIndex !== -1 && stageIndex > liveIndex && label ? WAITING_REASON.notLiveYet(label) : WAITING_REASON.notYourTurn;
       }
     }
   }

@@ -581,7 +581,12 @@ export const WAITING_REASON = {
   } as Record<string, string>,
   artifactMissingDefault: "Waiting for its content to be written.",
   notYourTurn: "Waiting for an earlier item on this request to be answered first.",
+  // An item whose stage comes after the live one — the request hasn't reached it yet.
+  notLiveYet: (stage: string) => `This waits for the ${stage} stage.`,
 } as const;
+
+// The request page's "Waiting on you" card when nothing on it is clickable for the viewer.
+export const WAITING_ON_YOU_NONE = "Nothing is waiting on you right now.";
 
 /**
  * Fallback plain words for a stored option value, for a screen with no ontology field at

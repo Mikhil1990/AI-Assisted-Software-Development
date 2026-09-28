@@ -104,6 +104,9 @@ export interface Approval {
   // owns the gate, and the user it is assigned to (denormalised from claims_json).
   persona?: string | null;
   assigned_to?: string | null;
+  // `GET /api/approvals` only (2026-09-28): this row is its request's one clickable item
+  // right now (ADR 0222) and the caller may resolve it — the request page's own rule.
+  your_turn?: boolean;
   // Queue aging + urgency (phase-b/27 / unit S5, ADR 0035 amendment). `age_days` is
   // derived from `created_at` on read (no stored column); the SPA maps it to a colour
   // band. Urgency is raised by a stakeholder other than the assignee, with a reason.

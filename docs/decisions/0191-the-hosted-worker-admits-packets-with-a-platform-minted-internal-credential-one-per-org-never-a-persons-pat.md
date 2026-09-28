@@ -88,6 +88,17 @@ first; the allowlist is enumerated in `map/05` §6.1 when the code lands), and i
 membership-slot, and gate-resolution check — [ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)'s
 "token never decides" is enforced by the credential's shape, not by convention.
 
+**Amendment, 2026-09-28** — the initial `_INTERNAL_CREDENTIAL_ALLOWED_PATH` allowlist enumerated
+only `GET /api/packets/{packet_id}`, the single-packet admission fetch this section names. It missed
+the *whole-ratified-set* admission fetch (`GET /api/dossiers/{dossier_id}/required-packets`,
+`_admit_ratified_set`, unit D13/ADR 0103 §1) — a second reader the hosted worker's own
+`agent-cli plan --phase design --dossier-id ...` and `cmd_build`'s Step-0 admission both call. That
+gap first surfaced live on 2026-09-27/28 (spec phase-b/62's tasks/03 hosted verification, still
+open), stranding two production dossiers with a fail-closed `403` before any LLM call. The allowlist
+now enumerates both routes; no other extractor behavior in this section changed — both routes share
+the same `require_org_identity` dependency and neither branches on `identity.user_id`, so the
+read-only/org-scoped/non-deciding posture above holds unchanged for the added route.
+
 ### 2. Storage — encrypted at rest with a server-side key; the risk is named and accepted
 
 The platform must present the plaintext per job, so hash-only storage (the external token's posture)

@@ -42,13 +42,21 @@ export function groupByRequest(list: Approval[]): InboxItem[] {
   return items;
 }
 
+// Whether a gate is waiting on the viewer (2026-09-28): the server's `your_turn` — for a
+// request's ordered gates, "it is the request's clickable item and the viewer may act" (the
+// request page's own "Waiting on you" rule); for every other gate, direct assignment. A row
+// without the field (an older payload) keeps direct assignment. Shared by the Inbox and Home.
+export function isWaitingOnViewer(a: Approval, userId: string | null | undefined): boolean {
+  return a.your_turn ?? (!!userId && a.assigned_to === userId);
+}
+
 // What one item says about itself at the top level: what is still open, whether any of it is
 // the viewer's, how long the oldest has waited, whether anyone raised it as urgent.
 export function itemState(item: InboxItem, userId: string | null | undefined) {
   const open = item.approvals.filter((a) => !a.resolved_at);
   return {
     open,
-    mine: open.filter((a) => !!userId && a.assigned_to === userId),
+    mine: open.filter((a) => isWaitingOnViewer(a, userId)),
     oldest: Math.max(0, ...open.map((a) => a.age_days ?? 0)),
     urgent: open.some((a) => a.urgency_raised_by),
   };

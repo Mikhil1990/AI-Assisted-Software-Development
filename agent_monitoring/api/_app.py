@@ -4301,6 +4301,10 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             lines: dict = {}
+            rows = db.list_approvals(conn, identity.org_id, status=status, assigned_to=me, stale=stale)
+            # 2026-09-28 (stream `frontend-ux`): which rows the caller's request page would
+            # offer a live button on right now — the Inbox's and Home's "waiting on you".
+            your_turn = _helpers.approval_your_turn_ids(conn, identity.org_id, identity, rows)
             return [
                 {
                     **row,
@@ -4311,10 +4315,9 @@ def create_app(
                     # unit U30 (ADR 0214 §3, spec phase-b/73 `tasks/08`): the "changed
                     # since" comparison target — {} for a gate with no `artifact_refs`.
                     "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, row),
+                    "your_turn": row["id"] in your_turn,
                 }
-                for row in db.list_approvals(
-                    conn, identity.org_id, status=status, assigned_to=me, stale=stale
-                )
+                for row in rows
             ]
         finally:
             conn.close()

@@ -2121,8 +2121,10 @@ def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org
     Returns `(next_action, waiting)` — exactly one is non-`None`, or both are `None` when
     there is nothing pending at all. `next_action` is `{"item_id", "kind"}`. `waiting` is
     `{"item_id", "reason_code", ...}` — `reason_code` one of `job_running` (a queued/running
-    job on this dossier), `artifact_missing` (the server's own ratify guard, unchanged), or
-    `not_live_yet` (a real item exists but an earlier item hasn't resolved)."""
+    job on this dossier) or `artifact_missing` (the server's own ratify guard, unchanged).
+    `waiting` only ever names the one candidate, so an item in a stage the request hasn't
+    reached is never it — the client words that item's wait from the served `stages`
+    (`requestFlow.ts`, `WAITING_REASON.notLiveYet`)."""
     dossier_id = dossier["id"]
     pending_l1 = next(
         (a for a in approvals if a["type"] == LEVEL_1_DECISION_GATE and a["status"] == "pending"
@@ -6279,6 +6281,53 @@ def _require_current_turn(conn, org_id: str, approval: dict) -> None:
         raise ValueError(personas.refusal_text("out_of_turn", _refused_item_persona(approval)))
 
 
+def approval_your_turn_ids(conn, org_id: str, identity: Optional["Identity"], rows: List[dict]) -> set:
+    """The Inbox's "waiting on you" (2026-09-28, stream `frontend-ux`): the ids of the
+    `rows` waiting on the caller. A request-bound gate the one-clickable rule orders
+    (`_TURN_CHECKED_GATE_TYPES`) counts only when it is its request's `next_action` right now
+    (ADR 0222) **and** the caller may resolve it — the same two checks `approve_approval` runs
+    (`_require_current_turn`, `_require_gate_resolver`), so it is flagged exactly when its
+    request page's pop-up would offer the caller a live button. Every other row keeps the
+    direct-assignment rule the Inbox always used. Each request's next action is computed
+    once, and each org gate's request is looked up once (not once per request)."""
+    if identity is None or not identity.user_id:
+        return set()
+    out = set()
+    candidates = []
+    for row in rows:
+        dossier = (
+            _gate_dossier(conn, row, org_id)
+            if row.get("status") == "pending" and row["type"] in _TURN_CHECKED_GATE_TYPES else None
+        )
+        if dossier is not None:
+            candidates.append((row, dossier))
+        elif row.get("assigned_to") == identity.user_id:
+            out.add(row["id"])
+    if not candidates:
+        return out
+    org_approvals = db.list_approvals(conn, org_id)
+    # `dossier_gate_approvals`' own rule, with each gate's `_gate_dossier` resolved once.
+    gate_dossier_id = {a["id"]: (_gate_dossier(conn, a, org_id) or {}).get("id") for a in org_approvals}
+    next_ids: Dict[str, Optional[str]] = {}
+    for row, dossier in candidates:
+        if dossier["id"] not in next_ids:
+            gates = [
+                a for a in org_approvals
+                if (dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"])
+                or gate_dossier_id.get(a["id"]) == dossier["id"]
+            ]
+            next_action, _waiting = compute_request_action_state(dossier, gates, conn, org_id)
+            next_ids[dossier["id"]] = next_action["item_id"] if next_action else None
+        if next_ids[dossier["id"]] != _expected_next_action_id(row):
+            continue
+        try:
+            _require_gate_resolver(conn, row, org_id, identity)
+        except DossierGateForbidden:
+            continue
+        out.add(row["id"])
+    return out
+
+
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
@@ -6981,9 +7030,12 @@ def get_identity(request: Request) -> Identity:
     raise HTTPException(status_code=401, detail="Authentication required")
 
 
-# The one route the hosted worker's admission read calls (ADR 0191 §1; enumerated in
-# map/05-surface-map.md). Any other path with an internal credential is refused above.
-_INTERNAL_CREDENTIAL_ALLOWED_PATH = re.compile(r"^/api/packets/[^/]+$")
+# The routes the hosted worker's admission reads call (ADR 0191 §1, amended 2026-09-28 to add
+# the ratified required-set fetch; enumerated in map/05-surface-map.md §6.1). Any other path with
+# an internal credential is refused above.
+_INTERNAL_CREDENTIAL_ALLOWED_PATH = re.compile(
+    r"^/api/(packets/[^/]+|dossiers/[^/]+/required-packets)$"
+)
 
 
 def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:

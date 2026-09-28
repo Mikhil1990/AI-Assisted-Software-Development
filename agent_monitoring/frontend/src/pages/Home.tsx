@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import FoundBlock from "../components/FoundBlock";
 import { Link, useParams } from "react-router-dom";
-import { groupByRequest, requestPath, type InboxItem } from "../requestLinks";
+import { groupByRequest, isWaitingOnViewer, requestPath, type InboxItem } from "../requestLinks";
 import { ArrowRight, CircleX, Flame, GitBranch, Hand, History, Inbox, LoaderCircle } from "lucide-react";
 import { ensureOrgProductProfile, fetchApprovals, fetchAuditReports, fetchRepoConnections, fetchStats, type AuditReport } from "../api";
 import { AUDIT_SEEN_KEY } from "./product/AuditReport";
+import { useIdentity } from "../identity";
 import ErrorState from "../components/ErrorState";
 import { SkeletonRows } from "../components/ui/skeleton";
 import { IN_FLIGHT, WorkRow } from "../components/WorkRow";
@@ -131,8 +132,12 @@ function NeedsYouRow({ item, orgId }: { item: InboxItem; orgId: string }) {
 // the same for every member. Built only from reads that already exist.
 export default function Home() {
   const { orgId } = useParams<{ orgId: string }>();
+  const identity = useIdentity();
   const repos = useRead<RepoConnection[]>(() => fetchRepoConnections(orgId!), [orgId]);
-  const mine = useRead<Approval[]>(() => fetchApprovals("pending", { assignedTo: "me" }), [orgId]);
+  // 2026-09-28: every pending gate, narrowed below to the ones waiting on the viewer
+  // (`isWaitingOnViewer`, the Inbox's own rule) — a persona-routed question is never
+  // `assigned_to` anyone, so `?assigned_to=me` alone could not find it.
+  const mine = useRead<Approval[]>(() => fetchApprovals("pending"), [orgId]);
   const stats = useRead(() => fetchStats(), [orgId]);
   // The newest audit report, when there is one this viewer has not opened yet (phase-b/46,
   // ADR 0171 §7). A failed or empty read shows nothing — Home is unchanged without a report.
@@ -188,7 +193,7 @@ export default function Home() {
     );
   }
 
-  const mineData = mine.state === "ok" ? mine.data : [];
+  const mineData = mine.state === "ok" ? mine.data.filter((a) => isWaitingOnViewer(a, identity.user_id)) : [];
   const mineRuns = new Set(mineData.map((a) => a.run_id).filter(Boolean));
   // Urgent first, then newest (ADR 0163 §2 "newest-urgent first").
   const sortedMine = [...mineData].sort(

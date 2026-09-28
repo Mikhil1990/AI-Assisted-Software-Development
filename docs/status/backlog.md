@@ -49,7 +49,7 @@ and appends its outcome to that stream's ledger.
       nothing is running** (queued 2026-09-27, owner request, diagnosis in
       [frontend-ux.md](frontend-ux.md) 2026-09-27). Done when: the stage strip's live-stage label no longer
       reads "In progress" while no job is queued/running for the request (the `waiting` payload's
-      `reason_code` already distinguishes `job_running` / `artifact_missing` / `not_live_yet`); and when a
+      `reason_code` distinguishes `job_running` / `artifact_missing` — `not_live_yet` was never emitted; since 2026-09-28 the client words a not-yet-live item's wait from the served stages); and when a
       viewer holds no clickable item (every card `canAct: false`, nothing running), the page surfaces one
       plain-words "what's the issue" row naming the blocking item and who can act on it — instead of a
       "Waiting on you" link to a card that then says it isn't their turn.
