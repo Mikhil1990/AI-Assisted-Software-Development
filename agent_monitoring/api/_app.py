@@ -5381,6 +5381,9 @@ def create_app(
                 "ratified_personas": list(ratified) if ratified is not None else None,
                 "required_types": required_types,
                 "entries": entries,
+                # ADR 0225 §4: who holds each ratified persona — Build's `ui_review`
+                # assignee lived on the `ux_intent` entry, which is no longer owed.
+                "persona_assignees": {p: claims.get(p) for p in (ratified or [])},
                 "blocking_target_stages": blocking_target_stages,
                 "yellow": yellow.compute_yellow(
                     conn, identity.org_id, ("dossier", dossier_id)

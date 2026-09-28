@@ -211,8 +211,9 @@ def test_required_packets_lists_one_entry_per_ratified_type_and_three_states_dif
     _set_ratified(["ux_designer", "qa_test_owner"])
     body = api_client.get("/api/dossiers/dos-1/required-packets").json()
     assert body["required_set_state"] == "ratified"
-    assert set(body["required_types"]) == {"ux_intent", "test_plan"}
-    assert len(body["entries"]) == 2
+    # ADR 0225: the UX Designer contributes through the `ux_intent` sign-off step, not a packet.
+    assert body["required_types"] == ["test_plan"]
+    assert len(body["entries"]) == 1
     for entry in body["entries"]:
         assert entry["shape"]["required_fields"], entry
         assert entry["owing_persona"]
@@ -221,16 +222,18 @@ def test_required_packets_lists_one_entry_per_ratified_type_and_three_states_dif
 
 def test_required_packets_carries_the_current_packet_once_one_exists(client):
     api_client, db_path = client
-    _seed_dossier(db_path, ratified=["ux_designer"])
-    _as_admin(db_path)
-
-    api_client.post(
-        "/api/packets/absent",
-        json={"type": "ux_intent", "subject_id": "dos-1", "reason": "declined"},
-    )
+    _seed_dossier(db_path, ratified=["qa_test_owner"])
+    conn = db.get_connection(db_path)
+    try:
+        db.create_packet(
+            conn, "local", type="test_plan", producer="absent", produced_by=None,
+            subject_type="dossier", subject_id="dos-1", payload_json={"reason": "declined"},
+        )
+    finally:
+        conn.close()
     resp = api_client.get("/api/dossiers/dos-1/required-packets")
-    ux = next(e for e in resp.json()["entries"] if e["type"] == "ux_intent")
-    assert ux["packet"]["producer"] == "absent"
+    plan = next(e for e in resp.json()["entries"] if e["type"] == "test_plan")
+    assert plan["packet"]["producer"] == "absent"
 
 
 def test_required_packets_unknown_dossier_is_404(client):

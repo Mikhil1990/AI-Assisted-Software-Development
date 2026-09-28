@@ -2322,14 +2322,23 @@ def ratifiable_personas() -> set:
     return set(RATIFIED_PERSONA_APPROVAL_GATE) | set(RATIFIED_PERSONA_SECTION_FLIP)
 
 
+# ADR 0225 §2: a persona whose contribution is a sign-off step (the Business Stakeholder's
+# `feature_scope`, the UX Designer's `ux_intent` gate) owes no packet — the hosted flow
+# never mints one, so owing it refused every Design/Build run. The types stay registered.
+SIGNOFF_SATISFIED_PACKET_TYPES = ("feature_intent", "ux_intent")
+
+
 def required_packet_types_for_personas(personas) -> list:
     """The packet types a ratified persona set owes, in `PACKET_TYPES` declaration order
     (a stable order for the admission loop — ADR 0103 §1). Personas that owe no packet
-    type contribute nothing."""
+    type contribute nothing, and neither do the sign-off-satisfied types (ADR 0225)."""
     from agent_monitoring import packet_types
 
     mapping = persona_packet_type_map()
-    want = {mapping[p] for p in (personas or []) if p in mapping}
+    want = {
+        mapping[p] for p in (personas or [])
+        if p in mapping and mapping[p] not in SIGNOFF_SATISFIED_PACKET_TYPES
+    }
     return [t for t in packet_types.PACKET_TYPES if t in want]
 
 

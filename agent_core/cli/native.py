@@ -375,6 +375,13 @@ def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
         return 1
 
     all_entries = doc.get("entries") or []
+    if state == "ratified" and not all_entries:
+        # ADR 0225: every ratified persona contributes through a sign-off step, not a packet.
+        print(
+            f"admitted: dossier {dossier_id}'s ratified personas owe no packets — their "
+            f"contribution is a sign-off step (ADR 0225); proceed."
+        )
+        return 0
     if state == "empty_ratified_set" or not all_entries:
         print(
             f"admitted: dossier {dossier_id} ratified an empty required set — no packets "

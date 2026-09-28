@@ -1182,9 +1182,9 @@ THE COMPLETENESS INVARIANT (tasks/06) — agent_monitoring/packet_types.py
 
   | Type | Subject | Producer call site | Consumer call site |
   |---|---|---|---|
-  | `feature_intent` | dossier/run | `agent_core.cli.plan_build._create_ticket_feature_intent` (ticket ingress; human path is the generic D10 create/sign routes) | `agent_core.cli.plan_build.cmd_plan` |
+  | `feature_intent` | dossier/run | `agent_core.cli.plan_build._create_ticket_feature_intent` (ticket ingress; human path is the generic D10 create/sign routes) | `agent_core.cli.plan_build.cmd_plan` (the ticket door's own `--packet-id`; **not owed by a ratified set** since [ADR 0225](../../../decisions/0225-a-ratified-persona-owes-only-the-documents-the-flow-produces-a-sign-off-persona-owes-no-packet.md), 2026-09-28) |
   | `feature_spec` | dossier/run | `agent_core.cli.plan_build._run_feature_planning` | `agent_core.cli.plan_build.cmd_build` |
-  | `ux_intent` | dossier | `agent_monitoring.db.create_packet` (human-produced only, generic route) | `agent_core.cli.native._admit_ratified_set` (conditional on `ux_designer`) |
+  | `ux_intent` | dossier | `agent_monitoring.db.create_packet` (human-produced only, generic route) | none owed since [ADR 0225](../../../decisions/0225-a-ratified-persona-owes-only-the-documents-the-flow-produces-a-sign-off-persona-owes-no-packet.md) (2026-09-28) — the UX Designer's contribution is the `ux_intent` **gate**; `verify_packet_wiring` still resolves `_admit_ratified_set` |
   | `test_plan` | dossier | `agent_core.cli.qe_draft.cmd_qe_draft` (hosted `qe-draft` job, unit U18) | `agent_core.cli.native._admit_ratified_set` (merge-gate, `only_types=("test_plan",)`) |
   | `repo_handoff` | dossier | `agent_monitoring.api._helpers._approve_level_1_decision` | `agent_core.cli.plan_build.cmd_level_2` |
   | `deployment_view` | dossier (fixed shape; no dossier row exists) | `agent_core.cli.infra._cmd_infra_audit_inventory` | `agent_core.cli.infra.cmd_infra_propose` |

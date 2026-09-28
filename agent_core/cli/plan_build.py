@@ -976,7 +976,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         ratified = doc.get("ratified_personas") or []
         qa_ratified = "qa_test_owner" in ratified
         ux_ratified = "ux_designer" in ratified
-        ux_assignee = next(
+        # ADR 0225 §4: `persona_assignees` since `ux_intent` stopped being owed; the entry
+        # lookup still serves a server older than that field.
+        ux_assignee = (doc.get("persona_assignees") or {}).get("ux_designer") or next(
             (e.get("assignee") for e in (doc.get("entries") or [])
              if e.get("owing_persona") == "ux_designer"),
             None,
