@@ -202,11 +202,11 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         plan_recycle_argv += ["--phase", planning_phase]
     if getattr(args, "analysis_packet_id", None):
         plan_recycle_argv += ["--analysis-packet-id", args.analysis_packet_id]
-    if recycle_reason:
-        feature_request = (
-            "[Recycled — Feature Planning is regenerating this spec from a reviewer's "
-            f"reason]\nReason: {recycle_reason}\n\n{feature_request}"
-        )
+    # The recycle-reason fold moves to just before `ContextBus` is built (below the
+    # Design-phase content fix) so it wraps the run's *actual* content — for `full`/
+    # `analysis` that is unchanged (`feature_request` was already final here); for
+    # `design` it used to wrap the empty placeholder set above, which is what the fold
+    # itself would still see if left in this spot.
 
     # unit U34 (ADR 0217 §3, spec phase-b/77 VD1/VD4): a Design-phase run's gate is the
     # signed Analysis 'feature_spec' packet it supersedes — the 'feature_intent' gate below
@@ -254,6 +254,13 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
                 print(format_refusal(err), file=sys.stderr)
                 return 1
             analysis_packet = admitted.packet
+            # The `elif planning_phase == "design": feature_request = ""` placeholder above
+            # was never replaced with real content — `FeaturePlanningAgent.execute` raises
+            # ValueError on a falsy `feature_request` (feature_planning.py:690-691), so every
+            # Design-phase run reached this point only to die one call later. The signed
+            # Analysis packet's own summary is the content this comment already promised.
+            analysis_payload = analysis_packet.get("payload_json") or {}
+            feature_request = analysis_payload.get("summary") or "(the Analysis handover carried no summary)"
         elif not packet_id:
             print(
                 format_refusal(
@@ -287,6 +294,12 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
+
+    if recycle_reason:
+        feature_request = (
+            "[Recycled — Feature Planning is regenerating this spec from a reviewer's "
+            f"reason]\nReason: {recycle_reason}\n\n{feature_request}"
+        )
 
     context = ContextBus(
         modified_files=args.files or [],
