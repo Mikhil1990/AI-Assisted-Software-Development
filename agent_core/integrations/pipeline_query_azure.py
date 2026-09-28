@@ -2,9 +2,8 @@
 
 Definitions via `GET {org}/{project}/_apis/build/definitions?api-version=7.1`, builds via
 `GET {org}/{project}/_apis/build/builds?definitions={id}`. Auth is the tenant's Azure
-DevOps PAT — the same credential the ticketing path uses (`ado_boards._resolve_pat`) — but
-it must additionally carry **Build (read)** scope; this adapter raises a named error if the
-call is unauthorized rather than broadening the token.
+DevOps PAT (`ado-pat` secret / `ADO_PAT`), which must carry **Build (read)** scope; this
+adapter raises a named error if the call is unauthorized rather than broadening the token.
 
 Read-only by construction: only `GET`. The re-run of a pipeline is text in a
 `ChangeProposal.commands[]` (`agent_core/agents/devops.py`), never a call here.
@@ -32,9 +31,15 @@ _RESULT_MAP = {
 def _resolve_pat(ctx: PipelineQueryContext) -> str:
     if ctx.ado_pat:
         return ctx.ado_pat
-    from agent_core.integrations.ado_boards import _resolve_pat as _ado_pat
+    from agent_core.secrets import default_resolver
 
-    return _ado_pat()
+    pat = default_resolver().resolve("ado-pat", env_var="ADO_PAT")
+    if not pat:
+        raise RuntimeError(
+            "ADO_PAT is required to read Azure Pipelines (set as an env var, or "
+            "configure a secret store for this tenant)"
+        )
+    return pat
 
 
 def _headers(pat: str) -> dict:

@@ -2577,16 +2577,6 @@ def find_org_id_by_installation_id(conn: sqlite3.Connection, installation_id: in
     return row["org_id"] if row else None
 
 
-def find_org_id_by_ado_project(conn: sqlite3.Connection, project: str) -> Optional[str]:
-    """ADO project name → `org_id`, off the `org_runtime_config` store (unit P7 task 02 —
-    the hosted `TenantRegistry.lookup_by_ado_project`)."""
-    row = conn.execute(
-        "SELECT org_id FROM org_runtime_config WHERE ado_project = ? LIMIT 1",
-        (project,),
-    ).fetchone()
-    return row["org_id"] if row else None
-
-
 # --- Recommendations (unit S4, ADR 0062) ----------------------------------
 
 def create_recommendation(

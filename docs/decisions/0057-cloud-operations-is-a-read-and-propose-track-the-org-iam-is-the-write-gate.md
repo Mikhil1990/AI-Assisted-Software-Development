@@ -1,6 +1,6 @@
 # 0057. Cloud operations is a read-and-propose track; the org's cloud IAM is the write gate
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — R1's "all handlers" is the GitHub handler only; the ADO handler is retired.
 **Date:** 2026-08-30
 
 ## Context
@@ -96,3 +96,10 @@ re-affirmed: **read-only, propose-only** — agents never apply a cloud mutation
 human gate are the write boundary. [ADR 0083](0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
 narrowed it again for the remediation pass. The "hosted-app-held cloud credentials" ruled-out line above
 predates federation and is superseded on that specific point.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

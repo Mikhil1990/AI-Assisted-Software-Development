@@ -2,8 +2,9 @@
 """Internal dev-sandbox script ONLY — not an onboarding path, not packaged, not customer-facing.
 
 Forks the target repo into the operator's own GitHub account, uses an LLM to inject a
-synthetic breaking change on a `test/breaking-change` branch, and writes a
-`.github/workflows/change-impact.yml` into the clone. It exists purely to stand up a
+synthetic breaking change on a `test/breaking-change` branch. (It used to also write a
+`change-impact.yml` workflow pointing at `github_action/`; that action was retired by ADR 0226.)
+It exists purely to stand up a
 throwaway sandbox to exercise the six agents against (Phase 0). It is deliberately kept
 as-is for that purpose (ADR 0056 §2).
 
@@ -296,52 +297,6 @@ Refer to `codebase-map.json` at the repository root for the full dependency grap
     return target_rules_path
 
 
-def setup_ci_workflow(clone_dir: Path, github_username: str, repo_name: str = "AI-Assisted-Software-Development"):
-    """Create the GitHub Actions workflow file in the cloned repository."""
-    workflow_dir = clone_dir / ".github" / "workflows"
-    workflow_dir.mkdir(parents=True, exist_ok=True)
-    workflow_path = workflow_dir / "change-impact.yml"
-
-    platform_action = f"{github_username}/{repo_name}/github_action@main"
-
-    workflow_content = f"""# Change Impact Analysis CI Trigger Workflow (Model A — composite default)
-# Reference: specs/phase-0/06-ci-trigger/spec-plan.md
-# Docker fallback: {github_username}/{repo_name}/github_action/docker@main
-
-name: Change Impact Analysis
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-permissions:
-  contents: read
-  pull-requests: write
-
-jobs:
-  impact:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - uses: {platform_action}
-        with:
-          fireworks_api_key: ${{{{ secrets.FIREWORKS_API_KEY }}}}
-          base_branch: ${{{{ github.base_ref }}}}
-          output_path: impact-report.md
-
-      - name: Post PR comment
-        uses: marocchino/sticky-pull-request-comment@v2
-        with:
-          header: change-impact
-          path: impact-report.md
-"""
-    workflow_path.write_text(workflow_content, encoding="utf-8")
-    print(f"Created GitHub Actions workflow at {workflow_path}")
-
-
 def select_and_apply_breaking_change(
     clone_dir: Path, codebase_map_path: Path, llm_config: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -457,10 +412,9 @@ def commit_all_changes(clone_dir: Path, change_info: Dict[str, Any]):
     
     run_command(["git", "add", "codebase-map.json"], clone_dir)
     run_command(["git", "add", "constitution/product/product-rules.md"], clone_dir)
-    run_command(["git", "add", ".github/workflows/change-impact.yml"], clone_dir)
     run_command(["git", "add", change_info["file_to_modify"]], clone_dir)
 
-    commit_msg = f"""Introduce breaking change and bootstrap Phase 0 Change Impact workflow
+    commit_msg = f"""Introduce breaking change and bootstrap Phase 0 sandbox
 
 Breaking Change: {change_info['description']}
 Expected Downstream Impact: {change_info['expected_impact']}
@@ -529,17 +483,7 @@ def main() -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 5. Setup CI Workflow (composite action — no script copy into target repo)
-    if args.dry_run:
-        print(f"[Dry Run] Would create GitHub Actions workflow at {clone_dir}/.github/workflows/change-impact.yml")
-    else:
-        try:
-            setup_ci_workflow(clone_dir, username)
-        except Exception as e:
-            print(f"Error: {e}", file=sys.stderr)
-            return 1
-
-    # 6. Select and Apply Breaking Change
+    # 5. Select and Apply Breaking Change
     if args.dry_run:
         print(f"[Dry Run] Would select breaking change and apply it on branch 'test/breaking-change'")
         change_info = {
@@ -554,7 +498,7 @@ def main() -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 7. Commit Changes
+    # 6. Commit Changes
     if args.dry_run:
         print(f"[Dry Run] Would commit all changes to branch 'test/breaking-change'")
     else:
@@ -572,17 +516,8 @@ def main() -> int:
     print(f"Branch:     test/breaking-change")
     print(f"Scan Root:  {args.scan_root}")
     print(f"Breaking Change Applied: {change_info['description']}")
-    print("\nNext Steps to verify the workflow:")
-    print(f"1. Push the branch to your fork:")
-    print(f"   cd {clone_dir}")
-    print(f"   git push -u origin test/breaking-change")
-    print(f"2. Go to your fork on GitHub: https://github.com/{username}/{clone_dir.name}")
-    print(f"3. Configure your Fireworks API Key in Repository Secrets:")
-    print(f"   - Settings -> Secrets and variables -> Actions")
-    print(f"   - Add a repository secret named 'FIREWORKS_API_KEY'")
-    print(f"   - Value: (your Fireworks API Key)")
-    print(f"4. Open a Pull Request from 'test/breaking-change' to 'main'.")
-    print(f"5. Watch the 'Change Impact Analysis' GitHub Action run and post the report!")
+    print("\nNext step: run the agents against the branch locally, e.g.")
+    print(f"   cd {clone_dir} && agent-cli impact --base main")
     print("==================================================")
 
     return 0

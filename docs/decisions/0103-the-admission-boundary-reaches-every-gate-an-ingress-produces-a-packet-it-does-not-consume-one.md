@@ -1,6 +1,6 @@
 # 0103. The admission boundary reaches every gate: the required set is fetched once per dossier, and a machine-triggered ingress *produces* a packet rather than consuming one
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — §3 (the ticket ingress produces a `feature_intent`) is retired with the ticket chain; every `plan` run is admission-checked.
 **Date:** 2026-09-06
 **Builds on / completes:** [ADR 0101](0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
 — that ADR decided the check and unit D11 wired **two** of the six consumers in
@@ -267,3 +267,10 @@ deferred — not resolved, and not deepened.**
   visibility, and it is a behaviour change worth naming to a customer before it appears.
 - **A seventh packet type has one named candidate and one only** — Incident Learning → Code Correction,
   gated on unit A2 existing. Anything else proposing a new type is changing ADR 0099 §3.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

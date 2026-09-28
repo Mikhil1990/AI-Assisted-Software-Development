@@ -1,6 +1,6 @@
 # 0060. The webhook catcher runs standalone in the customer's cloud; the queue and worker stay hosted
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — the catcher exposes `POST /github-webhook` only; `/ado-webhook` and the ADO Basic header are retired.
 **Date:** 2026-08-30
 **Builds on:** [0015](0015-hosted-app-never-executes-read-only-per-run-cache.md)
 (a run works from an ephemeral read-only clone; the hosted control plane orchestrates),
@@ -81,3 +81,10 @@ Concretely:
   that worker on hosted infrastructure rather than the customer's; ADR 0015 allowed either.
 - **Cross-org identity (`jobs.tenant_id` vs hosted `org_id`)** remains as ADR 0026 left it —
   unreconciled, tracked by unit **P7**; this ADR does not change it.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

@@ -19,7 +19,6 @@ import logging
 import os
 from typing import Any, Dict, Optional, Tuple
 
-from agent_serverless.adapters.ado_boards_webhook import AdoBoardsWebhookHandler
 from agent_serverless.adapters.azure_functions import GitHubWebhookHandler
 
 logger = logging.getLogger("agent_serverless.gcp_functions")
@@ -27,7 +26,6 @@ logger = logging.getLogger("agent_serverless.gcp_functions")
 # Reused across warm invocations of the same Cloud Functions instance (cold-start-only
 # construction) — the handlers are stateless per request beyond this.
 _handler: Optional[GitHubWebhookHandler] = None
-_ado_handler: Optional[AdoBoardsWebhookHandler] = None
 
 
 def _get_handler() -> GitHubWebhookHandler:
@@ -41,16 +39,6 @@ def _get_handler() -> GitHubWebhookHandler:
             fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
         )
     return _handler
-
-
-def _get_ado_handler() -> AdoBoardsWebhookHandler:
-    global _ado_handler
-    if _ado_handler is None:
-        auth_header = os.environ.get("ADO_WEBHOOK_AUTH_HEADER", "")
-        if not auth_header:
-            raise RuntimeError("ADO_WEBHOOK_AUTH_HEADER is required for the GCP Cloud Functions ADO Boards route")
-        _ado_handler = AdoBoardsWebhookHandler(webhook_secret=auth_header)
-    return _ado_handler
 
 
 def _status_code_for(result: Dict[str, Any]) -> int:
@@ -79,21 +67,8 @@ def main(request) -> Tuple[str, int, Dict[str, str]]:
     into one). Use `.get_data()`, not `.get_json()`, for the raw body — re-serializing
     the parsed JSON would change its bytes and invalidate the HMAC signature check in
     `GitHubWebhookHandler.handle_request()`.
-
-    One function, two routes (ADR 0058): a request whose path ends `ado-webhook` is
-    dispatched to `AdoBoardsWebhookHandler` (HTTP Basic auth); everything else is the
-    GitHub route. Deploy this one `main` entry point behind a URL that carries both
-    paths (e.g. a Cloud Functions Gen2 function fronted by a load balancer / API
-    Gateway path map, or two `gcloud functions deploy` targets sharing this source).
     """
-    if _is_ado_route(request):
-        return _handle_ado(request)
     return _handle_github(request)
-
-
-def _is_ado_route(request) -> bool:
-    path = str(getattr(request, "path", "") or "")
-    return path.rstrip("/").endswith("ado-webhook")
 
 
 def _handle_github(request) -> Tuple[str, int, Dict[str, str]]:
@@ -107,19 +82,4 @@ def _handle_github(request) -> Tuple[str, int, Dict[str, str]]:
         return json.dumps({"status": "error", "message": str(exc)}), 500, {"Content-Type": "application/json"}
 
     result = handler.handle_request(body_bytes, signature)
-    return json.dumps(result), _status_code_for(result), {"Content-Type": "application/json"}
-
-
-def _handle_ado(request) -> Tuple[str, int, Dict[str, str]]:
-    """Thin shim, same shape as `_handle_github` — no forked logic."""
-    authorization = request.headers.get("Authorization", "")
-    body_bytes = request.get_data()
-
-    try:
-        handler = _get_ado_handler()
-    except RuntimeError as exc:
-        logger.error("GCP ADO route misconfigured: %s", exc)
-        return json.dumps({"status": "error", "message": str(exc)}), 500, {"Content-Type": "application/json"}
-
-    result = handler.handle_request(body_bytes, authorization)
     return json.dumps(result), _status_code_for(result), {"Content-Type": "application/json"}

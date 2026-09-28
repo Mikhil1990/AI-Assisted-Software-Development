@@ -23,7 +23,7 @@ as amended) — or as a deliberate pull-forward with its own note.
    (provider CLI from `DEPLOY.md`), set the VD1 env schema (real secrets, the org-scoped git
    credential for the build), deploy.
 3. Register the `TenantRegistry` entry / `repo_connections` row for a test repo.
-4. Send a signed test webhook to each of `/github-webhook` (PR + push payloads) and `/ado-webhook`.
+4. Send a signed test webhook to each `/github-webhook` (PR + push payloads). (The `/ado-webhook` route was retired 2026-09-28, [ADR 0226](../../../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md).)
 5. Confirm each returns `200`/`202`, and a `queued` `jobs` row appears **on the hosted platform**
    (via `GET /api/jobs`), then the hosted worker runs it to a `runs` record.
 
@@ -31,9 +31,8 @@ as amended) — or as a deliberate pull-forward with its own note.
 
 1. Each of the three deployed `/github-webhook` endpoints returns `2xx` to a correctly-signed test
    PR-opened payload and `401` to a bad signature.
-2. Each `/ado-webhook` returns `2xx` to a payload with the configured Basic header + trigger state,
-   `ignored` to a non-trigger state.
-3. A `jobs` row with the expected `action` (`impact-pr` / `onboard-repo` / `plan`) is created for
+2. ~~Each `/ado-webhook` returns `2xx` …~~ — retired 2026-09-28 with the route ([ADR 0226](../../../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)).
+3. A `jobs` row with the expected `action` (`impact-pr` / `reindex-push` → `onboard-repo`) is created for
    each, in the resolved queue store.
 4. No Azure/GCP/AWS credential and no database credential is present in any function's
    configuration — only the VD1 schema (inbound-verification + `TENANT_REGISTRY_PATH` +

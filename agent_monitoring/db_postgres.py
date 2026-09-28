@@ -3728,17 +3728,6 @@ def find_org_id_by_installation_id(conn, installation_id: int) -> Optional[str]:
     return row["org_id"] if row else None
 
 
-def find_org_id_by_ado_project(conn, project: str) -> Optional[str]:
-    """ADO project name → `org_id`, off `org_runtime_config` (unit P7 task 02)."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT org_id FROM org_runtime_config WHERE ado_project = %s LIMIT 1",
-            (project,),
-        )
-        row = cur.fetchone()
-    return row["org_id"] if row else None
-
-
 # --- Recommendations (unit S4, ADR 0062) ----------------------------------
 
 def create_recommendation(

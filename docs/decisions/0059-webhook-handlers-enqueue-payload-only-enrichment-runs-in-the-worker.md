@@ -1,6 +1,6 @@
 # 0059. Webhook handlers enqueue payload-only; enrichment runs in the worker
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — §2 (the worker fetches the ADO ticket) and §4's ADO sentence are retired; §1, §3 and the rest of §4 stand.
 **Date:** 2026-08-30
 **Builds on:** [0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) /
 [0026](0026-github-pr-webhook-enqueues-instead-of-running-inline.md)
@@ -96,3 +96,10 @@ Specifically:
 - **Deferred / ruled out** (each needs a new ADR): a dedicated `enrich_failed` job status;
   moving the PR path's tenant-registry read anywhere (it is not blocking); a generic
   "webhook payload" job type that defers action selection to the worker.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

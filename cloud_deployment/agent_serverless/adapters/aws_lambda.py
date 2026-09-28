@@ -17,7 +17,6 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from agent_serverless.adapters.ado_boards_webhook import AdoBoardsWebhookHandler
 from agent_serverless.adapters.azure_functions import GitHubWebhookHandler
 
 logger = logging.getLogger("agent_serverless.aws_lambda")
@@ -26,7 +25,6 @@ logger = logging.getLogger("agent_serverless.aws_lambda")
 # construction, same pattern as gcp_functions.py's module-level _handler) — the handlers
 # are stateless per request beyond this.
 _handler: Optional[GitHubWebhookHandler] = None
-_ado_handler: Optional[AdoBoardsWebhookHandler] = None
 
 
 def _get_handler() -> GitHubWebhookHandler:
@@ -40,16 +38,6 @@ def _get_handler() -> GitHubWebhookHandler:
             fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
         )
     return _handler
-
-
-def _get_ado_handler() -> AdoBoardsWebhookHandler:
-    global _ado_handler
-    if _ado_handler is None:
-        auth_header = os.environ.get("ADO_WEBHOOK_AUTH_HEADER", "")
-        if not auth_header:
-            raise RuntimeError("ADO_WEBHOOK_AUTH_HEADER is required for the AWS Lambda ADO Boards route")
-        _ado_handler = AdoBoardsWebhookHandler(webhook_secret=auth_header)
-    return _ado_handler
 
 
 def _status_code_for(result: Dict[str, Any]) -> int:
@@ -81,41 +69,9 @@ def _extract_body_bytes(event: Dict[str, Any]) -> bytes:
     return body.encode("utf-8")
 
 
-def _event_path(event: Dict[str, Any]) -> str:
-    return str(
-        event.get("rawPath")
-        or ((event.get("requestContext") or {}).get("http") or {}).get("path", "")
-        or ""
-    )
-
-
-def _json_response(status_code: int, result: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "statusCode": status_code,
-        "headers": {"Content-Type": "application/json"},
-        "body": json.dumps(result),
-    }
-
-
-def _handle_ado(event: Dict[str, Any]) -> Dict[str, Any]:
-    """Thin shim, same shape as the GitHub path in `handler` — no forked logic."""
-    authorization = _get_header(event.get("headers", {}), "Authorization")
-    body_bytes = _extract_body_bytes(event)
-    try:
-        ado_handler = _get_ado_handler()
-    except RuntimeError as exc:
-        logger.error("AWS Lambda ADO route misconfigured: %s", exc)
-        return _json_response(500, {"status": "error", "message": str(exc)})
-    result = ado_handler.handle_request(body_bytes, authorization)
-    return _json_response(_status_code_for(result), result)
-
-
 def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     """AWS Lambda entry point (Function URL / API Gateway HTTP API payload format 2.0).
 
-    One Lambda, two routes (ADR 0058): a request whose `rawPath` ends `ado-webhook` is
-    dispatched to `AdoBoardsWebhookHandler` (HTTP Basic auth); everything else is the
-    GitHub route below.
     Deploy with, e.g.:
 
         aws lambda create-function \\
@@ -134,9 +90,6 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     `GitHubWebhookHandler.handle_request()`, same reasoning as the GCP adapter's
     `request.get_data()` vs `request.get_json()` choice.
     """
-    if _event_path(event).rstrip("/").endswith("ado-webhook"):
-        return _handle_ado(event)
-
     signature = _get_header(event.get("headers", {}), "X-Hub-Signature-256")
     body_bytes = _extract_body_bytes(event)
 

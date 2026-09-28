@@ -22,7 +22,7 @@ def _write_registry(tmp_path: Path) -> Path:
     p = tmp_path / "tenants.json"
     p.write_text(json.dumps([
         {"tenant_id": "file-org", "github_installation_id": 11,
-         "repos": ["acme/from-file"], "ado_project": "FileProj"}
+         "repos": ["acme/from-file"]}
     ]))
     return p
 
@@ -34,7 +34,6 @@ def test_file_path_unchanged_when_env_unset(tmp_path, monkeypatch):
     assert reg.lookup_by_tenant_id("file-org").github_installation_id == 11
     assert reg.lookup_by_repo("acme/from-file").tenant_id == "file-org"
     assert reg.lookup_by_installation(11).tenant_id == "file-org"
-    assert reg.lookup_by_ado_project("FileProj").tenant_id == "file-org"
     assert reg.lookup_by_tenant_id("nope") is None
 
 

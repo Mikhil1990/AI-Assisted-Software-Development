@@ -382,7 +382,7 @@ company-wide deployment-mode switch · `cloud_provider`
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) reference
 resolved by `agent_core/secrets.py::SecretResolver` at run time, **never** a plaintext credential;
 exactly one is non-null and matches `cloud_provider`, enforced in the write path) ·
-`github_installation_id` (nullable int) · `ado_organization` / `ado_project` (nullable) ·
+`github_installation_id` (nullable int) · `ado_organization` / `ado_project` (nullable — the Settings **Azure Pipelines** connection, read by the hosted pipeline audit; no longer a ticket lookup key, [ADR 0226](../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)) ·
 `updated_at` / `updated_by`. Deliberately **no** `codebase_map_uri` / `constitution_uri` — a hosted
 org's artifacts come from the per-run cache (ADR 0015). Written by
 `PUT /api/orgs/{id}/runtime-config` (admin-only, ADR 0045; validates the `cloud_provider` literal
@@ -653,11 +653,12 @@ The **execution runtime** reads this store over a separate path, `GET /api/runti
 (unit P7 task 02, ADR 0065 §3) — scoped-PAT via `get_identity`, a `TenantConfig`-shaped body
 (`agent_core/models/tenant.py`), `repos` derived from the org's `repo_connections`, `environment`
 carrying the binding **reference** only. **`repo_connection_ids`** (unit R19 tasks/05, VD11) is a
-new parallel array, same order as `repos`, built from the same `repo_connections` loop — the ADO
-webhook resolves the repo to clone against from this cached field, without a live DB query in the
-request path (ADR 0059/0060). `?tenant_id=`｜`?repo=`｜`?installation_id=`｜`?ado_project=`
-selectors resolve another key to an org via `db.find_org_id_by_repo_full_name` /
-`find_org_id_by_installation_id` / `find_org_id_by_ado_project` (all cross-org), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is otherwise
+new parallel array, same order as `repos`, built from the same `repo_connections` loop (its one
+reader, the ADO webhook, was retired by [ADR 0226](../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md); the field stays on the wire, currently unread).
+`?tenant_id=`｜`?repo=`｜`?installation_id=` selectors resolve another key to an org via
+`db.find_org_id_by_repo_full_name` / `find_org_id_by_installation_id` (both cross-org), which must still
+be the caller's own org (else `403`/`404`). The `?ado_project=` selector and the `TenantConfig`
+`ado_organization` / `ado_project` fields were removed with the ticket chain. `TenantConfig` is otherwise
 unchanged on disk and stays the wire shape; `TenantRegistry` resolves through this endpoint when
 `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (cached per process), the JSON file
 otherwise — behind its **unchanged** `lookup_by_*` signatures, no caller changed.
@@ -2026,11 +2027,8 @@ now **consumes** a signed `feature_intent` first (`--packet-id`, `require_admitt
 fail-closed, no run record on refusal). `--dossier-id` on `cmd_plan` / `cmd_build` ⇒ the `feature_spec`
 packet is `subject_type='dossier'`, `subject_id=<dossier>` (so yellow and `required-packets` see it),
 and the dossier's whole ratified set is admission-checked too; absent ⇒ `subject_type='run'`, unchanged.
-The **ADO ticket worker path** (`plan --from-ticket`) instead *produces* a `feature_intent`:
-`db.create_packet(type='feature_intent', producer='customer_upload', produced_by='ado:<work-item-key>',
-status='draft', payload_json={summary, [success_criteria], shape_review:{verdict: 'thin'|'usable',
-source: 'Ticket.is_thin …'}})`, subject per the `--dossier-id` rule. Never signed here; drives the
-existing `shape_review_thin_or_missing` / `unsigned` yellow condition with no new yellow logic.
+(The ADO ticket worker path that *produced* a `feature_intent` — `plan --from-ticket`, ADR 0103 §3 —
+was retired by [ADR 0226](../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md); every `plan` run is admission-checked.)
 
 **`type='test_coverage'` build-evidence payload** (gap **G4b** / [ADR 0136](../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §2/§3,
 spec [phase-d/29](../../specs/phase-d/29-product-scoped-risk-section/spec-plan.md) `tasks/03`, built

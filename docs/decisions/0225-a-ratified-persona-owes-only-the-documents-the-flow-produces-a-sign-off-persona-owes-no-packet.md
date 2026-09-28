@@ -1,6 +1,6 @@
 # 0225. A ratified persona owes only the documents the flow actually produces — a persona whose contribution is a sign-off step owes no packet
 
-**Status:** Accepted — owner ruling 2026-09-28 (code-lane session, decision-first).
+**Status:** Accepted — owner ruling 2026-09-28 (code-lane session, decision-first). Its "ticket door unaffected" consequence is overtaken by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) (the ticket chain is retired).
 **Date:** 2026-09-28
 **Amends:** [ADR 0103](0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
 §1 (the whole-set admission derives what is owed from *every* persona→packet row) and the
@@ -60,3 +60,10 @@ steps already sign. (`deployment_view` is not reachable here: `sre_ops` is outsi
   this ruling; a separate cleanup session covers them.
 - `feature_intent` / `ux_intent` remain registered types — a packet of either kind already stored,
   uploaded, or declared absent still shows and still feeds yellow (ADR 0099 §4).
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

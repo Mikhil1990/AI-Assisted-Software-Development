@@ -14,13 +14,11 @@ flowchart LR
     end
 
     subgraph deploy["Delivery ⚠️"]
-        GHA["github_action/"]
         SLS["cloud_deployment/\nagent_serverless/"]
         MON["agent_monitoring/history.py"]
     end
 
     CLI --> AGENTS
     BOOT --> CTX
-    GHA --> CLI
     SLS --> PIPE
     SLS --> MON

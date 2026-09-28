@@ -117,7 +117,7 @@ export function RuntimeConfigSection() {
             <span className="text-sm text-muted">{config?.github_installation_id ?? "—"}</span>
           </Row>
           <Row>
-            <span className={LABEL}>Azure DevOps org / project</span>
+            <span className={LABEL}>Azure Pipelines org / project</span>
             <span className="text-sm text-muted">
               {config?.ado_organization ?? "—"} / {config?.ado_project ?? "—"}
             </span>
@@ -186,7 +186,7 @@ export function RuntimeConfigSection() {
             </Row>
             <Row>
               <label className={LABEL} htmlFor="ado-org">
-                Azure DevOps organization
+                Azure Pipelines organization
               </label>
               <input
                 id="ado-org"
@@ -201,7 +201,7 @@ export function RuntimeConfigSection() {
             </Row>
             <Row>
               <label className={LABEL} htmlFor="ado-project">
-                Azure DevOps project
+                Azure Pipelines project
               </label>
               <input
                 id="ado-project"

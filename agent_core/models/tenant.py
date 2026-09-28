@@ -47,13 +47,8 @@ class TenantConfig(BaseModel):
     codebase_map_uri: Optional[str] = None
     constitution_uri: Optional[str] = None
     environment: Optional[TenantEnvironment] = None
-    # phase-2/03 (Ticketing Intake) — ADO Boards service hooks identify the source project
-    # by name, not organization (the org name isn't in the webhook body), so lookup keys off
-    # `ado_project` and `ado_organization` is carried along for `ado_boards.get_ticket()`.
-    ado_organization: Optional[str] = None
-    ado_project: Optional[str] = None
     # unit R19 tasks/05 (VD11): the org's connected repos, keyed parallel to `repos` —
-    # lets the ADO webhook resolve a repo connection to clone against without a live DB
+    # lets a webhook-enqueued job resolve a repo connection to clone against without a live DB
     # query in the request path (ADR 0059/0060's rule): both lists are read from the
     # same cached tenant-config fetch `repos` already is.
     repo_connection_ids: List[str] = Field(default_factory=list)

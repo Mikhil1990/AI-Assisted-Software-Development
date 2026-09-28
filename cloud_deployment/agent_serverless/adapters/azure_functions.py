@@ -7,7 +7,6 @@ from typing import Any, Dict, Optional
 
 from agent_core.tenant_registry import TenantRegistry
 from agent_serverless.adapters._webhook_queue import WEBHOOK_FANOUT_ORG, enqueue_webhook_job
-from agent_serverless.adapters.ado_boards_webhook import AdoBoardsWebhookHandler
 
 logger = logging.getLogger("agent_serverless.azure_functions")
 
@@ -92,8 +91,8 @@ class GitHubWebhookHandler:
         if not tenant_config.codebase_map_uri or not tenant_config.constitution_uri:
             return {"status": "error", "message": "Tenant missing codebase_map_uri or constitution_uri"}
 
-        # 4. Enqueue — never run the pipeline inline (mirrors the ADO Boards webhook's
-        # enqueue-only pattern, ADR 0024, extended to this path by ADR 0026). The
+        # 4. Enqueue — never run the pipeline inline (the enqueue-only pattern first set by
+        # ADR 0024, extended to this path by ADR 0026). The
         # `agent-cli impact-pr` subprocess `JobWorkerPool` dispatches re-derives the
         # tenant from `--tenant-id` and runs `agent_core.pipeline.run_model_b_pr_pipeline`
         # (steps 4-7 of the old inline pipeline: token exchange, diff fetch, PU+CIA,
@@ -183,19 +182,6 @@ def _get_azure_handler() -> GitHubWebhookHandler:
     return _azure_handler
 
 
-_azure_ado_handler: Optional[AdoBoardsWebhookHandler] = None
-
-
-def _get_azure_ado_handler() -> AdoBoardsWebhookHandler:
-    global _azure_ado_handler
-    if _azure_ado_handler is None:
-        auth_header = os.environ.get("ADO_WEBHOOK_AUTH_HEADER", "")
-        if not auth_header:
-            raise RuntimeError("ADO_WEBHOOK_AUTH_HEADER is required for the Azure Functions ADO Boards route")
-        _azure_ado_handler = AdoBoardsWebhookHandler(webhook_secret=auth_header)
-    return _azure_ado_handler
-
-
 def _status_code_for(result: Dict[str, Any]) -> int:
     status = result.get("status")
     if status in ("success", "ignored"):
@@ -235,35 +221,6 @@ if func is not None:
             )
 
         result = handler.handle_request(body_bytes, signature)
-        return func.HttpResponse(
-            json.dumps(result),
-            status_code=_status_code_for(result),
-            mimetype="application/json",
-        )
-
-    @app.route(route="ado-webhook", methods=["POST"])
-    def ado_main(req: func.HttpRequest) -> func.HttpResponse:
-        """ADO Boards service-hook route — a second route on the same Function App
-        (ADR 0058), the same thin shim as `main` above: unwrap `(body_bytes,
-        authorization_header)`, call `AdoBoardsWebhookHandler.handle_request`, map the
-        result dict to an HTTP response. Set `ADO_WEBHOOK_AUTH_HEADER` (the full Basic
-        `Authorization` value configured on the ADO subscription) and, optionally,
-        `ADO_TRIGGER_STATE` as Function App application settings.
-        """
-        authorization = req.headers.get("Authorization", "")
-        body_bytes = req.get_body()
-
-        try:
-            handler = _get_azure_ado_handler()
-        except RuntimeError as exc:
-            logger.error("Azure Functions ADO route misconfigured: %s", exc)
-            return func.HttpResponse(
-                json.dumps({"status": "error", "message": str(exc)}),
-                status_code=500,
-                mimetype="application/json",
-            )
-
-        result = handler.handle_request(body_bytes, authorization)
         return func.HttpResponse(
             json.dumps(result),
             status_code=_status_code_for(result),

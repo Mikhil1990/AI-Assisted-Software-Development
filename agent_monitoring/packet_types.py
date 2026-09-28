@@ -76,11 +76,11 @@ PACKET_TYPES: dict = {
         producer_persona_or_agent="business_stakeholder",
         consumer="feature_planning",
         subject_type="dossier",
-        # unit D13 tasks/02 (ADR 0103 §3, VD6/VD7): the ADO ticket ingress is the
-        # automated producer — a machine-triggered ingress produces, it does not
-        # consume. The human path (sign / upload / declare-absent) reuses the generic
-        # D10 routes, which every type shares and are not worth naming six times over.
-        producer_call_site="agent_core.cli.plan_build._create_ticket_feature_intent",
+        # ADR 0226 retired the ADO ticket ingress that minted this type automatically.
+        # Its producer is now only the human path (upload / sign / declare-absent) over
+        # the generic D10 routes, which write through `create_packet`. The type stays
+        # registered (ADR 0225) even though a sign-off persona no longer owes it.
+        producer_call_site="agent_monitoring.db.create_packet",
         consumer_call_site="agent_core.cli.plan_build.cmd_plan",
     ),
     "feature_spec": PacketTypeSpec(

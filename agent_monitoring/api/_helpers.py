@@ -4358,8 +4358,6 @@ def _build_tenant_config_dict(conn, org_id: str) -> dict:
         repos=repos,
         repo_connection_ids=repo_connection_ids,
         environment=environment,
-        ado_organization=row.get("ado_organization"),
-        ado_project=row.get("ado_project"),
     )
     return config.model_dump()
 

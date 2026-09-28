@@ -2,7 +2,7 @@
 
 
 
-**Status:** `built` · 2026-08-24 · tasks 01–03 all done and verified; ADO Boards only, not wired to a deployed HTTP endpoint
+**Status:** `built` · 2026-08-24 · tasks 01–03 all done and verified; ADO Boards only, not wired to a deployed HTTP endpoint **Superseded 2026-09-28 by [ADR 0226](../../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)** — the ADO ticket chain this spec built is removed; historical baseline only.
 
 ---
 

@@ -26,7 +26,7 @@ from agent_core.cli import (  # noqa: F401 - submodules exposed as `agent_core.c
 from agent_core.cli._common import _extract_ticket_marker, _spool_lines
 from agent_core.cli._main import main
 from agent_core.cli.onboard import _run_materialize_sandboxed
-from agent_core.cli.plan_build import FeatureBuildAgent, _ticket_to_request_text
+from agent_core.cli.plan_build import FeatureBuildAgent
 from agent_core.cli.reporting import derive_and_report_baseline_section
 
 from agent_core.cli.review import cmd_review
@@ -48,6 +48,5 @@ __all__ = [
     "main", "monitoring_db", "build_llm_client", "config_has_credentials", "load_config",
     "FeatureBuildAgent", "_run_materialize_sandboxed",
     "derive_and_report_baseline_section", "_extract_ticket_marker", "_spool_lines",
-    "_ticket_to_request_text",
     'cmd_review', 'cmd_onboard_repo', 'cmd_onboard_materialize_worker', 'cmd_import_product', 'cmd_open_dossier', 'cmd_auto_persona_decision', 'cmd_resign_pick', 'cmd_impact', 'cmd_impact_pr', 'cmd_impact_pr_publish', 'cmd_audit', 'cmd_infra_audit', 'cmd_infra_propose', 'cmd_infra_verify', 'cmd_pipeline_audit', 'cmd_pipeline_status', 'cmd_pipeline_rerun_proposal', 'cmd_pipeline_author', 'cmd_sre_digest', 'cmd_plan', 'cmd_build', 'cmd_context', 'cmd_plan_context', 'cmd_apply_patch', 'cmd_report_run', 'cmd_report_baseline', 'cmd_report_docs_mirror', 'cmd_propose_guardrail', 'cmd_sync_docs', 'cmd_index_docs', 'cmd_materialize_session_digests', 'cmd_write_session_digest', 'cmd_eval', 'cmd_enqueue', 'cmd_reindex_push', 'cmd_jobs', 'cmd_schedules', 'cmd_worker', 'cmd_serve', 'cmd_doctor', 'cmd_package_webhook', 'cmd_compile_skills',
 ]

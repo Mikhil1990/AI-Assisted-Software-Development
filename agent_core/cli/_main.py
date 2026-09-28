@@ -525,19 +525,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to a feature request document (e.g. a PBI/ticket export or a written-out "
         "spec draft) to read as the feature request instead of a short --request string",
     )
-    plan_request_group.add_argument(
-        "--from-ticket",
-        action="store_true",
-        help="Fetch the request text from the ticket named by --ticket-key/--ticket-provider "
-        "(webhook worker path — the handler enqueues the reference, this command does the fetch; ADR 0059)",
-    )
     plan_parser.add_argument(
         "--packet-id",
         help=(
             "BREAKING (unit D13, ADR 0103 §2/VD5): REQUIRED on the human-invoked path "
             "(--request / --request-file) — the id of a signed 'feature_intent' packet "
-            "that admits this plan. Fails closed without a valid one; no override flag. "
-            "Mutually exclusive with --from-ticket, which produces its own packet."
+            "that admits this plan. Fails closed without a valid one; no override flag."
         ),
     )
     plan_parser.add_argument(
@@ -568,8 +561,6 @@ def build_parser() -> argparse.ArgumentParser:
             "Analysis run this Design run supersedes."
         ),
     )
-    plan_parser.add_argument("--ado-organization", help="ADO organization (with --from-ticket, when --ticket-key is a bare id)")
-    plan_parser.add_argument("--ado-project", help="ADO project (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument(
         "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
     )
@@ -596,17 +587,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     plan_parser.add_argument(
-        "--ticket-key", help="Ticket key/id this run originated from (ticketing intake, phase-2/03 D3/D6)"
+        "--ticket-key", help="Optional ticket key/id this work relates to — carried in the task file to the build's PR title"
     )
     plan_parser.add_argument(
-        "--ticket-url", help="Ticket URL — required alongside --ticket-key to write the spec back as a comment"
-    )
-    plan_parser.add_argument(
-        "--ticket-provider", choices=["jira", "ado", "linear"], help="Ticketing provider to write the spec back to"
-    )
-    plan_parser.add_argument(
-        "--ticket-thin", action="store_true",
-        help="This ticket was flagged thin (D5) — the write-back comment notes it so a PM knows to double-check",
+        "--ticket-url", help="Optional ticket URL, linked from the build's PR alongside --ticket-key"
     )
     plan_parser.add_argument(
         "--recycle-of",

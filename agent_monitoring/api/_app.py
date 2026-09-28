@@ -1703,22 +1703,21 @@ def create_app(
         tenant_id: Optional[str] = None,
         repo: Optional[str] = None,
         installation_id: Optional[int] = None,
-        ado_project: Optional[str] = None,
         identity: Identity = Depends(get_identity),
     ):
         """The hosted source behind `TenantRegistry` (unit P7, ADR 0065 §3) — the
         execution runtime reads routing config here over a scoped PAT (ADR 0044) and
         never touches the hosted DB (ADR 0060). No selector ⇒ the caller's own org; a
-        `tenant_id` / `repo` full-name / GitHub App `installation_id` / `ado_project`
+        `tenant_id` / `repo` full-name / GitHub App `installation_id`
         selector resolves another key to an org, which must still be the caller's own
         (else `403`/`404`). `tenant_id` is not an authorization decision (ADR 0065 §6) —
         this check only stops one org reading another's config over a shared PAT. The
         body carries binding **references** only, never a resolved secret."""
-        given = [s for s in (tenant_id, repo, installation_id, ado_project) if s is not None]
+        given = [s for s in (tenant_id, repo, installation_id) if s is not None]
         if len(given) > 1:
             raise HTTPException(
                 status_code=422,
-                detail="pass at most one of tenant_id / repo / installation_id / ado_project",
+                detail="pass at most one of tenant_id / repo / installation_id",
             )
         conn = db.get_connection(app.state.db_path)
         try:
@@ -1728,8 +1727,6 @@ def create_app(
                 target = db.find_org_id_by_repo_full_name(conn, repo)
             elif installation_id is not None:
                 target = db.find_org_id_by_installation_id(conn, installation_id)
-            elif ado_project is not None:
-                target = db.find_org_id_by_ado_project(conn, ado_project)
             else:
                 target = identity.org_id
 

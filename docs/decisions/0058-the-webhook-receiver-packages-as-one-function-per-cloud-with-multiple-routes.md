@@ -1,6 +1,6 @@
 # 0058. The webhook receiver packages as one function per cloud, with multiple routes
 
-**Status:** Accepted
+**Status:** Accepted — Amended by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — the `POST /ado-webhook` route is retired; one function per cloud with a routes list stands.
 **Date:** 2026-08-30
 **Builds on:** [0036](0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)
 (package the deploy gap once, covering three clouds — no per-cloud tiering),
@@ -88,3 +88,10 @@ superseded the deployable's "inbound-verification and job-queue-persistence conf
 customer-cloud function carries **no DB credentials and no queue config** — it authenticates the
 request and makes one authenticated HTTPS enqueue call to the hosted API. The packaging decision
 itself — one function per cloud, multiple routes via the manifest — stands.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical; everything else here stands.

@@ -27,8 +27,7 @@ original posture — no hosted agent runs against a durable clone.
 > (given `--repo-connection-id`) and `open-dossier` clone through it; `audit`'s hosted path does
 > too (`--repo-connection-id`, no `--repo-path`); a replay or recycle whose
 > stashed argv names only a local `--repo-path` (a pre-R19 native run) is refused with a reason
-> rather than run against `/app`; the ADO webhook resolves a repo connection before enqueuing and
-> returns `ignored` when the ticket's org has no single connected repo to clone. **Not yet
+> rather than run against `/app`. **Not yet
 > wired to the same helper:** `sre-digest`, `infra-audit`, `pipeline-audit` still default
 > to `--repo-path "."` when given no path — no enqueue site in this codebase fires them that way
 > today, so nothing currently runs them against `/app`, but they don't yet share the helper
@@ -276,22 +275,21 @@ The inbound webhook adapters now have a repeatable bundle-and-deploy path
 [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md);
 spec [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) unit R1).
 
-- **One function per cloud, two routes** — `POST /github-webhook` (github-hmac) and
-  `POST /ado-webhook` (http-basic) served by a single function on Azure Functions, GCP Cloud
-  Functions Gen2, or AWS Lambda.
+- **One function per cloud** — `POST /github-webhook` (github-hmac) served by a single function
+  on Azure Functions, GCP Cloud Functions Gen2, or AWS Lambda. (The ADO `POST /ado-webhook` route
+  was retired by [ADR 0226](../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md).)
 - **Build:** `agent-cli package-webhook --cloud azure｜gcp｜aws --out ./out/<cloud>` emits a
   self-contained bundle (`function_app.py`/`main.py`/`build.sh`, `requirements.txt` pinning
   `agent-platform[<extra>] @ git+…@v0.6.1`, `.env.example`, `DEPLOY.md`) from
   `cloud_deployment/webhook-bundle.json`. Verified: all three build at exit 0 against the
   `v0.6.1` locked-pair ref (2026-08-31).
 - **The catcher holds no cloud or DB credential** (VD1). Its entire function-app config is the
-  inbound-verification group (`GITHUB_WEBHOOK_SECRET`, optional `ADO_WEBHOOK_AUTH_HEADER` /
-  `ADO_TRIGGER_STATE`), `TENANT_REGISTRY_PATH`, and `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`
+  inbound-verification group (`GITHUB_WEBHOOK_SECRET`), `TENANT_REGISTRY_PATH`, and `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`
   (a scoped PAT minted on the hosted platform). It makes exactly one outbound call — `POST /api/jobs`
   to the hosted API — and the hosted queue + worker do the rest. Nothing per-customer to stand up
   beyond the function itself.
 - **Not yet exercised against real cloud accounts.** phase-b/19 `tasks/03` (provision on each of
-  the three clouds, register a test repo, send signed PR/push/ADO webhooks, confirm the `queued`
+  the three clouds, register a test repo, send signed PR/push webhooks, confirm the `queued`
   `jobs` row and the resulting `runs` record on the hosted platform) is scheduled for when a signed
   org needs a self-hosted receiver ([ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)).
   Until then `phase-1/07` and `phase-b/19` stay `partial`.

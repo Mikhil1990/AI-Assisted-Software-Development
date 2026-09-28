@@ -82,7 +82,7 @@ def _webhook_deploy_md(cloud: str, cloud_cfg: dict, routes: list) -> str:
             "```bash\n"
             "func azure functionapp publish <APP_NAME> --python\n"
             "```\n\n"
-            "`function_app.py` re-exports the v2 `FunctionApp` (`app`) that carries both "
+            "`function_app.py` re-exports the v2 `FunctionApp` (`app`) that carries every "
             "routes; `requirements.txt` pins `azure-functions` + the `agent-platform[azure]` git ref.\n"
         )
     if cloud == "gcp":
@@ -92,9 +92,7 @@ def _webhook_deploy_md(cloud: str, cloud_cfg: dict, routes: list) -> str:
             "  --gen2 --runtime=python312 --region=us-central1 --trigger-http \\\n"
             "  --entry-point=main --source=.\n"
             "```\n\n"
-            "One function; `main` dispatches `POST /ado-webhook` to the ADO handler and "
-            "everything else to the GitHub handler (front it with a path map that carries "
-            "both paths, or deploy the same source twice).\n"
+            "One function; `main` serves `POST /github-webhook`.\n"
         )
     return common + (
         "```bash\n"
@@ -103,8 +101,7 @@ def _webhook_deploy_md(cloud: str, cloud_cfg: dict, routes: list) -> str:
         "  --runtime python3.12 --handler agent_serverless.adapters.aws_lambda.handler \\\n"
         "  --role <execution-role-arn> --zip-file fileb://function.zip\n"
         "aws lambda create-function-url-config --function-name webhook-catcher --auth-type NONE\n"
-        "```\n\n"
-        "`handler` dispatches on `rawPath` — `/ado-webhook` to the ADO handler, else GitHub.\n"
+        "```\n"
     )
 
 

@@ -87,7 +87,7 @@ system's point of view.
 | Would-be interface | Why not built |
 |---|---|
 | PagerDuty / Opsgenie / Sentry / Datadog | Incident Learning reads local `incidents/*.md`; live ingestion waits for a customer who needs it |
-| Jira / Linear / ADO Boards | Feature Planning takes plain-language input; no ticket round-trip yet |
+| Jira / Linear / ADO Boards | No ticket door — work enters only through a web-app request or Claude Code ([ADR 0226](../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)) |
 | GitLab / Bitbucket / Azure Repos | Every integration is GitHub-shaped today |
 | Google Drive / SharePoint | Confluence + Notion cover the tester's actual doc stack |
 | Inbound GitHub → dashboard sync | Sync is one-directional by design ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md), narrowed to one-on-decision comment by [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)); reverse sync is a tracked gap |

@@ -62,7 +62,7 @@ Full plugin layout, `plugin.json` rules, and the validate/publish flow:
 ## `agent-cli` (headless / CI use)
 
 The same agent logic is also callable directly, without a Claude Code session — used by CI,
-the GitHub Actions / Azure Functions adapters, and the monitoring backend's run queue:
+the cloud webhook adapters, and the monitoring backend's run queue:
 
 ```bash
 uv run agent-cli onboard-repo --repo-url <url> --scan-root src   # onboard a repo once
@@ -88,7 +88,6 @@ claude_plugin/      # the Claude Code plugin: .claude-plugin/plugin.json + skill
 agent_monitoring/   # run history, approval inbox, pre-apply HITL gate (FastAPI + SPA)
 agent_human/        # human-in-the-loop layer used by agent_monitoring
 cloud_deployment/   # Azure/GCP/AWS webhook adapters (GitHubWebhookHandler), serverless packaging
-github_action/      # GitHub Actions composite action distribution
 vscode_extension/   # VS Code extension
 scripts/            # repo bootstrap, codebase_memory_to_codebase_map.py (graph -> codebase-map.json)
 docs/               # architecture, decisions, status, roadmap, vision — see docs/README.md

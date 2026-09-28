@@ -253,11 +253,11 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
 - [ ] (agent-context) **Argparse-level validators for hand-written CLI preconditions** (queued
   2026-09-28, the residual of [ADR 0224](../decisions/0224-a-job-is-refused-at-enqueue-when-its-argv-does-not-parse-against-the-cli.md)).
   Enqueue now refuses any argv argparse rejects, but a precondition a command checks in its own body —
-  the §12 bug's class, e.g. `_cmd_plan_against`'s `--request`/`--request-file`/`--from-ticket`
+  the §12 bug's class, e.g. `_cmd_plan_against`'s `--request`/`--request-file`
   requirement — still passes and dies in the worker. Done when each conditionally-required input is
   either expressed in argparse or exposed as a pure check `validate_job_argv` can call; a design
   conversation first, not a sweep.
-- [ ] (deployment) **ADO Boards webhook argv carries `--initiated-by`** (found 2026-09-28 during the
+- [x] (deployment) **ADO Boards webhook argv carries `--initiated-by`** — obsolete 2026-09-28: the ADO webhook was removed ([ADR 0226](../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)). (found 2026-09-28 during the
   ADR 0224 smoke pass, pre-existing). `ado_boards_webhook.py` puts `--initiated-by ado-boards-webhook`
   in the `plan` argv; on the hosted branch (`AGENT_PLATFORM_API_URL`+`PAT` set) `POST /api/jobs`
   refuses any argv containing `--initiated-by` with `400`. The local `enqueue_job` branch is fine.

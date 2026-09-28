@@ -160,39 +160,3 @@ def test_reindex_push_fans_out_per_connection(monkeypatch):
     assert stamped == [("o1", "c1"), ("o2", "c2")]
     assert len(created) == 2
     assert all(k["action"] == "onboard-repo" for _, k in created)
-
-
-class _FakeTicket:
-    title = "Add CSV export"
-    body = "Finance needs a CSV export."
-    acceptance_criteria = ["exports all columns"]
-    labels: list = []
-    url = "https://dev.azure.com/your-org/eShop/_workitems/edit/412"
-    provider = "ado"
-    key = "412"
-    is_thin = False
-
-
-def test_ticket_to_request_text_carries_thin_prefix():
-    from agent_core import cli
-
-    text = cli._ticket_to_request_text(_FakeTicket())
-    assert "Add CSV export" in text and "exports all columns" in text
-    assert not text.startswith("[low-confidence:")
-
-    _FakeTicket.is_thin = True
-    try:
-        assert cli._ticket_to_request_text(_FakeTicket()).startswith("[low-confidence:")
-    finally:
-        _FakeTicket.is_thin = False
-
-
-def test_plan_from_ticket_requires_ticket_key(tmp_path):
-    from agent_core import cli
-
-    ns = argparse.Namespace(
-        repo_path=str(tmp_path), from_ticket=True, ticket_key=None,
-        ticket_provider="ado", request=None, request_file=None,
-        ado_organization=None, ado_project=None, ticket_url=None, ticket_thin=False,
-    )
-    assert cli.cmd_plan(ns) == 1

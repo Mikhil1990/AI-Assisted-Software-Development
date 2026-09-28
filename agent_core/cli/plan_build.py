@@ -18,61 +18,6 @@ from agent_monitoring.instrumentation import finish_run_record, start_run_record
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
 
 
-def _ticket_to_request_text(ticket) -> str:
-    """Normalize a fetched `Ticket` into the plain-language request string Feature
-    Planning consumes. Lifted verbatim from `AdoBoardsWebhookHandler` when the ADO
-    ticket fetch moved worker-side (unit R3 / ADR 0059) — the D5 thin low-confidence
-    prefix travels with it."""
-    request_text = f"{ticket.title}\n\n{ticket.body}".strip()
-    if ticket.acceptance_criteria:
-        request_text += "\n\nAcceptance Criteria:\n" + "\n".join(
-            f"- {item}" for item in ticket.acceptance_criteria
-        )
-    if ticket.is_thin:
-        request_text = (
-            "[low-confidence: ticket has little description and no acceptance "
-            "criteria — plan from what is available]\n\n" + request_text
-        )
-    return request_text
-
-
-def _create_ticket_feature_intent(
-    conn, tenant_id, *, ticket, provider, feature_request, subject_type, subject_id
-) -> dict:
-    """Mint the `draft` `feature_intent` the ADO ticket ingress PRODUCES (unit D13,
-    ADR 0103 §3, VD6/VD7).
-
-    `producer='customer_upload'` — the document is the customer's, authored in their
-    tracker outside our loop; recording it as `agent` would be a provenance lie
-    (ADR 0099). `produced_by` is `"<provider>:<work-item-key>"`. It is **never
-    auto-signed** (ADR 0035) — the feature reads yellow until a Business Stakeholder
-    signs. `Ticket.is_thin` (deterministic, already computed) is written as the
-    shape-review verdict, tagged with its source so it is never mistaken for ADR 0099
-    §5's bounded LLM pass — a thin ticket then fires the existing
-    `shape_review_thin_or_missing` yellow condition with no new yellow logic.
-    """
-    payload = {
-        "summary": (ticket.title or spec_approval_summary(feature_request) or ticket.key),
-        "shape_review": {
-            "verdict": "thin" if ticket.is_thin else "usable",
-            "source": "Ticket.is_thin (deterministic — NOT the ADR 0099 §5 bounded LLM pass)",
-        },
-    }
-    if ticket.acceptance_criteria:
-        payload["success_criteria"] = list(ticket.acceptance_criteria)
-    return monitoring_db.create_packet(
-        conn,
-        tenant_id,
-        type="feature_intent",
-        producer="customer_upload",
-        produced_by=f"{provider}:{ticket.key}",
-        subject_type=subject_type,
-        subject_id=subject_id,
-        payload_json=payload,
-        status="draft",
-    )
-
-
 def spec_approval_summary(feature_request: str) -> str:
     """First non-empty line of the request, capped — the one-line summary carried on both
     the `feature_spec` packet and the `feature_spec_build` approval (unit D11)."""
@@ -116,45 +61,15 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     repo_root = repo_root.resolve()
-    from_ticket = getattr(args, "from_ticket", False)
     packet_id = getattr(args, "packet_id", None)
     dossier_id = getattr(args, "dossier_id", None)
-    ticket_packet = None  # the ingress-produced `feature_intent`, created below (VD6)
-
-    # unit D13 (ADR 0103 §3): the ingress *produces* a packet; a consumed one alongside
-    # it would be two lookup paths (ADR 0101 §1). Usage error, before the ticket fetch.
-    if from_ticket and packet_id:
-        print(
-            "Error: --from-ticket and --packet-id are mutually exclusive — the ticket "
-            "ingress mints its own 'feature_intent' packet (ADR 0103 §3).",
-            file=sys.stderr,
-        )
-        return 2
 
     # unit U34 (ADR 0217 §3, spec phase-b/77 VD1/VD4/VD5): read before the request-source
     # guard below — a Design-phase run's content comes from the signed Analysis packet
     # (admitted further down), not from a request source, so it is exempt from that guard.
     planning_phase = getattr(args, "phase", "full")
 
-    if from_ticket:
-        # Webhook worker path (ADR 0059): the ADO handler enqueued only the work-item
-        # reference — the blocking `get_ticket` fetch happens here, out of the request
-        # path. A fetch failure (404, auth, timeout) raises → this command exits non-zero
-        # → the orchestrator records the job `failed` with captured stderr.
-        if not args.ticket_key or args.ticket_provider != "ado":
-            print("Error: --from-ticket requires --ticket-key and --ticket-provider ado", file=sys.stderr)
-            return 1
-        from agent_core.integrations.ado_boards import get_ticket
-
-        ticket = get_ticket(
-            args.ticket_key,
-            organization=args.ado_organization,
-            project=args.ado_project,
-        )
-        feature_request = _ticket_to_request_text(ticket)
-        args.ticket_url = args.ticket_url or ticket.url
-        args.ticket_thin = args.ticket_thin or ticket.is_thin
-    elif args.request_file:
+    if args.request_file:
         request_path = Path(args.request_file)
         if not request_path.is_absolute():
             request_path = repo_root / request_path
@@ -170,7 +85,7 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         # the packet's own payload_json.summary), so no request source is required here.
         feature_request = ""
     else:
-        print("Error: one of --request, --request-file, --from-ticket is required", file=sys.stderr)
+        print("Error: one of --request, --request-file is required", file=sys.stderr)
         return 1
 
     # Unit D12 tasks/02 (ADR 0102 §2): a recycle re-runs Feature Planning with the
@@ -214,81 +129,78 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     # today's 'feature_intent' gate unchanged.
     analysis_packet = None
 
-    # unit D13 (ADR 0103 §3, VD5): the human-invoked path is admission-checked exactly
-    # as `cmd_build` is — before any LLM client is built and before any run record is
-    # started. The ticket ingress path is exempt: it *produces* a packet (below), it does
-    # not consume one (ADR 0103 §3 — an ingress is a producer; fail-closed governs
-    # consumption). There is no flag that reaches the ingress branch.
-    if not from_ticket:
-        from agent_core.packet_admission import (
-            PacketAdmissionError,
-            REFUSAL_MISSING,
-            format_refusal,
-            require_admitted_packet,
-        )
+    # unit D13 (ADR 0103, VD5): every run is admission-checked exactly as `cmd_build` is —
+    # before any LLM client is built and before any run record is started. (ADR 0103 §3's
+    # ticket-ingress exemption went with the ticket chain, ADR 0226.)
+    from agent_core.packet_admission import (
+        PacketAdmissionError,
+        REFUSAL_MISSING,
+        format_refusal,
+        require_admitted_packet,
+    )
 
-        if planning_phase == "design":
-            analysis_packet_id = getattr(args, "analysis_packet_id", None)
-            if not analysis_packet_id:
-                print(
-                    format_refusal(
-                        PacketAdmissionError(
-                            reason=REFUSAL_MISSING,
-                            expected_type="feature_spec",
-                            detail=(
-                                "agent-cli plan --phase design requires --analysis-packet-id "
-                                "naming the signed 'feature_spec' packet from the Analysis "
-                                "run this Design run supersedes (unit U34, VD4)."
-                            ),
-                        )
-                    ),
-                    file=sys.stderr,
-                )
-                return 1
-            try:
-                admitted = require_admitted_packet(
-                    analysis_packet_id, expected_type="feature_spec",
-                    org_id=getattr(args, "org_id", None),
-                )
-            except PacketAdmissionError as err:
-                print(format_refusal(err), file=sys.stderr)
-                return 1
-            analysis_packet = admitted.packet
-            # The `elif planning_phase == "design": feature_request = ""` placeholder above
-            # was never replaced with real content — `FeaturePlanningAgent.execute` raises
-            # ValueError on a falsy `feature_request` (feature_planning.py:690-691), so every
-            # Design-phase run reached this point only to die one call later. The signed
-            # Analysis packet's own summary is the content this comment already promised.
-            analysis_payload = analysis_packet.get("payload_json") or {}
-            feature_request = analysis_payload.get("summary") or "(the Analysis handover carried no summary)"
-        elif not packet_id:
+    if planning_phase == "design":
+        analysis_packet_id = getattr(args, "analysis_packet_id", None)
+        if not analysis_packet_id:
             print(
                 format_refusal(
                     PacketAdmissionError(
                         reason=REFUSAL_MISSING,
-                        expected_type="feature_intent",
+                        expected_type="feature_spec",
                         detail=(
-                            "agent-cli plan requires --packet-id naming a signed "
-                            "'feature_intent' packet on its human-invoked path (VD5). "
-                            "There is no override flag."
+                            "agent-cli plan --phase design requires --analysis-packet-id "
+                            "naming the signed 'feature_spec' packet from the Analysis "
+                            "run this Design run supersedes (unit U34, VD4)."
                         ),
                     )
                 ),
                 file=sys.stderr,
             )
             return 1
-        else:
-            try:
-                require_admitted_packet(packet_id, expected_type="feature_intent")
-            except PacketAdmissionError as err:
-                print(format_refusal(err), file=sys.stderr)
-                return 1
-        if dossier_id:
-            from agent_core.cli.native import _admit_ratified_set
+        try:
+            admitted = require_admitted_packet(
+                analysis_packet_id, expected_type="feature_spec",
+                org_id=getattr(args, "org_id", None),
+            )
+        except PacketAdmissionError as err:
+            print(format_refusal(err), file=sys.stderr)
+            return 1
+        analysis_packet = admitted.packet
+        # The `elif planning_phase == "design": feature_request = ""` placeholder above
+        # was never replaced with real content — `FeaturePlanningAgent.execute` raises
+        # ValueError on a falsy `feature_request` (feature_planning.py:690-691), so every
+        # Design-phase run reached this point only to die one call later. The signed
+        # Analysis packet's own summary is the content this comment already promised.
+        analysis_payload = analysis_packet.get("payload_json") or {}
+        feature_request = analysis_payload.get("summary") or "(the Analysis handover carried no summary)"
+    elif not packet_id:
+        print(
+            format_refusal(
+                PacketAdmissionError(
+                    reason=REFUSAL_MISSING,
+                    expected_type="feature_intent",
+                    detail=(
+                        "agent-cli plan requires --packet-id naming a signed "
+                        "'feature_intent' packet on its human-invoked path (VD5). "
+                        "There is no override flag."
+                    ),
+                )
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    else:
+        try:
+            require_admitted_packet(packet_id, expected_type="feature_intent")
+        except PacketAdmissionError as err:
+            print(format_refusal(err), file=sys.stderr)
+            return 1
+    if dossier_id:
+        from agent_core.cli.native import _admit_ratified_set
 
-            rc = _admit_ratified_set(dossier_id)
-            if rc != 0:
-                return rc
+        rc = _admit_ratified_set(dossier_id)
+        if rc != 0:
+            return rc
 
     config = load_config(repo_root)
     if not config_has_credentials(config):
@@ -338,32 +250,6 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     subject_type = "dossier" if dossier_id else "run"
     subject_id = dossier_id or run_record.run_id
 
-    if from_ticket:
-        # unit D13 (ADR 0103 §3, VD6/VD7): the machine-triggered ingress PRODUCES a
-        # `feature_intent` — it does not consume one. Nobody signs it here; the feature
-        # reads yellow until a Business Stakeholder does. `require_admitted_packet` is
-        # deliberately NOT called on this path (Review Note 1 — an admit-then-catch is a
-        # bypass with a `try` around it). The boundary is still enforced, one step
-        # downstream, at the already-fail-closed `feature_spec` gate in `cmd_build`.
-        conn = monitoring_db.get_connection()
-        try:
-            ticket_packet = _create_ticket_feature_intent(
-                conn,
-                run_record.tenant_id,
-                ticket=ticket,
-                provider=args.ticket_provider,
-                feature_request=feature_request,
-                subject_type=subject_type,
-                subject_id=subject_id,
-            )
-        finally:
-            conn.close()
-        logger.info(
-            "ticket ingress produced draft feature_intent packet %s (producer=customer_upload) "
-            "— the feature reads yellow until a Business Stakeholder signs it",
-            ticket_packet["id"],
-        )
-
     return _run_feature_planning(
         args, context, run_record, repo_root, feature_request,
         subject_type=subject_type, subject_id=subject_id,
@@ -398,7 +284,7 @@ def _run_feature_planning(
     write `spec.md` / `task.md`, and submit the drafted plan through the one shared
     `plan_submissions.submit_plan` helper (unit R19 tasks/07, VD13), which mints the
     `draft` `feature_spec` packet and opens the `feature_spec_build` gate. Shared by
-    `cmd_plan` (the human / ticket path) and `cmd_level_2` (per-repo planning against a
+    `cmd_plan` (the human path) and `cmd_level_2` (per-repo planning against a
     `repo_handoff`) so there is one planning flow, not two (spec phase-d/22 `tasks/04`
     step 2 — no new agent, no new LLM path).
 
@@ -433,8 +319,6 @@ def _run_feature_planning(
     when `planning_phase == "design"`, unused otherwise."""
     ticket_key = getattr(args, "ticket_key", None)
     ticket_url = getattr(args, "ticket_url", None)
-    ticket_provider = getattr(args, "ticket_provider", None)
-    ticket_thin = getattr(args, "ticket_thin", False)
 
     # Unit R19 tasks/07 (ADR 0152 §3/§4, VD15): a developer's machine (AGENT_PLATFORM_PAT
     # set, and this process is not itself the hosted worker, ADR 0153 §4's marker) submits
@@ -557,26 +441,6 @@ def _run_feature_planning(
             print("\n=== TASK FILE ===\n")
             print(result.task_file)
             print(f"\nWritten to {spec_path} and {task_path}")
-
-            if ticket_key and ticket_url and ticket_provider:
-                # Non-fatal by design (task 03 step 3) — the spec artifact above already
-                # exists whether or not the write-back comment lands.
-                if ticket_provider == "ado":
-                    try:
-                        from agent_core.integrations import ado_boards
-                        from agent_core.models.ticket import Ticket
-
-                        ticket = Ticket(
-                            id=ticket_key, key=ticket_key, title="",
-                            url=ticket_url, provider="ado",
-                        )
-                        ado_boards.post_spec(ticket, result.spec_plan, thin=ticket_thin)
-                        print(f"Spec written back as a comment on {ticket_key}.")
-                    except Exception as exc:
-                        logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", ticket_key, exc)
-                        print(f"Warning: could not write the spec back to {ticket_key}: {exc}", file=sys.stderr)
-                else:
-                    logger.warning("No write-back client for ticket provider '%s'; skipping.", ticket_provider)
         else:
             print("\n=== ACCEPTANCE CRITERIA ===\n")
             for c in result.acceptance_criteria:
@@ -649,7 +513,7 @@ def _run_feature_planning(
         else:
             # `submit_plan._subject` reads the subject off the BODY, so a run-subject
             # submission has to carry its run id or `packets.subject_id` goes NULL — the
-            # ticket-ingress, headless and CI shapes (`map/03`: the packet is
+            # headless and CI shapes (`map/03`: the packet is
             # `subject_type='run'`, or `'dossier'` under `--dossier-id`). `submit_plan`'s
             # own `run_id=` parameter is the approval's, not the subject's.
             submission_body["run_id"] = subject_id

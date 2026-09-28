@@ -1,5 +1,5 @@
 {
-  "_comment": "Cloud-agnostic packaging manifest for the inbound webhook adapters (unit R1 / spec phase-b/19). Consumed only by `agent-cli package-webhook` (phase-b/19 tasks/02). See cloud_deployment/README.md § Packaging manifest. ADR 0058: one function per cloud; `routes` is an additive list. ADR 0060: only the catcher runs in the customer cloud — it enqueues over HTTPS to the hosted API (`AGENT_PLATFORM_API_URL`/`_PAT`), no database, no cloud credential.",
+  "_comment": "Cloud-agnostic packaging manifest for the inbound webhook adapters (unit R1 / spec phase-b/19). Consumed only by `agent-cli package-webhook` (phase-b/19 tasks/02). See cloud_deployment/README.md § Packaging manifest. ADR 0058: one function per cloud; `routes` is an additive list (the ADO route was retired by ADR 0226). ADR 0060: only the catcher runs in the customer cloud — it enqueues over HTTPS to the hosted API (`AGENT_PLATFORM_API_URL`/`_PAT`), no database, no cloud credential.",
   "agent_platform_ref": "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1",
   "python_runtime": "3.12",
   "routes": [
@@ -8,18 +8,10 @@
       "handler": "agent_serverless.adapters.azure_functions:GitHubWebhookHandler",
       "auth": "github-hmac",
       "note": "serves both GitHub trigger roles — PR events and branch push; handle_request dispatches internally"
-    },
-    {
-      "path": "/ado-webhook",
-      "handler": "agent_serverless.adapters.ado_boards_webhook:AdoBoardsWebhookHandler",
-      "auth": "http-basic",
-      "note": "per-cloud entry point added by phase-b/19 tasks/02 — none deployed today"
     }
   ],
   "env": [
     { "name": "GITHUB_WEBHOOK_SECRET", "group": "inbound-verification", "required": true },
-    { "name": "ADO_WEBHOOK_AUTH_HEADER", "group": "inbound-verification", "required": false },
-    { "name": "ADO_TRIGGER_STATE", "group": "inbound-verification", "required": false },
     { "name": "TENANT_REGISTRY_PATH", "group": "tenant-resolution", "required": true },
     { "name": "AGENT_PLATFORM_API_URL", "group": "hosted-enqueue", "required": true },
     { "name": "AGENT_PLATFORM_PAT", "group": "hosted-enqueue", "required": true }

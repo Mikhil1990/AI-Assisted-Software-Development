@@ -1,6 +1,6 @@
 # 0024. Ticketing webhook intake is the job queue's first automatic submitter
 
-**Status:** Accepted
+**Status:** Superseded by [0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md) — the ADO ticket intake it made the first automatic submitter is retired.
 **Date:** 2026-08-24
 
 ## Context
@@ -45,3 +45,10 @@ first *caller* of an existing mechanism from a webhook context, not a new mechan
   only. Any user-facing confirmation of planning's result comes from write-back to the ticket
   (phase-2/03 Decision 3) or from the existing run-history surfaces, not the webhook response body.
 - Supersedes nothing.
+
+## Amendment (2026-09-28) — ADR 0226 retires the ADO ticket chain
+
+[0226](0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md): work enters only through the web app and Claude Code. The ADO ticket chain (`/ado-webhook`,
+`AdoBoardsWebhookHandler`, `plan --from-ticket`, the ticket `feature_intent` mint, the spec
+write-back, the ADO Boards client, the lookup by ADO project) is removed. The parts of this ADR that
+describe it are historical. This ADR is wholly superseded.
