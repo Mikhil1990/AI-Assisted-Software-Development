@@ -50,7 +50,7 @@ Give Claude Code this checklist; it runs each step, skipping what exists:
    ```
 2. The CLI (the wheel on the plugin's own release — the plugin and CLI are a matched pair; never mix versions):
    ```bash
-   uv tool install "agent-platform[monitoring] @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v0.6.14/agent_platform-0.6.14-py3-none-any.whl"
+   uv tool install "agent-platform[monitoring] @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v0.6.15/agent_platform-0.6.15-py3-none-any.whl"
    agent-cli --version
    ```
    Machine-wide, works in every repo, no venv needed. The plugin's README names the exact version.
