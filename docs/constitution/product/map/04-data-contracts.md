@@ -97,6 +97,13 @@ Schema changes are now revisions, one per logical change, never edits to `init_d
 **Every store helper named below is paired across `db_sqlite.py`/`db_postgres.py` and re-exported
 from `db.py` unless stated otherwise.**
 
+Revision `0067` (2026-09-29, [ADR 0227](../../../decisions/0227-the-send-direction-gets-a-stateless-ping-and-append-only-session-notes-a-report-channel-never-a-decision-channel.md))
+adds `dossier_notes (id, tenant_id, dossier_id, author_user_id, author_email, auth_source, kind, text,
+created_at)` + `idx_dossier_notes_dossier (tenant_id, dossier_id, created_at)` — append-only session
+notes, `kind ∈ progress｜blocker｜note`. Store helpers `db.create_dossier_note` / `list_dossier_notes`
+(oldest first). Display-only: no gate, approval or sign-off reads it; `GET /api/dossiers/{id}` returns
+the list as `session_notes`.
+
 Revision `0066` (live-feed-session-1, 2026-09-25) adds four indexes serving
 `_ACTIVITY_CTE`/`list_activity` (`GET /api/activity` + `GET /api/activity/stream`, the latter
 polled every 2.5s per open tab): `idx_runs_tenant_started (runs.tenant_id, started_at)`,

@@ -2986,6 +2986,29 @@ export default function DossierPage() {
         onAction={load}
       />
 
+      {(dossier.session_notes?.length ?? 0) > 0 && (
+        <section id="session-notes" className={CARD}>
+          <header className={CARD_HEAD}>
+            <h2 className={CARD_TITLE}>Updates from the local session</h2>
+          </header>
+          <ul className={`${CARD_BODY} m-0 list-none`}>
+            {(dossier.session_notes ?? []).map((n) => (
+              <li key={n.id} className="text-sm">
+                {n.kind !== "note" && (
+                  <span className={`mr-2 font-semibold ${n.kind === "blocker" ? "text-danger" : "text-muted"}`}>
+                    {n.kind === "blocker" ? "Blocked" : "Progress"}
+                  </span>
+                )}
+                <span className="whitespace-pre-wrap">{n.text}</span>
+                <div className="text-xs text-muted">
+                  {n.author_email ?? "a local session"} · {formatDateTime(n.created_at)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {dossier.status === "open" && (dossier.learnings?.length ?? 0) > 0 && (
         <section id="learnings" className={CARD}>
           <header className={CARD_HEAD}>

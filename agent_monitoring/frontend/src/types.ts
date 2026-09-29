@@ -637,6 +637,15 @@ export interface DossierLearning {
   created_at: string;
 }
 
+export interface DossierNote {
+  id: string;
+  kind: "progress" | "blocker" | "note";
+  text: string;
+  author_email: string | null;
+  auth_source: string;
+  created_at: string;
+}
+
 export interface RequestSequence {
   sequenced: boolean;
   steps: SequenceStep[];
@@ -712,6 +721,7 @@ export interface Dossier {
   // spec phase-b/60 (ADR 0189): the request's append-only learning ledger, newest first.
   // Absent on older API responses.
   learnings?: DossierLearning[];
+  session_notes?: DossierNote[];
   // §11/§12 owner's send-back note, keyed by section key. Absent on older API responses.
   section_sent_back?: Record<string, { reason: string; by: string; at: string }>;
   // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what

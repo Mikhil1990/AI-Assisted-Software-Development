@@ -3815,6 +3815,49 @@ def list_dossier_learnings(conn, org_id: str, dossier_id: str) -> List[dict]:
     return [dict(row) for row in rows]
 
 
+# --- Dossier session notes (ADR 0227) -------------------------------------------------
+
+_DOSSIER_NOTE_COLUMNS = (
+    "id, tenant_id, dossier_id, author_user_id, author_email, auth_source, kind, text, created_at"
+)
+
+
+def create_dossier_note(
+    conn,
+    org_id: str,
+    dossier_id: str,
+    *,
+    author_user_id: Optional[str],
+    author_email: Optional[str],
+    auth_source: str,
+    kind: str,
+    text: str,
+) -> dict:
+    """Append one session note to a request (ADR 0227). Append-only; display-only."""
+    note_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            f"INSERT INTO dossier_notes ({_DOSSIER_NOTE_COLUMNS}) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING " + _DOSSIER_NOTE_COLUMNS,
+            (note_id, org_id, dossier_id, author_user_id, author_email, auth_source, kind, text, _now()),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def list_dossier_notes(conn, org_id: str, dossier_id: str) -> List[dict]:
+    """A request's session notes, oldest first."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_DOSSIER_NOTE_COLUMNS} FROM dossier_notes "
+            "WHERE tenant_id = %s AND dossier_id = %s ORDER BY created_at ASC, id ASC",
+            (org_id, dossier_id),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
 # --- Model pass telemetry (unit R15, spec phase-b/33 tasks/01, ADR 0083 Review Note 10) --
 
 _MODEL_PASS_TELEMETRY_COLUMNS = (

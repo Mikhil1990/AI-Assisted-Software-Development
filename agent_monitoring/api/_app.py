@@ -4731,6 +4731,52 @@ def create_app(
         finally:
             conn.close()
 
+    @app.post("/api/ping")
+    def api_ping(identity: Identity = Depends(require_org_csrf_header)):
+        """Auth + org echo (ADR 0227 §1) — no state, no side effects. Proves the write path
+        works and names the org the credential is bound to. The internal credential is
+        refused upstream in `get_identity` (POST is never in its allow-list)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            org = db.get_org(conn, identity.org_id)
+        finally:
+            conn.close()
+        return {
+            "org_id": identity.org_id,
+            "org_name": (org or {}).get("name"),
+            "user_email": identity.email,
+            "auth_source": identity.auth_source,
+        }
+
+    @app.post("/api/dossiers/{dossier_id}/notes", status_code=201)
+    def api_add_dossier_note(
+        dossier_id: str, body: DossierNoteRequest, identity: Identity = Depends(require_org_csrf_header)
+    ):
+        """Append a session note (ADR 0227 §2). The report channel, never the decision
+        channel: any org member, PAT or cookie, and nothing reads a note as a gate."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if db.get_dossier(conn, identity.org_id, dossier_id) is None:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            return db.create_dossier_note(
+                conn, identity.org_id, dossier_id,
+                author_user_id=identity.user_id, author_email=identity.email,
+                auth_source=identity.auth_source, kind=body.kind, text=body.text,
+            )
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}/notes")
+    def api_list_dossier_notes(dossier_id: str, identity: Identity = Depends(require_org_identity)):
+        """A request's session notes, oldest first (ADR 0227 §2)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if db.get_dossier(conn, identity.org_id, dossier_id) is None:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            return db.list_dossier_notes(conn, identity.org_id, dossier_id)
+        finally:
+            conn.close()
+
     @app.get("/api/dossiers/{dossier_id}")
     def api_get_dossier(dossier_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
@@ -4796,6 +4842,9 @@ def create_app(
                     )}
                     for row in db.list_dossier_learnings(conn, identity.org_id, dossier_id)
                 ],
+                # ADR 0227: the local session's progress/blockers, oldest first — display-only,
+                # riding this read so the page's existing 3s poll carries them (no new poller).
+                "session_notes": db.list_dossier_notes(conn, identity.org_id, dossier_id),
                 "required_personas": _helpers.dossier_required_personas(dossier),
                 # ADR 0185 §2 amendment: true while `open-dossier`'s LLM passes are still
                 # computing the persona set / sign-off order — the SPA greys out "Approve

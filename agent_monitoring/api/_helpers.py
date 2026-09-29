@@ -15,7 +15,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import asyncio
 
@@ -634,6 +634,14 @@ class AgentSettingUpdateRequest(BaseModel):
 # Terminal states only — a native run has already executed elsewhere by the time it is
 # reported (phase-b/13 VD3); "running" is rejected with 422.
 _TERMINAL_RUN_STATES = {"succeeded", "failed", "pending_approval"}
+
+
+class DossierNoteRequest(BaseModel):
+    """POST /api/dossiers/{id}/notes body (ADR 0227). Author, org and auth source are stamped
+    from the Identity — never body fields. `kind` is presentation only; a note decides nothing."""
+
+    text: str = Field(min_length=1, max_length=4000)
+    kind: Literal["progress", "blocker", "note"] = "note"
 
 
 class RunIngestRequest(BaseModel):
