@@ -22,8 +22,8 @@ the correction pipeline — reasoning with none of this conversation's context.
   `constitution/product/product-rules.md` must exist, and it needs an `incidents/*.md`
   postmortem folder for there to be anything to correlate against (see the
   `incident-learning` skill for the postmortem format).
-- `agent-cli` must be installed from the pinned release ref (**not** an editable checkout):
-  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"`,
+- `agent-cli` must be installed from the pinned release wheel (**not** an editable checkout):
+  `uv tool install "agent-platform @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v{{VERSION}}/agent_platform-{{VERSION}}-py3-none-any.whl"`,
   and `gh` authenticated for the target repo. See
   [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);

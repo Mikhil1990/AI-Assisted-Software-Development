@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-179 entries, 14972 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+179 entries, 14974 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-29 | [`POST /api/ping` + request-scoped session notes (ADR 0227, stream `agent-context`)](#2026-09-29-post-apiping-request-scoped-session-notes-adr-0227-stream-agent-context) | 15152–15164 |
+| 2026-09-29 | [`POST /api/ping` + request-scoped session notes (ADR 0227, stream `agent-context`)](#2026-09-29-post-apiping-request-scoped-session-notes-adr-0227-stream-agent-context) | 15152–15166 |
 | 2026-09-28 | [Design-phase decision ledger fix: answered gate questions now close instead of staying open fore](#2026-09-28-design-phase-decision-ledger-fix-answered-gate-questions-now-close-instead-of-staying-open-forever-stream-agent-context) | 15075–15151 |
 | 2026-09-28 | [Test count closed out for the §12 fix + ADR 0224 + recycle follow-up (stream `agent-context`)](#2026-09-28-test-count-closed-out-for-the-12-fix-adr-0224-recycle-follow-up-stream-agent-context) | 15054–15074 |
 | 2026-09-28 | [Review follow-up: a recycled Design/Analysis run replays its own phase (stream `agent-context`)](#2026-09-28-review-follow-up-a-recycled-designanalysis-run-replays-its-own-phase-stream-agent-context) | 15037–15053 |
@@ -15157,7 +15157,9 @@ entry's `659 passed, 7 failed, 12 skipped` reference.
 
 **Verified (external signal):** `uv run pytest tests/agent_monitoring/test_ping_and_session_notes.py` → 10 passed, 1 skipped (Postgres twin, no live PG). Covers ping echo/401/internal-credential 403/cookie CSRF, notes append + oldest-first list, bad kind/empty text 422, cookie CSRF, org B 404 on org A's notes, internal credential 403 on notes, notes leave approvals and sections unchanged. `npx tsc --noEmit` clean.
 
-**Not verified:** the Postgres store twin against a live database; the request-page card in a browser; the full-suite before/after count (no pre-edit baseline was taken — the brief said tests only at the end).
+**Not verified:** the Postgres store twin against a live database; the request-page card in a browser; a before/after delta (no pre-edit baseline was taken — the brief said tests only at the end).
+
+**Full suite after:** `uv run pytest` → `7 failed, 669 passed, 13 skipped` (27 min). The 7 failures — 3 onboarding-sandbox tests, and 4 approval/recommendation tests that get `409` on `POST /api/approvals/{id}/approve` — touch none of the new code and match the `7 failed` recorded in the 2026-09-28 entries; the approval ones were re-run in isolation and fail the same way. Not proven pre-existing by a run before my edits.
 
 **Docs reconciled:** `map/05-surface-map.md` (three routes), `map/04-data-contracts.md` (revision 0067), `docs/help/local-setup-and-integration-qa.md` (Q4, Q4b, Q5 — "planned" note removed). `map/02` unchanged: no new module edge.
 

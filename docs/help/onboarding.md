@@ -990,9 +990,11 @@ Track C cloud-operations reads) — that is what this section covers.
 Ensure you have the following installed on your workstation:
 1. **Python ≥ 3.10** and [`uv`](https://docs.astral.sh/uv/) (or standard `pip`).
 2. **`codebase-memory-mcp`** (codebase graph engine).
-3. **`agent-platform`** command-line tool. Install it with the pinned command the plugin's own
-   README shows (Section 4.1) — it names the version matching your plugin. Don't pick a version by
-   hand; the plugin and the tool are released as a matched pair.
+3. **`agent-platform`** command-line tool. Install the plugin first
+   (`claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace`), then run the
+   `uv tool install "agent-platform @ <release wheel URL>"` line its README shows (Section 4.1) — it
+   names the version matching your plugin. Don't pick a version by hand; the plugin and the tool are
+   released as a matched pair. Check with `agent-cli --version`.
 4. **Platform Authentication:**
    * In `https://app.vyomgrid.com`, go to **Settings → Advanced → API tokens** and click **Create a token**. The
      token is scoped to your organization and shown once — copy it straight away.

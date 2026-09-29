@@ -126,3 +126,9 @@ process, not left to the installer.
 connected orgs read access to this monorepo so the marketplace and the pinned-ref install resolve — the
 "never grants access to platform source" clause of §1 no longer holds. The private, org-scoped
 marketplace mechanism and the pinned-git-ref install are unchanged.
+
+## Amendment (2026-09-29) — the vehicle is amended by ADR 0228
+
+[ADR 0228](0228-distribution-is-a-public-marketplace-repo-plus-a-release-attached-wheel.md) makes the marketplace
+repo public (plugin tree only) and ships the CLI as a release-attached wheel instead of a pinned git ref. The
+matched-pair tagging (§3) is unchanged; the source repo stays private.

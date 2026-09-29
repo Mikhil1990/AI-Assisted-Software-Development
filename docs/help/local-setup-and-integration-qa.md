@@ -48,12 +48,12 @@ Give Claude Code this checklist; it runs each step, skipping what exists:
    claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
    claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
    ```
-2. The CLI (pinned — the plugin and CLI are a matched pair; never mix versions):
+2. The CLI (the wheel on the plugin's own release — the plugin and CLI are a matched pair; never mix versions):
    ```bash
-   pip install -U "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.14"
+   uv tool install "agent-platform[monitoring] @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v0.6.14/agent_platform-0.6.14-py3-none-any.whl"
+   agent-cli --version
    ```
-   Machine-wide (works in every repo, no venv needed):
-   `uv tool install "agent-platform @ git+…@v0.6.14"`
+   Machine-wide, works in every repo, no venv needed. The plugin's README names the exact version.
 3. The credential — see Q2.
 4. Health check + repo map:
    ```bash
@@ -232,8 +232,9 @@ The common causes, checked in order:
 ## Q9 — "`agent-cli` says `invalid choice` for a command the docs mention"
 
 The installed CLI is older than the release the docs describe (e.g. `ready-work`,
-`admit-packet`, `logdigest` are newer). Upgrade to the pinned tag (Q1, step 2) and
-re-run. Don't hand-pick versions — the plugin and CLI move as a matched pair.
+`admit-packet`, `logdigest` are newer). Upgrade = install the new release wheel
+(Q1, step 2, with `uv tool install --force`) and re-run. Don't hand-pick versions — the plugin and CLI move
+as a matched pair.
 
 ## Q10 — "Private repo: clone or onboard fails"
 

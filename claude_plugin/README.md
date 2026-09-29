@@ -44,8 +44,9 @@ history/approval inbox, which the native skill path does not yet report into —
 
 ## Prerequisites
 
-The plugin is distributed through a **private, org-scoped marketplace**
-([ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md)) —
+The plugin is distributed through a **public marketplace repo** whose tag also carries the
+matching CLI wheel
+([ADR 0228](../docs/decisions/0228-distribution-is-a-public-marketplace-repo-plus-a-release-attached-wheel.md)) —
 you do **not** need a checkout of this monorepo. A working install needs:
 
 1. **Python ≥ 3.10 with [`uv`](https://docs.astral.sh/uv/)** on `PATH`.
@@ -65,22 +66,18 @@ you do **not** need a checkout of this monorepo. A working install needs:
    A transient outage mid-run is tolerated (the run spools to
    `~/.agent-platform/spool/runs.jsonl`); there is no offline / anonymous mode
    ([ADR 0032](../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)).
-4. **The `agent-platform` package** (provides `agent-cli`), installed from the pinned
-   release ref — **not** from PyPI, **not** an editable checkout. Install into a
-   **virtual environment** (a bare `pip install` on a system Python needs `sudo` and hits
-   permission errors):
+4. **The `agent-platform` package** (provides `agent-cli`), installed from the wheel attached to
+   this plugin's own release — **not** from PyPI, **not** an editable checkout. `uv tool`
+   puts it in its own isolated environment and on your `PATH`:
    ```bash
-   python3 -m venv ~/.venvs/agent-platform
-   source ~/.venvs/agent-platform/bin/activate
-   pip install "agent-platform[monitoring] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.14"
+   uv tool install "agent-platform[monitoring] @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v{{VERSION}}/agent_platform-{{VERSION}}-py3-none-any.whl"
+   agent-cli --version   # agent-cli {{VERSION}}
    ```
-   Re-run `source ~/.venvs/agent-platform/bin/activate` in any shell where you'll use
-   `agent-cli` or invoke the skills (or add `~/.venvs/agent-platform/bin` to `PATH`). The
-   `[monitoring]` extra is recommended: `agent-cli doctor`'s packet-wiring check needs it.
-   The plugin and this package release as a **locked pair** — one git tag fixes both
-   versions (ADR 0052 §3). The same org-scoped git credential that grants marketplace
-   access resolves this ref.
-5. **The plugin**, from the private marketplace:
+   The `[monitoring]` extra is recommended: `agent-cli doctor`'s packet-wiring check needs it.
+   The plugin and this package release as a **locked pair** — one tag fixes both versions
+   (ADR 0052 §3, [ADR 0228](../docs/decisions/0228-distribution-is-a-public-marketplace-repo-plus-a-release-attached-wheel.md)).
+   To upgrade, install the new release's wheel the same way (`uv tool install --force`).
+5. **The plugin**, from the public marketplace:
    ```bash
    claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
    claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace

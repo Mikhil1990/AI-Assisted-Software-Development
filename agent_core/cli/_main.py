@@ -81,6 +81,15 @@ def validate_job_argv(action: str, argv: List[str], initiated_by: Optional[str] 
         raise InvalidJobArgv(action, argv, str(exc)) from None
 
 
+def _installed_version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("agent-platform")
+    except PackageNotFoundError:  # running from a bare checkout
+        return "unknown"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-cli",
@@ -93,6 +102,7 @@ def build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"agent-cli {_installed_version()}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     review_parser = subparsers.add_parser("review", help="Offline PR review from a GitHub PR link")

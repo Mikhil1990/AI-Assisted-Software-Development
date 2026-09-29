@@ -1,0 +1,94 @@
+name: Release pair
+
+# One tag = one matched pair (ADR 0052, ADR 0228): the plugin tree is synced into the PUBLIC
+# marketplace repo and the wheel is attached to a release there, both at the same tag.
+# Only the plugin tree and the built wheel cross the boundary — never docs, specs, ADRs or history.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  MARKETPLACE: Mikhil1990/sdlc-agent-loop-marketplace
+
+jobs:
+  release-pair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches the package and plugin versions
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VER=$(python3 -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          PLUGIN=$(python3 -c "import json;print(json.load(open('claude_plugin/.claude-plugin/plugin.json'))['version'])")
+          if [ "$TAG" != "v$VER" ] || [ "$PLUGIN" != "$VER" ]; then
+            echo "::error::mismatched pair — tag=$TAG pyproject=$VER plugin.json=$PLUGIN"
+            exit 1
+          fi
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Build the wheel
+        run: |
+          uv build --wheel
+          test "$(ls dist/*.whl | wc -l)" = 1
+          test -f "dist/agent_platform-${VER}-py3-none-any.whl"
+
+      - name: Sync the plugin tree into the marketplace repo
+        env:
+          GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN" || { echo "::error::secret MARKETPLACE_TOKEN is not set"; exit 1; }
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${MARKETPLACE}.git" market
+          rm -rf market/plugins/sdlc-agent-loop
+          mkdir -p market/plugins
+          cp -r claude_plugin market/plugins/sdlc-agent-loop
+          # {{VERSION}} in the plugin's install text becomes the exact wheel this tag ships.
+          grep -rl '{{VERSION}}' market/plugins | xargs sed -i "s/{{VERSION}}/${VER}/g"
+          python3 - <<'PY'
+          import json, os
+          ver = os.environ["VER"]
+          p = "market/.claude-plugin/marketplace.json"
+          m = json.load(open(p))
+          m["description"] = ("Public distribution of the sdlc-agent-loop Claude Code plugin. Each release tag "
+                              "carries the matching agent-platform wheel (ADR 0052 / 0228).")
+          e = m["plugins"][0]
+          e["version"] = ver
+          e["source"] = "./plugins/sdlc-agent-loop"
+          e["homepage"] = e["repository"] = f"https://github.com/{os.environ['MARKETPLACE']}"
+          json.dump(m, open(p, "w"), indent=2)
+          open(p, "a").write("\n")
+          PY
+          cd market
+          git config user.name "release-pair"
+          git config user.email "release-pair@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "Release v${VER}: plugin tree + marketplace entry (pair with agent-platform ${VER})"
+          git push origin HEAD:main
+          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Create the release and attach the wheel
+        env:
+          GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
+        run: |
+          WHEEL="dist/agent_platform-${VER}-py3-none-any.whl"
+          if gh release view "v${VER}" --repo "$MARKETPLACE" >/dev/null 2>&1; then
+            gh release upload "v${VER}" "$WHEEL" --repo "$MARKETPLACE" --clobber
+          else
+            gh release create "v${VER}" "$WHEEL" --repo "$MARKETPLACE" --target "$SHA" \
+              --title "v${VER}" --notes "Matched pair: plugin ${VER} + agent-platform ${VER} wheel."
+          fi
+          URL="https://github.com/${MARKETPLACE}/releases/tag/v${VER}"
+          {
+            echo "### Released v${VER}"
+            echo "$URL"
+            echo
+            echo '```'
+            echo "uv tool install \"agent-platform @ https://github.com/${MARKETPLACE}/releases/download/v${VER}/agent_platform-${VER}-py3-none-any.whl\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
