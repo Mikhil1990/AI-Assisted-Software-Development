@@ -9,7 +9,11 @@ from typing import Dict, List, Optional
 from agent_core.context.context_bus import ContextBus
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
-from agent_core.agents.feature_planning import FeaturePlanningAgent, resolve_decision_claims
+from agent_core.agents.feature_planning import (
+    FeaturePlanningAgent,
+    resolve_carried_decisions,
+    resolve_decision_claims,
+)
 from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
 from agent_monitoring import db as monitoring_db
@@ -486,10 +490,20 @@ def _run_feature_planning(
             if _optional_carry.get(key):
                 feature_spec_payload[key] = _optional_carry[key]
         if planning_phase == "design":
-            if analysis_payload.get("decisions_required"):
-                feature_spec_payload["decisions_required"] = analysis_payload["decisions_required"]
-            if analysis_payload.get("decisions_verified"):
-                feature_spec_payload["decisions_verified"] = analysis_payload["decisions_verified"]
+            # unit U34 (ADR 0217 §3): the Design LLM is never asked to re-emit the ledger, so a
+            # carried-forward row is resolved by matching its question text against the recorded
+            # answers — never by the model's own words — instead of `resolve_decision_claims`'s
+            # citation match (2026-09-28 fix: a row a mid-Design `planning_question` round answered
+            # previously stayed open forever, copied verbatim from the Analysis payload every replay).
+            verified_rows, still_open_rows = resolve_carried_decisions(
+                analysis_payload.get("decisions_required") or [],
+                context.metadata.get("clarifying_answers") or "",
+            )
+            if still_open_rows:
+                feature_spec_payload["decisions_required"] = still_open_rows
+            combined_verified = list(analysis_payload.get("decisions_verified") or []) + verified_rows
+            if combined_verified:
+                feature_spec_payload["decisions_verified"] = combined_verified
         else:
             # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
             # resolved from the recorded answers the model cited — its own words never become an

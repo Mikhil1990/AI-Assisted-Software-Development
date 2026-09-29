@@ -151,3 +151,21 @@ a dated note if a later step needs to revise one.
   `plan --phase design ...` job appears in the job log" — not that it succeeds** — which is why
   this shipped; read that criterion as requiring `status="succeeded"` with an empty error column,
   not merely an enqueued row.
+- **2026-09-28 — VD2's / the Evaluation Criteria's "decisions forward unchanged" framing held only
+  for a Design run with no intervening `planning_question` round.** In production (dossier
+  `e9d3ed35-1d3a-4173-9e47-ab74ae48542e`), a Design-phase clarifying round was answered and
+  replayed; the answers reached `spec_markdown` (the model's prose, via `{{CLARIFYING_ANSWERS}}`)
+  but the packet's `decisions_required`/`decisions_verified` never moved — the design branch in
+  `_run_feature_planning` (`plan_build.py`) copied both keys **verbatim** from the admitted
+  Analysis packet on every replay, so an answered row stayed open forever and
+  `decisions_verified` stayed empty. This could not be fixed by reusing `resolve_decision_claims`
+  (the non-design branch's citation match) because `DESIGN_SYSTEM_PROMPT` has no `## Decisions
+  verified` heading by design — VD2's own "not re-authored by the model" clause. Fixed by
+  `resolve_carried_decisions` (`agent_core/agents/feature_planning.py`): a carried-forward
+  `decisions_required` row is matched to a recorded `--clarifying-answers` entry by normalized
+  question text (code only, never the model) and moved to `decisions_verified` on a match; an
+  unmatched row stays open. This upholds VD2's "not re-authored by the model" clause rather than
+  reopening it — only the *mechanism* for closing a row changed (text match instead of citation),
+  not who is allowed to author an answer. Read VD2 / the Evaluation Criteria's "decisions ...
+  forward unchanged" as "decisions not yet answered forward unchanged" — summary/acceptance
+  criteria/risks/terms are still copied byte-for-byte verbatim, unaffected by this fix.

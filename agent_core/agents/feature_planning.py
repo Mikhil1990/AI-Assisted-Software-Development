@@ -315,6 +315,13 @@ _DECISION_CLOSED_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*closed by:\s*(\S+)\s*
 # The recorded answers the model may cite, as `_append_answer_lines` (the approval id rides
 # the label) and `_compose_dossier_learnings_file` (front-matter `origin_id`) write them.
 _ANSWER_BLOCK_RE = re.compile(r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:.*?\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL)
+# Same source text as `_ANSWER_BLOCK_RE`, additionally capturing the question line itself —
+# used only by `resolve_carried_decisions` (unit U34's Design-phase counterpart to
+# `resolve_decision_claims`), which has no model citation to key off and matches a carried
+# `decisions_required` row to its answer by question text instead of `origin_id`.
+_ANSWER_BLOCK_WITH_QUESTION_RE = re.compile(
+    r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:\s*(.*?)\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL
+)
 _LEARNING_BLOCK_RE = re.compile(r"^---\n((?:[a-z_]+:.*\n)+)---\n(.*?)(?=^---\n[a-z_]+:|\Z)", re.MULTILINE | re.DOTALL)
 UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answers, so this stays open."
 
@@ -525,6 +532,40 @@ def resolve_decision_claims(claims: List[dict], answers_text: str, learnings_tex
                 "question": claim["question"], "owner_persona": "unassigned",
                 "why_blocks": UNRESOLVED_CITATION_WHY,
             })
+    return verified, still_open
+
+
+def _normalize_ledger_question_text(text: str) -> str:
+    """Deterministic string equality only, mirroring `plan_submissions._normalize_question_text`'s
+    own logic without importing across the agent_core -> agent_monitoring boundary. A miss just
+    leaves the row open, which is today's (safe) behaviour either way."""
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", "", (text or "").strip().casefold())).strip()
+
+
+def resolve_carried_decisions(carried_required: List[dict], answers_text: str) -> tuple:
+    """The Design-phase counterpart to `resolve_decision_claims` (unit U34, ADR 0217 §3): the
+    Design prompt is never asked to emit `## Decisions verified` citations (it must not re-author
+    anything the signed Analysis packet already settled), so a carried-forward `decisions_required`
+    row has no model claim to resolve. Instead it is matched to a recorded answer by normalized
+    question text — the Design handover renders these rows verbatim into the model's context, so a
+    Design-round question addressing one is repeating that text, not inventing new phrasing. The
+    answer, persona and origin id still come only from the recorded answer, never the model.
+    Returns (verified, still_open)."""
+    recorded: Dict[str, tuple] = {}
+    for m in _ANSWER_BLOCK_WITH_QUESTION_RE.finditer(answers_text or ""):
+        key = _normalize_ledger_question_text(m.group(3))
+        recorded.setdefault(key, (m.group(4).strip(), m.group(1).strip(), m.group(2).strip()))
+    verified: List[dict] = []
+    still_open: List[dict] = []
+    for row in carried_required:
+        hit = recorded.get(_normalize_ledger_question_text(row.get("question", "")))
+        if hit and hit[0]:
+            verified.append({
+                "question": row["question"], "answer": hit[0],
+                "closed_by_persona": hit[1] or "unassigned", "origin_id": hit[2],
+            })
+        else:
+            still_open.append(row)
     return verified, still_open
 
 

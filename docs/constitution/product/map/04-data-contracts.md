@@ -1126,7 +1126,11 @@ ledger is empty, never `null`/`[]`. `cmd_build` surfaces it in the build's task-
 Two more **optional** payload keys, declared in `packet_types.py`, omitted (never `null`/`[]`) when empty, no migration: `decisions_required`
 `[{question, owner_persona, why_blocks}]` and `decisions_verified` `[{question, answer, closed_by_persona, origin_id}]`. Planning (`feature_planning`) emits the
 open rows and *cites* closures; `resolve_decision_claims` builds each verified row from the recorded answer it cites (`[persona · approval-id]` labels in the
-`--clarifying-answers` file, or a learning's `origin_id`) — an uncited/unfound citation stays open. `submit_plan` validates row shapes, carries a superseded packet's
+`--clarifying-answers` file, or a learning's `origin_id`) — an uncited/unfound citation stays open. **Design-phase counterpart (unit U34, 2026-09-28 fix):** the
+Design prompt is never asked to emit ledger citations (ADR 0217 §3 — it must not re-author what the signed Analysis packet already settled), so a
+`decisions_required` row carried forward from the admitted Analysis packet is instead resolved by `resolve_carried_decisions`, which matches the row's
+question text (normalized) against the recorded `--clarifying-answers` text — the answer/persona/origin id still come only from the record, never the model;
+an unmatched row stays open the same way an uncited claim does. `submit_plan` validates row shapes, carries a superseded packet's
 uncited open rows forward, and copies both keys onto the `feature_spec_build` approval's `patch_data` for display. Nothing on the resolve path reads them
 (ADR 0039); no `dossier_learnings` write; no admission change.
 
