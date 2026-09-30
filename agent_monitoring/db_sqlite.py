@@ -1966,7 +1966,7 @@ def update_dossier_work_kind(conn: sqlite3.Connection, org_id: str, dossier_id: 
 
 
 def update_dossier_pr_url(
-    conn: sqlite3.Connection, run_id: Optional[str], dossier_id: str, pr_url: str,
+    conn: sqlite3.Connection, run_id: Optional[str], dossier_id: str, pr_url: Optional[str],
     tenant_id: Optional[str] = None,
 ) -> bool:
     """ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a): `dossiers.pr_url`

@@ -55,10 +55,13 @@ bottom of its page — **Close this request**, with a reason.
 
 ### Where is the pull request?
 
-Once a developer's build is reported, the request links its pull request — **View pull request** —
-on the Implementation stage. This happens automatically for GitHub repositories. If the request still
-says **No pull request linked yet**, the request's Tech Lead or an admin can click **Add the link**
-and paste it (**Change link** corrects a wrong one). Only GitHub pull request links are accepted.
+Once a developer's build is reported, the request links its pull request — **PR #N** — on the
+Implementation stage. This happens automatically for GitHub repositories. A request can have as many
+pull requests as the work needs (one per repository, or a new one after QA sends the work back); each
+reported build adds its own, and nothing asks how many there must be. If the request still says
+**No pull request linked yet**, the request's Tech Lead or an admin can click **Add the link** and
+paste it; **Add another link**, **Change** and **Remove** manage the rest. Only GitHub pull request
+links are accepted. Verification shows each pull request's latest build and its full report.
 
 ### What are "Updates from the local session"?
 
@@ -265,15 +268,15 @@ rights gate *configuration* — they don't make you the reviewer for everything.
 
 ### Someone's away and work is stuck. What are my options?
 
-You can act as a substitute approver, and for two roles — business stakeholder and QA / test owner —
-you can turn on automatic cover for a single piece of work. Automatic cover is
+You can act as a substitute approver, and for one role — business stakeholder — you can turn on
+automatic cover for a single piece of work. Automatic cover is
 recorded as *your* decision, because you authorised it. Use it to keep things moving, not as the
 normal way of working.
 
 ### Which roles can't be covered automatically?
 
-Product manager, architect, tech lead, domain expert, UX designer, SRE / ops and security /
-compliance. Those need a
+QA / test owner, product manager, architect, tech lead, domain expert, UX designer, SRE / ops and
+security / compliance. QA is always a person: a test plan is never signed off automatically. Those need a
 named person, since the judgement they bring is the reason the decision point exists.
 
 ### How do I keep the queue healthy?

@@ -656,13 +656,32 @@ export interface RequestSequence {
   live_stage?: string | null;
 }
 
+export interface PrLinkEntry {
+  url: string;
+  repo: string;
+  number: number;
+  source: string;
+  added_at: string;
+}
+
+export interface BuildEvidenceEntry {
+  run_id?: string;
+  status?: string;
+  pr_number?: number;
+  pr_url?: string;
+  report?: string;
+}
+
 export interface Dossier {
   id: string;
   tenant_id: string;
   // Product-scoped since unit D8 (ADR 0094 §2): a dossier is a change proposal against
   // the product's baseline, not one repo's. `repo_connection_id` is gone.
   product_id: string;
+  // ADR 0229 §2: the newest of `pr_links` — kept for single-link surfaces only.
   pr_url: string | null;
+  // ADR 0229 §1: every pull request link on the request, oldest first; none is required.
+  pr_links?: PrLinkEntry[];
   status: "open" | "closed";
   // spec phase-b/55 (ADR 0183): the system-written `<Kind>: …` heading, derived server-side
   // when the stored `title` is null; `heading_error` says why the model pass did not write it.
@@ -695,7 +714,9 @@ export interface Dossier {
       };
       // ADR 0216 correction 2026-09-30 (b): on §10, the build's test run read live — for a
       // gate opened before its build, whose own patch_data carries none.
-      build_evidence?: { run_id?: string; status?: string; pr_number?: number; report?: string };
+      build_evidence?: BuildEvidenceEntry;
+      // ADR 0216 correction 2026-09-30 (c): this request's newest build per PR link.
+      builds?: BuildEvidenceEntry[];
     }
   >;
   primary_run_id: string | null;

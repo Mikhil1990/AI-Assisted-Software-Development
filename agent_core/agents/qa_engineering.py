@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 # place to point at, matching feature_build.py's SHARED_RULES convention.
 SHARED_RULES = """- Every case you draft must name the spec section or acceptance criterion it tests — a case that cannot name what it tests is not a test plan, it is a guess.
 - You draft; you never execute anything and never propose an executable test command. Test-run evidence comes from the build's own sandbox run, not from you.
+- The tests this pull request adds or changes are given to you separately: review those — say which cases they already cover and which the plan still needs — before drafting anything new.
 - Read the existing test layout before drafting: prefer cases that extend or parallel how this repository already tests, in its own language and framework — do not invent a foreign test style.
 - `coverage_notes` must say something real: what is covered, what is deliberately not covered, and what the human signer should look at before signing. Never a placeholder sentence.
 - `plain_summary` is one paragraph a signer reads before the details.
@@ -67,7 +68,11 @@ DEFAULT_USER_TEMPLATE = """## Feature spec
 
 {{SPEC_PAYLOAD}}
 
-## Diff proposed by Feature Build
+## Tests this pull request adds or changes — review these
+
+{{CHANGED_TESTS}}
+
+## Rest of the diff proposed by Feature Build
 
 {{PATCH}}
 
@@ -89,9 +94,13 @@ Draft the test plan per your system instructions.
 # Deterministic, LLM-free test-path recognition (VD1's "a listing, never file contents
 # wholesale"). Matches the common cross-language conventions rather than one stack's.
 _TEST_PATH_RE = re.compile(
-    r"(^|/)(tests?|__tests__|spec)/|(^|/)test[_-]|[_-]test\.|\.test\.|\.spec\.",
+    r"(^|/)(tests?|__tests__|spec|androidTest|testFixtures)/|(^|/)test[_-]|[_-]test\.|\.test\.|\.spec\.",
     re.IGNORECASE,
 )
+# ADR 0229 §5: CamelCase test files (Kotlin/Java/Swift/Scala — `SmsCollectorTest.kt`,
+# `FooTests.swift`, `BarSpec.kt`), matched on the file name, case-sensitive so `latest.py`
+# never reads as a test.
+_TEST_NAME_RE = re.compile(r"[a-z0-9](Tests?|Spec)\.[A-Za-z]+$")
 _TEST_LAYOUT_CAP = 200
 
 
@@ -119,8 +128,29 @@ def list_test_layout(repo_path: Path) -> List[str]:
     except Exception as e:
         logger.warning(f"QE agent: could not list repo files for test layout: {e}")
         return []
-    paths = [p for p in output.splitlines() if p and _TEST_PATH_RE.search(p)]
+    paths = [p for p in output.splitlines() if p and is_test_path(p)]
     return sorted(paths)[:_TEST_LAYOUT_CAP]
+
+
+def is_test_path(path: str) -> bool:
+    """A test file by folder name or file name — deterministic, never a model call."""
+    return bool(_TEST_PATH_RE.search(path) or _TEST_NAME_RE.search(path.rsplit("/", 1)[-1]))
+
+
+def changed_test_files(diff_text: str) -> tuple:
+    """ADR 0229 §5: the pull request's own test files, found over the WHOLE PR's diff (the
+    GitHub files listing stops at 30). Returns `(paths, test_diff, rest_diff)` — the test
+    files' changes and everything else, split so the QE prompt carries the same diff once."""
+    chunks = re.split(r"(?m)^(?=diff --git )", diff_text or "")
+    paths, tests, rest = [], [], []
+    for chunk in chunks:
+        header = re.match(r"diff --git a/(\S+) b/(\S+)", chunk)
+        if header and is_test_path(header.group(2)):
+            paths.append(header.group(2))
+            tests.append(chunk)
+        else:
+            rest.append(chunk)
+    return paths, "".join(tests), "".join(rest)
 
 
 def _extract_json(text: str) -> dict:
@@ -165,6 +195,7 @@ class QeAgent:
         brief_text: Any,
         test_layout: List[str],
         product_risks_text: str = "",
+        changed_tests: str = "",
     ) -> Dict[str, Any]:
         """One LLM call. Returns `{cases, coverage_notes, plain_summary, question, risks}`
         (`question` is `""` when the model asked nothing; `risks` defaults to `[]`).
@@ -194,6 +225,7 @@ class QeAgent:
         test_layout_text = "\n".join(f"- {p}" for p in test_layout) if test_layout else "(no existing test files found)"
         user_content = (
             user_template.replace("{{SPEC_PAYLOAD}}", spec_json)
+            .replace("{{CHANGED_TESTS}}", changed_tests or "(this pull request adds or changes no test files)")
             .replace("{{PATCH}}", patch or "(no diff)")
             .replace("{{BRIEF}}", _render_brief(brief_text))
             .replace("{{TEST_LAYOUT}}", test_layout_text)

@@ -32,7 +32,8 @@ One class-D `LLMClient.call`, given:
 | Input | Source |
 |---|---|
 | `spec_payload` | the admitted `feature_spec` packet's payload |
-| `patch` | the build's own diff (`FeatureBuildResult.patch`) |
+| `changed_tests` | 2026-09-30, [ADR 0229](../../decisions/0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md) §5 — the PR's own test files, found by `changed_test_files(diff)` over the **whole** PR diff (path regex on folder or file name, `is_test_path`: `tests/`, `__tests__/`, `spec/`, `androidTest/`, `testFixtures/`, `test_*`, `*_test.*`, `*.test.*`, `*.spec.*`, and CamelCase `*Test.kt`/`*Tests.swift`/`*Spec.kt`), their diff hunks as their own prompt section — the tests to review. Deterministic, never a model call |
+| `patch` | the rest of the PR diff (the test files' hunks are split out above, so the diff is carried once) |
 | `brief_text` | `get_dossier_feature_brief` + `_compose_feature_brief_log`, fail-open to `""` |
 | `test_layout` | `list_test_layout(repo_path)` — deterministic, LLM-free `git ls-files` filtered to test-path conventions, sorted, capped at 200. Never reads file contents |
 | `product_risks_text` | unit U21 ([ADR 0208](../../decisions/0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) §2, 2026-09-24) — the product's baseline §11 text (`db.get_baseline_section(..., "11")`), fail-open to `""`, giving the call something to ground a risk in |
@@ -74,6 +75,11 @@ its own — `_HITL_ROWS` carries no `qa_engineering` entry; the human `qa_test_o
 same `test_plan` packet type as before this unit, through the same gate.
 
 ## Seam — auto persona coverage never signs a model draft (ADR 0201 §2)
+
+**Superseded 2026-09-30 by [ADR 0229](../../decisions/0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md) §4: QA is always a person.** `qa_test_owner` can no
+longer be put on auto, a leftover delegation is ignored, and `cmd_auto_persona_decision` skips any
+`test_coverage` gate before any model call. The paragraph below is the record of the narrower rule
+it replaced.
 
 `cmd_auto_persona_decision` (unit U17 Session B, `agent_core/cli/dossier.py`) refuses to
 auto-approve the `qa_test_owner`/`test_coverage` gate when the dossier's current draft `test_plan`

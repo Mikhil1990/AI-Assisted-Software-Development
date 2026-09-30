@@ -390,6 +390,9 @@ export const TEST_PLAN = {
   casesLabel: "Cases",
   caseSourceLabel: "Tests",
   errorPrefix: "Test plan NOT drafted:",
+  // F7 / ADR 0201: the QE draft needs a signed spec — said in plain words, never as an error code.
+  unsignedSpec:
+    "No test plan was drafted because this request's spec isn't signed yet. QA can still review the build below and sign off.",
   errorNote:
     "The QE agent could not draft a test plan for this build. Sign this gate from your own read of the diff.",
   noneYet: "No test plan has been drafted yet for this build.",

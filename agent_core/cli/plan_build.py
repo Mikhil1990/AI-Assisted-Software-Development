@@ -1004,8 +1004,13 @@ def cmd_build(args: argparse.Namespace) -> int:
         if dossier_id:
             conn = monitoring_db.get_connection()
             try:
-                monitoring_db.update_dossier_pr_url(conn, run_record.run_id, dossier_id, result.pr_url)
-                from agent_monitoring.api._helpers import flush_pending_stage_questions
+                from agent_monitoring.api._helpers import flush_pending_stage_questions, set_request_pr_links
+
+                # ADR 0229 §1: appended to the request's links, never replacing one
+                try:
+                    set_request_pr_links(conn, run_record.tenant_id, dossier_id, add=result.pr_url, source="build")
+                except ValueError:  # not a GitHub PR link: keep it as the single link, as before
+                    monitoring_db.update_dossier_pr_url(conn, run_record.run_id, dossier_id, result.pr_url)
 
                 flush_pending_stage_questions(conn, run_record.tenant_id, dossier_id, "implementation")
             finally:

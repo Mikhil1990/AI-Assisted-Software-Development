@@ -103,12 +103,14 @@ import type {
   RiskScore,
   WorkKind,
   RequestStageInfo,
+  BuildEvidenceEntry,
+  PrLinkEntry,
 } from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the
 // approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS` — the PM left
-// it with its `feature_spec` gate (ADR 0151 §1).
-const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "qa_test_owner"]);
+// it with its `feature_spec` gate (ADR 0151 §1), and QA is always a person (ADR 0229 §4).
+const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder"]);
 
 // unit D10 (ADR 0100 §3): the persona vocabulary a computed set draws from, and which
 // gate each ratified persona opens on level-1 approval. Mirrors the backend
@@ -126,7 +128,7 @@ const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter(
 const LEVEL_1_ELIGIBLE_PERSONAS = ["product_manager"];
 
 // The card anatomy the Inbox uses (ADR 0162): header, content, then a footer for the verbs.
-type BuildEvidence = { run_id?: string; status?: string; pr_number?: number; report?: string };
+type BuildEvidence = BuildEvidenceEntry;
 // unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker.
 type TestPlanArtifact = {
   packet_id?: string;
@@ -719,12 +721,20 @@ function SectionCardBody({
     orgId && dossier.session_id ? (
       <Link to={`/orgs/${orgId}/sessions/${dossier.session_id}`}>the session</Link>
     ) : null;
-  // the gate's own copy first, else the live read (a gate opened before its build has none)
-  const buildEvidence =
-    section.key === "10"
-      ? (gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined) ??
-        artifact?.build_evidence
-      : undefined;
+  // ADR 0216 correction 2026-09-30 (c): the live read first — this request's newest build per
+  // PR link — and the gate's copy saved at open only when there is no live evidence.
+  const savedEvidence =
+    section.key === "10" && gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined;
+  const builds: BuildEvidence[] =
+    section.key !== "10"
+      ? []
+      : artifact?.builds?.length
+        ? artifact.builds
+        : artifact?.build_evidence
+          ? [artifact.build_evidence]
+          : savedEvidence
+            ? [savedEvidence]
+            : [];
   // unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker —
   // read off the gate's own patch_data first (the live copy), falling back to the
   // section artifact's copy (the same read that seeds it, kept in sync by the server).
@@ -833,27 +843,44 @@ function SectionCardBody({
       )}
 
       {section.key === "10" &&
-        (buildEvidence ? (
-          <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
-            <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
-              <span>The build&apos;s test run</span>
-              <span aria-hidden>·</span>
-              <span>{buildEvidence.status}</span>
-              {orgId && buildEvidence.run_id && (
-                <>
-                  <span aria-hidden>·</span>
-                  <Link to={`/orgs/${orgId}/runs/${buildEvidence.run_id}`}>Open the run</Link>
-                </>
+        (builds.length > 0 ? (
+          builds.map((buildEvidence) => (
+            <div
+              key={buildEvidence.run_id ?? buildEvidence.pr_url}
+              className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3"
+            >
+              <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
+                <span>The build&apos;s test run</span>
+                {buildEvidence.pr_number != null && (
+                  <>
+                    <span aria-hidden>·</span>
+                    {buildEvidence.pr_url ? (
+                      <a href={buildEvidence.pr_url} target="_blank" rel="noreferrer">
+                        PR #{buildEvidence.pr_number}
+                      </a>
+                    ) : (
+                      <span>PR #{buildEvidence.pr_number}</span>
+                    )}
+                  </>
+                )}
+                <span aria-hidden>·</span>
+                <span>{buildEvidence.status}</span>
+                {orgId && buildEvidence.run_id && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Link to={`/orgs/${orgId}/runs/${buildEvidence.run_id}`}>Open the run</Link>
+                  </>
+                )}
+              </p>
+              {buildEvidence.report ? (
+                <Clamped>
+                  <Markdown>{buildEvidence.report}</Markdown>
+                </Clamped>
+              ) : (
+                <ArtifactEmpty>The run recorded no report.</ArtifactEmpty>
               )}
-            </p>
-            {buildEvidence.report ? (
-              <Clamped>
-                <Markdown>{buildEvidence.report}</Markdown>
-              </Clamped>
-            ) : (
-              <ArtifactEmpty>The run recorded no report.</ArtifactEmpty>
-            )}
-          </div>
+            </div>
+          ))
         ) : status === "waiting_for_build" ? (
           <ArtifactEmpty>
             No test results yet — the build produces them.{" "}
@@ -876,9 +903,15 @@ function SectionCardBody({
           persona-keyed branch (ADR 0113 §4's one-card rule). */}
       {section.key === "10" && testPlan?.test_plan_error && (
         <ArtifactEmpty>
-          {TEST_PLAN.errorPrefix} {testPlan.test_plan_error}
-          <br />
-          {TEST_PLAN.errorNote}
+          {testPlan.test_plan_error.includes("no signed feature_spec") ? (
+            TEST_PLAN.unsignedSpec
+          ) : (
+            <>
+              {TEST_PLAN.errorPrefix} {testPlan.test_plan_error}
+              <br />
+              {TEST_PLAN.errorNote}
+            </>
+          )}
         </ArtifactEmpty>
       )}
       {section.key === "10" && testPlan && !testPlan.test_plan_error && (
@@ -1594,57 +1627,90 @@ function FeatureScoreBlock({
   );
 }
 
-// The request's pull request link: shown when set, and a way to add or correct it by hand
-// (ADR 0216 correction 2026-09-30). The server decides who may (assigned Tech Lead or admin).
+// The request's pull request links (ADR 0229 §1): every link shown, and a way to add,
+// change or remove one by hand — any number, none required. A Claude Code build report adds
+// its own. The server decides who may (assigned Tech Lead or admin).
 function PrLink({ dossier, onSaved }: { dossier: Dossier; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(dossier.pr_url ?? "");
+  const links: PrLinkEntry[] =
+    dossier.pr_links ?? (dossier.pr_url ? [{ url: dossier.pr_url, repo: "", number: 0, source: "request", added_at: "" }] : []);
+  // `null` = not editing; "" = adding a new link; a URL = changing that link
+  const [editing, setEditing] = useState<string | null>(null);
+  const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  function save(e: FormEvent) {
-    e.preventDefault();
+  const open = dossier.status !== "closed";
+  function send(call: Promise<Dossier>) {
     setBusy(true);
     setErr(null);
-    setDossierPrUrl(dossier.id, value.trim())
+    call
       .then(() => {
-        setEditing(false);
+        setEditing(null);
         onSaved();
       })
       .catch((e2) => setErr(e2 instanceof Error ? e2.message : String(e2)))
       .finally(() => setBusy(false));
   }
-  if (editing) {
-    return (
-      <form onSubmit={save} className="inline-flex flex-wrap items-center gap-1.5">
-        <input
-          className={`${INPUT} h-7 w-72 py-0 text-xs`}
-          aria-label="Pull request link"
-          placeholder="https://github.com/owner/repo/pull/123"
-          value={value}
-          disabled={busy}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <Button type="submit" size="sm" loading={busy}>Save</Button>
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button>
-        {err && <span role="alert" className={ALERT}>{err}</span>}
-      </form>
+  function save(e: FormEvent) {
+    e.preventDefault();
+    send(
+      editing
+        ? setDossierPrUrl(dossier.id, value.trim(), "replace", editing)
+        : setDossierPrUrl(dossier.id, value.trim(), "add"),
     );
   }
+  function startEdit(url: string) {
+    setValue(url);
+    setEditing(url);
+  }
+  const form = (
+    <form onSubmit={save} className="inline-flex flex-wrap items-center gap-1.5">
+      <input
+        className={`${INPUT} h-7 w-72 py-0 text-xs`}
+        aria-label="Pull request link"
+        placeholder="https://github.com/owner/repo/pull/123"
+        value={value}
+        disabled={busy}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <Button type="submit" size="sm" loading={busy}>Save</Button>
+      <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(null)}>Cancel</Button>
+    </form>
+  );
   return (
     <>
-      {dossier.pr_url ? (
-        <a href={dossier.pr_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5">
-          View pull request
-          <ExternalLink className="size-3" aria-hidden />
-        </a>
+      {links.length === 0 && editing === null && <span>No pull request linked yet</span>}
+      {links.map((l) =>
+        editing === l.url ? (
+          <span key={l.url}>{form}</span>
+        ) : (
+          <span key={l.url} className="inline-flex items-center gap-1">
+            <a href={l.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5">
+              {l.number ? `PR #${l.number}${l.repo ? ` · ${l.repo.split("/").pop()}` : ""}` : "View pull request"}
+              <ExternalLink className="size-3" aria-hidden />
+            </a>
+            {open && (
+              <>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => startEdit(l.url)}>
+                  Change
+                </Button>
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => send(setDossierPrUrl(dossier.id, l.url, "remove"))}>
+                  Remove
+                </Button>
+              </>
+            )}
+          </span>
+        ),
+      )}
+      {editing === "" ? (
+        form
       ) : (
-        <span>No pull request linked yet</span>
+        open && (
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => startEdit("")}>
+            {links.length ? "Add another link" : "Add the link"}
+          </Button>
+        )
       )}
-      {dossier.status !== "closed" && (
-        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-          {dossier.pr_url ? "Change link" : "Add the link"}
-        </Button>
-      )}
+      {err && <span role="alert" className={ALERT}>{err}</span>}
     </>
   );
 }

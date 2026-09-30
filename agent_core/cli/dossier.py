@@ -260,21 +260,17 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         # ADR 0136 §1/§2); the dossier's own `state["11"]`/`state["10"]` is its per-PR work
         # state and is unrelated.
 
-        # Section 10's evidence: an existing successful Feature Build run against this PR —
-        # never re-invoked. `pr_number` is the only reliable join key (`runs.repo` is not a
-        # consistent identifier across call sites). Hosted or native build alike (ADR 0216
-        # correction 2026-09-30 (b)).
-        from agent_monitoring.api._helpers import FEATURE_BUILD_ACTIONS
+        # Section 10's evidence: an existing successful Feature Build run for this request's
+        # PR — never re-invoked. The one request-aware lookup the gate and the request read
+        # use (ADR 0216 correction 2026-09-30 (c)).
+        from agent_monitoring.api._helpers import request_build_evidence
 
         conn = monitoring_db.get_connection()
         try:
-            build_runs = [
-                r for r in monitoring_db.list_runs(conn, org_id, status="succeeded", limit=200)
-                if r.get("action") in FEATURE_BUILD_ACTIONS and r.get("pr_number") == pr_number
-            ]
+            found = request_build_evidence(conn, org_id, monitoring_db.get_dossier(conn, org_id, dossier_id))
         finally:
             conn.close()
-        state["10"] = "pending_review" if build_runs else "waiting_for_build"
+        state["10"] = "pending_review" if found else "waiting_for_build"
         persist_state(state)
 
         report = _report_header + (context.change_impact_report or "No change impact report generated.") + _report_footer
@@ -614,11 +610,8 @@ def _compute_and_store_heading(
 # `feature_scope` (§01) and `feature_spec` (§01+§03) read the *product* baseline, which is
 # product-scoped and correctly derived — unchanged by gap G4b.
 #
-# `test_coverage` is deliberately **absent**, not repointed at another section (VD6). It
-# read the product §10 row, which ADR 0136 §2 stopped deriving; its context now comes from
-# *that dossier's own* build evidence attached to the gate itself
-# (`_helpers._test_coverage_build_evidence`, ADR 0073's shape) — see
-# `_auto_persona_gate_context` below. Spec phase-d/29 `tasks/03`, 2026-09-15.
+# `test_coverage` is absent: QA is always a person — auto coverage never decides it
+# (ADR 0229 §4, superseding ADR 0136 §3 / ADR 0201 §2's auto-QA verdict).
 _AUTO_PERSONA_GATE_SECTIONS = {
     "feature_scope": ("01",),
     "feature_spec": ("01", "03"),
@@ -632,10 +625,6 @@ _AUTO_PERSONA_MANDATE = {
     "product_manager": (
         "the Product Manager — owns whether the feature spec is complete, coherent, and "
         "implementable as written"
-    ),
-    "qa_test_owner": (
-        "the QA / Test Owner — owns whether the test coverage evidence is sufficient for "
-        "this change to ship"
     ),
 }
 
@@ -659,33 +648,6 @@ def _auto_persona_gate_context(conn, org_id: str, dossier: dict, approval: dict)
 
     sections = _AUTO_PERSONA_GATE_SECTIONS.get(approval["type"], ())
     parts: List[str] = []
-    if approval["type"] == "test_coverage":
-        # Gap G4b / ADR 0136 §3 (spec phase-d/29 `tasks/03`): this dossier's own Feature
-        # Build evidence, attached to this gate when it opened — never the product §10
-        # baseline row, which two dossiers would share and which nothing maintains.
-        #
-        # **Fail closed on absent evidence** (spec Review Note 8, ADR 0053 §4), in the
-        # same posture as `_parse_auto_verdict`'s unparseable reply: raising here leaves
-        # the gate `pending` for a human. "No evidence, therefore approve" is exactly the
-        # failure this gate exists to prevent.
-        try:
-            evidence = (json.loads(approval.get("patch_data") or "{}") or {}).get("build_evidence")
-        except (TypeError, ValueError):
-            evidence = None
-        if not evidence:
-            raise ValueError(
-                "no build evidence is attached to this test_coverage gate — refusing to "
-                "produce an auto-persona verdict (fail-closed, ADR 0053 §4 / ADR 0136 §3). "
-                "The dossier is waiting for a Feature Build run against this PR; a human "
-                "must sign this gate."
-            )
-        parts.append(
-            "## Feature Build test evidence for this PR\n"
-            f"run_id: {evidence.get('run_id')}\n"
-            f"status: {evidence.get('status')}\n"
-            f"pr_number: {evidence.get('pr_number')}\n\n"
-            f"{evidence.get('report') or '(the build run recorded no report text)'}"
-        )
     if sections:
         org = monitoring_db.get_org(conn, org_id)
         # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — the dossier's
@@ -700,8 +662,10 @@ def _auto_persona_gate_context(conn, org_id: str, dossier: dict, approval: dict)
         row = monitoring_db.get_baseline_section(conn, org_id, product["id"], arc42)
         text = (row or {}).get("text") or "(no baseline text for this section yet)"
         parts.append(f"## arc42 section {arc42}\n{text}")
-    if dossier.get("pr_url"):
-        parts.append(f"PR under review: {dossier['pr_url']}")
+    from agent_monitoring.api._helpers import request_pr_links
+
+    for link in request_pr_links(dossier):  # ADR 0229: every PR on the request
+        parts.append(f"PR under review: {link['url']}")
     return truncate_diff("\n\n".join(parts), limit=20000)
 
 
@@ -759,6 +723,11 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
         if not dossier or not approval or approval["status"] != "pending":
             print(json.dumps({"skipped": "gate not pending or dossier missing"}))
             return 0
+        # ADR 0229 §4: QA is always a person — a `test_coverage` gate, or a leftover QA
+        # delegation, is never decided here. Every other persona is unchanged.
+        if approval["type"] == "test_coverage" or args.persona == "qa_test_owner":
+            print(json.dumps({"skipped": "QA is always a person — auto coverage does not decide this gate"}))
+            return 0
         deleg = {
             d["persona"]: d
             for d in monitoring_db.list_persona_delegations(conn, args.dossier_id)
@@ -791,30 +760,6 @@ def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
                 "approval_id": pending_question["id"],
             }))
             return 0
-
-        # unit U17 (ADR 0201 §2): auto coverage never signs a model-drafted test plan.
-        # `qa_test_owner`'s `test_coverage` gate is the ratifying act for the dossier's
-        # `test_plan` packet; if the QE agent is the one that drafted the plan currently
-        # on file (`produced_by == "qe"`, still `draft`), the standing delegation does not
-        # cover it — a human must read and sign it. Fail-closed like the rest of this job:
-        # a lookup error also leaves the gate pending, never approves on a guess.
-        if args.persona == "qa_test_owner" and approval["type"] == "test_coverage":
-            try:
-                test_plan_packets = monitoring_db.list_packets(
-                    conn, org_id, subject_type="dossier", subject_id=args.dossier_id,
-                    type="test_plan",
-                )
-                current = test_plan_packets[-1] if test_plan_packets else None
-            except Exception as exc:  # noqa: BLE001 — fail-closed, never approve on a lookup error
-                logger.error("auto-persona-decision test_plan lookup failed: %s", exc)
-                print(json.dumps({"skipped": "could not read the dossier's test_plan packet"}))
-                return 0
-            if current and current.get("status") == "draft" and current.get("produced_by") == "qe":
-                print(json.dumps({
-                    "skipped": "model-drafted test plan awaits its human signer",
-                    "packet_id": current["id"],
-                }))
-                return 0
 
         try:
             verdict, rationale, model_id = _auto_persona_recommendation(

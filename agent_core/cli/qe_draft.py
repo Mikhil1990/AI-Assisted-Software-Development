@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from agent_core.agents.qa_engineering import QeAgent, QeDraftError, list_test_layout
+from agent_core.agents.qa_engineering import QeAgent, QeDraftError, changed_test_files, list_test_layout
 from agent_core.cli._clone import per_run_checkout
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
 from agent_core import git_credentials
@@ -193,6 +193,8 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
         if credential is None:
             raise _QeDraftFailure(f"no GitHub credential for {owner}/{repo_name} (the org's GitHub App installation)")
         diff_text, _files, _metadata = fetch_pr_diff_via_api(credential[1], owner, repo_name, pr_number)
+        # ADR 0229 §5: the PR's own test files, by path, over the whole diff (`_files` stops at 30)
+        _test_paths, test_diff, rest_diff = changed_test_files(diff_text)
 
         with per_run_checkout(org_id, connection["id"]) as clone_dir:
             config = load_config(clone_dir, agent="qa_engineering")
@@ -202,7 +204,8 @@ def cmd_qe_draft(args: argparse.Namespace) -> int:
             try:
                 draft = QeAgent(build_llm_client(config)).draft(
                     spec_payload=spec_packet.get("payload_json"),
-                    patch=diff_text,
+                    patch=rest_diff,
+                    changed_tests=test_diff,
                     brief_text={"brief": brief, "log": composed_log},
                     test_layout=test_layout,
                     product_risks_text=product_risks_text,

@@ -339,9 +339,12 @@ class DecisionRequest(BaseModel):
 
 
 class PrUrlRequest(BaseModel):
-    """PUT /api/dossiers/{id}/pr-url body — the pull request link a person adds or corrects."""
+    """PUT /api/dossiers/{id}/pr-url body — one pull request link a person adds, changes
+    (`replace`, `old_url` → `pr_url`) or removes (ADR 0229 §1)."""
 
     pr_url: str
+    action: Literal["add", "remove", "replace"] = "add"
+    old_url: Optional[str] = None
 
 
 class FeatureScoreEditRequest(BaseModel):
@@ -1374,7 +1377,9 @@ DOSSIER_GATE_TYPES = (
 # approvals row — nowhere to hang the accountability payload — so auto for them is
 # deferred with a record and the enable route returns 422.
 # ADR 0151 §1 (spec phase-d/30 VD5): `product_manager` left with its `feature_spec` gate.
-COVERED_AUTO_PERSONAS = ("business_stakeholder", "qa_test_owner")
+# ADR 0229 §4: `qa_test_owner` left too — QA is always a person.
+COVERED_AUTO_PERSONAS = ("business_stakeholder",)
+AUTO_QA_REFUSED = "QA is always a person — a test plan is never signed off automatically."
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
 DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
@@ -1639,11 +1644,12 @@ def section_artifact_ready(stage_key: str, section_or_gate: str, dossier: dict, 
     if stage_key == "implementation":  # unit U35 (spec phase-b/78 VD1): the one must-exist
         # check ADR 0216 §2 names for this stage — an actual PR. `ui_review`'s own
         # conditional opening (only on a UI-touching diff) is unrelated and unchanged.
-        return bool(dossier.get("pr_url"))
+        # ADR 0229 §3: at least one PR link, never a count.
+        return bool(request_pr_links(dossier))
     if stage_key == "verification":  # "10": test plan AND results present
         return (
             _test_coverage_test_plan(conn, org_id, dossier) is not None
-            and _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url")) is not None
+            and request_build_evidence(conn, org_id, dossier) is not None
         )
     return True
 
@@ -1749,7 +1755,7 @@ def _stage_signers_passed(stage_key: str, dossier: dict, approvals: List[dict]) 
     §4, VD3). Spec phase-b/82 (ADR 0220 §4, VD1): Implementation also needs its must-exist
     artifact, an actual PR, and its `ui_review` passes when the newest row is approved **or
     no row exists** — `cmd_build` opens it only on a UI-touching diff."""
-    if stage_key == "implementation" and not dossier.get("pr_url"):
+    if stage_key == "implementation" and not request_pr_links(dossier):
         return False
     signers = REQUEST_STAGES[stage_key]["signers"]
     sections = json.loads(dossier.get("sections_json") or "{}")
@@ -2217,7 +2223,7 @@ def request_summary(dossier: dict, approvals: List[dict]) -> dict:
 
     if closed:
         stage = "closed"
-    elif dossier.get("pr_url"):
+    elif request_pr_links(dossier):
         stage = "built"
     elif scope_done:
         stage = "signoffs"
@@ -2630,8 +2636,8 @@ def dossier_display_sections(conn, org_id: str, dossier: dict) -> dict:
     same lookup the `test_coverage` gate uses. Read-only; every flow decision still reads
     the stored value (all three are "not resolved" there)."""
     sections = json.loads(dossier.get("sections_json") or "{}")
-    if sections.get("10") in ("waiting_for_pr", "waiting_for_build") and dossier.get("pr_url"):
-        found = _test_coverage_build_evidence(conn, org_id, dossier["pr_url"]) is not None
+    if sections.get("10") in ("waiting_for_pr", "waiting_for_build") and request_pr_links(dossier):
+        found = request_build_evidence(conn, org_id, dossier) is not None
         sections["10"] = "pending_review" if found else "waiting_for_build"
     return sections
 
@@ -2650,9 +2656,11 @@ def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
         out["10"]["test_plan"] = test_plan
     # ADR 0216 correction 2026-09-30 (b): the build's evidence, read live — a gate opened
     # before its build (legacy requests) carries none in its own frozen patch_data.
-    evidence = _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+    # ADR 0216 correction 2026-09-30 (c): this request's builds only, one per PR link.
+    evidence = request_build_evidence(conn, org_id, dossier)
     if evidence:
         out["10"]["build_evidence"] = evidence["build_evidence"]
+        out["10"]["builds"] = evidence["builds"]
     # unit U20 (ADR 0207 §4, VD7): a `403` opening or closing the QA sign-off check (the
     # installation has not accepted `Checks: write`) is recorded here, next to the test
     # plan, rather than silently passing.
@@ -4358,6 +4366,65 @@ def _repo_full_name_from_remote_url(url: str) -> Optional[str]:
     return None
 
 
+def _pr_link_entry(url: str, source: str) -> dict:
+    """One PR link as stored (ADR 0229 §1). Raises `ValueError` on a non-GitHub-PR link."""
+    from agent_core.integrations.github_pr import parse_pr_url
+
+    ref = parse_pr_url(url)
+    return {
+        "url": f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}",
+        "repo": f"{ref.owner}/{ref.repo}",
+        "number": ref.number,
+        "source": source,
+        "added_at": _now_iso(),
+    }
+
+
+def request_pr_links(dossier: Optional[dict]) -> List[dict]:
+    """This request's PR links, oldest first (ADR 0229 §2) — the only reader of "the
+    request's PRs". A pre-0229 row carries only `dossiers.pr_url` and reads as a one-link
+    list; a link that is not a GitHub PR link (none can be added since 2026-09-30) is
+    skipped rather than failing the read."""
+    if not dossier:
+        return []
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    if "pr_links" in meta:
+        return list(meta["pr_links"] or [])
+    if dossier.get("pr_url"):
+        try:
+            return [_pr_link_entry(dossier["pr_url"], "request")]
+        except ValueError:
+            return []
+    return []
+
+
+def set_request_pr_links(
+    conn, org_id: str, dossier_id: str, *, add: Optional[str] = None, remove: Optional[str] = None,
+    source: str = "manual",
+) -> Optional[List[dict]]:
+    """The only writer of a request's PR links (ADR 0229 §1–§2): drop `remove`, then append
+    `add` unless the same link is already there. Keeps `dossiers.pr_url` = the newest link,
+    only for single-link surfaces (an approval row, a notification). Returns the new list,
+    or `None` for an unknown request. Raises `ValueError` on a non-GitHub-PR `add`."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        return None
+    links = request_pr_links(dossier)
+    if remove:
+        try:
+            gone = _pr_link_entry(remove, source)["url"]
+        except ValueError:
+            gone = remove.strip()
+        links = [l for l in links if l["url"] != gone]
+    if add:
+        entry = _pr_link_entry(add, source)
+        if all(l["url"] != entry["url"] for l in links):
+            links.append(entry)
+    merge_dossier_meta(conn, org_id, dossier_id, {"pr_links": links})
+    db.update_dossier_pr_url(conn, None, dossier_id, links[-1]["url"] if links else None, tenant_id=org_id)
+    return links
+
+
 def derive_pr_url(conn, org_id: str, repo: Optional[str], pr_number: int, packet: Optional[dict]) -> Optional[str]:
     """The PR link for a native build report, which carries only a repo name and a number.
     The packet's first repo connection wins; without one, the report's `repo` must match
@@ -4625,7 +4692,8 @@ def _enqueue_auto_persona_decision(
     auto is switched on) and every dossier-gate `create_approval` site (for gates that
     open while a delegation is active — task 02 trigger 2)."""
     delegations = {d["persona"] for d in db.list_persona_delegations(conn, dossier_id)}
-    if persona not in delegations:
+    # ADR 0229 §4: a delegation left over for QA is ignored — QA is always a person
+    if persona not in delegations or persona == "qa_test_owner":
         return None
     return db.create_job(
         conn,
@@ -4978,53 +5046,71 @@ def _build_run_report_text(conn, run_id: str) -> str:
     return "\n".join(lines)
 
 
-def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> Optional[dict]:
-    """Gap **G4b** / ADR 0136 §2, spec phase-d/29
-    `tasks/03`: the Feature Build test-run evidence a `test_coverage` gate carries.
+def _repo_matches(link_repo: str, run_repo: str) -> bool:
+    """`owner/name` against a run's repo, which a native report often gives as a bare
+    directory name — full names compare whole, otherwise the tails compare (the same tail
+    rule `derive_pr_url` and `qe_draft._resolve_repo_connection` use)."""
+    a, b = (link_repo or "").strip().lower(), (run_repo or "").strip().lower()
+    if not a or not b:
+        return False
+    if "/" in a and "/" in b:
+        return a == b
+    return a.split("/")[-1] == b.split("/")[-1]
 
-    ADR 0073's shape exactly — evidence attaches to the gate's `patch_data`, never to a
-    section's text, and no new table or column. This is the same lookup
-    `cmd_open_dossier` does for the dossier's own `state["10"]` (the most recent
-    succeeded Feature Build run — hosted `build` or native `feature-build`, one definition,
-    `FEATURE_BUILD_ACTIONS`, ADR 0216 correction 2026-09-30 (b) — for this org and PR
-    number); `runs.repo` is not a
-    consistent identifier across call sites, so `pr_number` is the only reliable join key
-    without a schema change. `list_runs` orders by `started_at DESC`, so the first match
-    is the most recent.
 
-    The gate opens server-side at level-1 approval, where the dossier carries `pr_url`
-    but no `pr_number` — the number comes from the **existing**
-    `github_pr.parse_pr_url` (also used by `_github_pr_write` above), not a second parser.
+def request_build_evidence(conn, org_id: str, dossier: Optional[dict]) -> Optional[dict]:
+    """The Feature Build test-run evidence for THIS request (ADR 0216 correction
+    2026-09-30 (c), ADR 0229) — the one lookup behind the Verification must-exist check,
+    the evidence a `test_coverage` gate carries, U28's version, §10's shown status and the
+    request read. ADR 0073's shape: evidence attaches to the gate's `patch_data`, never to a
+    section's text; no new table.
 
-    **No match returns `None`**, so the gate carries no evidence key at all — not an
-    empty object that reads like evidence (the dossier already models this as
-    `state["10"] = "waiting_for_build"`). The auto-persona verdict then fails closed on
-    the absence (spec Review Note 8 / ADR 0053 §4)."""
-    if not pr_url:
+    A run counts when it is `succeeded`, a `FEATURE_BUILD_ACTIONS` action, in this org, and
+    **belongs to this request** — its `dossier_id` is the request, or its `packet_id` is one
+    of the request's packets — **and** its repo + PR number match one of the request's PR
+    links (`request_pr_links`). A hosted `build` run naming neither dossier nor packet keeps
+    the old org + PR-number match. `list_runs` is newest first, so each link gets its newest
+    build; `build_evidence` is the newest overall.
+
+    **No match returns `None`**, so a gate carries no evidence key at all — not an empty
+    object that reads like evidence."""
+    links = request_pr_links(dossier)
+    if not links:
         return None
-    from agent_core.integrations.github_pr import parse_pr_url
-
-    try:
-        pr_number = parse_pr_url(pr_url).number
-    except ValueError:
-        return None
-    run = next(
-        (
-            r for r in db.list_runs(conn, org_id, status="succeeded", limit=200)
-            if r.get("action") in FEATURE_BUILD_ACTIONS and r.get("pr_number") == pr_number
-        ),
-        None,
-    )
-    if run is None:
-        return None
-    return {
-        "build_evidence": {
-            "run_id": run["run_id"],
-            "status": run["status"],
-            "pr_number": pr_number,
-            "report": _build_run_report_text(conn, run["run_id"]),
-        }
+    packets = {
+        p["id"]: p for p in db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier["id"])
     }
+    by_link: dict = {}
+    for r in db.list_runs(conn, org_id, status="succeeded", limit=200):
+        if r.get("action") not in FEATURE_BUILD_ACTIONS or not r.get("pr_number"):
+            continue
+        dossier_run, packet_id = r.get("dossier_id"), r.get("packet_id")
+        if dossier_run is None and packet_id is None:
+            if r.get("action") != "build":
+                continue
+            candidates = [l for l in links if l["number"] == r["pr_number"]]  # hosted: org + PR number
+        else:
+            if dossier_run != dossier["id"] and packet_id not in packets:
+                continue
+            repo = r.get("repo") or ""
+            ids = (packets.get(packet_id) or {}).get("repo_connection_ids") or []
+            if ids:
+                rc = db.get_repo_connection(conn, org_id, ids[0])
+                repo = _repo_full_name_from_remote_url((rc or {}).get("remote_url") or "") or repo
+            candidates = [l for l in links if l["number"] == r["pr_number"] and _repo_matches(l["repo"], repo)]
+        for link in candidates:
+            by_link.setdefault(link["url"], {
+                "run_id": r["run_id"],
+                "status": r["status"],
+                "pr_number": r["pr_number"],
+                "pr_url": link["url"],
+                "report": _build_run_report_text(conn, r["run_id"]),
+            })
+    if not by_link:
+        return None
+    builds = [by_link[l["url"]] for l in links if l["url"] in by_link]
+    # dicts keep insertion order and runs arrive newest first: the first entry is the newest build
+    return {"build_evidence": next(iter(by_link.values())), "builds": builds}
 
 
 def _test_coverage_test_plan(conn, org_id: str, dossier: dict) -> Optional[dict]:
@@ -5033,7 +5119,7 @@ def _test_coverage_test_plan(conn, org_id: str, dossier: dict) -> Optional[dict]
     [ADR 0201](../../../docs/decisions/0201-a-failed-qe-derivation-fails-open-with-a-visible-marker-and-auto-coverage-never-approves-a-model-drafted-test-plan.md)):
     the QE agent's drafted `test_plan` — or its failure marker — for a `test_coverage`
     gate's card. Read-only composition; writes nothing (the same discipline
-    `_test_coverage_build_evidence` above uses).
+    `request_build_evidence` above uses).
 
     Reads the dossier's current `test_plan` packet (draft or signed) first. When none
     exists, falls back to the newest `qe-draft` **run for this dossier** (joined by
@@ -5106,7 +5192,7 @@ def _open_persona_gate(conn, org_id: str, dossier: dict, persona: str, *, notify
     gate_type = RATIFIED_PERSONA_APPROVAL_GATE[persona]
     # Gap G4b / ADR 0136 §2: a `test_coverage` gate carries its dossier's Feature Build evidence.
     extra_patch_data = (
-        _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+        request_build_evidence(conn, org_id, dossier)
         if gate_type == "test_coverage" else None
     )
     # unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker,
@@ -6250,7 +6336,7 @@ def _current_artifact_version(conn, org_id: str, dossier: Optional[dict], ref: d
     if kind == "build_evidence":
         if not dossier:
             return None
-        evidence = _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+        evidence = request_build_evidence(conn, org_id, dossier)
         return _content_hash((evidence or {}).get("build_evidence", {}).get("report") or "") if evidence else None
     if kind == "ui_review_evidence":
         # unit U28 (owner ruling 2026-09-25): nothing today regenerates a `ui_review`

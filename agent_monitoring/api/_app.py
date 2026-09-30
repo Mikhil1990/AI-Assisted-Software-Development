@@ -2433,10 +2433,18 @@ def create_app(
         engine = AgentHistoryEngine(sqlite_path=app.state.db_path)
         engine.record_terminal_run(record)
 
-        if body.context_snapshot is not None:
+        snapshot = body.context_snapshot
+        # ADR 0216 correction 2026-09-30 (c): a build's report is kept whole, where the
+        # Verification card's `_build_run_report_text` reads it — never only counted.
+        if body.action in _helpers.FEATURE_BUILD_ACTIONS and body.report:
+            snapshot = dict(snapshot or {})
+            snapshot["feature_build"] = dict(
+                snapshot.get("feature_build") or {}, status=body.status, self_check_report=body.report,
+            )
+        if snapshot is not None:
             conn = db.get_connection(app.state.db_path)
             try:
-                db.save_context_snapshot(conn, record.run_id, json.dumps(body.context_snapshot))
+                db.save_context_snapshot(conn, record.run_id, json.dumps(snapshot))
             finally:
                 conn.close()
 
@@ -2472,7 +2480,10 @@ def create_app(
                                 conn, identity.org_id, body.repo, body.pr_number,
                                 db.get_packet(conn, identity.org_id, body.packet_id) if body.packet_id else None,
                             )
-                            if pr_link and db.update_dossier_pr_url(conn, record.run_id, dossier_id, pr_link):
+                            # ADR 0229 §1: appended to the request's links, never replacing one
+                            if pr_link and _helpers.set_request_pr_links(
+                                conn, identity.org_id, dossier_id, add=pr_link, source="build_report",
+                            ) is not None:
                                 response["pr_link"] = "set"
                                 # The PR now exists, so Implementation has passed — open
                                 # Verification's turn, as the hosted `cmd_build` does (ADR 0216
@@ -4830,6 +4841,8 @@ def create_app(
             return {
                 **dossier,
                 "sections": _helpers.dossier_display_sections(conn, identity.org_id, dossier),
+                # ADR 0229 §2: every PR link on the request, oldest first (`pr_url` = the newest)
+                "pr_links": _helpers.request_pr_links(dossier),
                 # unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the
                 # `feature_scope` gate, and the risk score it partly reads Impact from —
                 # always two distinct keys (Review Note 8), never blended.
@@ -5011,10 +5024,10 @@ def create_app(
         body: _helpers.PrUrlRequest,
         identity: Identity = Depends(require_org_csrf_header),
     ):
-        """Add or correct a request's pull request link by hand (ADR 0216 correction
-        2026-09-30). Assigned Tech Lead or org admin; a GitHub PR link only."""
-        from agent_core.integrations.github_pr import parse_pr_url
-
+        """Add, change or remove one of a request's pull request links by hand (ADR 0216
+        correction 2026-09-30, ADR 0229 §1). Assigned Tech Lead or org admin; GitHub PR links
+        only. `action`: `add` (default), `remove`, or `replace` (`old_url` → `pr_url`). A
+        request may carry any number of links; none is ever required."""
         conn = db.get_connection(app.state.db_path)
         try:
             dossier = db.get_dossier(conn, identity.org_id, dossier_id)
@@ -5024,19 +5037,22 @@ def create_app(
                 _helpers._require_assigned_or_substitute(conn, dossier, "tech_lead", identity)
             except _helpers.DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+            if body.action == "replace" and not body.old_url:
+                raise HTTPException(status_code=422, detail="Say which link to change (old_url).")
+            remove = body.pr_url if body.action == "remove" else body.old_url if body.action == "replace" else None
+            add = None if body.action == "remove" else body.pr_url
             try:
-                ref = parse_pr_url(body.pr_url)
-                url = f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}"
+                _helpers.set_request_pr_links(conn, identity.org_id, dossier_id, add=add, remove=remove)
             except ValueError:
                 raise HTTPException(
                     status_code=422,
                     detail="That doesn't look like a GitHub pull request link. "
                     "It should look like https://github.com/owner/repo/pull/123.",
                 )
-            db.update_dossier_pr_url(conn, None, dossier_id, url, tenant_id=identity.org_id)
             # same as the report's link write: a PR moves the request on (ADR 0216 correction
-            # 2026-09-30 (b))
-            _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
+            # 2026-09-30 (b)) — idempotent, opens only a live step that has no gate yet
+            if add:
+                _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()
@@ -5547,6 +5563,8 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, identity.org_id)
+            if body.persona == "qa_test_owner":  # ADR 0229 §4
+                raise HTTPException(status_code=422, detail=_helpers.AUTO_QA_REFUSED)
             if body.persona not in COVERED_AUTO_PERSONAS:
                 raise HTTPException(
                     status_code=422,

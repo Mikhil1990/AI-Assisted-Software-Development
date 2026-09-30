@@ -337,3 +337,22 @@ Setting the link was not enough: after a Claude Code build report, Verification 
    resolved"). The §10 artifact also carries the live `build_evidence`, so a gate opened before its
    build (legacy requests) shows it; the auto-persona verdict still reads only the gate's own
    evidence and still fails closed without it (ADR 0053 §4).
+
+## Correction 2026-09-30 (c) — the full report, this request's builds only, live first
+
+Owner rulings 2026-09-30, alongside [ADR 0229](0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md)
+(which replaces the single `pr_url` with a list of links):
+
+1. **The whole report reaches the card** ("character limit needs to be removed from web app get
+   all text"). A native report's text was counted (`runs.report_chars`) and thrown away. The
+   ingest now keeps it in the run's `context_snapshots` row as `feature_build.self_check_report`
+   (merged into any snapshot the report carries) — no migration, no plugin or `RunIngestRequest`
+   change. Nothing between `report-run` and the card truncates it; the card may collapse it
+   behind "Show all".
+2. **Evidence belongs to this request** ("it should match against the right request"). One lookup,
+   `_helpers.request_build_evidence`, used by every reader. A run counts when it is `succeeded`, a
+   build action, in the same org, **and** its `dossier_id` is this request or its `packet_id` is
+   one of this request's packets, **and** its repo + PR number match one of the request's links.
+   A hosted `build` run naming neither (today's `cmd_build` records none) keeps the old org +
+   PR-number match.
+3. **The card shows the live evidence first**; the gate's copy saved at open is the fallback only.

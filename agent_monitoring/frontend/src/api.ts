@@ -1280,12 +1280,18 @@ export function editFeatureScore(
   });
 }
 
-// ADR 0216 correction 2026-09-30: add or correct a request's pull request link by hand.
-export function setDossierPrUrl(dossierId: string, prUrl: string): Promise<Dossier> {
+// ADR 0216 correction 2026-09-30 / ADR 0229 §1: add, change (`replace` from `oldUrl`) or
+// remove one of a request's pull request links by hand.
+export function setDossierPrUrl(
+  dossierId: string,
+  prUrl: string,
+  action: "add" | "remove" | "replace" = "add",
+  oldUrl?: string,
+): Promise<Dossier> {
   return request(`/dossiers/${dossierId}/pr-url`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pr_url: prUrl }),
+    body: JSON.stringify({ pr_url: prUrl, action, old_url: oldUrl ?? null }),
   });
 }
 

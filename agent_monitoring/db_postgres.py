@@ -3116,7 +3116,7 @@ def update_dossier_work_kind(conn, org_id: str, dossier_id: str, work_kind: str)
 
 
 def update_dossier_pr_url(
-    conn, run_id: Optional[str], dossier_id: str, pr_url: str, tenant_id: Optional[str] = None,
+    conn, run_id: Optional[str], dossier_id: str, pr_url: Optional[str], tenant_id: Optional[str] = None,
 ) -> bool:
     """ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a) — mirrors
     `db_sqlite.update_dossier_pr_url` (ADR 0007)."""

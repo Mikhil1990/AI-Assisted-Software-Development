@@ -2068,6 +2068,22 @@ no route needed) and by `cli/dossier.py::_auto_persona_gate_context`, which **ra
 absent — fail-closed exactly as `_parse_auto_verdict` does (ADR 0053 §4), never "no evidence,
 therefore approve".
 
+**Correction 2026-09-30 (c) (ADR 0216) / [ADR 0229](../../../decisions/0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md):** the lookup is now
+`_helpers.request_build_evidence(conn, org_id, dossier)` — only succeeded build runs **of this request**
+(`runs.dossier_id` = the request, or `runs.packet_id` among its packets) whose repo (the packet's repo
+connection, else a tail match on `runs.repo`) + PR number match one of the request's PR links; a hosted
+`build` run naming neither keeps the org + PR-number match. It returns `{build_evidence, builds}` —
+`builds` is the newest build per link, each entry also carrying `pr_url`; `build_evidence` is the newest
+overall. A native report's text is now stored — `POST /api/runs` writes it into the run's
+`context_snapshots` row as `feature_build.{status, self_check_report}`. The auto-decision reader of this
+key is gone (QA is never auto-decided).
+
+**request PR links** (`claims_json` meta key `pr_links`, [ADR 0229](../../../decisions/0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md) §1–§2, no migration) — oldest first,
+`[{"url", "repo": "owner/name", "number", "source": "build_report"|"build"|"manual"|"request", "added_at"}]`.
+Read only through `_helpers.request_pr_links` (a pre-0229 row with only `dossiers.pr_url` reads as one
+link); written only through `_helpers.set_request_pr_links`, which keeps `dossiers.pr_url` = the newest
+link (or `NULL` when none). Returned on `GET /api/dossiers/{id}` as `pr_links`.
+
 **auto-resolved dossier gate payload** (phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §5)
 — written onto a `feature_scope`/`feature_spec`/`test_coverage` approval by the
 `auto-persona-decision` job, **before** it resolves the approval. Since gap G4b it is **merged into**

@@ -2,7 +2,11 @@
 
 {{SPEC_PAYLOAD}}
 
-## Diff proposed by Feature Build
+## Tests this pull request adds or changes — review these
+
+{{CHANGED_TESTS}}
+
+## Rest of the diff proposed by Feature Build
 
 {{PATCH}}
 
