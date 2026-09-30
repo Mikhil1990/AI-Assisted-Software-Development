@@ -15,7 +15,7 @@ named and deferred. · [phase-b/21](../21-infra-live-query-all-clouds/spec-plan.
 (`pipeline_query_aws.py`) · [phase-3/06](../../phase-3/06-observability-connector-family/spec-plan.md) /
 unit A6 (`observability/cloudwatch.py`)
 **Enables:** correct AWS inventory/drift/pipeline/incident reads for any customer running outside
-`us-east-1` or across multiple regions — the gap [field record F7](../../../../help/aws-cloud-connect-field-record.md)
+`us-east-1` or across multiple regions — the gap [field record F7](../../../../archive/help/aws-cloud-connect-field-record.md)
 first surfaced. Removes `AWS_REGION_LIMITATION_COPY` from the connect panel.
 **Governing ADRs:**
 [ADR 0087](../../../../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
@@ -83,7 +83,7 @@ every result with its region.
 
 1. [ADR 0087](../../../../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
    in full — it is the whole product shape of this unit.
-2. [field record F7](../../../../help/aws-cloud-connect-field-record.md) — the first-hand account
+2. [field record F7](../../../../archive/help/aws-cloud-connect-field-record.md) — the first-hand account
    of the gap, and §5 item 2's original UI recommendation (superseded by VD11, now correctly
    resolved by this unit instead).
 3. `agent_core/cloud_credentials.py::validate_aws_grant` and `_default_aws_client_factory` — read

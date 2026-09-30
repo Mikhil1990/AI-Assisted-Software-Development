@@ -14,15 +14,15 @@ usefully — the things a redesign gets wrong *by default*, because we already g
 wrong once.
 
 Read this first. Go to the field records for the raw evidence behind any claim here:
-[AWS](aws-cloud-connect-field-record.md) · [GCP](gcp-cloud-connector-field-report.md) ·
-[Azure](azure-cloud-connector-field-report.md).
+[AWS](../archive/help/aws-cloud-connect-field-record.md) · [GCP](../archive/help/gcp-cloud-connector-field-report.md) ·
+[Azure](../archive/help/azure-cloud-connector-field-report.md).
 
 **Know which of the four documents you are in**, because they have different audiences and only one
 of them is safe to show a customer:
 
 | Document | Audience | What it is |
 |---|---|---|
-| [onboarding.md](onboarding.md) | **customer-facing** | the instructions a customer follows. Its per-cloud sections are *generated from the renderers*, so they cannot drift from what we emit. **If you change the flow, change this too** — it is the only one a customer reads |
+| [onboarding.md](../help/onboarding.md) | **customer-facing** | the instructions a customer follows. Its per-cloud sections are *generated from the renderers*, so they cannot drift from what we emit. **If you change the flow, change this too** — it is the only one a customer reads |
 | the three `*field*.md` records | internal | dated evidence of what happened on the day each cloud was first connected |
 | this playbook | internal | the design brief — what to build next and what not to get wrong |
 
@@ -372,7 +372,7 @@ implemented — unit R13 `tasks/03`, 2026-09-04.**
   Route `GET /api/cloud-grant-templates/aws?token=<JWT>` — public, purpose-scoped, ~30 min, no
   audience in the token.
   Download-and-upload is retained permanently — it is how a security reviewer reads the template
-  before running it. (original reasoning: [AWS field record](aws-cloud-connect-field-record.md) §6 Q1).
+  before running it. (original reasoning: [AWS field record](../archive/help/aws-cloud-connect-field-record.md) §6 Q1).
 - ~~**Q2 — do the AWS role and stack names get per-grant suffixes?**~~ **Closed & built
   (`tasks/03`)** —
   [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1: yes,

@@ -5,7 +5,7 @@
 - `tasks/01` must be done and verified: the storage for a class exists and is nullable.
 - Read [ADR 0081](../../../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
   §3, §4 and §5, and this spec's [§Review Notes](../spec-plan.md#review-notes) 2, 3, 5, 9.
-- Read [the playbook](../../../../../help/connector-experience-playbook.md) §3 (*A failure class the
+- Read [the playbook](../../../../../roadmap/connector-experience-playbook.md) §3 (*A failure class the
   response does not name*) and §6 items 5–6, plus the GCP field record §6.5. The `SERVICE_DISABLED`
   finding is live evidence, not a hypothesis.
 - **This task gates a security claim.** `is_evidence_of_least_privilege` decides whether the product

@@ -48,9 +48,14 @@ describe.each(HELP_DOCS.map((d) => [d.slug, d.title] as const))("help page /%s",
   it("leaks no internal reference into the DOM", () => {
     const { container } = renderHelp(`/help/${slug}`);
     const text = container.textContent ?? "";
-    for (const banned of [/ADR\s*\d/, /agent_core\//, /phase-[0-9a-z]+\/\d/, /\bratif/i, /\bpacket/i]) {
+    for (const banned of [/ADR\s*\d/, /agent_core\//, /phase-[0-9a-z]+\/\d/, /\bratif/i]) {
       expect(text).not.toMatch(banned);
     }
+    // "packet" may appear only where a customer types it (a command flag), never in prose —
+    // the same line render_help_docs.py's guard draws.
+    const prose = container.cloneNode(true) as HTMLElement;
+    prose.querySelectorAll("code, pre").forEach((el) => el.remove());
+    expect(prose.textContent ?? "").not.toMatch(/\bpacket/i);
   });
 });
 

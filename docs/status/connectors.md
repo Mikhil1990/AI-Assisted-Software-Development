@@ -117,9 +117,9 @@ Azure or GCP pipeline scope for symmetry.
   `db_postgres.upsert_org_cloud_grant` was widened in the same shape and is covered by the same
   route tests, but no Postgres deployment has applied it.
 
-Full field records, written from the live runs: [aws-cloud-connect-field-record.md](../help/aws-cloud-connect-field-record.md),
-[gcp-cloud-connector-field-report.md](../help/gcp-cloud-connector-field-report.md),
-[azure-cloud-connector-field-report.md](../help/azure-cloud-connector-field-report.md).
+Full field records, written from the live runs: [aws-cloud-connect-field-record.md](../archive/help/aws-cloud-connect-field-record.md),
+[gcp-cloud-connector-field-report.md](../archive/help/gcp-cloud-connector-field-report.md),
+[azure-cloud-connector-field-report.md](../archive/help/azure-cloud-connector-field-report.md).
 
 ### The connector remediation pass (unit R15) — the one outbound LLM call, and its redaction boundary
 

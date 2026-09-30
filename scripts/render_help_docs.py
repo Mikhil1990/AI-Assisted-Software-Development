@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Render the customer help documents into the SPA bundle, and guard what they may say.
 
-The three files under ``docs/help/`` listed in :data:`HELP_DOCS` are the **only** authored
+The files under ``docs/help/`` listed in :data:`HELP_DOCS` are the **only** authored
 copy of the in-app help. This script renders them verbatim into a generated TypeScript
 module the SPA imports, so the markdown stays the single source and nobody retypes prose
 into a ``.tsx``.
@@ -57,15 +57,16 @@ class HelpDoc:
 
 
 # Order is the order a new customer should read them, and the order the nav renders.
-# A file NOT listed here is not published — the three field records and the connector
-# playbook under docs/help/ are internal and deliberately absent.
+# A file NOT listed here is not published. Slugs never change once published: they are
+# bookmarked /app/help/<slug> links (only the nav label is free to change).
 HELP_DOCS: list[HelpDoc] = [
     HelpDoc("getting-started", HELP_DIR / "connect-your-repo-and-cloud.md", "Getting started"),
-    HelpDoc("roles-and-reviews", HELP_DIR / "roles-and-reviews.md", "Roles and reviews"),
-    HelpDoc("onboarding", HELP_DIR / "onboarding.md", "Security & onboarding guide"),
+    HelpDoc("roles-and-reviews", HELP_DIR / "roles-and-reviews.md", "Working on a request"),
+    HelpDoc("claude-code", HELP_DIR / "local-setup-and-integration-qa.md", "Using Claude Code"),
+    HelpDoc("onboarding", HELP_DIR / "onboarding.md", "Security & cloud reference"),
 ]
 
-# Filename → slug, for rewriting the links the three docs make to each other so they
+# Filename → slug, for rewriting the links the docs make to each other so they
 # resolve in-app rather than 404ing on a .md path the SPA does not serve.
 BY_FILENAME = {d.source.name: d.slug for d in HELP_DOCS}
 
@@ -77,6 +78,10 @@ class Rule:
     name: str
     pattern: re.Pattern[str]
     fix: str
+    # True: the rule applies to prose only — inline code spans and fenced blocks are exempt.
+    # Used for a word a customer must type verbatim (the `--packet-id` flag) but must never
+    # read as vocabulary.
+    prose_only: bool = False
 
 
 # The house rule these encode is the one atop agent_monitoring/frontend/src/copy.ts, plus
@@ -117,12 +122,18 @@ RULES: list[Rule] = [
     ),
     Rule(
         "internal vocabulary",
-        re.compile(r"\bratif\w*|\bseams?\b|\bpackets?\b|\btier-1b\b|§"),
+        re.compile(r"\bratif\w*|\bseams?\b|\btier-1b\b|§"),
         "use the customer word: sign off / shared interface / document",
     ),
     Rule(
+        "internal vocabulary in prose",
+        re.compile(r"\bpackets?\b"),
+        "say 'the approved work' in prose; the word may appear only inside a command or code block",
+        prose_only=True,
+    ),
+    Rule(
         "pinned version",
-        re.compile(r"@v\d+\.\d+\.\d+"),
+        re.compile(r"(?:@|/)v\d+\.\d+\.\d+"),
         "point at the install command the dashboard shows instead of pinning here",
     ),
 ]
@@ -139,9 +150,13 @@ def guard_document(doc: HelpDoc, text: str) -> list[str]:
     """
     problems: list[str] = []
     rel = doc.source.relative_to(REPO)
+    in_fence = False
     for lineno, line in enumerate(text.splitlines(), start=1):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+        prose = "" if in_fence else re.sub(r"`[^`]*`", "", line)
         for rule in RULES:
-            for m in rule.pattern.finditer(line):
+            for m in rule.pattern.finditer(prose if rule.prose_only else line):
                 problems.append(
                     f"{rel}:{lineno}: {rule.name} — {m.group(0)!r} "
                     f"(this page is published to customers; {rule.fix})"

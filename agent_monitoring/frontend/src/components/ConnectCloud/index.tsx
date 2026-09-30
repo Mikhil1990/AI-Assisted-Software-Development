@@ -5,9 +5,9 @@
 // console, and disconnecting here revokes nothing.
 //
 // Everything below that looks like a design choice is a finding from a live run against
-// a real third-party account — see docs/help/{aws-cloud-connect-field-record,
+// a real third-party account — see docs/archive/help/{aws-cloud-connect-field-record,
 // gcp-cloud-connector-field-report,azure-cloud-connector-field-report}.md and the
-// forward-looking docs/help/connector-experience-playbook.md.
+// forward-looking docs/roadmap/connector-experience-playbook.md.
 //
 // Unit R14 moved this flow out of Settings.tsx into its own file (it had grown past
 // 2,100 lines) and added, without smoothing the three clouds into one shape (ADR 0082

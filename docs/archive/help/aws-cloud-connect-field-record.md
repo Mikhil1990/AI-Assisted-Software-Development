@@ -4,7 +4,7 @@
 > UI recommendations below are a *record of what was asked for*, not an outstanding worklist —
 > some shipped, some were deliberately not built, and some turned out to be backend gaps. For
 > what the panel does today, what the API actually returns, and what to improve next, read
-> **[connector-experience-playbook.md](connector-experience-playbook.md)** first. The evidence
+> **[connector-experience-playbook.md](../../roadmap/connector-experience-playbook.md)** first. The evidence
 > below is still the source of truth for *why* each recommendation exists.
 
 

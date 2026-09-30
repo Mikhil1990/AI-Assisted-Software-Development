@@ -1425,7 +1425,7 @@ produced four ADRs, three spec plans and nine task files.
 **Why this session happened.** R12 closed the same day, having proved the *mechanism*: three live,
 credential-free cloud grants against real third-party accounts, each with a negative control. What it
 did not build is the experience a customer who is not the author has to get through. The
-[connector experience playbook](../help/connector-experience-playbook.md) — written at R12's close —
+[connector experience playbook](../roadmap/connector-experience-playbook.md) — written at R12's close —
 already carried the ranked list. This session turned that list into scheduled work and closed the
 open decisions blocking it.
 

@@ -6,7 +6,7 @@
   This task renders stored, classified evidence; without it the client would re-derive classification.
 - Read [ADR 0082](../../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
   §1, §2, §4, §6 and this spec's [§Review Notes](../spec-plan.md#review-notes) 1, 2, 3, 5, 6, 7, 9, 11.
-- Read [the playbook](../../../../../help/connector-experience-playbook.md) §4 **in full** before
+- Read [the playbook](../../../../../roadmap/connector-experience-playbook.md) §4 **in full** before
   writing a single component. Every asymmetry there is load-bearing and a shared three-column
   component violates the first three of them.
 - Read [`docs/help/onboarding.md`](../../../../../help/onboarding.md). It is the only one of the four

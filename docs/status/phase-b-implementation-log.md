@@ -4115,7 +4115,7 @@ speculatively before the build, so it contradicted the implementation in ways th
   VyomGrid **revokes nothing** in the customer's account (VD7).
 
 **A new internal field record was written from this session** —
-[`docs/help/aws-cloud-connect-field-record.md`](../help/aws-cloud-connect-field-record.md). It is
+[`docs/archive/help/aws-cloud-connect-field-record.md`](../archive/help/aws-cloud-connect-field-record.md). It is
 **not** customer-facing (`onboarding.md` is); it captures the connection as it was actually
 performed — the six phases and their four place-changes, the verbatim commands and STS output, and
 **thirteen findings** written as *what happened → what the UI must do*, as the evidence base for
@@ -4430,7 +4430,7 @@ Implementation judgements, none of which re-opens a closed decision; all are sta
 
 #### A field report was written for `tasks/05`
 
-[`docs/help/gcp-cloud-connector-field-report.md`](../help/gcp-cloud-connector-field-report.md) —
+[`docs/archive/help/gcp-cloud-connector-field-report.md`](../archive/help/gcp-cloud-connector-field-report.md) —
 the whole GCP run captured while the detail was exact: every manual step counted (§3), both live
 defects with root cause (§4), the design properties that held and must not be lost in a UI (§5), a
 friction assessment with concrete panel recommendations (§6), what is still unproven (§7), and six
@@ -4479,7 +4479,7 @@ over `_ADAPTERS`.
 `tasks/04` and ADR 0080 §*Explicitly deferred* both instructed this session to record the
 cross-tenant exchange as **unverified**. A second Entra tenant became available on the day, so it was
 exercised for real instead. Full chronology and evidence:
-[docs/help/azure-cloud-connector-field-report.md](../help/azure-cloud-connector-field-report.md).
+[docs/archive/help/azure-cloud-connector-field-report.md](../archive/help/azure-cloud-connector-field-report.md).
 
 Tenant A (us) `749804a2-…` → tenant B (customer) `2580a585-…`, a personal-email Default Directory on
 **Entra ID Free**. Run from the `vyomgrid-dashboard` App Service SSH console — **not** a developer
@@ -4615,7 +4615,7 @@ successfully and failed only at exchange time. `az webapp identity assign --iden
 `tests/agent_core/test_azure_federated_call_sites.py` (new) ·
 `tests/agent_monitoring/test_cloud_grants.py`.
 
-Docs reconciled: `docs/help/azure-cloud-connector-field-report.md` (new) · `docs/help/onboarding.md`
+Docs reconciled: `docs/archive/help/azure-cloud-connector-field-report.md` (new) · `docs/help/onboarding.md`
 (Variation C rewritten to what ships; the "what is live today" banner now says all three clouds) ·
 `docs/architecture/07-deployment-view.md` · `docs/decisions/0080-…md` (Status line + dated append) ·
 `map/02` (the `cloud_credentials.py` row and both call-site rows) · `map/04` (the `org_cloud_grants`
@@ -4713,7 +4713,7 @@ live; the Postgres backend for `0032`.
 
 `agent_core/cloud_credentials.py` (the one-line unwrap + its comment) ·
 `tests/agent_core/test_cloud_credentials.py` (three default-probe tests) ·
-`docs/help/azure-cloud-connector-field-report.md` §6 · this log ·
+`docs/archive/help/azure-cloud-connector-field-report.md` §6 · this log ·
 `docs/constitution/specs/phase-b/30-…/spec-plan.md` Status line (tests 500).
 
 #### Where the next session starts
@@ -4773,7 +4773,7 @@ the Postgres backend for migration `0032`. That is the whole remaining list for 
 
 #### Files touched
 
-`docs/help/azure-cloud-connector-field-report.md` (§2.7 new, §5 propagation note, §6 new section
+`docs/archive/help/azure-cloud-connector-field-report.md` (§2.7 new, §5 propagation note, §6 new section
 for `tasks/05`, §7's list reduced) · this log.
 
 #### Where the next session starts
@@ -5005,7 +5005,7 @@ outstanding. What is left is not this unit:
 ### Addendum, same session — the connector-experience playbook
 
 The session's learnings were consolidated into a new
-[docs/help/connector-experience-playbook.md](../help/connector-experience-playbook.md): the
+[docs/roadmap/connector-experience-playbook.md](../roadmap/connector-experience-playbook.md): the
 forward-looking brief for anyone improving the connector UX in the web app — the built state
 machine, the API contract with its traps, the permanent per-cloud asymmetries, a re-ranked list of
 what to build next, the seven open decisions, and twelve traps a redesign hits by default. The three
@@ -5310,7 +5310,7 @@ up front per the task file's explicit flag).
 `failure_class: "over_privileged"` added to the captured over-privileged Azure payload,
 which is what that same validate returns now) · `docs/constitution/product/map/01-feature-map.md`,
 `02-module-graph.md`, `03-runtime-flows.md`, `04-data-contracts.md`, `05-surface-map.md` ·
-`docs/help/connector-experience-playbook.md` (§3 + §6 items 1/2/5/6) · this spec's
+`docs/roadmap/connector-experience-playbook.md` (§3 + §6 items 1/2/5/6) · this spec's
 `spec-plan.md` (Status line + Planned Scope rows 4–8 + task-split row).
 
 **What was decided in-session:** the user chose "manual verification only" over adding a
@@ -5448,7 +5448,7 @@ a captured scratchpad script instead. This closes unit R13.
 **Files touched:** `agent_core/cloud_credentials.py` · `agent_monitoring/auth.py` ·
 `agent_monitoring/api.py` · `agent_monitoring/frontend/src/pages/Settings.tsx` ·
 `agent_monitoring/frontend/src/types.ts` · `docs/help/onboarding.md` ·
-`docs/help/connector-experience-playbook.md` ·
+`docs/roadmap/connector-experience-playbook.md` ·
 `docs/constitution/product/map/{01-feature-map,02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md` ·
 this spec's `spec-plan.md` (Status line + Planned Scope rows 9–11 + task-split row). No
 migration (the name is stored nowhere it is read as a key). No new ADR — ADR 0084 already
@@ -5980,7 +5980,7 @@ components mounted in `CloudGrantCard`). `agent_monitoring/frontend/src/types.ts
 `agent_monitoring/frontend/src/index.css` (three classes).
 `tests/agent_monitoring/test_connect_cloud_panel.py` (one test renamed + rewritten — not added).
 Docs: `docs/help/onboarding.md` (evidence-panel paragraph in the panel narrative),
-`docs/help/connector-experience-playbook.md` (§2 bullet struck, §5 negative-control + GCP
+`docs/roadmap/connector-experience-playbook.md` (§2 bullet struck, §5 negative-control + GCP
 script-output paragraphs, §6 item 5 struck-with-follow-up, §9 two new "not proven" bullets),
 `docs/constitution/product/map/01-feature-map.md` (F21e + Files rows + reverse index),
 `map/03-runtime-flows.md` (new R13a step "3a. step connected"),
@@ -6126,7 +6126,7 @@ later additive step. K7: no committed telemetry test.
 | 5 | model stubbed to `raise` → `failure_class` still `service_disabled` (R13's), KB command + explanation returned, not blocked. A no-KB class + model down → `disposition: failed_open`, class preserved, usable explanation. Response captured in `verify_out.txt`. |
 | 6 | model stubbed to return `{"failure_class": "permission_denied", …}` for an R13 `scope_mismatch` → `result.failure_class == "scope_mismatch"` and `telemetry.failure_class == "scope_mismatch"`. |
 | 7 | model stubbed to return a CloudFormation template in **every** field → `result.command is None` (`_sanitise_command` dropped it), the result type has no `template`/`artifact`/`policy`/`rendered` field, nothing written except the telemetry row. |
-| 8 | GCP `service_disabled` (model forced down) → `command == 'gcloud services enable iamcredentials.googleapis.com --project="centered-song-507523-d3"'`, `provenance == "knowledge_base"`, from KB entry `gcp-exchange-iamcredentials-disabled` (`docs/help/gcp-cloud-connector-field-report.md §2.5, §4.1`). **Also verified against the live configured Fireworks model** — command unchanged, explanation model-rephrased, telemetry captured 829/2116 tokens. |
+| 8 | GCP `service_disabled` (model forced down) → `command == 'gcloud services enable iamcredentials.googleapis.com --project="centered-song-507523-d3"'`, `provenance == "knowledge_base"`, from KB entry `gcp-exchange-iamcredentials-disabled` (`docs/archive/help/gcp-cloud-connector-field-report.md §2.5, §4.1`). **Also verified against the live configured Fireworks model** — command unchanged, explanation model-rephrased, telemetry captured 829/2116 tokens. |
 | 9 | `not_propagated` → `retry_offered is True`, `command is None`, explanation is wait-and-retry. The surface additionally suppresses the panel while a first failure is provisional. |
 | 10 | `named_steps_for(<class>)` returns a non-empty deterministic tuple for every class, identical across calls; result contract + surface carry no raw/streamed model field (grep-clean). |
 | 11 | `unclassified` → `explanation` **byte-equal** to the input provider text, `unrecognised is True`, `disposition == "unclassified"` (no model call); surface renders "We don't recognise this error your cloud returned". |
@@ -6191,7 +6191,7 @@ decision.
 `tests/agent_monitoring/test_connect_cloud_panel.py` (one existing assertion updated) ·
 `data/agent_monitoring.db` (migrated `0035` → `0036_model_pass_telemetry` — tracked, as R14's `0035`
 was) · `docs/constitution/product/map/{01-feature-map,02-module-graph,03-runtime-flows,04-data-contracts}.md` ·
-`docs/help/connector-experience-playbook.md` · this spec's `spec-plan.md` ·
+`docs/roadmap/connector-experience-playbook.md` · this spec's `spec-plan.md` ·
 `docs/roadmap/unit-catalog.md`. `specs/README.md` / `not-built.md` / `CLAUDE.md` §8 regenerated by
 `spec_status_rollup.py --write`.
 

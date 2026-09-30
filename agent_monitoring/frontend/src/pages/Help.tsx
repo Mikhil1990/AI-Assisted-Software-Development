@@ -27,7 +27,7 @@ export default function Help() {
   const doc = HELP_DOCS.find((d) => d.slug === slug) ?? HELP_DOCS[0];
 
   // Jump to the top when moving between pages — without this the next page opens
-  // scrolled to wherever the previous one was, which on a 1,100-line guide reads as a
+  // scrolled to wherever the previous one was, which on a long reference page reads as a
   // broken link.
   useEffect(() => {
     // `?.` on the method too: scrollIntoView is absent under jsdom and in a few older

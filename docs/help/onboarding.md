@@ -1,1211 +1,289 @@
-# Customer Onboarding & Security Guide
+# Security & cloud reference
 
-> **Audience:** anyone onboarding an organization. **Sections 0 and 2 need no technical
-> background** — they are for the org admin. **Sections 1 and 3–5** are for the person doing the
-> technical setup (cloud access).  
-> **Platform:** VyomGrid SDLC Agent Platform (`https://app.vyomgrid.com`)  
-> **Security classification:** public / customer-facing.  
-> **Want the short version?** [Getting started: connect your code and your cloud](connect-your-repo-and-cloud.md)
-> is one page, plain language, and covers the whole setup. Come back here for security,
-> compliance, exact permission lists, Terraform and audit-log detail.  
-> **Staying here? Start with [Section 0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
-> **Everything on this page describes what the product does today.**
-
----
-
-## ⚡ Fast Track for Startups & Solo Teams (3-Minute Setup)
-
-If you are a fast-moving team looking to get started immediately, follow these three steps:
-
-1. **Sign in**: Go to `https://app.vyomgrid.com` and click **Sign In** (via GitHub or Google
-   Workspace) using the founder-link invite the product owner sent you. That link is what creates
-   your organization and makes you its admin. Signing in without one leaves your account in a
-   waiting state until an existing admin adds you to a team.
-2. **Connect Repo**:
-   In **Product → Repositories → Connect a repository**, pick where it's hosted, paste your repo URL
-   and click **Connect**. On GitHub you're sent to install the VyomGrid GitHub App (read-only,
-   only the repositories you pick); on GitLab, Azure DevOps or Bitbucket, onboarding needs a
-   read-only access token stored in your org's own secret store (Section 2, Step 2). VyomGrid's own
-   servers then clone and index it — there is nothing to run on your own machine.
-3. **Confirm your profile**: Open the **Product** page, review the auto-detected stack, then
-   open the item waiting in your **Inbox** and click **Approve**. You are live!
-
-*(For enterprise infrastructure, federated cloud grants, Terraform modules, and compliance guarantees, see below).*
+> **Audience:** security reviewers, and whoever creates cloud access for your organization.
+> **Platform:** VyomGrid (`https://app.vyomgrid.com`). **Classification:** public / customer-facing.
+>
+> **Setting up for the first time?** Follow [Getting started](connect-your-repo-and-cloud.md) —
+> sign-in, connecting code, connecting a cloud and confirming your product are all there. This page
+> is the detail behind it: what leaves your boundary, exactly what each connection may do, how to
+> check our calls in your own logs, and how to revoke.
+>
+> Everything here describes what the product does today. **Supabase and other log sources are not
+> yet connectable** from the app.
 
 ---
 
-## 0. What onboarding is — in plain terms (start here)
+## 1. What leaves your boundary
 
-**Onboarding is teaching the platform about your product so its agents can reason about it.**
-Nothing in your product is changed or moved. Think of it like a new senior engineer's first
-week: they get a copy of the code, read your architecture notes, are given **read-only** access
-to your cloud console, and learn who on your team signs off on what. Onboarding is the
-written-down version of exactly that.
+VyomGrid's agents read your code and, if you connect one, your cloud configuration — and they
+propose. **They never apply a change.** Every decision is signed by a named person in a signed-in
+browser.
 
-### Who does what
-
-| Person | Their part | Technical? |
+| Data | What happens to it | Stored by VyomGrid? |
 |---|---|---|
-| **The person who invited you** (VyomGrid product owner) | Emails you a one-time **founder link** that creates your organization | — |
-| **Your org admin** (normally whoever clicks the link first) | Signs in, connects the repo, answers a plain-language profile, approves it | No |
-| **Whoever can create cloud access** (the same person, or a separate infra/DevOps team) | Runs one script in your AWS / Azure / GCP console, pastes two values back | Yes — this one step |
+| **Source code** | Cloned into a temporary sandbox for one read, then wiped | ❌ **Never stored** |
+| **Code map** (the structure worked out from your code) | Built in the sandbox during the read, deleted with the clone | ❌ **Not stored** |
+| **Documentation files** | Copied word for word: text files (`.md`, `.mdx`, `.txt`, `.rst`, up to 1 MiB each) under `docs/`, `constitution/` and `incidents/` (not `archive/`), plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files | ✅ **Stored** until you disconnect the repository |
+| **Your answers, sign-offs and our drafted description of your product** | Written in the app | ✅ **Stored** — it is your product's record |
+| **Secrets and keys** | Cloud access uses short-lived tokens exchanged at read time | ❌ **No customer credential stored** — no cloud or database password |
+| **Cloud configuration** | Read with a short-lived federated token during a run | ❌ Held in memory during the run only |
+| **Your application's data** | Never read | ❌ No access to your application databases |
 
-If the admin can't do the cloud step, they generate a **hand-off link** from the Connect cloud
-panel and send it to the right person. That person needs no account, and the link does exactly
-one thing.
+A developer writing code keeps their own checkout on their own machine, as always — that copy was
+never ours.
 
-### How your repo is connected
+## 2. AI and data handling
 
-Every connected repository is read the same way: VyomGrid clones it into a temporary sandbox,
-indexes it, then wipes the clone. Nothing is installed on your own machine, and there is nothing
-to run yourself.
+- **Where your code goes during a run.** Code and context are sent to the commercial AI model APIs
+  VyomGrid is configured with, for the length of a run, to draft descriptions and proposals.
+  VyomGrid does not train any model on your code. Ask us for the current provider list if your
+  review needs it.
+- **Your data stays about structure.** The agents reason about code and configuration, never about
+  records in your application's databases, which they cannot reach.
+- **Running an untrusted test command.** When an agent runs a test command against a proposed
+  change, it runs with a hard time limit, capped CPU and memory, and with credentials stripped from
+  its environment.
 
-| | |
+### Access control
+
+- **Sign-in** is through our identity provider (Auth0, OpenID Connect). There is no anonymous access.
+- **Two org roles**, admin and member. Admin rights gate configuration only.
+- **API tokens** are per person and bound to one organization. **A token can never approve, sign or
+  decide** — those need a signed-in browser.
+- **Every sign-off names a person.** Nothing an agent produces counts until a person with the right
+  role signs it, and nothing merges or deploys on its own.
+
+---
+
+## 3. Repository access
+
+Every repository is read the same way: VyomGrid's servers clone it into an isolated, unprivileged
+sandbox, index it, and wipe the clone. The code hosts differ only in how read access is granted.
+
+- **GitHub** — the VyomGrid GitHub App, installed on only the repositories you pick.
+  - **Permissions:** repository contents (read) and metadata (read). No write access, no issues, no
+    pull requests, no webhooks. We store the installation's number and nothing else.
+  - **Each clone** uses a token GitHub issues for about an hour, limited to that one repository,
+    handed to git only at clone time and never written to disk.
+  - **Authorize** — the second GitHub screen — is used once to confirm the installation belongs to
+    you, then thrown away.
+- **GitLab, Azure DevOps and Bitbucket** — a read-only access token you store in your org's own
+  secret store, under the name `gitlab-token`, `ado-pat` or `bitbucket-token`. We never hold it; it
+  is read from your store at clone time.
+
+**Several repositories in one product?** In the app, declare how many and connect them one by one
+(see Getting started). For scripted setups, an org admin can also run the import from the
+command line (`agent-cli import-product --org-id <your org id>`) or the API (`POST
+/api/products/<product id>/import`). It never guesses a match between repositories: a conflicting
+proposal stops and asks you, and re-running it on unchanged repositories writes nothing.
+
+---
+
+## 4. Cloud access
+
+### The identity model
+
+VyomGrid never asks you for a key. It proves who it is with a short-lived signed token, and your
+cloud trusts that token only for your grant:
+
+- **AWS and GCP** federate against our public OpenID Connect endpoint
+  (`https://app.vyomgrid.com/.well-known/openid-configuration` and its `jwks.json`). Both are
+  deliberately public: your cloud fetches them at each exchange.
+- **Azure** uses a managed identity in VyomGrid's own tenant plus our application registered in your
+  directory. It does not use the endpoint above.
+
+Every access token lasts at most one hour.
+
+### Connecting: the panel, or the API
+
+**Settings → Cloud** is the recommended path: one card per cloud that asks what to read, hands you
+the exact text to run in your console (behind **"show me exactly what this runs"**), takes the values
+you paste back, and verifies. The hand-off link, for when someone else holds cloud access, is
+described in Getting started; it can finish that one cloud connection and nothing else.
+
+For scripted onboarding or several organizations at once, the same flow is an API. It needs an
+org-admin token from **Settings → Advanced → API tokens**:
+
+| Step | Call |
 |---|---|
-| Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it |
-| Who runs the analysis | VyomGrid's servers |
-| What you install | Nothing — on GitHub, install the VyomGrid GitHub App from the connect form; on GitLab, Azure DevOps or Bitbucket, a read-only access token in your org's own secret store (Step 2) |
-| Uploaded | The **first-draft architecture description**, the drafted **repository profile**, your **questionnaire answers**, a **verbatim copy of your existing documentation** (exact file list in the Data Custody Matrix, Section 1.1), and **progress status**. **Never your source code or secrets.** The structural map itself is not uploaded or stored. |
-
-A developer writing code still works from their own checkout with Claude Code (or another coding
-tool) — that path is unaffected; this section is about how a repository is *read* for onboarding,
-review and background analysis.
-
-### What onboarding creates
-
-By the time you've confirmed it, the platform holds:
-
-- your **organization** — the private boundary everything else lives in;
-- a **first-draft architecture description** of your **product** — one description, not one per
-  repository. It is written by an agent after the scan finishes, from what VyomGrid already stores
-  about your product: the blocks and interfaces found in each connected repository, the README-class
-  files from your mirrored documentation, and your questionnaire answers. So connecting a second
-  repository *adds* to that one description rather than replacing what the first one said — and
-  re-scanning a repository that hasn't changed leaves it, and anyone's sign-off on it, alone. The
-  structural map itself is built during the run and is **not kept** — the clone it was built from
-  is wiped once the run finishes;
-- a draft **repository profile** — build and test commands and conventions for that repository;
-- a **verbatim copy of your existing documentation** (the files listed in Section 1.1), for reference and
-  for checking the profile against what your own docs say;
-- one **read-only cloud connection** per cloud you connect;
-- your **Product Profile** — the answers to the plain-language questionnaire;
-- all of it in one place: **Product**, in the left sidebar;
-- your **team roster** — who is admin, and later, who owns which review role.
-
-Nothing here executes or writes anything in your systems. Every cloud connection is read-only,
-and the architecture description is a draft until a human signs it — from the Product page itself,
-which walks you through five steps (Connect your repositories, Read the code, Answer our questions,
-Review what we drafted, Sign it off), each marked done, in progress, not started or blocked, so you
-always know what's next. See Section 2, Steps 4 and 5.
-
----
-
-## 1. Security Architecture & Custody Boundary
-
-VyomGrid provides an autonomous six-agent software development lifecycle loop (Product Understanding, Change Impact, Incident Learning, Code Correction, Feature Planning, Feature Build) protected by a dashboard-first human-in-the-loop (HITL) gate.
-
-### 1.1 Data Custody Matrix (What Leaves Your Boundary)
-
-| Data Category | Local Execution Mode | Hosted Execution Mode | Stored on VyomGrid Servers? |
-|---|---|---|---|
-| **Raw Source Code** | **Never leaves local machine/CI** | Cloned to ephemeral sandboxed memory (`/tmp`) during run | ❌ **Never stored**. Ephemeral sandbox wiped immediately upon completion. |
-| **AST & Symbol Graph** (`codebase-map.json`) | Generated locally and kept in your checkout (`--repo-path`) | Generated in the sandbox and deleted with the clone | ❌ **Not stored.** Temporary by design: for a cloned repository the graph index is dropped as soon as the map is written, and the clone is wiped. The map is read by the drafting step during the run; nothing on VyomGrid's servers keeps it. |
-| **Documentation files** | Uploaded from your checkout's doc roots | Uploaded from the sandboxed clone's doc roots | ✅ **Stored verbatim** — text files (`.md`, `.mdx`, `.txt`, `.rst`, up to 1 MiB each) under `docs/`, `constitution/`, `incidents/` (not `archive/`), plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files. Used for reference and for checking the repository profile against what your own docs say. Deleted when you disconnect the repository. |
-| **Secrets & Keys** | Resolved via ambient environment on local runner | Ephemeral STS / WIF tokens exchanged in memory | ❌ **Zero customer credentials stored**. No AWS/GCP/Azure/DB passwords. |
-| **Cloud Infrastructure** | Read via local `aws`/`gcloud`/`az` CLI | Read via federated short-lived STS tokens | ❌ Configuration metadata cached in-memory during run only. |
-| **Production User/Database Data** | **Never accessed** | **Never accessed** | ❌ **Absolute zero access**. No SQL access to application tables (`public.*`). |
-| **Error Traces & Incident Logs** | Push webhook payload or local log inspect | Push webhook payload or bounded error query | ✅ Retained in run history for root-cause analysis and postmortems. |
-
----
-
-### 1.2 AI Model Privacy & Zero-Training Guarantee
-
-Enterprise and healthcare customers (e.g. medical platforms, fintech) require binding guarantees regarding AI training and data leakage:
-
-* **Zero-Training Policy:** VyomGrid connects exclusively to commercial enterprise LLM APIs (Anthropic Claude, OpenAI, Google Vertex AI) with **Zero-Day Data Retention** and contractual agreements that **customer code, prompts, and context are NEVER used for model training**.
-* **IP & Content Boundary:** Proprietary business rules, clinical dictionaries, and database rows are isolated server-side. Agents analyze structural code patterns, not underlying proprietary dataset records.
-* **Prompt-injection sandboxing:** All hosted code execution runs inside an isolated, unprivileged Linux container sandbox with capped resources, stripped environment variables, network isolation, and ephemeral workspaces.
-
----
-
-### 1.3 Compliance & Regulatory Mapping
-
-* **SOC 2 Type II Alignment:**
-  * **CC6.1 (Logical Access):** SSO authentication via Auth0 (OIDC/SAML), role-based access control (`admin` vs `member`), and scoped PAT tokens.
-  * **CC6.3 (Least Privilege):** Cloud access is read-only by construction; IAM roles are constrained by granular `Condition` clauses.
-  * **CC6.8 (Unauthorized Changes):** Human-in-the-loop approval gates require authorized human signature before code patches or architecture changes are landed.
-* **Healthcare & Sensitive Data (HIPAA / India DPDP Act 2023):**
-  * Observability connectors are decoupled from application data stores. For database-backed stacks (e.g. Supabase, RDS, Cloud SQL), VyomGrid accesses strictly `logs.error_events` and is explicitly revoked access to `public.*` schema tables.
-
----
-
-## 2. Onboarding via the Hosted Web App
-
-The end-to-end web onboarding workflow:
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│ 1. Org Signup & Setup      (Admin signs in via Auth0; org auto-provisioned) │
-└──────────────────────┬──────────────────────────────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 2. Connect Repository      (Local-First CLI command OR GitHub App install)  │
-└──────────────────────┬──────────────────────────────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 3. Connect Cloud & Logs    (AWS OIDC, GCP WIF, Azure Entra, Supabase)       │
-└──────────────────────┬──────────────────────────────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 4. Product Profile         (Codebase mapped; plain-language questionnaire)  │
-└──────────────────────┬──────────────────────────────────────────────────────┘
-                       │
-┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 5. Approve & Go Live       (Admin signs off in the Inbox; ready)            │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Step 1: Organization Creation & Sign-in
-
-> **A new organization is created only by a founder link.** The product owner issues one and sends
-> it to your email address. A sign-in with no founder link creates a user account that belongs to no
-> organization, and it waits until an existing admin adds you to a team — signing in never creates
-> an organization on its own.
-
-1. The product owner emails you a founder-link invite (or you consume the link they hand you
-   directly).
-2. Follow the link, then click **Sign In** and authenticate using your corporate SSO, Google
-   Workspace, or GitHub account.
-3. Your organization is created at that point, from the founder link, not from sign-in alone.
-4. Consuming the founder link makes you that org's **Admin**, granting permission to configure
-   repositories, cloud grants, and runtime settings.
-
----
-
-### Step 2: Connect Your Repository
-
-In the dashboard, an org admin navigates to **Product → Repositories → Connect a repository**, picks
-where the repository is hosted — **GitHub**, **GitLab**, **Azure DevOps** or **Bitbucket** — and
-pastes its URL. Every connection is read the same way, by VyomGrid's own servers; the providers
-differ only in how that read access is granted.
-
-* **GitHub** has an app you install: choose **Connect and install GitHub App**.
-  * **The app is VyomGrid's, and it can read only what you pick.** Its permissions are repository
-    contents (read) and metadata (read), on only the repositories you select — no write access, no
-    issues, no pull requests, no webhooks. We store the installation's number and nothing else. It
-    is a **GitHub-side integration**, not a program on your computer.
-  * **GitHub shows you two screens.** First **Install**, where you choose the repositories; then
-    **Authorize**, which VyomGrid uses once to confirm the installation belongs to you and then
-    throws away. GitHub then returns you to **Product → Repositories**, which confirms
-    *GitHub App installed*.
-  * **If you close GitHub part-way**, the connection stays, marked *install not finished*. Click
-    **Finish installing** on it to resume — nothing is lost.
-  * Each clone uses a token GitHub issues for about an hour, limited to that one repository, handed
-    to git only at clone time and never written to disk; the clone runs in an isolated, unprivileged
-    sandbox.
-  * **To revoke:** GitHub → **Settings → Applications → Installed GitHub Apps → VyomGrid →
-    Uninstall**. The connection then stops cloning. You don't need to contact us.
-* **GitLab, Azure DevOps and Bitbucket** have no app to install: onboarding for them needs a
-  read-only access token stored in your org's own secret store, under the name `gitlab-token`,
-  `ado-pat` or `bitbucket-token`. We never hold that token ourselves — the runtime resolves it from
-  your store at read time.
-
-#### If your product spans several repositories
-
-Your organization has exactly one product profile, and one product may span several
-repositories — so the onboarding interview asks about all of them up front, before you connect any
-of them:
-
-1. **List every repository first.** The interview asks, for each repository: its URL, its role
-   (backend, frontend, database, deploy/infra, docs, tests, config, or other), the command that
-   builds it from a clean checkout, and the command that runs its tests. A single-repo product
-   answers this as a one-item list.
-2. **Run the import.** `agent-cli import-product --org-id <your org id>` (or `POST
-   /api/products/{product_id}/import` from the hosted app) walks the repositories you just listed —
-   backends first, then the database, then the frontend, then anything else — **shown as a suggested
-   order, not a rule**. Pass `--order url1,url2,...` to process them in a different sequence instead;
-   your order is always honored exactly as given, never second-guessed against the suggestion. For
-   each repository, in that order, it runs the same onboarding clone-and-index step Section 2/3 above
-   describes, then proposes what that one repository is: one **building block** of your
-   architecture (a deployable service, a datastore, or an external system), plus one **shared
-   interface** for each HTTP endpoint the repository exposes. Who calls each of those interfaces is
-   recorded as *not yet known* at this stage — onboarding never reads a second repository's code to
-   find callers, so it says plainly that it doesn't know rather than claiming "no one calls this".
-3. **A conflicting proposal stops for you, never auto-matches.** If a later repository's proposal
-   would rename or re-classify a building block an earlier repository already established (each
-   block is identified from the repository's own URL, so this only fires when something genuinely
-   changed), the import **halts before writing anything for that repository** and shows you the
-   existing block beside the proposed one, with your options: keep the existing one, take the
-   proposed one, attach this repository to a different existing block by name, or record it as a
-   brand-new block. It never guesses a match on your behalf — pick one, then re-run the same command with
-   `--resolutions '{"<block_key>": {"action": "...", "target_block_key": "..."}}'` (or the matching
-   `resolutions` field on the API call) to continue from exactly where it stopped; every repository
-   that already imported cleanly keeps what it wrote.
-4. **Running it again is safe.** An unchanged repository re-proposes exactly what is already
-   recorded, so a re-run writes nothing and reports no conflicts. Only a repository whose code
-   actually changed produces a fresh proposal.
-
-If you keep everything in one repository, you can answer the build and test commands once at the
-product level instead of repeating them per repository. Where both are answered, the per-repository
-answer is the one that's used.
-
-### Make QA's sign-off block the merge
-
-Once a feature has QA as part of it, every pull request VyomGrid builds for that feature carries a
-GitHub check named **"VyomGrid · QA sign-off"**. It opens as soon as the build is reported and
-passes only when your QA owner signs the drafted test plan — a sent-back or rejected test plan
-turns it red instead, with the reason. It rides on the App's `Checks: write` permission —
-already part of your installation, nothing further to install.
-
-By itself the check is only **advisory** — GitHub shows it, but nothing stops the merge until you
-make it required. That's a one-time step in your own repository:
-
-1. Open the repository's branch protection settings (or its rulesets) for the `main` branch.
-2. Add **`VyomGrid · QA sign-off`** as a required status check.
-
-**Make the check required only on repos where every feature goes through QA. A feature without QA
-never gets the check, and a required check that never arrives blocks the merge.**
-
-A push to the PR after it's been signed leaves the new commit unchecked — the plan was signed
-against the earlier diff, so the check must be signed again on the new head before the merge can
-go through.
-
----
-
-### Step 3: Cloud & Observability Connections (By Provider)
-
-VyomGrid operates **two identity anchors** — never a credential you mint for us:
-* **AWS & GCP:** Federated against our public OIDC discovery endpoint (`https://app.vyomgrid.com/.well-known/openid-configuration` and `jwks.json`). Both endpoints are deliberately public and unauthenticated — your cloud's STS fetches them anonymously at each exchange.
-* **Azure:** Federated via a managed identity in our own tenant plus Microsoft Entra multi-tenant consent. Azure does **not** use the OIDC issuer above.
-
-> **All three clouds — AWS, GCP and Azure — are supported, and each has been connected and read
-> end to end against a real customer account.** The per-cloud instructions below are generated from
-> the same code that produces your artifact, so they cannot drift from what you are actually handed.
->
-> **The self-serve panel is the recommended path.** It lives at **Settings → Cloud** — one
-> card per cloud, which walks an org admin through picking scopes, hands over the artifact to run in
-> *your* console, takes the values you paste back, and verifies the connection. The API flow shown
-> below is fully supported too, and is the better choice for Terraform/OpenTofu, scripted
-> onboarding, or connecting several organizations at once. Nothing on either path asks you to create
-> a static credential on any cloud, now or later.
->
-> **The guided experience.** Before anything is created the panel asks, in
-> plain terms, whether you can create the identity that cloud needs (an IAM role on AWS, a service
-> account and a Workload Identity pool on GCP, an enterprise application and role assignments on
-> Azure) — *I don't know* is a first-class answer, and we say plainly that we cannot check it for
-> you because we have no access to your cloud yet. Every step leads with what the grant will be able
-> to read, in your terms, and keeps the exact CloudFormation / `gcloud` / `az` text behind an
-> always-present **"show me exactly what this runs"** — collapsed by default, one click, never
-> hidden.
->
-> **Handing the cloud step to someone else.** If the person setting up the
-> organization is not the person who can create an IAM role / service account / enterprise
-> application — a founder without cloud access, or an enterprise where cloud sits with a separate
-> infrastructure team on a change-ticket schedule — the org admin can generate a **connection
-> link** from the card (*"Hand this step to whoever holds … access"*). The link:
-> * needs **no account** — the recipient opens it, sees the same plain-language flow and the same
->   artifact, runs it in *their* console, pastes back, and validates;
-> * does **exactly one thing** — finish that one cloud connection for that one organization. It
->   cannot read your repos, runs, approvals, members, or any other cloud grant, and it cannot change
->   what the grant may read;
-> * **expires after 14 days**, and the admin can **revoke it at any time** — revocation is immediate;
-> * is **not emailed** — the admin copies it and sends it however they normally reach that person;
-> * shows the admin a **wait state** on the card: who it went to, when it was issued, whether it has
->   been opened yet, and when it expires. Every action the recipient takes through it is recorded
->   against the link, not against the admin.
->
-> Re-generating a link (or revoking and issuing a new one) never re-mints the grant's audience, so a
-> stack the recipient already deployed keeps working.
->
-> **What the panel shows once a connection is live.** Once a connection is active the card shows what
-> the grant **cannot** do, from the stored validation evidence only — nothing is re-probed when you
-> open the page. Scopes you did not grant are listed as *not requested; not readable* (the artifact
-> you ran carries no permission for them). A read your cloud actually **evaluated and refused** is
-> shown as a **verified boundary** — but only when the platform's deterministic classifier called it
-> a permission denial; a denial that is really a disabled API (`SERVICE_DISABLED`) is shown as
-> **inconclusive, in those words**, because it looks identical on an over-privileged account and
-> proves nothing. An over-privileged grant carries a warning **beside the green badge**, on every
-> load, until you narrow it — never tucked into a collapsed section. The panel also points you at
-> **your own** audit trail for that cloud (CloudTrail / Cloud Audit Logs / Activity Log) — the full
-> queries are in [section 5](#5-security--secops-verification-guide-audit-logs) below — because a
-> customer who can see our calls in their own logs does not have to trust our copy.
-
----
-
-#### Variation A: Amazon Web Services (AWS)
-
-##### Option 1: Terraform / OpenTofu (Recommended for DevOps)
-Add this to your infrastructure repository:
-
-```hcl
-variable "vyomgrid_org_id" {
-  type        = string
-  description = "Your VyomGrid Organization ID (from https://app.vyomgrid.com)"
-}
-
-variable "vyomgrid_grant_audience" {
-  type        = string
-  description = "Unique grant audience generated in VyomGrid dashboard"
-}
-
-variable "vyomgrid_grant_external_id" {
-  type        = string
-  description = "The grant's opaque external_id (from the create-grant response). Its first 8 characters suffix the role name so two orgs — or a reconnect — never collide on it in one account."
-}
-
-# 1. Register VyomGrid OIDC Provider (if not already created)
-#    No thumbprint_list: AWS validates well-known CAs from its own trust store, and a
-#    hard-coded thumbprint is a stale value waiting to break your exchange. Verified against
-#    live STS without one.
-resource "aws_iam_openid_connect_provider" "vyomgrid" {
-  url            = "https://app.vyomgrid.com"
-  client_id_list = [var.vyomgrid_grant_audience]
-}
-
-# 2. Read-Only Trust Role
-#    The trust conditions pin BOTH aud and sub with StringEquals. Never use StringLike and
-#    never wildcard either value: a wildcard on aud would let any other VyomGrid customer's
-#    token assume this role.
-resource "aws_iam_role" "vyomgrid_readonly" {
-  # Per-grant name: the first 8 chars of the grant's external_id, the same value
-  # VyomGrid's generated template uses and the qualifier on the STS session name your
-  # CloudTrail records. Two orgs connecting one account no longer collide on `AlreadyExists`.
-  name = "VyomGridFederatedReadRole-${substr(var.vyomgrid_grant_external_id, 0, 8)}"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Effect = "Allow"
-        Principal = {
-          Federated = aws_iam_openid_connect_provider.vyomgrid.arn
-        }
-        Action = "sts:AssumeRoleWithWebIdentity"
-        Condition = {
-          StringEquals = {
-            "app.vyomgrid.com:aud" = var.vyomgrid_grant_audience
-            "app.vyomgrid.com:sub" = "org:${var.vyomgrid_org_id}"
-          }
-        }
-      }
-    ]
-  })
-}
-
-# 3. Inline least-privilege policy — exactly the actions VyomGrid calls, and nothing else.
-#    NO managed policy is attached. `ReadOnlyAccess`, `ViewOnlyAccess` and `SecurityAudit`
-#    grant data-plane reads across every service in the account; VyomGrid does not ask for
-#    them and its generated template refuses to emit them. Keep only the statements for the
-#    feature scopes you actually ticked when you created the grant.
-resource "aws_iam_role_policy" "vyomgrid_least_privilege" {
-  name = "VyomGridLeastPrivilegeRead"
-  role = aws_iam_role.vyomgrid_readonly.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      # Infrastructure read
-      {
-        Effect   = "Allow"
-        Action   = ["tag:GetResources"]
-        Resource = "*"
-      },
-      # Observability read — omit this block if you did not grant it
-      {
-        Effect   = "Allow"
-        Action   = ["logs:FilterLogEvents", "logs:DescribeLogGroups"]
-        Resource = "*"
-      },
-      # Pipeline read — omit this block if you did not grant it
-      {
-        Effect   = "Allow"
-        Action   = ["codepipeline:ListPipelines", "codepipeline:ListPipelineExecutions"]
-        Resource = "*"
-      },
-    ]
-  })
-}
-
-output "vyomgrid_role_arn" {
-  value       = aws_iam_role.vyomgrid_readonly.arn
-  description = "Paste this ARN into VyomGrid Settings -> Cloud Grants"
-}
-```
-
-##### Option 2: Generated CloudFormation Template (the verified path)
-
-VyomGrid generates the template for you, pre-filled with your grant's own audience and subject. This
-is the flow that has been run end to end against a real AWS account.
-
-```bash
-ORG=<your-org-id>            # from GET /api/me
-PAT=<an org-admin API token> # Settings -> API tokens
-
-# 1. Create the grant. Tick only the scopes you want; each one expands the policy.
-curl -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"cloud":"aws","feature_scopes":["infra_read"]}' \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants"
-# -> status "pending", plus a server-minted opaque `audience` and `external_id`.
-#    These are CSPRNG values, never derived from your org id. They are minted once and
-#    never rotated in place — rotating means creating a new grant.
-
-# 2. Fetch the template rendered from THAT grant. Its IAM role and (if you use the
-#    quick-create link) its CloudFormation stack are named
-#    VyomGridFederatedReadRole-<first 8 chars of external_id> — a per-grant name,
-#    so two orgs connecting one AWS account do not collide.
-curl -H "Authorization: Bearer $PAT" \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/template" \
-  | python3 -c "import json,sys;json.dump(json.load(sys.stdin)['template'],open('vyomgrid-cloud-grant.json','w'),indent=2)"
-#    The same response carries a `quick_create.console_url` — a short-lived signed link that
-#    opens CloudFormation with this template pre-loaded. It expires; re-fetch for a new one.
-```
-
-3. Deploy it in **your own** account: open `quick_create.console_url`, **or** CloudFormation →
-   Create stack → *With new resources* → upload `vyomgrid-cloud-grant.json` → tick **"I acknowledge
-   that AWS CloudFormation might create IAM resources with custom names"** → Create. (CLI: `aws
-   cloudformation deploy --capabilities CAPABILITY_NAMED_IAM`; the named capability is required
-   because the template pins a per-grant role name.)
-
-4. Take the stack's **`RoleArn`** output and hand it back, along with the AWS region(s) your
-   resources are in (`aws_regions` — a list, no default; the grant cannot validate without it),
-   then validate:
-
-```bash
-curl -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"aws_role_arn":"<the RoleArn output from your stack>","aws_regions":["us-east-1","eu-west-1"]}' \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws"
-
-curl -X POST -H "Authorization: Bearer $PAT" \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/validate"
-```
-
-The grant stays **`pending`** until validate passes, and **only** validate can set `active` — pasting
-a role ARN or a region list is a claim, not an activation. The Connect cloud panel does all of this
-in one card; the API is the path for Terraform/scripted onboarding.
-
-##### Reading the validate result (this surprises people)
-
-A passing validate looks like this:
-
-```
-"status": "active"
-exchange                          ok=true        credential expires in 3599s
-read:infra_read (us-east-1)       ok=true        tag:GetResources returned N resource(s)
-read:infra_read (eu-west-1)       ok=true        tag:GetResources returned N resource(s)
-trust_policy_bound_to_this_grant  checked=false  AccessDenied on iam:GetRole
-least_privilege                   checked=false  AccessDenied on iam:ListAttachedRolePolicies
-```
-
-The `read:` rows are **one per `(scope, region)` pair** — the panel groups them under each region.
-`exchange`, `trust_policy_bound_to_this_grant` and `least_privilege` are properties of the IAM role,
-not of a region, so they stay single rows however many regions you configure.
-
-**Those two `checked=false` rows are the correct result, not a fault.** Verifying them needs
-`iam:GetRole` and `iam:ListAttachedRolePolicies`, which the grant deliberately does not carry — so a
-properly scoped role genuinely cannot inspect itself. VyomGrid reports that it could not check,
-with the reason, rather than inventing a verdict or asking you for IAM read access to make its own
-validator pass.
-
-The inversion is worth remembering for a security review: **if those rows come back `checked=true`,
-the role has more permission than VyomGrid asks for.**
-
-If over-privilege *is* detectable, it is reported as a **warning and the grant still activates** —
-your IAM is the authority on what you choose to grant, not ours.
-
-##### Which regions VyomGrid reads
-
-You choose the AWS region(s) this grant reads, on the grant itself — in the Connect cloud panel's
-region multi-select, or with `aws_regions` on the PATCH body. **There is no default.** IAM trust is
-global, so the grant validates in any region, but every read after that is regional: inventory,
-pipeline history and incident enrichment all fan out across exactly the regions you configured, and
-each result is tagged with the region it came from. A federated grant with no region set **cannot be
-verified and cannot be read from** — `validate` refuses with a message naming the fix rather than
-guessing a region for you.
-
-Validation probes every `(scope, region)` pair independently: each pair is its own row in the
-validate result, and the grant reaches `active` once every scope you granted has succeeded in at
-least one region. One region failing (a half-finished multi-region rollout, a regional outage) is
-recorded as a failed row on that pair — it does not hold your other, correctly-configured regions
-back from activating.
-
-`AGENT_AWS_REGION` still applies, but only to the **non-federated** path — a self-hosted deployment
-that resolves static AWS keys from the operator's own environment for a Track C command run from a
-developer's machine (Section 3). It is never consulted for a federated grant, and has nothing to do
-with how a repository is onboarded (Section 2), which is always hosted now.
-
----
-
-#### Variation B: Google Cloud Platform (GCP)
-
-> **Everything below is generated by the platform, not hand-written** — it is the same text the
-> product emits, so it cannot drift from what you are actually handed. Fetch your own copy, with
-> your grant's real audience filled in, from
-> `GET /api/orgs/{org_id}/cloud-grants/gcp/template`.
-
-**`roles/viewer` is rejected**, exactly as `ReadOnlyAccess` is on AWS: it grants data-plane reads
-across every service in the project, which is far more than anything VyomGrid calls. The closed
-role list is:
-
-| Feature scope | Roles granted | APIs enabled | What actually reads |
-|---|---|---|---|
-| **Infrastructure read** | `roles/cloudasset.viewer` | `cloudasset.googleapis.com` | Cloud Asset `list_assets` |
-| **Observability read** | `roles/errorreporting.viewer`, `roles/logging.viewer` | `clouderrorreporting.googleapis.com`, `logging.googleapis.com` | Error Reporting `list_events`, Cloud Logging reads |
-
-There is deliberately **no GCP pipeline scope** — GitHub Actions and Azure Pipelines are not on a
-cloud IAM plane at all, so neither can be part of a cloud grant. A customer who wants only
-infrastructure drift never grants observability visibility, and vice versa: tick one scope and the
-other's role and API enablement do not appear in your script at all.
-
-Two properties the generated artifact holds, and which are worth checking before you run it:
-
-- **The provider is pinned to your grant alone.** `--allowed-audiences` carries exactly one opaque,
-  server-minted audience, and the attribute condition pins **both** `assertion.aud` **and**
-  `assertion.sub` with equality — never a prefix match, never a wildcard. A wildcard on either
-  would let another org federate into your project.
-- **Impersonation admits one subject, not the pool.** The `roles/iam.workloadIdentityUser` binding
-  names a single `principal://…/subject/org:<your org id>`. It is never
-  `principalSet://…/*`, which would admit every identity in the workload identity pool.
-
-##### Option 1: `gcloud` CLI script
-
-Run in Cloud Shell, signed in to the project you want to connect. Billing must be linked —
-`gcloud services enable` fails without it.
-
-```bash
-# VyomGrid federated read access — run in the GCP project you want to connect.
-# Scopes granted: infra_read, observability_read. No key is minted and nothing leaves this project:
-# VyomGrid presents a signed assertion from https://app.vyomgrid.com and receives a token valid
-# for at most one hour. Revoke at any time by deleting the pool and the account.
-
-PROJECT_ID="<your project id>"
-POOL_ID="vyomgrid"
-PROVIDER_ID="vyomgrid-oidc"
-SA_ID="vyomgrid-federated-read"
-SA_EMAIL="${SA_ID}@${PROJECT_ID}.iam.gserviceaccount.com"
-
-# 1. Enable the APIs the granted scopes read from.
-gcloud services enable cloudasset.googleapis.com --project="$PROJECT_ID"
-gcloud services enable clouderrorreporting.googleapis.com --project="$PROJECT_ID"
-gcloud services enable logging.googleapis.com --project="$PROJECT_ID"
-
-# 2. A Workload Identity Pool and an OIDC provider trusting VyomGrid's issuer.
-#    --allowed-audiences and --attribute-condition together pin this ONE grant.
-gcloud iam workload-identity-pools create "$POOL_ID" \
-  --project="$PROJECT_ID" --location="global" \
-  --display-name="VyomGrid"
-
-gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
-  --project="$PROJECT_ID" --location="global" \
-  --workload-identity-pool="$POOL_ID" \
-  --display-name="VyomGrid" \
-  --issuer-uri="https://app.vyomgrid.com" \
-  --allowed-audiences="<your grant's audience>" \
-  --attribute-mapping="google.subject=assertion.sub" \
-  --attribute-condition="assertion.aud == '<your grant's audience>' && assertion.sub == 'org:<your org id>'"
-
-# 3. A read-only service account carrying ONLY the roles for the granted scopes.
-gcloud iam service-accounts create "$SA_ID" \
-  --project="$PROJECT_ID" \
-  --display-name="VyomGrid federated read"
-
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$SA_EMAIL" \
-  --role="roles/cloudasset.viewer"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$SA_EMAIL" \
-  --role="roles/errorreporting.viewer"
-gcloud projects add-iam-policy-binding "$PROJECT_ID" \
-  --member="serviceAccount:$SA_EMAIL" \
-  --role="roles/logging.viewer"
-
-# 4. Let ONLY this grant's principal impersonate that account. The member below
-#    names one single subject — never a wildcard binding over the whole identity
-#    pool, which would admit every identity in it.
-PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
-gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
-  --project="$PROJECT_ID" \
-  --role="roles/iam.workloadIdentityUser" \
-  --member="principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/subject/org:<your org id>"
-
-# 5. Paste these two values back into VyomGrid Settings to finish connecting.
-echo "Workload Identity provider: projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/providers/$PROVIDER_ID"
-echo "Service account:            $SA_EMAIL"
-```
-
-##### Option 2: Terraform / OpenTofu
-
-Equivalent to the script above — run one or the other, not both.
-
-```hcl
-# VyomGrid federated read access — scopes granted: infra_read, observability_read.
-# Equivalent to the gcloud sequence. Nothing here mints or stores a key.
-
-variable "project_id" {
-  type    = string
-  default = "<your project id>"
-}
-
-resource "google_project_service" "vyomgrid_cloudasset" {
-  project            = var.project_id
-  service            = "cloudasset.googleapis.com"
-  disable_on_destroy = false
-}
-
-resource "google_project_service" "vyomgrid_clouderrorreporting" {
-  project            = var.project_id
-  service            = "clouderrorreporting.googleapis.com"
-  disable_on_destroy = false
-}
-
-resource "google_project_service" "vyomgrid_logging" {
-  project            = var.project_id
-  service            = "logging.googleapis.com"
-  disable_on_destroy = false
-}
-
-resource "google_iam_workload_identity_pool" "vyomgrid" {
-  project                   = var.project_id
-  workload_identity_pool_id = "vyomgrid"
-  display_name              = "VyomGrid"
-}
-
-resource "google_iam_workload_identity_pool_provider" "vyomgrid" {
-  project                            = var.project_id
-  workload_identity_pool_id          = google_iam_workload_identity_pool.vyomgrid.workload_identity_pool_id
-  workload_identity_pool_provider_id = "vyomgrid-oidc"
-  display_name                       = "VyomGrid"
-
-  # Both claims, both equality — this ONE grant, never a wildcard.
-  attribute_condition = "assertion.aud == '<your grant's audience>' && assertion.sub == 'org:<your org id>'"
-  attribute_mapping = {
-    "google.subject" = "assertion.sub"
-  }
-
-  oidc {
-    issuer_uri        = "https://app.vyomgrid.com"
-    allowed_audiences = ["<your grant's audience>"]
-  }
-}
-
-resource "google_service_account" "vyomgrid" {
-  project      = var.project_id
-  account_id   = "vyomgrid-federated-read"
-  display_name = "VyomGrid federated read"
-}
-
-resource "google_project_iam_member" "vyomgrid_cloudasset_viewer" {
-  project = var.project_id
-  role    = "roles/cloudasset.viewer"
-  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
-}
-
-resource "google_project_iam_member" "vyomgrid_errorreporting_viewer" {
-  project = var.project_id
-  role    = "roles/errorreporting.viewer"
-  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
-}
-
-resource "google_project_iam_member" "vyomgrid_logging_viewer" {
-  project = var.project_id
-  role    = "roles/logging.viewer"
-  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
-}
-
-# One single subject. A wildcard binding over the pool would admit every identity in it.
-resource "google_service_account_iam_member" "vyomgrid_impersonation" {
-  service_account_id = google_service_account.vyomgrid.name
-  role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.vyomgrid.name}/subject/org:<your org id>"
-}
-
-output "workload_identity_provider" {
-  value = google_iam_workload_identity_pool_provider.vyomgrid.name
-}
-
-output "service_account_email" {
-  value = google_service_account.vyomgrid.email
-}
-```
-
-##### Finishing the connection
-
-The script prints a **Workload Identity provider resource name** and a **service-account email**.
-Both go back onto the grant. In the **Settings → Cloud** panel you paste the script's last
-two `echo` lines into a single box and the panel pulls both values out and cross-checks them (the
-provider carries the project number, the email the project id — a disagreement means two different
-projects) before any call. Over the API it is two fields:
-
-```bash
-curl -X PATCH -H "Authorization: Bearer $VYOMGRID_PAT" -H "Content-Type: application/json" \
-  -d '{"gcp_workload_identity_provider":"projects/.../providers/vyomgrid-oidc",
-       "gcp_service_account_email":"vyomgrid-federated-read@<project>.iam.gserviceaccount.com"}' \
-  https://app.vyomgrid.com/api/orgs/<org_id>/cloud-grants/gcp
-```
-
-Then validate. A grant reaches `active` **only** through a passing validate — never by being
-created, and never on a schedule:
-
-```bash
-curl -X POST -H "Authorization: Bearer $VYOMGRID_PAT" \
-  https://app.vyomgrid.com/api/orgs/<org_id>/cloud-grants/gcp/validate
-```
-
-##### Reading the validate result
-
-The same rule as AWS applies, and it surprises people: **`checked: false` on the
-`provider_bound_to_this_grant` and `least_privilege` rows is the correct, expected outcome.** Both
-need permissions the closed role list deliberately does not grant, so on a genuine least-privilege
-grant they report "not verifiable from here" with the reason. `checked: true` on `least_privilege`
-means the service account holds *more* than it needs — and if it holds `roles/viewer`,
-`roles/editor` or `roles/owner`, you get a warning and **the grant still activates**. Your IAM is
-the authority on what you choose to grant, not ours.
-
-##### Revoking
-
-Delete the Workload Identity Pool provider and the service account in your own project. **Deleting
-the grant in VyomGrid revokes nothing** — it only forgets our record of it. The trust lives in your
-project and only you can remove it, which is the property this whole design exists to deliver.
-
----
-
-#### Variation C: Microsoft Azure
-
-> **Azure works differently from AWS and GCP, and the difference is visible to you.** VyomGrid
-> authenticates with a **user-assigned managed identity in its own tenant** — not with the
-> public OIDC issuer, and never with a client secret. An Entra federated identity credential carries
-> **no per-customer claim**: its issuer, subject and audience are all fixed and org-independent. So
-> Azure isolation is your tenant boundary, your Global Admin's authorization, and the role
-> assignments you make — not a per-grant audience. Correspondingly, an Azure grant stores no minted
-> audience at all, and you will not be asked to paste one.
-
-* **Architecture:** a multi-tenant Microsoft Entra enterprise application (service principal) in
-  *your* directory, holding only the Azure RBAC roles you assign it.
-
-##### Option 1: Azure CLI (the verified path)
-
-Run this as a **Global Administrator of the tenant you want to connect**. Azure Cloud Shell works and
-needs nothing installed. Check you are in the right directory first — `az account show` must print
-the tenant you intend to connect.
-
-```bash
-# VyomGrid federated read access — scopes granted: infra_read, observability_read.
-# No secret and no certificate exists for this application. VyomGrid presents a token
-# minted seconds earlier by a managed identity in its own tenant and receives an app-only
-# token in YOURS, valid for at most one hour.
-
-APP_ID="<VYOMGRID_APP_CLIENT_ID>"          # from GET .../cloud-grants/azure/template
-SUBSCRIPTION_ID="<YOUR_SUBSCRIPTION_ID>"
-RESOURCE_GROUP="<YOUR_RESOURCE_GROUP>"
-
-# 1. Provision VyomGrid's application in YOUR tenant. This creates the enterprise
-#    application and grants access to NOTHING — it only creates the identity that
-#    step 2 can name. Deleting that enterprise application revokes VyomGrid's access
-#    instantly, and only you can do it.
-az ad sp create --id "$APP_ID" 2>/dev/null || echo "already provisioned — continuing"
-SP_OBJECT_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv)
-
-# 2. Assign ONLY the roles for the scopes you ticked, at RESOURCE GROUP scope.
-#    Never assign Reader at subscription scope: Azure's built-in Reader is */read at
-#    whatever scope it lands on, so on Azure the SCOPE is the least-privilege control.
-#    Never Contributor, Owner or User Access Administrator — VyomGrid only ever reads
-#    and proposes, and never applies a change to your cloud.
-az role assignment create --assignee-object-id "$SP_OBJECT_ID" \
-  --assignee-principal-type ServicePrincipal --role "Reader" \
-  --scope "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP"
-
-# 3. Only if you ticked observability_read — scoped to the WORKSPACE, not the group.
-az role assignment create --assignee-object-id "$SP_OBJECT_ID" \
-  --assignee-principal-type ServicePrincipal --role "Log Analytics Reader" \
-  --scope "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.OperationalInsights/workspaces/<YOUR_WORKSPACE_NAME>"
-```
-
-In the portal instead of the CLI: **Resource group → Access control (IAM) → Add role assignment**,
-once per row. The enterprise application must exist first, which is what step 1 does.
-
-> **Why a CLI step rather than a consent link.** Microsoft's admin-consent URL exists to consent to
-> **API permissions**, and VyomGrid's application deliberately requests **none** — it needs no
-> Microsoft Graph access at all. Sending you to that URL returns `AADSTS1003031` and shows nothing.
-> Making it work would mean VyomGrid declaring a directory permission it never uses, which you would
-> then see in your own consent prompt. `az ad sp create` produces exactly the same enterprise
-> application, with the same instant revocation, and asks for nothing extra.
-
-##### Creating the grant and validating it
-
-```bash
-# 1. Create the grant. pipeline_read is not available on Azure — Azure Pipelines
-#    authenticates with an ADO PAT, which is not on a cloud IAM plane at all.
-curl -sS -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"cloud":"azure","feature_scopes":["infra_read","observability_read"]}' \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants"
-
-# 2. Fetch the artifact rendered for THAT grant (gives you APP_ID and the exact commands).
-curl -sS -H "Authorization: Bearer $PAT" \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure/template"
-
-# 3. Paste back what your own console produced. All references, never credentials.
-curl -sS -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"azure_tenant_id":"<TENANT_ID>","azure_subscription_id":"<SUBSCRIPTION_ID>",
-       "azure_resource_group":"<RESOURCE_GROUP>",
-       "azure_log_analytics_workspace_id":"<WORKSPACE_ID>",
-       "azure_consent_status":"granted"}' \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure"
-
-# 4. Validate. This is the ONLY thing that makes the grant usable.
-curl -sS -X POST -H "Authorization: Bearer $PAT" \
-  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure/validate"
-```
-
-Marking consent in step 3 is a **claim**, not an activation — the grant stays `pending` until step 4
-passes.
-
-##### Reading the validate result
-
-* `read:<scope>` failing → `invalid`, naming which scope. Usually the role assignment has not
-  propagated yet (give it a minute) or it landed on a different resource group than the one you
-  pasted back.
-* `scoped_to_resource_group` / `least_privilege` reported with `"checked": false` → **not a failure.**
-  Reading your own role assignments needs a permission the grant may not carry, and VyomGrid does not
-  ask for a wider role to make its own check pass. It says so rather than inventing a verdict.
-* A **write-capable role** (`Contributor`, `Owner`, `User Access Administrator`) → the grant still
-  activates, because your IAM is the authority on what you choose to grant, but it is reported
-  prominently. VyomGrid never applies a change to your cloud, so such a role grants far more than it
-  will ever use and removing it costs you nothing.
-
-##### Revoking
-
-Delete the enterprise application in **Microsoft Entra ID → Enterprise applications**, or remove the
-role assignments. Either ends VyomGrid's access immediately and needs nothing from us. Deleting the
-grant record in VyomGrid removes *our* record and revokes nothing in your tenant — only you can do
-that.
-
----
-
-#### Variation D: Supabase (Postgres & Observability)
-
-* **Architecture:** Push-triggered webhook alerts with a bounded follow-up query for that one incident's detail. Nothing is polled.
-* **Security Line:** **VyomGrid NEVER connects to or reads your application tables (`public.*`) or customer profiles.**
-
-##### Recommended Option: Webhook Log Drain (Zero DB Credentials)
-1. In your Supabase Dashboard, go to **Database → Webhooks** (or **Integrations → Log Drains**).
-2. Set the destination URL to:
-   ```text
-   POST https://app.vyomgrid.com/api/webhooks/incident
-   Headers:
-     X-VyomGrid-Org-ID: <YOUR_ORG_ID>
-     Authorization: Bearer <YOUR_WEBHOOK_SECRET>
-   ```
-3. Subscribe to error events and edge function crashes.
-
-##### Hardened Read-Only DB View (For Deep Error Diagnosis)
-If you require automated SQL log enrichment for errors:
-1. In Supabase SQL Editor, run:
-   ```sql
-   -- Create dedicated non-superuser role
-   CREATE ROLE vyomgrid_observer WITH LOGIN PASSWORD '<STRONG_SECRET>' NOSUPERUSER NOCREATEDB;
-   GRANT CONNECT ON DATABASE postgres TO vyomgrid_observer;
-   GRANT USAGE ON SCHEMA logs TO vyomgrid_observer;
-   GRANT SELECT ON logs.error_events TO vyomgrid_observer;
-
-   -- HARD WALL: Deny all access to public business data
-   REVOKE ALL ON ALL TABLES IN SCHEMA public FROM vyomgrid_observer;
-   REVOKE ALL ON SCHEMA public FROM vyomgrid_observer;
-   ```
-2. Store the connection string in **Settings → Runtime Configuration → Observability**. The adapter sets `session readonly = true` and queries strictly the parameterized `logs.error_events` table.
-
----
-
-### Step 4: Product Profile & Onboarding Questionnaire
-1. Once the repository is reached, our deterministic analyzer maps directory structures, package definitions, dependencies, and API boundaries into a codebase graph.
-2. In the dashboard, open **Product** in the left sidebar. It opens on **Overview**: what we know
-   about your product so far, and one card naming the next step. **Setup** holds the five steps —
-   Connect your repositories, Read the code, Answer our questions, Review what we drafted, Sign it
-   off. **Full write-up** shows all twelve sections, and **Connections** shows how the parts talk to
-   each other. You can rename your product at the top of the page.
-3. Review the plain-language questionnaire, grouped by topic (repositories & access, CI/CD, cloud
-   accounts, observability, and so on):
-   * **Stack & Architecture:** Confirms detected runtimes and main entry points.
-   * **Data Sensitivity:** Specify whether the service processes sensitive data (e.g., PII, HIPAA/clinical records, payment card data).
-   * **Environments:** Designate production vs. staging branches and domains.
-4. Something we found on our own appears as "We found: … Is that right?" until a person confirms
-   it. Answer each question yourself, confirm or change a finding, or say **I don't know** if it
-   doesn't apply — in step 3 of **Setup** on the Product page.
-
----
-
-### Step 5: Sign off and go live
-1. Once a group of questions (for example, repositories & access) is fully answered, it's sent for a
-   signature. Open **Inbox** in the left sidebar to sign it — or **Send back** with a reason instead,
-   which returns it for correction.
-2. On Product, click **Ask for sign-off** under the architecture description to send each drafted
-   part to the right person's inbox (an admin stands in if nobody's been assigned that role yet, and
-   says so). Open **Inbox** to approve it there.
-3. Once every question is answered and every part is signed, Product shows **Confirmed by your
-   team** — the platform has switched from setting up to actively working.
-4. If a signed part later changes enough to need another look, it's marked **needs re-signing** —
-   never blocking, just a prompt to **Re-sign** it.
-
----
-
-### Step 6: When you decline to produce a document yourself
-
-Each piece of work expects a small set of documents — a statement of intent, a plan, a design
-intent, a test plan, and so on. The work's **Required documents** panel shows, for each one,
-exactly what shape we need and which role owes it.
-
-You are never forced to produce all of them. If your team does a step outside the platform — or
-simply doesn't do it — open that panel, pick the document, and click **Declare absent**. A short
-**reason is required** (a blank one is rejected): "we don't do formal UX for internal tools", "the
-product manager owns this in Jira", and so on.
-
-**Declaring a document absent does not fail anything.** The run is not marked failed, and no merge,
-build or deploy is blocked. The work simply carries a **yellow** label with your reason — a signal
-for whoever reviews it later, never a gate. It clears on its own if you supply and sign the document
-later; there is nothing to "un-flag".
-
-If instead you want to produce the document yourself, use the shape shown on that panel and
-**upload it** from the same place. An automated review checks it against the expected shape and
-labels it **usable**, **thin**, or **missing fields** (naming which fields). That review is advice
-only — **it never signs.** The document stays a draft until a person clicks **Sign** beside it; that
-human signature is the only thing that makes it count, and it also clears the yellow label. If the
-review can't run, your document is still stored — it just shows as unreviewed (still yellow, still
-nothing blocked) until it is signed. Very large documents are rejected; keep an uploaded document
-under about 256 KB.
-
----
-
-## 3. Using `agent-cli` locally (writing code, reviews, cloud operations)
-
-Connecting and reading a repository (Section 2) is always hosted now — there is nothing to run on
-your own machine for that. Your own machine or CI still runs `agent-cli` for everything a developer
-does with the six-agent loop and Claude Code (writing code, reviewing a PR, proposing a safeguard,
-Track C cloud-operations reads) — that is what this section covers.
-
-> **In plain terms:** you install a small command-line tool and the `codebase-memory-mcp` graph
-> engine. An API token from the web app tells the platform which org a run belongs to when it
-> reports back. If the platform can't be reached, the report waits in a local file and is
-> delivered on the next run. Run `agent-cli doctor` first: it lists exactly what is missing before
-> you go any further.
-
-### 3.1 Local Environment Prerequisites
-Ensure you have the following installed on your workstation:
-1. **Python ≥ 3.10** and [`uv`](https://docs.astral.sh/uv/) (or standard `pip`).
-2. **`codebase-memory-mcp`** (codebase graph engine).
-3. **`agent-platform`** command-line tool. Install the plugin first
-   (`claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace`), then run the
-   `uv tool install "agent-platform @ <release wheel URL>"` line its README shows (Section 4.1) — it
-   names the version matching your plugin. Don't pick a version by hand; the plugin and the tool are
-   released as a matched pair. Check with `agent-cli --version`.
-4. **Platform Authentication:**
-   * In `https://app.vyomgrid.com`, go to **Settings → Advanced → API tokens** and click **Create a token**. The
-     token is scoped to your organization and shown once — copy it straight away.
-   * Set the token in your terminal (this is the one step that must be done by hand — it's
-     per-user, so nothing can do it for you):
-     ```bash
-     export AGENT_PLATFORM_PAT=<paste-your-api-token-here>
-     ```
-   * `AGENT_PLATFORM_API_URL` defaults to `https://app.vyomgrid.com` — only set it if you're
-     pointing at a self-hosted deployment.
-
-### 3.2 Cloud Configuration for Local Commands
-
-When running Track C cloud-operations commands from your own machine, the runtime uses your
-ambient developer credentials or your own secret store. These are the variable names the runtime
-actually reads — note the `AGENT_` prefix, which keeps them from colliding with the cloud CLIs'
-own variables:
-
-| Cloud / Backend | Ambient Credential Used | Variables the runtime reads |
+| Create the grant, ticking scopes | `POST /api/orgs/<org id>/cloud-grants` with `cloud` and `feature_scopes` |
+| Get the text to run, rendered for that grant | `GET /api/orgs/<org id>/cloud-grants/<cloud>/template` |
+| Paste back what your console produced | `PATCH /api/orgs/<org id>/cloud-grants/<cloud>` |
+| Verify — the only thing that makes a grant usable | `POST /api/orgs/<org id>/cloud-grants/<cloud>/validate` |
+
+**Always run the text the panel or the template call gives you** — it carries your grant's own
+names and audience. A grant stays *pending* until validate passes; pasting values back is a claim,
+never an activation.
+
+### What the panel shows once a connection is live
+
+- What the grant **cannot** do, from the stored validation result — nothing is re-probed when you
+  open the page. Scopes you didn't grant are listed as *not requested; not readable*.
+- A read your cloud actually **evaluated and refused** is shown as a **verified boundary**. A refusal
+  that is really a disabled API is shown as **inconclusive**, because it proves nothing.
+- An over-privileged grant carries a warning **beside the green badge**, on every load, until you
+  narrow it.
+- A pointer to your own audit trail (section 5), so you can see our calls in your records.
+
+### AWS
+
+A read-only IAM role, created by a CloudFormation template rendered for your grant (the panel also
+offers a quick-create link that opens CloudFormation with it pre-loaded).
+
+- **Trust is pinned to your grant.** The role trusts our endpoint only when **both** the token's
+  audience and subject match your grant exactly — never a wildcard, which would let another
+  customer's token in.
+- **Per-grant name:** `VyomGridFederatedReadRole-<first 8 characters of your grant's id>`, so two
+  organizations connecting one account never collide. Deploying needs the *"might create IAM
+  resources with custom names"* acknowledgement (`CAPABILITY_NAMED_IAM` on the command line).
+- **Inline least-privilege policy, no managed policy.** `ReadOnlyAccess`, `ViewOnlyAccess` and
+  `SecurityAudit` are never used: they read data across every service. The exact actions are in the
+  permission table in section 6.
+- **Regions:** you choose them on the grant, and **there is no default** — a grant with no region
+  can't be verified or read from. Each region is checked separately, and the grant activates once
+  every scope has worked in at least one region, so one failing region doesn't hold the others back.
+
+### GCP
+
+A Workload Identity pool and provider trusting our endpoint, plus a read-only service account, in the
+project you connect. Run the script in Cloud Shell; the project must have billing linked.
+
+| Scope | Roles granted | APIs enabled |
 |---|---|---|
-| **AWS** | your own keys or a secret store | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) |
-| **GCP** | `gcloud auth application-default login` (ambient ADC) | `AGENT_GCP_PROJECT_ID` |
-| **Azure** | `az login`, or a client secret in your store | `AGENT_AZURE_TENANT_ID`, `AGENT_AZURE_CLIENT_ID`, `AGENT_AZURE_CLIENT_SECRET` |
-| **Supabase** | Scoped read-only log credentials | `SUPABASE_DB_URL`, `SUPABASE_ERROR_TABLE` |
+| **Infrastructure read** | `roles/cloudasset.viewer` | Cloud Asset |
+| **Observability read** | `roles/errorreporting.viewer`, `roles/logging.viewer` | Error Reporting, Cloud Logging |
 
-Each value may equally live in the secret store bound to your org (`secrets_manager_arn` /
-`secret_manager_project` / `key_vault_uri`) under the matching name — `aws-region`,
-`aws-access-key-id`, and so on. The environment variable is checked first.
+The IAM Credentials API is also enabled, whichever scopes you tick, because it is how the
+impersonation happens. **`roles/viewer` is refused** — it reads data across every service. There is
+no pipeline scope on GCP. Tick one scope and the other's roles and APIs don't appear at all.
 
-> **A cloud grant and these ambient credentials are independent choices.** Connecting a repository
-> (Section 2) decides where *your source code* is read from — always VyomGrid's own servers now. A
-> cloud grant decides *whose cloud control plane* we may read for Track C. You can run Track C
-> commands from your own machine with ambient credentials and still hold a federated cloud grant,
-> and that combination is supported — they are not the same switch.
->
-> If a cloud read fails with *"No AWS read credentials could be resolved"*, the message names **both**
-> ways to fix it: connect a cloud grant, **or** set the variables above. Which one you want depends
-> on which of the two axes above you meant to configure.
+- **Names are per grant:** pool `vyomgrid-<8>`, provider `vyomgrid-oidc-<8>`, service account
+  `vyomgrid-fed-read-<8>@<project>.iam.gserviceaccount.com`, where `<8>` is the first 8 characters
+  of your grant's id.
+- **The provider is pinned to your grant alone:** one allowed audience, and a condition matching
+  **both** the token's audience and subject with equality — never a prefix, never a wildcard.
+- **Impersonation admits one subject, not the pool:** the binding names a single
+  `principal://…/subject/org:<your org id>`, never `principalSet://…/*`.
+- **Finishing:** the script prints two lines — the provider's resource name and the service
+  account's email. Paste both into the card; it cross-checks that they belong to the same project.
+- **Just ran it and Connect fails?** Google Cloud takes a minute or two to spread permission changes.
+  Wait, then verify again.
 
-### 3.3 Preflight Health Check
-Run the diagnostic command inside your repository root:
-```bash
-agent-cli doctor --repo-path .
-```
-Expected output:
-```text
-[OK  ] codebase-memory-mcp on PATH  /usr/local/bin/codebase-memory-mcp
-[OK  ] AGENT_PLATFORM_API_URL       https://app.vyomgrid.com (default)
-[OK  ] AGENT_PLATFORM_PAT set       set (40 chars)
-[OK  ] target repo onboarded (.)    codebase-map.json present
+### Azure
 
-All checked prerequisites are satisfied.
-```
+Our application, registered in your directory, holding only the Azure roles you assign it. **There
+is no secret and no certificate for it.** A per-customer audience doesn't exist on Azure, so you
+won't be asked to paste one: isolation is your tenant, your Global Administrator's action, and the
+role assignments you make.
 
-### 3.4 Building the local codebase map for the six skills
+- **Run it as a Global Administrator** of the tenant you are connecting (Azure Cloud Shell works);
+  `az account show` must print that tenant first.
+- **Step one** is `az ad sp create`. It creates the enterprise application and grants access to
+  nothing on its own.
+- **Then assign only what you ticked:** `Reader` on the **resource group** — never at subscription
+  scope, because on Azure the scope *is* the least-privilege control — and, for observability,
+  `Log Analytics Reader` on the **workspace**. Never `Contributor`, `Owner` or `User Access
+  Administrator`: VyomGrid never changes anything, so those grant far more than it will use.
+- **Why a script and not a consent link:** Microsoft's admin-consent page exists to consent to API
+  permissions, and our application deliberately requests **none**. Sending you there fails with
+  `AADSTS1003031`. `az ad sp create` produces the same enterprise application, with the same
+  instant revocation, and asks for nothing extra.
+- There is no pipeline scope on Azure.
 
-The six-agent loop (Section 4) reads a `codebase-map.json` from your checkout. Build (or refresh)
-it from the root of your project:
-```bash
-agent-cli onboard-repo --repo-path .
-```
-No copy of the repository on that machine (say, a CI job that hasn't checked it out)? Use
-`--repo-url <your repository's address>` in place of `--repo-path .`. That clones it first, using
-whatever git sign-in that machine already has, so a private repository fails unless that machine can
-already clone it.
+### Reading the verify result
 
-This is a plain local index build — it never touches the connection you made in Section 2, and it
-reports nothing to your dashboard; that connection's own read runs on our servers, on its own
-schedule.
+This surprises people on every cloud:
 
----
-
-## 4. Doing the work in Claude Code (the real plugin, not a hand-rolled prompt)
-
-> **If you use Claude Code, install the plugin rather than prompting it by hand.** The plugin
-> ships the skills already wired to the right commands, so there is nothing to improvise. Note that
-> `codebase-memory-mcp` is a Python tool installed with `pip`/`uv` — it is **not** an npm package,
-> and `npm install -g codebase-memory-mcp` will not work.
-
-### 4.1 Install the plugin
-
-```bash
-claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
-claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
-```
-
-This gives you the six-agent loop described in Section 1
-(`/sdlc-agent-loop:product-understanding`, `incident-learning`, `change-impact`,
-`code-correction`, `feature-planning`, `feature-build`). The plugin's own README, shown when you
-install it, carries the full prerequisites and the version-pinning rules.
-
-### 4.2 What's still genuinely manual
-
-- **`AGENT_PLATFORM_PAT`** — you have to create this yourself, signed in, from
-  **Settings → Advanced → API tokens**. It's per-user, so nothing can do this step on your behalf.
-  (This variable name is also how the platform's own hosted worker carries its internal,
-  per-org admission credential — but that one is minted and injected automatically, only inside a
-  hosted job's own environment, and never appears in Settings or on your machine.)
-- **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
-  that gets you the plugin in the first place.
-- **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to
-  `https://app.vyomgrid.com`; only set it yourself if you're pointing at a self-hosted
-  deployment.
-
-`agent-cli doctor --repo-path .` always tells you exactly what, if anything, is still missing
-before you run a skill.
-
-### 4.3 During a live test: one log digest for the agent
-
-When you are testing your app live and want the coding agent to look at what just happened, run
-this once (it reads, writes one file, and exits — it never keeps watching):
-
-```bash
-az login   # once; the digest reads with your own Azure account
-uv run --with azure-monitor-query agent-cli logdigest --file ./logs/app.log \
-  --provider azure --workspace-id <log-analytics-workspace-id> --window 30m
-```
-
-It merges your log file(s) and the last 30 minutes of Application Insights problems (exceptions,
-failed requests, warning-or-worse traces) into one time-ordered `logdigest-<timestamp>.jsonl`,
-merges repeated messages into one line with a count, and always writes a short `.md` summary
-beside it — the agent reads the summary first. By default only warnings and errors are kept; add
-`--all` for everything. Leave out `--provider` for a file-only digest. If the App Insights half
-could not be read (Azure SDK missing, `az` not installed, not signed in), you still get the file
-half, and the summary opens with **App Insights was NOT read** and the fix. Narrow the cloud half
-with `--correlation-id <request id>`.
+- **Rows reported `checked=false` are the correct result, not a fault.** Checking them would need
+  permission to inspect the grant's own role or policy, which a properly scoped grant doesn't carry.
+  VyomGrid says it couldn't check, with the reason, rather than asking for more access to make its
+  own check pass.
+- **If those rows come back `checked=true`, the grant has more permission than VyomGrid asks for.**
+- **Over-privilege is a warning, and the grant still activates** — your IAM decides what you grant,
+  not us.
+- **A `read:` row failing** usually means the role assignment hasn't spread yet (wait a minute) or it
+  landed somewhere other than what you pasted back. On AWS there is one `read:` row per scope and
+  region.
 
 ---
 
-## 5. Security & SecOps Verification Guide (Audit Logs)
+## 5. Checking our calls in your own audit logs
 
-How your SecOps or Internal Audit team can verify that VyomGrid operates strictly within read-only boundaries:
+A customer who can see our calls in their own logs doesn't have to trust our copy.
 
-### AWS CloudTrail Audit Trail
-Query CloudTrail for all calls assumed by the role:
+### AWS CloudTrail
+
 ```sql
 SELECT eventTime, eventName, userIdentity.arn, responseElements
 FROM cloudtrail_logs
 WHERE userIdentity.sessionContext.sessionIssuer.userName LIKE 'VyomGridFederatedReadRole-%'
 ORDER BY eventTime DESC;
--- The role carries a per-grant suffix (the first 8 chars of your grant's external_id),
--- so match the prefix. A grant connected before 2026-09-04 has the bare name; use `=`.
 ```
-*Expected events:* `sts:AssumeRoleWithWebIdentity`, then only the calls the scopes you granted allow
-— `tag:GetResources`, `logs:FilterLogEvents` / `logs:DescribeLogGroups`,
-`codepipeline:ListPipelines` / `codepipeline:ListPipelineExecutions`.
-*Alert condition:* Any `Create*`, `Delete*`, `Put*`, or `Update*` event (strictly 0 occurrences).
 
-Every call is attributable to us, not to one of your principals. The caller identity is
-`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-<first 8 chars of external_id>/vyomgrid-<first 24 chars of your
-grant's external_id>` — **both** the role name and the session name are qualified by your grant's own
-opaque external id, so the IAM console and CloudTrail tell the same story and you can tell
-which grant a call ran under.
+An older grant may have a role named without the suffix; match it with `=` instead.
 
-You will also see `AccessDenied` entries for `iam:GetRole` and `iam:ListAttachedRolePolicies`
-whenever a grant is validated. Those are **expected**: the validator tries to confirm its own
-least-privilege claim and is correctly refused. See *Reading the validate result* above.
+- **Expected:** `sts:AssumeRoleWithWebIdentity`, then only what your scopes allow —
+  `tag:GetResources`, `logs:FilterLogEvents` / `logs:DescribeLogGroups`,
+  `codepipeline:ListPipelines` / `codepipeline:ListPipelineExecutions`.
+- **Alert on** any `Create*`, `Delete*`, `Put*` or `Update*` event: there should be none.
+- **The caller** is `assumed-role/VyomGridFederatedReadRole-<8>/vyomgrid-<first 24 characters of your
+  grant's id>` — both qualified by your grant, so you can tell which grant a call ran under.
+- **Expected refusals:** `AccessDenied` on `iam:GetRole` and `iam:ListAttachedRolePolicies` each time
+  a grant is verified. That is the verify step being correctly refused (see *Reading the verify
+  result*).
 
 ### GCP Cloud Audit Logs
-In GCP Logs Explorer:
+
+In Logs Explorer, filter on the service account:
+
 ```text
-protoPayload.authenticationInfo.principalEmail="vyomgrid-readonly@<GCP_PROJECT_ID>.iam.gserviceaccount.com"
+protoPayload.authenticationInfo.principalEmail="vyomgrid-fed-read-<8>@<your project>.iam.gserviceaccount.com"
 ```
-*Expected methods:* `google.cloud.resourcemanager.v3.Projects.GetProject`, `google.devtools.clouderrorreporting.v1beta1.ErrorStatsService.ListEvents`.
+
+Expect only reads: Cloud Asset listing, Error Reporting events and Cloud Logging entries, for the
+scopes you granted. Anything that creates, changes or deletes is not ours to do.
 
 ### Azure Activity Log
-Filter by Caller:
-```text
-Caller == "VyomGrid SDLC Multi-Tenant Application"
-```
-All logged operations match authorization action `Microsoft.Resources/subscriptions/resourceGroups/read` or `Microsoft.OperationalInsights/workspaces/read`.
+
+Filter by our enterprise application, using the name it shows under **Microsoft Entra ID →
+Enterprise applications** in your directory. Expect only read operations, at the resource group and
+workspace you assigned.
 
 ---
 
-## 6. Frequently Asked Questions (FAQ)
+## 6. Frequently asked questions
 
-### Does VyomGrid store copies of our private source code?
-**Never.** Code is cloned into an ephemeral, memory-limited sandbox solely during an active run and
-is discarded immediately after analysis; only AST structural graphs and documentation metadata are
-shared with your dashboard. A developer's own machine still holds their own checkout to write code
-with Claude Code or another coding tool — that copy was always yours and is unaffected.
+### Does VyomGrid store copies of our source code?
 
-### What permissions does each Cloud Grant require?
-Cloud Grants are strictly **read-only**, and the action list is **closed** — it is derived from the
-exact API calls in the shipped code, not from a convenient managed policy. Each feature scope you
-tick adds only its own row:
+**No.** Code is cloned into a temporary sandbox for one read and wiped straight after; the code map
+built from it isn't kept either. What is stored is listed in section 1.
 
-| Feature scope | AWS (built) | GCP (built) | Azure (built) |
+### What permissions does each cloud grant require?
+
+Grants are read-only, and the list is **closed** — taken from the exact calls the product makes, not
+from a convenient managed policy. Each scope you tick adds only its own row:
+
+| Scope | AWS | GCP | Azure |
 |---|---|---|---|
 | Infrastructure read | `tag:GetResources` | `roles/cloudasset.viewer` | `Reader` on the resource group |
 | Observability read | `logs:FilterLogEvents`, `logs:DescribeLogGroups` | `roles/errorreporting.viewer`, `roles/logging.viewer` | `Log Analytics Reader` on the workspace |
 | Pipeline read | `codepipeline:ListPipelines`, `codepipeline:ListPipelineExecutions` | — | — |
 
-Broad read-all policies are rejected (see each cloud's section in Step 3); the pipeline row is AWS-only — see the GCP section.
+### How do we revoke access?
 
-### How does VyomGrid handle Supabase when we store sensitive user/clinical data?
-VyomGrid enforces a strict separation between application data and observability:
-1. We **never** access your application tables (`public.*`), customer profiles, or password hashes.
-2. We recommend using **Push Webhooks / Log Drains** to send only incident stack traces to our receiver.
-3. If using database-level error enrichment, credentials must be locked down to a read-only role with access exclusively to `logs.error_events`.
+All access is federated with no stored password, so revoking in your own console takes effect
+immediately and needs nothing from us:
 
-### How do we revoke access? (Emergency Offboarding)
-Because all access is federated without stored passwords, revocation takes effect immediately upon action in your own console:
-* **AWS:** Delete the CloudFormation stack (or the IAM Role and OIDC Identity Provider directly).
-* **GCP:** Delete the Workload Identity Pool or remove the impersonation binding from the Service Account.
-* **Azure:** Delete the VyomGrid Enterprise Application in your Microsoft Entra ID directory.
-* **Supabase:** Delete the webhook endpoint or revoke the `vyomgrid_observer` database role.
-* **Git:** Uninstall the app in GitHub (**Settings → Applications → Installed GitHub Apps → VyomGrid → Uninstall**), or revoke the API token in **Settings → Advanced → API tokens**. For GitLab, Azure DevOps or Bitbucket, revoke the access token in that provider and remove it from your secret store.
+- **AWS:** delete the CloudFormation stack (or the IAM role and the identity provider directly).
+- **GCP:** delete the Workload Identity pool or provider, or remove the impersonation binding from
+  the service account.
+- **Azure:** delete our enterprise application in **Microsoft Entra ID → Enterprise applications**,
+  or remove its role assignments.
+- **GitHub:** **Settings → Applications → Installed GitHub Apps → VyomGrid → Uninstall**. The
+  connection then stops cloning.
+- **GitLab, Azure DevOps, Bitbucket:** revoke the access token at that provider and remove it from
+  your secret store.
+- **API tokens:** revoke in **Settings → Advanced → API tokens**.
 
-**Deleting the grant inside VyomGrid is not revocation.** `DELETE /api/orgs/{org_id}/cloud-grants/{cloud}`
-removes *our* record of the trust — it cannot reach into your account, and the trust relationship you
-created stays live until you delete it there. The API response says as much, and names the one action
-still yours. Revoke on your side first if that is what you mean to do; it takes effect immediately
-and needs nothing from us.
+**Deleting a connection inside VyomGrid is not revocation.** It removes *our* record of the trust; it
+cannot reach into your account, and the trust you created stays live until you delete it there.

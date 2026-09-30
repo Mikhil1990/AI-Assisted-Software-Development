@@ -1,16 +1,21 @@
 # Getting started: connect your code and your cloud
 
-Everything a new team needs, in one page and in plain language. Four steps, and only one of them
+Everything a new team needs, in one page and in plain language. Five steps, and only one of them
 needs somebody technical.
 
 > **The whole thing in a minute.** You sign in, point us at your code, optionally give us
-> **read-only** access to your cloud, and confirm that what we detected about your product is
-> right. That's it. **Nothing in your systems is changed, moved or deployed** — we read, describe
-> and suggest. Every cloud connection is read-only, and nothing we write about your architecture
-> counts until one of your people signs it.
+> **read-only** access to your cloud, confirm that what we detected about your product is right,
+> and say who on your team signs off on what. That's it. **Nothing in your systems is changed,
+> moved or deployed** — we read, describe and suggest. Every cloud connection is read-only, and
+> nothing we write about your architecture counts until one of your people signs it.
 
-Looking for security, compliance and audit detail, exact permission lists, or Terraform? That's the
-[Customer Onboarding & Security Guide](onboarding.md) — this page is the short version.
+Think of it like a new senior engineer's first week: they get a copy of the code, read your
+architecture notes, are given read-only access to your cloud console, and learn who on your team
+signs off on what. Setup is the written-down version of exactly that.
+
+Looking for security and compliance detail, exact permission lists, or audit-log checks? That's the
+[Security & cloud reference](onboarding.md). Writing code with Claude Code? See
+[Using Claude Code](local-setup-and-integration-qa.md).
 
 ---
 
@@ -30,9 +35,9 @@ is spread across several repositories.
 
 ### Who should do the setup?
 
-Whoever knows the product. Steps 1, 2 and 4 need no engineering — they're sign-in, paste-a-URL, and
-review-and-confirm. Only Step 3 (cloud) needs someone with access to your cloud console, and you can
-hand that one step to them without giving them an account.
+Whoever knows the product. Steps 1, 2, 4 and 5 need no engineering — they're sign-in, paste-a-URL,
+review-and-confirm, and picking people. Only Step 3 (cloud) needs someone with access to your cloud
+console, and you can hand that one step to them without giving them an account.
 
 ---
 
@@ -62,21 +67,18 @@ Choose **Connect and install GitHub App**. GitHub shows you two screens of its o
 
 You're returned to **Product → Repositories**, which confirms *GitHub App installed*. If you closed
 GitHub before finishing, the repository shows *Install not finished* — click **Finish installing**
-to pick up where you left off. Nothing is installed on your computer.
+to pick up where you left off.
 
-### What actually gets uploaded?
+### What actually gets stored?
 
-The first-draft architecture description, a draft repository profile, the answers and labels you
-give on Product, run progress, and a **word-for-word copy of your existing documentation** — text files under `docs/`,
-`constitution/` and `incidents/`, plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE
-files — which is kept until you disconnect the repository. **Never your source code or your
-secrets.** Your code is cloned into a temporary sandbox for the run and wiped straight afterwards;
-the structural map built from it is never stored either.
+Our draft description of your product, your answers, and a word-for-word copy of your existing
+documentation files. **Never your source code or your secrets** — the clone is wiped straight after
+each read. The exact list is in the [Security & cloud reference](onboarding.md).
 
 ### What if our product spans several repositories?
 
-That's normal and supported. An admin first says how many repositories make up the product — under
-**"Your repositories"**, no cap, editable any time — then connects them one at a time; progress
+That's normal and supported. An admin first answers **How many repositories make up your product?**
+on the Repositories tab — no cap, editable any time — then connects them one at a time; progress
 reads "*N* of *M* connected". A single-repo product just answers `1`.
 
 ### What happens after I connect?
@@ -100,18 +102,22 @@ A connected repository can't be edited — to change one, remove it and connect 
 clears everything learned from that repository, and the app warns you twice: once under the connect
 form, once in the remove confirmation.
 
-What setup produces lives in **Product**, in the left sidebar. It opens on **Overview** — what we
-know about your product, each part marked *Drafted*, *Signed* or *Needs re-signing*, and the next
-step to take. **Setup** walks you through the five steps, **Full write-up** shows all twelve
-sections, and **Connections** shows how the parts connect and, once features have finished, the
-rework tracker — see Step 4.
+What setup produces lives in **Product**, in the left sidebar, across six tabs:
+
+- **Overview** — what we know about your product, each part marked *Drafted*, *Signed* or *Needs
+  re-signing*, and the next step to take.
+- **Setup** — the five steps in Step 4 below.
+- **Repositories** — the cards described above.
+- **Full write-up** — all twelve sections of the description.
+- **Features** — finished features, and how often they came back for rework.
+- **Connections** — how the parts of your product connect.
 
 ---
 
 ## Step 3 — Connect your cloud (optional, read-only)
 
-This step lets the platform understand your running infrastructure and your incidents. It is
-optional, it is always read-only, and **we never create or hold a password or key for your cloud.**
+This step lets the platform understand your running infrastructure. It is optional, it is always
+read-only, and **we never create or hold a password or key for your cloud.**
 
 ### Where do I do it?
 
@@ -133,26 +139,20 @@ One thing, in your own console, generated for you by the panel:
 
 | Your cloud | What the panel hands you | What it creates |
 |---|---|---|
-| **AWS** | a CloudFormation template (or Terraform, if you prefer) | a read-only role we can use, for the regions and scopes you ticked |
-| **GCP** | a short script to run in the project you're connecting | a read-only service account only our connection may use |
-| **Azure** | a consent link plus a short script | our application in your directory, with read-only access at the scope you choose |
-| **Supabase** | a webhook/log-drain destination | nothing at all — no database credentials needed |
+| **AWS** | a CloudFormation template | a read-only role we can use, for the regions and scopes you ticked |
+| **GCP** | a short script to run in the project you're connecting (or the Terraform equivalent) | a read-only service account only our connection may use |
+| **Azure** | a short script to run as a Global Administrator of your directory | our application in your directory, with read-only access at the scope you choose |
 
 Every card keeps the exact text it's about to run behind a **"show me exactly what this runs"**
 toggle — one click, never hidden. Nothing on any path asks you to create a permanent credential.
 
+**Supabase and other log sources** are not yet connectable from the app.
+
 ### What can you actually do once it's connected?
 
-**Read, and propose.** We read configuration to reason about your infrastructure and your incidents,
-and the agents write up suggested changes with the exact commands — **they never apply a change to
-your cloud.** Your own cloud permissions and your sign-off are the controls.
-
-### What about Supabase, if we store sensitive customer data?
-
-The recommended setup needs no database credentials: you point a webhook or log drain at our
-incident endpoint so only error traces reach us. **Your application tables and customer records are
-never read.** If you want deeper error diagnosis later, the panel describes a locked-down read-only
-role limited to your log table alone.
+**Read, and propose.** We read configuration to reason about your infrastructure, and the agents
+write up suggested changes with the exact commands — **they never apply a change to your cloud.**
+Your own cloud permissions and your sign-off are the controls.
 
 ### Can I see what it can't do?
 
@@ -163,8 +163,7 @@ If a connection turns out to have more access than it needs, the card warns you 
 ### Do I have to connect a cloud to use the product?
 
 No. Connecting your code is enough to get started, and cloud access is a separate decision you can
-make later. How your code is read (Step 2, always hosted) and a cloud connection are independent:
-one decides where your *code* is read, the other whether we may read your *cloud configuration*.
+make later.
 
 ---
 
@@ -197,17 +196,12 @@ hasn't happened yet, not that you're doing anything wrong. The open step is the 
 Product shows a tree: your product, each repository under it, and the folders inside each
 repository, three levels deep. Each one can be labelled **backend**, **frontend**, **database**,
 **deploy/infra**, **docs**, **tests**, **config**, or **other**. Where we could work a label out from
-your code we suggest one, marked *suggested*, and it
-stays a suggestion until a person confirms it — each suggested row has its own **Confirm**, or change
-any one from its dropdown. Use **Expand all** / **Collapse all** and the filter box to find your way
-around a large repository, and the header above each repository's folders says how many there are and
-how deep.
+your code we suggest one, marked *suggested*, and it stays a suggestion until a person confirms it —
+each suggested row has its own **Confirm**, or change any one from its dropdown. Use **Expand all** /
+**Collapse all** and the filter box to find your way around a large repository.
 
-The tree appears for every repository that has been read, even before you've connected them all — it
-doesn't wait for the whole product to be set up. A repository read before folders were captured shows
-"We haven't captured this repository's folders yet." with a **Re-read this repository** link that
-fixes it at no extra cost; a repository with nothing below its root says so plainly instead of showing
-an empty tree.
+The tree appears for every repository that has been read, even before you've connected them all. If
+a repository shows no folders yet, its **Re-read this repository** link fixes it at no extra cost.
 
 Labels tell us which part of your product each folder is — they scope how your architecture
 description and product understanding are written. They never change what we read: the whole
@@ -240,48 +234,29 @@ there — asking never signs anything by itself.
 
 ### What if a signed part changes later?
 
-If the underlying code changes enough that a signed part no longer matches, it's marked **needs
+If the underlying code changes enough that a signed part no longer matches, it's marked **Needs
 re-signing**. Nothing is undone or blocked — it's a signal that someone should look again and click
 **Re-sign**, using the same request-and-approve flow.
 
 ### Can I change any of this later?
 
-Yes. Answers, sign-offs, and the imported list all stay open to change over time. **Re-scan** on the
-repository refreshes what setup detects; nothing here is final.
+Yes. Answers and sign-offs stay open to change over time. **Re-read** on a repository refreshes what
+we learned from it; nothing here is final.
 
 ---
 
-## Using it in Claude Code
+## Step 5 — Say who signs off on what
 
-### How do I install the plugin?
+Sign-offs only reach real people once roles are assigned. An org admin does this in two places:
 
-Two commands:
+- **Settings → Team** — **Members** is where you invite people and make someone an admin.
+  **Roles** names who holds the Tech lead, Product manager, Architect and SRE / ops roles for the
+  whole organization; work that isn't part of a request goes to them.
+- **On each request** — every sign-off shows who it is **Assigned to**, and an admin can change it
+  there.
 
-```bash
-claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
-claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
-```
-
-The marketplace is private to your organization, so you don't need a copy of our code — the Git
-access your org was granted covers it.
-
-### What do I get?
-
-The six-part development loop: `/sdlc-agent-loop:product-understanding`, `incident-learning`,
-`change-impact`, `code-correction`, `feature-planning`, `feature-build`. Each shells to the
-`agent-cli` command-line tool, which you install once (see the plugin's own README for the pinned
-install command).
-
-### Which version of the command-line tool do I install?
-
-Don't pick one by hand. The plugin's own README, shown when you install it, carries the exact
-pinned command. The plugin and the tool are released as a matched pair, so taking what you're
-shown keeps them in step.
-
-### Do I have to use Claude Code?
-
-No. Any local AI coding assistant works, and every command can be run by hand in a terminal. The
-plugin is just the most automated route.
+Nobody assigned yet? An admin stands in, and the app says so. What each role is asked is in
+[Working on a request](roles-and-reviews.md).
 
 ---
 
@@ -289,36 +264,29 @@ plugin is just the most automated route.
 
 | What you see | The fix |
 |---|---|
-| `codebase-memory-mcp` not found | It installs separately — it's a Python tool, not an npm package. Install it and make sure it's on your `PATH`. |
-| Authentication / "no token set" failures | The token isn't exported in the terminal you're actually using. Re-run the `export` line, or add it to your shell profile. |
-| `agent-cli` isn't a recognized command | The tool isn't installed, or isn't on your `PATH`. Use the pinned install command from the plugin's own README. |
 | A repository shows *install not finished* | GitHub was closed before the install completed. Click **Finish installing** on that repository. |
-| "No cloud credentials could be resolved" | Either connect a read-only cloud grant in the web app, or set your own cloud credentials locally. The message names both. |
 | A connection won't verify | On AWS, check you picked at least one region; on GCP, that you pasted both values the script printed. The card says which check failed. |
+| GCP fails to connect right after you ran the script | Permission changes take a minute or two to spread in Google Cloud. Wait a minute and try again. |
+| Nobody gets asked to sign anything | No one holds that role yet, so it went to an admin. Assign roles in **Settings → Team** (Step 5). |
 
-When in doubt, run `agent-cli doctor --repo-path .` and read the first line that isn't `[OK  ]`.
+Problems on a developer's machine — the command-line tool, tokens, Claude Code — are covered in
+[Using Claude Code](local-setup-and-integration-qa.md).
 
 ---
 
 ## Turning access off
 
-Revocation happens in **your** console and takes effect immediately: delete the role or stack in
-AWS, the identity pool or the impersonation binding in GCP, our application in your Azure directory,
-or the webhook and database role in Supabase. For code, uninstall the app in GitHub (**Settings →
-Applications → Installed GitHub Apps → VyomGrid → Uninstall**) — the connection then stops cloning —
-or revoke your token in **Settings → Advanced → API tokens**.
-
-**Deleting a connection inside VyomGrid is not revocation** — it removes our record of it, but it
-cannot reach into your account. If revoking is what you mean, do it on your side first; it needs
-nothing from us.
+Revocation happens in **your** console or on GitHub, takes effect immediately, and needs nothing from
+us. **Deleting a connection inside VyomGrid is not revocation** — it removes our record of it, but it
+cannot reach into your account. The exact steps for each cloud and each code host are in the
+[Security & cloud reference](onboarding.md#how-do-we-revoke-access).
 
 ---
 
 ## Going deeper
 
-This page is deliberately short. For the data-custody matrix, compliance mapping, exact
-least-privilege permission lists, Terraform modules, audit-log queries, and how to supply project
-documents yourself, see the [Customer Onboarding & Security Guide](onboarding.md).
-
-Still stuck? Send us the output of `agent-cli doctor --repo-path .` — it names the failing
-prerequisite directly.
+- [Working on a request](roles-and-reviews.md) — how requests move, who decides what, and where.
+- [Using Claude Code](local-setup-and-integration-qa.md) — installing the plugin and the
+  command-line tool, and how work comes back from a developer's machine.
+- [Security & cloud reference](onboarding.md) — the data-custody matrix, exact permission lists,
+  audit-log checks and revocation.

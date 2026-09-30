@@ -7,7 +7,7 @@
 - Read [ADR 0081](../../../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
   §5, [ADR 0082](../../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
   §5, and this spec's [§Review Notes](../spec-plan.md#review-notes) 5, 10, 12.
-- Read [the playbook](../../../../../help/connector-experience-playbook.md) §5 in full and §6 item 5.
+- Read [the playbook](../../../../../roadmap/connector-experience-playbook.md) §5 in full and §6 item 5.
 - **This is the screen where a false security claim would be made.** The playbook is explicit: an
   evidence panel that renders a `SERVICE_DISABLED` denial as "look, we cannot read your logs" would be
   making a false security claim in the customer's own UI — the worst possible place for one. On the

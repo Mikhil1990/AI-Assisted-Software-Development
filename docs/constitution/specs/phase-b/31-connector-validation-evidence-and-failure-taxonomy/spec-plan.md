@@ -60,7 +60,7 @@ redesign is R14 and must not be started here.
    in full. Every Verified Decision below is a restatement of part of it.
 2. [ADR 0084](../../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) —
    short, and it changes a string that ends up permanently in customers' AWS accounts.
-3. [docs/help/connector-experience-playbook.md](../../../../help/connector-experience-playbook.md)
+3. [docs/roadmap/connector-experience-playbook.md](../../../../roadmap/connector-experience-playbook.md)
    §3 (the contract, including the two traps), §6 items 1–4, §8 traps 2, 3, 6, 11, 13, 14.
 4. This spec's [§Review Notes](#review-notes) — they name the regressions that pass a naive reading
    of the success criteria.

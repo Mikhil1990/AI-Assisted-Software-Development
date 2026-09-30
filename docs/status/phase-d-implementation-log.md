@@ -7939,7 +7939,7 @@ SPA paragraph, naming the `isInstallUnfinished` bug found and fixed; the GitHub 
 row's `deployment_model == "A"` skip). **Not reconciled this session, by the user's own narrowed
 scope** ("Close the loop: docs/help/onboarding.md, architecture/07 …, map/04 and map/05 rows"):
 `map/01-feature-map.md`, `map/02-module-graph.md`, `map/03-runtime-flows.md` and
-`docs/help/connector-experience-playbook.md` all still carry `execution_mode`/`local_onboard_command`
+`docs/roadmap/connector-experience-playbook.md` all still carry `execution_mode`/`local_onboard_command`
 references per a repo-wide grep, and the `docs_sync` hook flagged rows in all three `map/` files
 across this session's edits — left for a session whose scope names them.
 
@@ -7973,7 +7973,7 @@ regenerated, not hand-edited.
   above) is not this session's to fix.
 - **Postgres migration** — not run, no local instance available; disclosed rather than claimed.
 - **`map/01-feature-map.md`, `map/02-module-graph.md`, `map/03-runtime-flows.md`,
-  `docs/help/connector-experience-playbook.md`** — still carry stale `execution_mode`/
+  `docs/roadmap/connector-experience-playbook.md`** — still carry stale `execution_mode`/
   `local_onboard_command` references per grep; outside this session's user-narrowed close-the-loop
   list, named here so they aren't lost.
 - **Live GitHub/GitLab/ADO/Bitbucket connect flow** — the rewritten `ConnectRepoForm.tsx` and the

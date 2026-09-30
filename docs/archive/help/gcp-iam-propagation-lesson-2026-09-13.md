@@ -9,7 +9,7 @@ recommendation below still needs its own Mode A pass against the Settings → Co
 **What this is not.** Not a repeat of the full first-run field report — see
 [gcp-cloud-connector-field-report.md](gcp-cloud-connector-field-report.md) for that — and not the
 current-state description of the panel, which is
-[connector-experience-playbook.md](connector-experience-playbook.md).
+[connector-experience-playbook.md](../../roadmap/connector-experience-playbook.md).
 
 ---
 
@@ -45,7 +45,7 @@ returned; it just doesn't mean the setup is wrong.
 
 This is the same *shape* of problem already documented for `SERVICE_DISABLED` (GCP returns an
 ambiguous `403` for more than one underlying cause — see
-[connector-experience-playbook.md §6.5](connector-experience-playbook.md)), but a different cause:
+[connector-experience-playbook.md §6.5](../../roadmap/connector-experience-playbook.md)), but a different cause:
 here the API is enabled and the policy is correct, it just hasn't propagated yet.
 
 ## Suggested UI follow-up (not yet built, not yet decided)

@@ -78,7 +78,7 @@ affordances are non-negotiable.
 
 1. [ADR 0082](../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
    in full.
-2. [docs/help/connector-experience-playbook.md](../../../../help/connector-experience-playbook.md)
+2. [docs/roadmap/connector-experience-playbook.md](../../../../roadmap/connector-experience-playbook.md)
    §2 (the state machine and what the panel deliberately does not do), §4 (**the permanent
    asymmetries** — this is the section a redesign violates first), §5 (what to say when asked "what
    stops you reading everything?"), §8 (all fifteen traps).

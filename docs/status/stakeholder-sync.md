@@ -691,7 +691,7 @@ already carries it — so no `direction-wedge.md` line. No code, no tests (K7), 
   `tenant_id`", today's identity gap), `architecture/07` "Model B webhook catcher" heading (page has
   the note), `vision/open-questions.md`, `vision/components/agent-serverless-framework.md`,
   `diagrams/README.md`, `diagrams/04-*.mmd`, `diagrams/08-*.mmd`, `help/onboarding.md:519`,
-  `help/connector-experience-playbook.md:460` — not in the brief's edit list; historical vision/diagram
+  `roadmap/connector-experience-playbook.md:460` — not in the brief's edit list; historical vision/diagram
   framing or today's-code facts. Take in R19's close-out.
 - Owner's calls, untouched: renaming Scenario C; the F12 build/test-command question (ADR 0149 deferred
   session); when R19 runs.
@@ -712,7 +712,7 @@ codebase-memory graph used (ripgrep + slab reads).
 bare — ADR 0149 pointers added to `vision/open-questions.md` (Monetization section note; the
 `deployment_model="native"` run-label line), `vision/components/agent-serverless-framework.md`
 banner, `diagrams/README.md` table row, `diagrams/04-pre-merge-analysis.mmd` and
-`diagrams/08-trigger-tenancy.mmd` (`%%` comment lines), `help/connector-experience-playbook.md` rule
+`diagrams/08-trigger-tenancy.mmd` (`%%` comment lines), `roadmap/connector-experience-playbook.md` rule
 15, and `help/onboarding.md`'s AWS-region line (plain words, no ADR cite — customer page). Still
 deliberately bare: `map/` rows and `architecture/06` Scenario E / `11-risks` (today's code, correct
 until R19). Verified: `render_help_docs.py --write` then `--check` exit 0; `spec_status_rollup.py

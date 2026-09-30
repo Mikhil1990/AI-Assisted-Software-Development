@@ -2423,7 +2423,7 @@ names, the signed template URL). Session narration is in
 
 Settling the AWS region question R14 `tasks/01` inherited (Review Note 9). Every AWS grant today
 validates and reads against `AGENT_AWS_REGION` → `us-east-1`, and the `org_runtime_config` key a
-form field would write to does not exist ([field record F7](../help/aws-cloud-connect-field-record.md)).
+form field would write to does not exist ([field record F7](../archive/help/aws-cloud-connect-field-record.md)).
 The obvious fix — collect one region at connect — closes the startup case and **silently
 reintroduces the same gap for multi-region enterprises**, which are exactly the customers R14 exists
 to serve: they pick one region and our inventory/incident reads quietly miss everything elsewhere,
