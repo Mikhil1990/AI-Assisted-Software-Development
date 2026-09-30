@@ -2474,6 +2474,15 @@ def create_app(
                             )
                             if pr_link and db.update_dossier_pr_url(conn, record.run_id, dossier_id, pr_link):
                                 response["pr_link"] = "set"
+                                # The PR now exists, so Implementation has passed — open
+                                # Verification's turn, as the hosted `cmd_build` does (ADR 0216
+                                # correction 2026-09-30 (b)). Idempotent; never a double-open.
+                                try:
+                                    _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
+                                except Exception as exc:  # noqa: BLE001 - the link stays set
+                                    _helpers.logger.warning(
+                                        "next sign-off open failed for run %s: %s", record.run_id, exc,
+                                    )
                             else:
                                 response["pr_link"] = "could not work out the pull request link — add it on the request page"
                         except Exception as exc:  # noqa: BLE001
@@ -4820,7 +4829,7 @@ def create_app(
             )
             return {
                 **dossier,
-                "sections": json.loads(dossier["sections_json"]),
+                "sections": _helpers.dossier_display_sections(conn, identity.org_id, dossier),
                 # unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the
                 # `feature_scope` gate, and the risk score it partly reads Impact from —
                 # always two distinct keys (Review Note 8), never blended.
@@ -5025,6 +5034,9 @@ def create_app(
                     "It should look like https://github.com/owner/repo/pull/123.",
                 )
             db.update_dossier_pr_url(conn, None, dossier_id, url, tenant_id=identity.org_id)
+            # same as the report's link write: a PR moves the request on (ADR 0216 correction
+            # 2026-09-30 (b))
+            _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()

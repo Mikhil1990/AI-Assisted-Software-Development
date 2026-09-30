@@ -314,3 +314,26 @@ can name the org — the `create_approval(tenant_id=)` pattern):
 **Precedence:** last write wins in both directions — the build's actual PR overwrites (as ruled
 above) and a hand correction overwrites. Not covered: non-GitHub hosts (`parse_pr_url` is
 GitHub-only) fall back to the hand-set link.
+
+## Correction 2026-09-30 (b) — a native build is found, moves the request on, and §10's status is read live
+
+Setting the link was not enough: after a Claude Code build report, Verification still read
+"Waiting for a PR / a Feature Build run" and no sign-off could happen. Three causes, one fix each
+(owner rulings 2026-09-30):
+
+1. **One definition of "a build run".** The build-evidence lookup (`_test_coverage_build_evidence`
+   — the Verification must-exist check, the evidence a `test_coverage` gate carries, U28's version)
+   and `cmd_open_dossier`'s §10 check matched `action == "build"` only, so a native `feature-build`
+   run was never found. Both now use `FEATURE_BUILD_ACTIONS`. Unchanged: `succeeded` only, same
+   org, same `pr_number` as the request's link.
+2. **Setting the link moves the request on.** The hosted `cmd_build` calls
+   `_open_next_sequence_step` once its PR exists; the report ingest and `PUT /api/dossiers/{id}/pr-url`
+   did not, so Implementation passed but Verification's gate was never opened. Both now make the
+   same idempotent call after a successful link write (best-effort on the ingest).
+3. **§10's shown status is derived, not stored.** `sections["10"]` is written once, at open, as
+   `waiting_for_pr`/`waiting_for_build`. The request read now derives it from the same lookup as
+   the gate: build evidence found → `pending_review`; a link but no evidence → `waiting_for_build`.
+   Nothing is written back, and flow decisions still read the stored value (both are "not
+   resolved"). The §10 artifact also carries the live `build_evidence`, so a gate opened before its
+   build (legacy requests) shows it; the auto-persona verdict still reads only the gate's own
+   evidence and still fails closed without it (ADR 0053 §4).

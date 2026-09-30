@@ -2623,6 +2623,19 @@ def _merge_baseline_fields(conn, org_id: str, dossier: dict, key: str, entry: di
     return entry
 
 
+def dossier_display_sections(conn, org_id: str, dossier: dict) -> dict:
+    """The sections the request page shows (ADR 0216 correction 2026-09-30 (b)). §10's
+    stored `waiting_for_pr`/`waiting_for_build` is written once, at open, and nothing
+    refreshes it when a PR link or a build arrives later — so it is derived here from the
+    same lookup the `test_coverage` gate uses. Read-only; every flow decision still reads
+    the stored value (all three are "not resolved" there)."""
+    sections = json.loads(dossier.get("sections_json") or "{}")
+    if sections.get("10") in ("waiting_for_pr", "waiting_for_build") and dossier.get("pr_url"):
+        found = _test_coverage_build_evidence(conn, org_id, dossier["pr_url"]) is not None
+        sections["10"] = "pending_review" if found else "waiting_for_build"
+    return sections
+
+
 def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     """Where each of the five section cards' artifact lives (spec phase-b/58, ADR 0187 §1/§2).
     Read-only composition; §12/§11 carry the product baseline text and a delta against the
@@ -2635,6 +2648,11 @@ def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     test_plan = _test_coverage_test_plan(conn, org_id, dossier)
     if test_plan:
         out["10"]["test_plan"] = test_plan
+    # ADR 0216 correction 2026-09-30 (b): the build's evidence, read live — a gate opened
+    # before its build (legacy requests) carries none in its own frozen patch_data.
+    evidence = _test_coverage_build_evidence(conn, org_id, dossier.get("pr_url"))
+    if evidence:
+        out["10"]["build_evidence"] = evidence["build_evidence"]
     # unit U20 (ADR 0207 §4, VD7): a `403` opening or closing the QA sign-off check (the
     # installation has not accepted `Checks: write`) is recorded here, next to the test
     # plan, rather than silently passing.
@@ -4967,7 +4985,9 @@ def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> O
     ADR 0073's shape exactly — evidence attaches to the gate's `patch_data`, never to a
     section's text, and no new table or column. This is the same lookup
     `cmd_open_dossier` does for the dossier's own `state["10"]` (the most recent
-    succeeded `action="build"` run for this org and PR number); `runs.repo` is not a
+    succeeded Feature Build run — hosted `build` or native `feature-build`, one definition,
+    `FEATURE_BUILD_ACTIONS`, ADR 0216 correction 2026-09-30 (b) — for this org and PR
+    number); `runs.repo` is not a
     consistent identifier across call sites, so `pr_number` is the only reliable join key
     without a schema change. `list_runs` orders by `started_at DESC`, so the first match
     is the most recent.
@@ -4991,7 +5011,7 @@ def _test_coverage_build_evidence(conn, org_id: str, pr_url: Optional[str]) -> O
     run = next(
         (
             r for r in db.list_runs(conn, org_id, status="succeeded", limit=200)
-            if r.get("action") == "build" and r.get("pr_number") == pr_number
+            if r.get("action") in FEATURE_BUILD_ACTIONS and r.get("pr_number") == pr_number
         ),
         None,
     )

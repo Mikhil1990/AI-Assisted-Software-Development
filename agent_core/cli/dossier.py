@@ -262,12 +262,15 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
 
         # Section 10's evidence: an existing successful Feature Build run against this PR —
         # never re-invoked. `pr_number` is the only reliable join key (`runs.repo` is not a
-        # consistent identifier across call sites).
+        # consistent identifier across call sites). Hosted or native build alike (ADR 0216
+        # correction 2026-09-30 (b)).
+        from agent_monitoring.api._helpers import FEATURE_BUILD_ACTIONS
+
         conn = monitoring_db.get_connection()
         try:
             build_runs = [
                 r for r in monitoring_db.list_runs(conn, org_id, status="succeeded", limit=200)
-                if r.get("action") == "build" and r.get("pr_number") == pr_number
+                if r.get("action") in FEATURE_BUILD_ACTIONS and r.get("pr_number") == pr_number
             ]
         finally:
             conn.close()

@@ -2055,7 +2055,7 @@ a new optional `extra_patch_data` argument on `db.create_approval` — the same 
 ```
 
 The lookup is the one `cmd_open_dossier` already does for the dossier's own
-`sections_json["10"]` — the most recent succeeded `action='build'` run for this org and PR number
+`sections_json["10"]` — the most recent succeeded Feature Build run (`action` in `FEATURE_BUILD_ACTIONS` = hosted `build` or native `feature-build`, correction 2026-09-30 (b) of ADR 0216) for this org and PR number
 (`runs.repo` is not a consistent identifier across call sites, so `pr_number` is the only reliable
 join key without a schema change). The number comes from the **existing**
 `agent_core.integrations.github_pr.parse_pr_url` on the dossier's `pr_url`, not a second parser and

@@ -8230,3 +8230,37 @@ PUT: not tech lead/admin → 403, admin + junk → 422 with the plain-words mess
 **Not verified:** the SPA in a browser (no Playwright run); the postgres backend (mirrored, not
 run); a live hosted deploy / real GitHub PR; non-GitHub hosts (unsupported by design). Full pytest
 result is recorded below.
+
+## 2026-09-30 — Verification moves on after a Claude Code build (code lane, `/tech-change`, stream `agent-context`)
+
+**Symptom:** after a native build report (`feature-build`, succeeded, with a PR) the request got its
+PR link but Verification kept saying "Waiting for a PR" and no sign-off could happen.
+
+**Root cause (three parts, reproduced over the real app + SQLite before any edit):**
+(1) the build-evidence lookup (`_helpers._test_coverage_build_evidence`) and `cmd_open_dossier`'s
+§10 check matched `action == "build"` only, so a native run was never found; (2) the report ingest
+and `PUT /api/dossiers/{id}/pr-url` set the link but, unlike the hosted `cmd_build`, never called
+`_open_next_sequence_step`, so Verification became the live stage with no gate to sign; (3) the page's
+§10 status was the value `open-dossier` stored once and nothing refreshed. Prod read (`proddb`): the
+only native-build request there (`422e003c…`) is closed and predates the link fix — symptom visible,
+not the owner's current request.
+
+**Fix** (owner rulings 2026-09-30, recorded as [ADR 0216](../decisions/0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md)
+correction 2026-09-30 (b)): both lookups use `FEATURE_BUILD_ACTIONS`; both link writes then call
+`_open_next_sequence_step` (best-effort on the ingest); the request read derives §10 through the new
+`_helpers.dossier_display_sections` (never written back) and carries `section_artifacts["10"].build_evidence`
+live, which the §10 card falls back to. No migration, no plugin or `RunIngestRequest` change.
+
+**Touched:** `agent_monitoring/api/{_helpers.py,_app.py}`, `agent_core/cli/dossier.py`,
+`frontend/src/{types.ts,pages/Dossier.tsx}`, ADR 0216, `map/03`, `map/04`, `map/05`.
+
+**Verified (scratch pytest over the real app, not kept — K7), 7/7:** native succeeded report → link set,
+Verification gate opened once with `build_evidence`, §10 `pending_review`, must-exist check true; a
+repeat report opens no second gate. Negative controls — failed report, `started` report, build for
+another PR, build in another org — no evidence, check false, §10 `waiting_for_build`. Hosted
+`action="build"` run still found. No `action == "build"` reader remains. `tsc --noEmit` clean.
+
+**Not verified:** full `uv run pytest` — started twice and stopped on the owner's instruction, so
+there is no before/after count this session; the SPA in a browser; the postgres backend (no store
+change); a live deploy / real GitHub PR; the owner's own open request. A gate opened before its build
+still carries no evidence of its own, so the auto-persona verdict fails closed on it (by design).

@@ -719,8 +719,12 @@ function SectionCardBody({
     orgId && dossier.session_id ? (
       <Link to={`/orgs/${orgId}/sessions/${dossier.session_id}`}>the session</Link>
     ) : null;
+  // the gate's own copy first, else the live read (a gate opened before its build has none)
   const buildEvidence =
-    section.key === "10" && gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined;
+    section.key === "10"
+      ? (gate ? safeParse<{ build_evidence?: BuildEvidence }>(gate.patch_data)?.build_evidence : undefined) ??
+        artifact?.build_evidence
+      : undefined;
   // unit U17 (ADR 0200/0201): the QE agent's drafted test_plan, or its failure marker —
   // read off the gate's own patch_data first (the live copy), falling back to the
   // section artifact's copy (the same read that seeds it, kept in sync by the server).
@@ -2985,7 +2989,7 @@ export default function DossierPage() {
           key={stage.key}
           stage={stage}
           live={stage.key === flow.liveStageKey}
-          empty={stage.key !== "triage" && stageSections.length === 0 && !hasGates}
+          empty={stage.key !== "triage" && stage.key !== "implementation" && stageSections.length === 0 && !hasGates}
         >
           {stage.key === "triage" && (
             <ScopePanel
@@ -2995,6 +2999,11 @@ export default function DossierPage() {
               membersById={membersById}
               onAction={load}
             />
+          )}
+          {stage.key === "implementation" && (
+            <p className="m-0 mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted">
+              <PrLink dossier={dossier} onSaved={load} />
+            </p>
           )}
           {stageSections.map((section) => (
               <SectionCard

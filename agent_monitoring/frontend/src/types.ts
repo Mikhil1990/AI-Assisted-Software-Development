@@ -693,6 +693,9 @@ export interface Dossier {
         plain_summary?: string | null;
         test_plan_error?: string;
       };
+      // ADR 0216 correction 2026-09-30 (b): on §10, the build's test run read live — for a
+      // gate opened before its build, whose own patch_data carries none.
+      build_evidence?: { run_id?: string; status?: string; pr_number?: number; report?: string };
     }
   >;
   primary_run_id: string | null;
