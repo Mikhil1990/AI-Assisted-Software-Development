@@ -1,6 +1,6 @@
 # Working on a request
 
-Your team's guide to working in the web app. It covers how a request moves from idea to merge, where
+Your team's guide to working in the web app. It covers how a request moves from idea to close, where
 you make each decision, what each role is asked to sign off on, what you are *not* expected to judge,
 and the handful of things everyone should watch for.
 
@@ -33,7 +33,7 @@ Every request moves through the same seven stages, shown as a strip at the top o
 | **Design** | Is there an acceptable approach? |
 | **Implementation** | Is the change built? — this needs an actual pull request |
 | **Verification** | Does it meet its acceptance criteria? |
-| **Release readiness** | Is it cleared to merge and close? |
+| **Release readiness** | Is it ready to close? |
 
 ### Why can I only click one thing?
 
@@ -62,6 +62,28 @@ reported build adds its own, and nothing asks how many there must be. If the req
 **No pull request linked yet**, the request's Tech Lead or an admin can click **Add the link** and
 paste it; **Add another link**, **Change** and **Remove** manage the rest. Only GitHub pull request
 links are accepted. Verification shows each pull request's latest build and its full report.
+
+### Who merges the pull request?
+
+**People, in GitHub** — never the app. There is no merge sign-off in the app. Once Verification has
+passed, the app **reviews each pull request against the original request** and its acceptance
+criteria: for each criterion it says *Met*, *Partly met*, *Not met* or *Can't tell*, with the file
+or lines that show it, then what it would change, and ends with **Ready to merge** or **Not ready —
+fix these first**. You see this on the **Release readiness** stage, and the same review is posted
+as one comment on the pull request in GitHub. It is advice: merge or improve the pull request in
+GitHub as you see fit.
+
+If you push a fix, click **Review again** next to that pull request's link on the Implementation
+stage — the link stays as it is, and the review and its GitHub comment are updated. The request's
+Tech Lead or an admin can do this. If the acceptance criteria were never signed, the review says it
+checked against the draft.
+
+### How does a request close?
+
+With one person's **go / no-go** at Release readiness — the Business stakeholder's, or the Product
+manager's when there is none (an admin can stand in). It opens as soon as Verification has passed,
+shows the app's review of each pull request beside it, and is never held up by that review: a
+**Not ready** review, or one that failed, is advice, not a block.
 
 ### What are "Updates from the local session"?
 
@@ -135,7 +157,7 @@ What you're asked, and what you can safely leave to someone else:
 | **Business stakeholder** | Is this worth building? — and, at the end, the final go / no-go | Technical feasibility; test adequacy |
 | **Product manager** | Does the plan match the intent? | Architecture; look and behaviour |
 | **Domain expert** | The business terms and edge cases | Scope and priority; architecture |
-| **Tech lead** | The plan and its risks; whether the built change may be merged | Architecture decisions; deployment |
+| **Tech lead** | The plan and its risks; the pull request links (and **Review again**) | Architecture decisions; deployment; merging (done in GitHub) |
 | **QA / test owner** | Are the tests good enough? | Scope and priority; architecture |
 | **Architect** | The parts of your product description about its building blocks and how they fit — not individual requests | Deployment; the non-negotiable rules |
 | **UX designer** | The intended look and behaviour — and, when asked, the change that was produced | Whether the plan matches intent; tests |
@@ -155,7 +177,8 @@ from raising a concern outside your row. Say it in a note rather than staying si
   run immediately.
 - **Domain expert** — you're the last line on business rules and awkward edge cases. If a term is
   used loosely, fix the wording now; it propagates into everything downstream.
-- **Tech lead** — you sign the plan in Design, and you decide whether the built change is merged.
+- **Tech lead** — you sign the plan in Design and keep the request's pull request links right; the
+  app's review of each pull request helps you decide, in GitHub, when to merge.
   Look at what else touches the same code, not just the change itself.
 - **QA / test owner** — judge the *evidence*, not the intent. Thin tests that pass are the thing to
   send back.
@@ -163,7 +186,7 @@ from raising a concern outside your row. Say it in a note rather than staying si
   for a change that quietly introduces a new dependency between parts that were separate.
 - **UX designer** — you can get **two** distinct asks: the intended look and behaviour *before* the
   build, and the actual change *after* it. Sending the second back leaves the change unmerged as a
-  draft; approving it passes it on to the Tech lead, who decides the merge.
+  draft; approving it moves the request on to Verification.
 - **SRE / ops** — you gate every proposed cloud change. The agents only ever *propose* commands;
   nothing runs against your cloud without a person running it.
 - **Security / compliance** — you're asked when a piece of work names security rules it must not

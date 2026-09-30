@@ -566,29 +566,6 @@ export type DossierSectionStatus =
   | "pending_review"
   | "ratified";
 
-// spec phase-b/51 (ADR 0179 §4): the per-repo merge-gate ledger, computed server-side.
-export type MergeGateState =
-  | "no_build_yet"
-  | "build_failed"
-  | "ui_review_pending"
-  | "feature_build_pr_pending"
-  | "decision_recorded";
-
-export interface MergeGateLedgerRow {
-  repo: { connection_id: string | null; name: string; remote_url: string | null };
-  built: boolean;
-  merge_gate_state: MergeGateState;
-  decision?: string | null;
-  resolved_by?: string | null;
-  resolved_at?: string | null;
-  reason?: string | null;
-}
-
-export interface MergeGateLedger {
-  handoffs: MergeGateLedgerRow[];
-  totals: { repos: number; merge_gate_decisions_recorded: number };
-}
-
 export type SequenceStepState = "resolved" | "live" | "upcoming" | "skipped";
 export interface SequenceStep {
   key: string;
@@ -664,6 +641,23 @@ export interface PrLinkEntry {
   added_at: string;
 }
 
+// ADR 0230 §2/§3: the app's advisory goal review of one PR link (request meta `pr_reviews`).
+export type PrReviewVerdict = "met" | "partly_met" | "not_met" | "cant_tell";
+export interface PrReview {
+  status: "queued" | "running" | "done" | "failed";
+  trigger?: string;
+  requested_at?: string;
+  reviewed_at?: string;
+  error?: string | null;
+  recommendation?: "ready" | "not_ready";
+  summary?: string;
+  criteria?: { criterion: string; verdict: PrReviewVerdict; evidence: string }[];
+  changes?: string[];
+  criteria_source?: "signed" | "draft" | "none";
+  not_read?: string[];
+  comment?: { action: string | null; url: string | null; error: string | null };
+}
+
 export interface BuildEvidenceEntry {
   run_id?: string;
   status?: string;
@@ -682,6 +676,8 @@ export interface Dossier {
   pr_url: string | null;
   // ADR 0229 §1: every pull request link on the request, oldest first; none is required.
   pr_links?: PrLinkEntry[];
+  // ADR 0230 §3: the goal review of each current PR link, keyed by URL. Absent on older responses.
+  pr_reviews?: Record<string, PrReview>;
   status: "open" | "closed";
   // spec phase-b/55 (ADR 0183): the system-written `<Kind>: …` heading, derived server-side
   // when the stored `title` is null; `heading_error` says why the model pass did not write it.
@@ -733,8 +729,6 @@ export interface Dossier {
   // and — once it resolves — the per-repo hand-offs it cut. Absent on older API responses.
   level_1?: Approval | null;
   handoffs?: DossierHandoff[];
-  // spec phase-b/51: absent on older API responses.
-  merge_gate_ledger?: MergeGateLedger;
   // spec phase-b/57 (ADR 0185): which step is live and what is ahead. `sequenced: false` is a
   // request submitted before the sequence shipped — rendered exactly as before. Absent on older API responses.
   request_sequence?: RequestSequence;

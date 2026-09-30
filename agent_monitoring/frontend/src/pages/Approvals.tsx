@@ -75,7 +75,7 @@ import {
   PLAN_READY,
 } from "../copy";
 import type {
-  Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, MergeGateState, OrgMember, ProfileAnswer,
+  Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, ProfileAnswer,
   UiReviewEvidence,
 } from "../types";
 
@@ -99,14 +99,13 @@ const APPROVE_LABEL: Record<string, string> = {
   security_review: "Approve — the rules hold",
   ui_review: "Approve — this looks right",
   cloud_change: CLOUD_CHANGE.approveLabel,
-  feature_build_pr: "Approve & merge",
+  // ADR 0230 §1: no longer created — kept so a historical row still reads right.
+  feature_build_pr: "Record merge decision",
   section_ratification: "Sign off",
   profile_ratification: "Sign off",
   policy_guardrail: "Make it a rule",
 };
 
-// unit U26 (ADR 0212 §1, spec phase-b/73 VD8): same labels `Dossier.tsx`'s own
-// `MergeGateLedgerBlock` uses — duplicated, not imported, per this task's Touches list.
 // unit U30 (ADR 0214 §3, spec phase-b/73 VD11): a numeric version reads "vN → vM"; a
 // content-hash version (build_evidence, ui_review_evidence) reads a truncated pair —
 // neither is a real version number a signer would recognise as one.
@@ -114,14 +113,6 @@ function formatVersionChange(open: number | string, current: number | string): s
   const fmt = (v: number | string) => (typeof v === "number" ? `v${v}` : String(v).slice(0, 8));
   return `${fmt(open)} → ${fmt(current)}`;
 }
-
-const MERGE_GATE_STATE_LABEL: Record<MergeGateState, string> = {
-  no_build_yet: "No build yet",
-  build_failed: "Build failed",
-  ui_review_pending: "UI review pending",
-  feature_build_pr_pending: "Merge decision pending",
-  decision_recorded: "Merge decision recorded",
-};
 
 const RESOLVED_LABEL: Record<string, { label: string; tone: "success" | "danger" | "neutral" }> = {
   approve: { label: "Approved", tone: "success" },
@@ -322,8 +313,8 @@ export function ApprovalCard({
   // does server-side.
   const isProfileRatification = approval.type === "profile_ratification";
   // unit D17 (ADR 0109 §3/§4): the UX Designer's sign-off on the diff a Feature Build
-  // actually produced. Opened at build time (not level-1); approving it CREATES the
-  // `feature_build_pr` merge gate, rejecting leaves the PR draft.
+  // actually produced. Opened at build time (not level-1); approving it moves the request on
+  // to Verification (ADR 0230 §1: no merge gate), rejecting leaves the PR draft.
   const isUiReview = approval.type === "ui_review";
   // unit S7 (ADR 0113, spec phase-b/37 `tasks/02`, VD5): the SRE / Ops sanction gate on a
   // Track C `ChangeProposal`. The card renders `patch_data` exactly as stored — no
@@ -334,9 +325,8 @@ export function ApprovalCard({
   // posted as a PR comment. A T3 connector escalation shares this type but a different
   // shape (no `report`) — it renders the empty state honestly, unchanged from today.
   const isPrReview = approval.type === "pr_review";
-  // unit U26 (ADR 0212 §1, VD8): opened when `ui_review` approves, on the same run — its
-  // own `patch_data` carries nothing (`db.create_approval` with no `extra_patch_data`),
-  // so its card reads the dossier's `merge_gate_ledger` and the sibling `ui_review`
+  // unit U26 (ADR 0212 §1, VD8): a historical merge gate (ADR 0230 §1: no longer created) —
+  // its own `patch_data` carries nothing, so its card reads the sibling `ui_review`
   // approval (same `run_id`) for the diff summary + outcome, render only.
   const isFeatureBuildPr = approval.type === "feature_build_pr";
   // gap G4b (ADR 0136 §2, spec phase-d/29 tasks/03): a `test_coverage` gate carries its
@@ -1355,32 +1345,14 @@ export function ApprovalCard({
         )
       )}
 
-      {/* unit U26 (ADR 0212 §1, spec phase-b/73 VD8): the merge-gate ledger, the diff
-          summary and the ui_review outcome — all already stored, read from the request
-          this gate belongs to. Render only, no producer change. */}
+      {/* unit U26 (ADR 0212 §1, spec phase-b/73 VD8): the diff summary and the ui_review
+          outcome — already stored, read from the request this historical gate belongs to.
+          Render only. (The merge-gate ledger is gone, ADR 0230 §1.) */}
       {isFeatureBuildPr && (
         featureBuildDossierFailed ? (
           <p className="m-0 text-sm text-muted">{FEATURE_BUILD_PR.loadFailed}</p>
         ) : featureBuildDossier ? (
           <div className="flex flex-col gap-3">
-            {featureBuildDossier.merge_gate_ledger && (
-              <section className="flex flex-col gap-1.5">
-                <SubHeading>{FEATURE_BUILD_PR.ledgerHeading}</SubHeading>
-                <p className="m-0 text-sm text-fg">
-                  {featureBuildDossier.merge_gate_ledger.totals.repos} repos,{" "}
-                  {featureBuildDossier.merge_gate_ledger.totals.merge_gate_decisions_recorded} merge-gate
-                  decisions recorded
-                </p>
-                <ul className={plainList}>
-                  {featureBuildDossier.merge_gate_ledger.handoffs.map((h, i) => (
-                    <li key={i}>
-                      {h.repo.name} — {h.built ? "Built" : "Not built"} ·{" "}
-                      {MERGE_GATE_STATE_LABEL[h.merge_gate_state] ?? h.merge_gate_state}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
             <section className="flex flex-col gap-1.5">
               <SubHeading>{FEATURE_BUILD_PR.diffHeading}</SubHeading>
               {featureBuildUiEvidence || featureBuildMatchedPaths.length > 0 ? (

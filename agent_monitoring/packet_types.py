@@ -134,9 +134,9 @@ PACKET_TYPES: dict = {
         # self-check (replacing the regex that used to derive it from the diff); only a
         # human signature admits it.
         producer_call_site="agent_core.cli.plan_build.cmd_build",
-        # The QA merge gate — admitted immediately before `feature_build_pr` opens,
-        # never at Step 0 (VD8, Review Note 4), through the same whole-set loop
-        # restricted to this one type (`only_types=("test_plan",)`).
+        # Never admitted at Step 0 (VD8, Review Note 4) — this call site excludes it.
+        # ADR 0230 §7: the merge-gate admission is gone (no merge gate); QA signs the
+        # plan at Verification's `test_coverage` gate. `consumer` is frozen data.
         consumer_call_site="agent_core.cli.native._admit_ratified_set",
     ),
     "repo_handoff": PacketTypeSpec(

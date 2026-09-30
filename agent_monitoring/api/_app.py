@@ -4843,6 +4843,8 @@ def create_app(
                 "sections": _helpers.dossier_display_sections(conn, identity.org_id, dossier),
                 # ADR 0229 §2: every PR link on the request, oldest first (`pr_url` = the newest)
                 "pr_links": _helpers.request_pr_links(dossier),
+                # ADR 0230 §3: the app's goal review of each current PR link (advisory)
+                "pr_reviews": _helpers.pr_reviews_view(conn, identity.org_id, dossier),
                 # unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the
                 # `feature_scope` gate, and the risk score it partly reads Impact from —
                 # always two distinct keys (Review Note 8), never blended.
@@ -4927,9 +4929,6 @@ def create_app(
                         type="repo_handoff",
                     )
                 ],
-                # spec phase-b/51 (ADR 0179 §4): the per-repo merge-gate ledger — the same
-                # helper the close condition reads, so the display and the gate agree.
-                "merge_gate_ledger": _helpers.dossier_merge_gate_ledger(conn, identity.org_id, dossier_id),
                 # unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate,
                 # keyed by approval id. Advice, never a signature — rendered distinctly
                 # from a sign-off and ignored by every gate-resolution path.
@@ -5054,6 +5053,40 @@ def create_app(
             if add:
                 _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             return db.get_dossier(conn, identity.org_id, dossier_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/pr-reviews")
+    def api_review_pr_again(
+        dossier_id: str,
+        body: _helpers.PrReviewAgainRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Review one of the request's PR links again and re-post the comment (ADR 0230 §5).
+        Changes no link, reopens no sign-off, re-drafts no test plan. Assigned Tech Lead or
+        org admin — the same people who may set the link; not a decision, so a PAT may call
+        it. 409 while a review of that link is queued or running."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _helpers._require_assigned_or_substitute(conn, dossier, "tech_lead", identity)
+            except _helpers.DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            if dossier["status"] != "open":
+                raise HTTPException(status_code=409, detail="This request is closed.")
+            url = body.pr_url.strip()
+            if all(l["url"] != url for l in _helpers.request_pr_links(dossier)):
+                raise HTTPException(status_code=404, detail="That pull request isn't linked to this request.")
+            job_id = _helpers.enqueue_pr_goal_review(
+                conn, identity.org_id, dossier_id, url, trigger="review_again", initiated_by=identity.user_id,
+            )
+            if job_id is None:
+                raise HTTPException(status_code=409, detail="A review of this pull request is already running.")
+            return {"job_id": job_id, "pr_reviews": _helpers.pr_reviews_view(
+                conn, identity.org_id, db.get_dossier(conn, identity.org_id, dossier_id))}
         finally:
             conn.close()
 

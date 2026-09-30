@@ -17,6 +17,7 @@ Each page uses the same shape: purpose · trigger · inputs · outputs · algori
 | DevOps (Track C) | [devops.md](devops.md) | read + re-run proposal yes, narration no | re-run / author — **yes** (`cloud_change` gate) |
 | SRE (Track C) | [sre.md](sre.md) | collector yes, digest no | **no** — problem-finder, opens no gate |
 | QE (unit U17) | [qa-engineering.md](qa-engineering.md) | no | **no** — drafts the existing `test_plan` gate, opens none of its own |
+| PR goal review (ADR 0230) | [pr-goal-review.md](pr-goal-review.md) | diff cut + recommendation yes, verdicts no | **no** — advisory; posts one PR comment, never holds the close |
 
 **Not covered here:** the long-term specs for these same agents live in
 [../../vision/components/](../../vision/components/README.md) and describe capabilities well beyond

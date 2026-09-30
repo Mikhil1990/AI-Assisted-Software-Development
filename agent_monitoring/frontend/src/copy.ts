@@ -543,12 +543,32 @@ export const PROFILE_RATIFICATION = {
 } as const;
 
 // unit U26 (ADR 0212 §1, spec phase-b/73 VD8): `pr_review`/`feature_build_pr` — render
-// only, no producer change (the review report and the merge-gate ledger already exist).
+// only, no producer change. `feature_build_pr` is historical (ADR 0230 §1).
 export const PR_REVIEW = {
   empty: "The hosted PR review job produces this — none is stored on this gate.",
 } as const;
+// ADR 0230 §2/§4/§5: the app's review of each PR against the request — advice, never a gate.
+export const PR_GOAL_REVIEW = {
+  heading: "The app's review of each pull request",
+  lead: "Checked against the request and its acceptance criteria. This is advice: merging happens in GitHub, and it never holds the close.",
+  none: "Each pull request is reviewed here once Verification has passed.",
+  noLinks: "There is no pull request on this request to review.",
+  ready: "Ready to merge",
+  notReady: "Not ready — fix these first",
+  queued: "Review queued…",
+  running: "Reviewing…",
+  failed: "The review didn't finish",
+  draftCriteria: "Reviewed against draft acceptance criteria (not yet signed).",
+  noCriteria: "This request has no acceptance criteria — reviewed against the request itself.",
+  changes: "What I'd change",
+  notRead: "Not read (too large to include)",
+  commentPosted: "Also posted on the pull request",
+  commentFailed: "Not posted on the pull request",
+  reviewAgain: "Review again",
+  verdict: { met: "Met", partly_met: "Partly met", not_met: "Not met", cant_tell: "Can't tell" },
+} as const;
+
 export const FEATURE_BUILD_PR = {
-  ledgerHeading: "Merge-gate ledger",
   diffHeading: "What the UX review covered",
   outcomeHeading: "UX review outcome",
   loadFailed: "Could not load the request this gate belongs to.",

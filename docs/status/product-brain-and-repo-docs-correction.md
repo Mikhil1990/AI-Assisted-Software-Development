@@ -1,0 +1,71 @@
+# Product brain and repo docs correction
+
+Dated ledger. Started 2026-09-30 from a process review of the hosted pre-build flow (request
+submitted → spec signed → build), using the test run of request `422e003c` ("Add SMS collector to
+Android app", personalAgent). Evidence: a read-only production snapshot, the code, and the
+personalAgent git history. No decision is recorded here — decisions go to `docs/decisions/`.
+
+## 2026-09-30 — issues found, most critical first
+
+### A. Product brain and repo docs — the root cause
+
+1. **Everything product setup generates is written from the customer's docs, never from the
+   code.** The brain sections (01, 03, 12), the repo profile and the parts are drafted from the
+   mirrored repo docs plus the interview answers. The code map is built during setup, but only
+   its HTTP endpoints are kept (as seams); nothing describes what the code actually does.
+2. **The customer's docs describe the plan, not the code — and setup copies that in.** The
+   roadmap, product brief and seed doc claim "one EventSink all collectors emit into", "dropped
+   like any other excluded source" (the list holds app package names only), and "backend needs no
+   change" (the build had to add `sms` to the backend's allowed sources).
+3. **The product brain turns those claims into ratified truth.** The section 12 glossary's
+   "EventSink — the single interface… pause, exclusions and persistence in one place" came
+   straight from the docs and was ratified with no check against the code. Every later step
+   trusted it.
+4. **The repo docs lack code facts by design.** The repo profile is drafted from docs only, has
+   build and test as "not known", and ADR 0096 keeps folder layout and "what the code does" out
+   of it. There is no per-repo document of what the code is.
+5. **Parts have no real descriptions.** Section 05 is folder names with boilerplate ("Realizes the
+   docs part at `docs`…"). This is why keyword matching pulled agentWhatsAppInterface into the
+   request.
+6. **The docs-vs-code audit exists but never runs.** The whole-repo audit (ADR 0171, built
+   2026-09-19) checks brain claims against the code, but is manual only and has never run for
+   this org.
+7. **The copy of the repo docs goes stale.** The mirror was last refreshed 2026-09-15, so the
+   2026-09-25 run missed the 2026-09-19 doc changes. Refresh on push (`reindex-push`) has never
+   run in production because the webhook receiver is not deployed. The stale copy did not cause
+   items 2–3: the wrong claims were in the older version too.
+
+### B. The request flow — why it was not caught
+
+8. **The spec does not wait for the intake answers.** The spec was drafted at 22:15:46 and signed
+   at 22:16:59; the first intake answer came at 22:18:07. None of the answers reached the spec.
+9. **The feature brief is not used as context for the spec.** The brief drafted at intake
+   (meaning, touches, decisions needed) is read only by the test-plan draft. The design job
+   (`level-2`) is given just the hand-off packet id and the repo — not the brief, not the
+   intake answers, not the request's learnings. It plans from the hand-off's feature
+   description and part list. The brief even said only personalAgent is touched; the spec
+   never saw that. Session digests are not used either: planning looks for them in the
+   clone's `session-digests/` folder, but hosted digests are stored in the database.
+10. **Design gets nothing from the code either.** Level 2 clones the repo and builds the code map,
+   but Product Understanding only follows changed files, and at planning time there are none.
+11. **Signing ignores the spec's own open decisions.** The spec was signed while its two decision
+    items (banking/payment sender IDs; whether Play distribution allows the SMS permission) were
+    open. Neither was ever sent to its owner as a question.
+12. **Level 1 ignores the brief's own repo list.** The brief said only personalAgent is touched;
+    level 1 matched by keyword and cut a hand-off for both repos.
+13. **"Trust your recommendation" means nothing.** Questions carry no options, so there is no
+    recommendation to pick. The answer is stored as free text and not recorded as delegation.
+14. **The acceptance-criteria field is empty.** `acceptance_criteria: []`; the criteria exist only
+    in the spec's prose, so the test plan and the PR review have no list to check against.
+15. **Named risks get no criterion or test.** The spec names the closed-app exactly-once risk and
+    the revoked-permission risk, then drops both.
+16. **Design likely never sees the repo profile.** The planner looks for
+    `.sdlc-agent/AGENTS.md` inside the clone; it is not committed, and the clone step does not
+    write it. Not fully confirmed.
+
+### C. Smaller, or partly how the test was run
+
+17. **Close lets missing sign-offs through.** The QA question and test coverage were killed as
+    "not required"; the request closed with no test plan and section 01 still waiting for review.
+18. **Personas drifted.** Product manager and architect were proposed but dropped, business
+    stakeholder was added without being proposed, and one person stood in for every role.

@@ -60,7 +60,7 @@ The flow deliberately **stops mid-feature** and resumes inside the web app.
      subprocess, no chained PR-merge approval; the Tech Lead's own Claude Code applies
      the patch, runs the test command, and opens the PR (ADR 0152 §5)
 7. **Reject** → reason required → no branch/PR exists yet, so nothing to close on GitHub → `resolve_approval(status="rejected", reason)` → `record_run_complete(status="rejected")`
-8. Second gate (`feature_build_pr` and any other bare-`pr_url` gate; `code_correction_pr` was retired by ADR 0180): approving
+8. Second gate (`feature_build_pr` — **historical rows only; no path creates one since [ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md)** — and any other bare-`pr_url` gate; `code_correction_pr` was retired by ADR 0180): approving
    resolves the approval `approved` and makes **no GitHub call** — our servers never merge (ADR 0153
    §4); the merge happens in GitHub under the customer's own branch rules. Rejecting posts a blocking
    comment through `_helpers._github_pr_write` (GitHub REST, comment-only — the `merge` branch is gone
@@ -114,8 +114,8 @@ design, ADR 0207 §1). A `403` while closing marks the `qa-check` job's own run 
 the permission text. §10 of the dossier read (`_helpers.dossier_section_artifacts`) surfaces
 `qa_check_error` next to the test plan when present. No migration; no new route.
 
-7b. **The QA merge gate — unit D13 (ADR 0103 §4, VD8):** immediately before `feature_build_pr` is created, and only when `qa_test_owner` is ratified, `_admit_ratified_set(dossier_id, only_types=("test_plan",))` admits a **signed** `test_plan`. Unadmitted ⇒ exit 1, the four-part diagnostic, the already-open draft PR named in the refusal, and **no `feature_build_pr` approval row** — no new approval type, this is the existing gate (VD8)
-7c. **The UI review gate — unit D17 ([ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4, spec phase-d/26 `tasks/02`):** the **second** conditional pre-merge step, composed right after 7b. When `ux_designer` is ratified **and** any changed path in `result.patch` matches the frozen `agent_core.ui_touching` rule (UI suffixes + conventional UI directory segments — deterministic, no LLM, over-inclusive by design), `cmd_build` opens a **`ui_review`** approval (`db.create_ui_review_approval`; persona `ux_designer`, assigned from `claims_json`, `patch_data = {dossier_id, pr_url, matched_paths}`), notifies, and returns exit 1 **without** creating `feature_build_pr` — the refusal names the draft PR, the owed persona and its assignment. **Neither 7b nor 7c lets `feature_build_pr` be created while the other is unmet.** Then: approving `ui_review` (`_approve_ui_review` on `POST /api/approvals/{id}/approve`, gated by `_require_ui_review_approver` — the dossier's `ux_designer` slot or an org-admin substitute) creates `feature_build_pr` on the same run + PR url; rejecting/killing (`_reject_ui_review`) creates none, leaves the PR draft, and posts the reason as an ADR 0013 blocker via `_post_pr_rejection_blocker` (the one poster, shared with `reject_approval`'s generic path). No `--dossier-id` ⇒ 7a/7b/7c all skipped, `feature_build_pr` created unconditionally, exit 0 (headless byte-for-byte as before)
+7b. **Removed 2026-09-30 ([ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) §7):** the QA merge-gate admission (`_admit_ratified_set(..., only_types=("test_plan",))` before `feature_build_pr`, ADR 0103 §4) is gone with the merge gate (the `only_types` parameter is deleted). QA's guarantee is Verification: its must-exist is the test plan and its gate is QA's `test_coverage` sign-off. After the link write, `cmd_build` records the PR number on its run (`db.set_run_pr_number`) and stamps the run with `--dossier-id`, so the deploy-check and `request_build_evidence` read a hosted build the native way.
+7c. **The UI review gate — unit D17 ([ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4, spec phase-d/26 `tasks/02`):** the **second** conditional pre-merge step, composed right after 7b. When `ux_designer` is ratified **and** any changed path in `result.patch` matches the frozen `agent_core.ui_touching` rule (UI suffixes + conventional UI directory segments — deterministic, no LLM, over-inclusive by design), `cmd_build` opens a **`ui_review`** approval (`db.create_ui_review_approval`; persona `ux_designer`, assigned from `claims_json`, `patch_data = {dossier_id, pr_url, matched_paths}`), notifies, and returns exit 1 **without** creating `feature_build_pr` — the refusal names the draft PR, the owed persona and its assignment. **Neither 7b nor 7c lets `feature_build_pr` be created while the other is unmet.** Then: approving `ui_review` (`_approve_ui_review` on `POST /api/approvals/{id}/approve`, gated by `_require_ui_review_approver` — the dossier's `ux_designer` slot or an org-admin substitute) passes Implementation and calls `_open_next_sequence_step` — **no merge gate since [ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md)**; rejecting/killing (`_reject_ui_review`) creates none, leaves the PR draft, and posts the reason as an ADR 0013 blocker via `_post_pr_rejection_blocker` (the one poster, shared with `reject_approval`'s generic path). No `--dossier-id` ⇒ 7a/7c skipped, no approval created, exit 0 ([ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md): the headless path no longer creates `feature_build_pr`)
 8. `context.feature_build: FeatureBuildResult` → `finish_run_record`
 
 **R4b — Level-2, the per-repo planning session (unit D13, ADR 0103 §5, spec phase-d/22 `tasks/04`):**
@@ -918,7 +918,7 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        domain_expert ratify §11/§12 by status flip.  A section whose persona is NOT ratified
        is marked `not_required` so the close condition stays reachable.  Empty ratified set
        ⇒ zero persona gates; the dossier still reaches close via _maybe_open_closing_gate's
-       go/no-go (persona = business_stakeholder if ratified, else `architect` fallback signer) — which now also waits for every live hand-off's `feature_build_pr` decision (ADR 0179; an empty ratified repo set owes none).
+       go/no-go (persona = business_stakeholder if ratified, else `architect` fallback signer) — which waits for no merge decision ([ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) supersedes ADR 0179).
     5. SUPERSEDE (ADR 0100 §6): if this dossier already had a ratified set, record it in
        .history, mark dropped personas' STILL-PENDING gates `withdrawn` (never deleted),
        leave resolved gates resolved, regenerate nothing downstream (Review Note 12).
@@ -961,6 +961,37 @@ of the product (ADR 0094 §3). `dossier_handoffs` was created by `tasks/06`'s mi
 **Not verified:** live SPA rendering of the panel and hand-offs against a real backend (no
 browser run this session — backend criteria verified via a throwaway `TestClient` test, deleted
 after, K7); Postgres (same pre-existing `alembic_version` wall as `0040`–`0042`).
+
+## R15b — Release readiness: the PR goal review and the human close ✅ — [ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md)
+
+```
+Verification passes (QA approves test_coverage) → _approve_dossier_gate → _open_next_sequence_step
+  → request_sequence(...).live_stage == "release_readiness"
+  → enqueue_pr_goal_reviews(conn, org, dossier)          # also from _maybe_open_closing_gate (legacy go-live)
+      for link in request_pr_links(dossier):              # never dossiers.pr_url
+          link has a pr_reviews entry? → skip             # auto-review once per link
+          enqueue_pr_goal_review(..., trigger="release_readiness")
+              pr_goal_review_in_flight? → None             # one queued/running job per link
+              set_pr_review(status=queued) → db.create_job("pr-goal-review", --org-id --dossier-id --pr-url)
+  → _maybe_open_closing_gate → second feature_scope (no merge-ledger wait)
+PUT /api/dossiers/{id}/pr-url (add) or POST /api/runs (build report) → _open_next_sequence_step → same enqueue (a link added while live)
+POST /api/dossiers/{id}/pr-reviews {pr_url}  ("Review again": Tech Lead / admin, 404 not a link, 409 in flight)
+  → enqueue_pr_goal_review(..., trigger="review_again")
+worker: agent-cli pr-goal-review
+  link still on the request? else exit 0, no model call, no comment
+  set_pr_review(running) → start_run_record(action="pr-goal-review", dossier_id)
+  org-scoped repo connection → resolve_git_credential → fetch_pr_diff_via_api (full diff) → cap_diff(160,000)
+  criteria: latest live feature_spec (this repo's first; signed, else draft — labelled)
+  build report: request_build_evidence()["builds"][link] ; verification: newest test_coverage + _test_coverage_test_plan
+  PrGoalReviewAgent.review → {criteria[verdict,evidence], changes, summary, recommendation (derived: ready iff all met)}
+  failure anywhere → set_pr_review(status=failed, error=plain words), run failed, return 1
+  upsert_sticky_pr_comment(header="pr-goal-review")  # list/POST/PATCH issue comment only; 403 → comment.error
+  set_pr_review(status=done, ...) → finish_run_record(succeeded)
+GET /api/dossiers/{id} → pr_reviews = pr_reviews_view (current links only; stale in-flight entry → failed)
+closing feature_scope resolved → close side-effects unchanged; stage_gate_passed("release_readiness") reads only it
+```
+
+Advisory by construction: nothing in this flow resolves, blocks or reopens an approval.
 
 ## R16 — The `seam_change` callback and the callback benchmark ✅ — [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §4/§5/§6/§7
 
@@ -1185,7 +1216,7 @@ THE COMPLETENESS INVARIANT (tasks/06) — agent_monitoring/packet_types.py
   | `feature_intent` | dossier/run | `agent_monitoring.db.create_packet` (the generic D10 upload/create/sign routes; the ticket-ingress producer was retired, [ADR 0226](../../../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)) | `agent_core.cli.plan_build.cmd_plan` (the human path's `--packet-id`; **not owed by a ratified set** since [ADR 0225](../../../decisions/0225-a-ratified-persona-owes-only-the-documents-the-flow-produces-a-sign-off-persona-owes-no-packet.md), 2026-09-28) |
   | `feature_spec` | dossier/run | `agent_core.cli.plan_build._run_feature_planning` | `agent_core.cli.plan_build.cmd_build` |
   | `ux_intent` | dossier | `agent_monitoring.db.create_packet` (human-produced only, generic route) | none owed since [ADR 0225](../../../decisions/0225-a-ratified-persona-owes-only-the-documents-the-flow-produces-a-sign-off-persona-owes-no-packet.md) (2026-09-28) — the UX Designer's contribution is the `ux_intent` **gate**; `verify_packet_wiring` still resolves `_admit_ratified_set` |
-  | `test_plan` | dossier | `agent_core.cli.qe_draft.cmd_qe_draft` (hosted `qe-draft` job, unit U18) | `agent_core.cli.native._admit_ratified_set` (merge-gate, `only_types=("test_plan",)`) |
+  | `test_plan` | dossier | `agent_core.cli.qe_draft.cmd_qe_draft` (hosted `qe-draft` job, unit U18) | none at Step 0 (`_admit_ratified_set` excludes it); QA signs it at Verification's `test_coverage` gate — the merge-gate admission is gone ([ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) §7) |
   | `repo_handoff` | dossier | `agent_monitoring.api._helpers._approve_level_1_decision` | `agent_core.cli.plan_build.cmd_level_2` |
   | `deployment_view` | dossier (fixed shape; no dossier row exists) | `agent_core.cli.infra._cmd_infra_audit_inventory` | `agent_core.cli.infra.cmd_infra_propose` |
 ```

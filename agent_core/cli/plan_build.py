@@ -831,7 +831,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     # `feature_spec` check above — never *instead of* it, or the no-dossier path would
     # stop enforcing `feature_spec` and un-fix the bug ADR 0101 exists for.
     dossier_id = getattr(args, "dossier_id", None)
-    qa_ratified = False
     # unit D17 (ADR 0109 §3/§4, VD8): the `ui_review` gate is doubly conditional — only
     # opened when `ux_designer` is ratified AND the produced diff is UI-touching. Both are
     # dossier-scoped: with no `--dossier-id`, `ux_ratified` stays False and no `ui_review`
@@ -849,10 +848,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         rc = _admit_ratified_set(dossier_id, doc=doc)
         if rc != 0:
             return rc
-        # `test_plan` was deliberately NOT admitted above (it is the merge gate's input,
-        # circular at Step 0 — VD8, Review Note 4). Remember whether it will be owed.
+        # `test_plan` is deliberately NOT admitted above (VD8, Review Note 4): it is
+        # Verification's input, drafted from this build's PR (ADR 0230 §7).
         ratified = doc.get("ratified_personas") or []
-        qa_ratified = "qa_test_owner" in ratified
         ux_ratified = "ux_designer" in ratified
         # ADR 0225 §4: `persona_assignees` since `ux_intent` stopped being owed; the entry
         # lookup still serves a server older than that field.
@@ -915,8 +913,8 @@ def cmd_build(args: argparse.Namespace) -> int:
     logger.info("Running Feature Build Agent...")
     # ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27): this used to be a bare
     # "local" — unlike `cmd_plan`/`cmd_level2` above, which both derive the real org from
-    # their admitted packet's own `tenant_id`. That meant every `ui_review`/
-    # `feature_build_pr` approval this command creates (via `_run_tenant_id`, below) was
+    # their admitted packet's own `tenant_id`. That meant every `ui_review` approval this
+    # command creates (via `_run_tenant_id`, below) was
     # silently stamped "local" for every org, not just the dev-local case, and the fix for
     # the `dossiers.pr_url` deadlock (below) would have inherited the same mismatch.
     run_record = start_run_record(
@@ -925,6 +923,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         pr_number=0,
         action="build",
         initiated_by=_resolve_initiated_by(args, repo_root),
+        dossier_id=dossier_id,
     )
     ticket_key, ticket_url = _extract_ticket_marker(task_file_content)
     try:
@@ -992,9 +991,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         # was at `create_dossier` (usually empty for a non-PR-originated request), and
         # `section_artifact_ready`'s `implementation`/`verification` checks can never
         # pass — `ui_review`/`test_coverage` approve is refused forever
-        # (`_require_nonempty_gate_artifact`), `_approve_ui_review` (the only creator of
-        # the `feature_build_pr` merge gate once `ui_review` has opened) is unreachable,
-        # and the request can never close.
+        # (`_require_nonempty_gate_artifact`), and the request can never close.
         #
         # Same call also flushes any question queued for the Implementation stage
         # (unit U36, ADR 0218 §3 Correction 2026-09-27): Implementation has no sequenced
@@ -1009,6 +1006,11 @@ def cmd_build(args: argparse.Namespace) -> int:
                 # ADR 0229 §1: appended to the request's links, never replacing one
                 try:
                     set_request_pr_links(conn, run_record.tenant_id, dossier_id, add=result.pr_url, source="build")
+                    # ADR 0230: the run carries its own PR number (the native way), so the
+                    # deploy-check no longer needs a merge-gate row to find it.
+                    from agent_core.integrations.github_pr import parse_pr_url
+
+                    monitoring_db.set_run_pr_number(conn, run_record.run_id, parse_pr_url(result.pr_url).number)
                 except ValueError:  # not a GitHub PR link: keep it as the single link, as before
                     monitoring_db.update_dossier_pr_url(conn, run_record.run_id, dossier_id, result.pr_url)
 
@@ -1016,33 +1018,15 @@ def cmd_build(args: argparse.Namespace) -> int:
             finally:
                 conn.close()
 
-        # unit D13 (ADR 0103 §4, VD8): the QA merge gate IS this `feature_build_pr`
-        # approval. Immediately before it is created, and only when `qa_test_owner` is
-        # ratified, a signed `test_plan` must admit — through the one validation
-        # function, no new approval type, no new unconditional stop. Unadmitted ⇒
-        # non-zero and NO approval; the already-open draft PR is named so a human sees
-        # what waits on the signature.
-        if qa_ratified:
-            from agent_core.cli.native import _admit_ratified_set
-
-            if _admit_ratified_set(dossier_id, only_types=("test_plan",)) != 0:
-                print(
-                    f"  NOTE: a draft PR already exists at {result.pr_url} — it is "
-                    f"waiting on a signed 'test_plan'. No 'feature_build_pr' merge gate "
-                    f"was created; sign the test_plan, then re-run.",
-                    file=sys.stderr,
-                )
-                return 1
-
-        # unit D17 (ADR 0109 §3/§4, VD5/VD6/VD9, spec Review Notes 4/5/6): the SECOND
-        # conditional pre-merge-gate step, composed immediately AFTER D13's `test_plan`
-        # admission above. Order is deliberate — `test_plan` first (it is the QA merge
-        # gate's own input), `ui_review` second — and NEITHER lets `feature_build_pr` be
-        # created while the other is unmet: a feature owing both stops for whichever is
-        # unmet first, the `test_plan` stop clears on the re-run, and the `ui_review` stop
-        # clears when the gate is approved (which is what creates `feature_build_pr` —
-        # `_approve_ui_review`). Opens `ui_review` only when BOTH `ux_designer` is ratified
-        # AND the produced diff is UI-touching by the frozen, deterministic rule
+        # ADR 0230 §7 supersedes ADR 0103 §4: there is no merge gate to admit a signed
+        # `test_plan` in front of. QA's guarantee lives in Verification, whose must-exist is
+        # the test plan and whose gate is QA's `test_coverage` sign-off; the close cannot
+        # open before it.
+        #
+        # unit D17 (ADR 0109 §3, VD5/VD6/VD9, spec Review Notes 4/5/6): the conditional
+        # UX sign-off on the diff. Approving it passes Implementation (`_approve_ui_review`);
+        # since ADR 0230 §1 it creates no merge gate. Opens `ui_review` only when BOTH
+        # `ux_designer` is ratified AND the produced diff is UI-touching by the frozen, deterministic rule
         # (`agent_core.ui_touching` — no LLM, no scoring, no size threshold). Skipped
         # entirely on the headless path (`ux_ratified` is False without `--dossier-id`).
         if ux_ratified and result.patch:
@@ -1130,25 +1114,23 @@ def cmd_build(args: argparse.Namespace) -> int:
                         "gate still opened.)\n"
                     )
                     + f"    Owed by: the UX Designer ({assignment}).\n"
-                    "    No 'feature_build_pr' merge gate was created. Next: approve the "
-                    "ui_review gate — that is what opens the merge gate — or reject it and "
-                    "the PR stays draft.",
+                    "    Next: the UX Designer approves the ui_review gate (that moves the "
+                    "request on to Verification) or rejects it and the PR stays draft.",
                     file=sys.stderr,
                 )
                 return 1
 
-        conn = monitoring_db.get_connection()
-        try:
-            monitoring_db.create_approval(conn, run_record.run_id, "feature_build_pr", result.pr_url)
-            # spec phase-b/82 (ADR 0220 §4, VD1): the PR exists and no UI review is owed, so
-            # Implementation has passed — open Verification's turn now, strictly after it.
-            # (A UI-touching build returned above; `_approve_ui_review` opens it instead.)
-            if dossier_id:
+        # ADR 0230 §1: no `feature_build_pr` merge gate — merging happens in GitHub.
+        if dossier_id:
+            conn = monitoring_db.get_connection()
+            try:
+                # spec phase-b/82 (ADR 0220 §4, VD1): the PR exists and no UI review is owed, so
+                # Implementation has passed — open Verification's turn now, strictly after it.
+                # (A UI-touching build returned above; `_approve_ui_review` opens it instead.)
                 from agent_monitoring.api._helpers import _open_next_sequence_step
 
                 _open_next_sequence_step(conn, run_record.tenant_id, dossier_id)
-        finally:
-            conn.close()
-        notify_approval_created("feature_build_pr", run_record.run_id, pr_url=result.pr_url)
+            finally:
+                conn.close()
 
     return exit_code

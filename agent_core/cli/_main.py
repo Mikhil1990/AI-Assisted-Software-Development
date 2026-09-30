@@ -11,6 +11,7 @@ from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision, 
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
 from agent_core.cli.qe_draft import cmd_qe_draft
+from agent_core.cli.pr_goal_review import cmd_pr_goal_review
 from agent_core.cli.qa_check import cmd_qa_check
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
@@ -296,6 +297,18 @@ def build_parser() -> argparse.ArgumentParser:
         "folded into the draft's own input (unit U18 leaves that open).",
     )
     qe_draft_parser.set_defaults(func=cmd_qe_draft)
+
+    pr_goal_review_parser = subparsers.add_parser(
+        "pr-goal-review",
+        help="Hosted job: review one PR link against its request's goal and post it on the PR (ADR 0230)",
+    )
+    pr_goal_review_parser.add_argument("--org-id", required=True, help="Org whose request and connections are read")
+    pr_goal_review_parser.add_argument("--dossier-id", required=True, help="Request whose PR link is reviewed")
+    pr_goal_review_parser.add_argument("--pr-url", required=True, help="The PR link to review (must still be on the request)")
+    pr_goal_review_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    pr_goal_review_parser.set_defaults(func=cmd_pr_goal_review)
 
     qa_check_parser = subparsers.add_parser(
         "qa-check",

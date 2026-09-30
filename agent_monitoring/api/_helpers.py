@@ -347,6 +347,12 @@ class PrUrlRequest(BaseModel):
     old_url: Optional[str] = None
 
 
+class PrReviewAgainRequest(BaseModel):
+    """POST /api/dossiers/{id}/pr-reviews body — the PR link to review again (ADR 0230 §5)."""
+
+    pr_url: str
+
+
 class FeatureScoreEditRequest(BaseModel):
     """PATCH /api/dossiers/{id}/feature-score body (unit D12 tasks/04, ADR 0102 §4). Every
     field is optional — only the ones given are recorded with `*_source='human'`
@@ -1196,30 +1202,12 @@ def _require_ui_review_approver(conn, approval: dict, org_id: str, identity: "Id
 
 
 def _approve_ui_review(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
-    """Approving a `ui_review` gate is what **creates** the `feature_build_pr` merge gate
-    (unit D17, ADR 0109 §4) — the same approve-causes-the-next-thing shape as
-    `_approve_feature_spec_build_approval`. `cmd_build` returned non-zero without creating
-    `feature_build_pr` and named the open draft PR; this resolves the review and opens the
-    merge gate on the **same run and PR url**, assigned and notified exactly as `cmd_build`
-    does directly, so a reviewer cannot tell it apart from one created at build time.
-
-    No cross-gate blocking is introduced (VD5): `feature_build_pr` did not exist while
-    `ui_review` was pending — it simply had not been created yet."""
+    """Approving a `ui_review` gate records the UX Designer's sign-off on the diff (unit
+    D17). ADR 0230 §1: it no longer creates a `feature_build_pr` merge gate (ADR 0109 §4's
+    merge-gate clause is superseded) — the app holds no merge decision; merging happens in
+    GitHub."""
     _require_ui_review_approver(conn, approval, org_id, identity)
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
-
-    run_id = approval["run_id"]
-    pr_url = approval["pr_url"]
-    if run_id and pr_url:
-        existing = [
-            a for a in db.list_approvals(conn, org_id)
-            if a["run_id"] == run_id and a["type"] == "feature_build_pr"
-        ]
-        if not existing:
-            db.create_approval(conn, run_id, "feature_build_pr", pr_url)
-            from agent_monitoring.notifications import notify_approval_created
-
-            notify_approval_created("feature_build_pr", run_id, pr_url=pr_url)
     # spec phase-b/82 (ADR 0220 §4, VD1): a signed UI review passes Implementation, which
     # is what opens Verification's turn — strict stage order, never before.
     dossier = _ui_review_dossier(conn, approval, org_id)
@@ -1229,8 +1217,7 @@ def _approve_ui_review(conn, approval: dict, org_id: str, resolved_by: str, iden
 
 
 def _reject_ui_review(conn, approval: dict, org_id: str, reason: str, resolved_by: str, identity: "Identity") -> dict:
-    """Rejecting (or killing) a `ui_review` gate creates **no** merge gate and leaves the
-    PR draft (unit D17, ADR 0109 §4). Per [ADR 0013] and the dashboard↔PR sync rule
+    """Rejecting (or killing) a `ui_review` gate leaves the PR draft (unit D17, ADR 0109 §4). Per [ADR 0013] and the dashboard↔PR sync rule
     (ADR 0001) the reason reaches the still-draft PR as one blocking comment through the
     **same** write-back channel `reject_approval`'s generic path already uses — not a
     second poster."""
@@ -1364,8 +1351,9 @@ SECURITY_REVIEW_GATE = "security_review"
 # `agent_core.ui_touching` (VD6). It is **not** one of `RATIFIED_PERSONA_APPROVAL_GATE`'s
 # values and is **not** in `DOSSIER_GATE_TYPES`: those drive the level-1 fan-out and
 # `_maybe_open_closing_gate`'s pending-check, and this fires at build time, not level-1
-# (VD5 — one gate visible at a time, no cross-gate blocking). Approving it creates
-# `feature_build_pr`; rejecting creates none and the PR stays draft. No packet type
+# (VD5 — one gate visible at a time, no cross-gate blocking). Approving it records the
+# sign-off (ADR 0230 §1: it no longer creates a merge gate); rejecting leaves the PR draft
+# and posts the ADR 0013 blocker. No packet type
 # (ADR 0109 §3). No migration — a new `type` value on the existing `approvals` table.
 UI_REVIEW_GATE = "ui_review"
 
@@ -1522,11 +1510,12 @@ REQUEST_STAGES: Dict[str, Dict[str, Any]] = {
     },
     "release_readiness": {
         "label": "Release readiness",
-        "gate_question": "Is it cleared to merge and close?",
-        "must_exist": "every live repo's merge decision recorded",
-        "signers": [],  # feature_build_pr (merge) + closing go/no-go — read via a bespoke
-        # stage_gate_passed branch (U35, spec phase-b/78 VD2), never a signer tuple; this
-        # list stays empty by design, not because the read is unwired.
+        "gate_question": "Is it ready to close?",
+        "must_exist": "the app's goal review of every PR link (or its failure marker)",
+        # ADR 0230 §6: the closing go/no-go is the only sign-off here, read via a bespoke
+        # stage_gate_passed branch (U35), never a signer tuple. The goal review is
+        # advisory — it never holds the close. No merge decision (ADR 0230 §1).
+        "signers": [],
     },
 }
 # persona -> (kind, gate type, dossier section): the six sequenced sign-off steps, derived
@@ -1783,9 +1772,9 @@ def stage_gate_passed(
     """Does this stage's gate pass — every required section resolved-approved or ratified
     (unit U32, ADR 0216 §4, VD3)? A derived read, computed fresh each call — no stored
     flag. Layer order is load-bearing: the question lock (unit U36) first, then a skipped
-    stage passes (spec phase-b/82), then Release readiness's bespoke branch (unit U35, spec
-    phase-b/78 VD2 — its per-repo merge decisions and second `feature_scope` do not fit the
-    signer tuple), then the signer loop. `approvals` lets a caller that already read the
+    stage passes (spec phase-b/82), then Release readiness's bespoke branch (unit U35 — its second
+    `feature_scope` does not fit the signer tuple; ADR 0230 §1 removed the per-repo merge
+    decisions), then the signer loop. `approvals` lets a caller that already read the
     org's approvals pass them in; `request_sequence` reads the same pure helpers, so the
     live stage there and here is one notion (spec phase-b/82 VD2)."""
     if approvals is None:
@@ -1795,13 +1784,10 @@ def stage_gate_passed(
     if _stage_skipped(stage_key, dossier):
         return True
     if stage_key == "release_readiness":
-        # unit U35 (spec phase-b/78 VD2, VD3): "decision recorded" (approved or
-        # rejected/killed), never a positive-outcome check — a killed feature still closes
-        # its request (ADR 0153 §4, mirrors `dossier_merge_gate_ledger`'s own state and
-        # `_maybe_open_closing_gate`'s own close condition, neither edited here).
-        handoffs = dossier_merge_gate_ledger(conn, org_id, dossier["id"])["handoffs"]
-        if any(h["merge_gate_state"] != "decision_recorded" for h in handoffs):
-            return False
+        # unit U35 (spec phase-b/78 VD3): "decision recorded" (approved or rejected/killed),
+        # never a positive-outcome check — a killed feature still closes its request.
+        # ADR 0230 §1/§6: only the closing go/no-go; no merge decision, and the advisory
+        # PR goal review is never read here.
         run_approvals = [
             a for a in approvals
             if a["run_id"] == dossier.get("primary_run_id") and a["type"] == "feature_scope"
@@ -4095,7 +4081,9 @@ def enqueue_read_cloud_job(conn, org_id: str, product_id: str, initiated_by: str
 #
 # ONE server-side answer to "does this Activity row get the Check deployment button", used
 # by the Activity feed and by the enqueue route alike (Review Note 7). `ActivityItem` has no
-# PR field, and a hosted build keeps its PR only in the `feature_build_pr` approval.
+# PR field. A hosted build before ADR 0230 kept its PR only in its `feature_build_pr`
+# approval (still read, for history); since ADR 0230 it records `runs.pr_number` like a
+# native run.
 
 FEATURE_BUILD_ACTIONS = ("build", "feature-build")  # hosted `plan_build.py` / native report-run
 
@@ -4141,8 +4129,8 @@ def section_07_confirmed_pipelines(conn, org_id: str) -> Optional[List[dict]]:
 
 
 def feature_build_pr_urls(conn, org_id: str) -> Dict[str, str]:
-    """`run_id → pr_url` from the `feature_build_pr` approvals — where a hosted build's PR
-    lives (`plan_build.py`); native runs carry `runs.pr_number` instead."""
+    """`run_id → pr_url` from historical `feature_build_pr` approvals — where a hosted
+    build's PR lived before ADR 0230; every build now carries `runs.pr_number` instead."""
     return {
         a["run_id"]: a["pr_url"]
         for a in db.list_approvals(conn, org_id)
@@ -4425,6 +4413,116 @@ def set_request_pr_links(
     return links
 
 
+# ADR 0230 §3: the app's goal review of each PR link, in the request's meta keyed by the
+# link URL — never inside `pr_links` (whose only writer is `set_request_pr_links`).
+PR_REVIEWS_META_KEY = "pr_reviews"
+PR_GOAL_REVIEW_ACTION = "pr-goal-review"
+
+
+def request_pr_reviews(dossier: Optional[dict]) -> Dict[str, dict]:
+    """The stored goal review of each of this request's **current** PR links, keyed by URL
+    (ADR 0230 §3) — a link removed from the request drops out here, so its review is no
+    longer shown (its GitHub comment stays)."""
+    if not dossier:
+        return {}
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    stored = meta.get(PR_REVIEWS_META_KEY) or {}
+    return {l["url"]: stored[l["url"]] for l in request_pr_links(dossier) if l["url"] in stored}
+
+
+def set_pr_review(conn, org_id: str, dossier_id: str, url: str, patch: dict) -> Optional[dict]:
+    """The only writer of `pr_reviews` (ADR 0230 §3): merge `patch` into one link's entry,
+    reading the request fresh so a concurrent write to another key is kept."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        return None
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    reviews = dict(meta.get(PR_REVIEWS_META_KEY) or {})
+    entry = {**(reviews.get(url) or {}), **patch}
+    reviews[url] = entry
+    merge_dossier_meta(conn, org_id, dossier_id, {PR_REVIEWS_META_KEY: reviews})
+    return entry
+
+
+def pr_reviews_view(conn, org_id: str, dossier: dict) -> Dict[str, dict]:
+    """`request_pr_reviews`, served to the page: an entry still marked queued/running with
+    no job left in flight (the worker died) reads as failed with a plain reason — never a
+    spinner that never ends, and Review again is offered again."""
+    view = {}
+    for url, entry in request_pr_reviews(dossier).items():
+        entry = dict(entry)
+        if entry.get("status") in ("queued", "running") and not pr_goal_review_in_flight(conn, org_id, dossier["id"], url):
+            entry["status"] = "failed"
+            entry["error"] = entry.get("error") or "The review stopped before it finished. Press Review again."
+        view[url] = entry
+    return view
+
+
+def pr_goal_review_in_flight(conn, org_id: str, dossier_id: str, url: str) -> bool:
+    """A queued or running `pr-goal-review` job for this request's link — one at a time."""
+    for status in ("queued", "running"):
+        for job in db.list_jobs(conn, org_id, status=status):
+            if (
+                job["action"] == PR_GOAL_REVIEW_ACTION
+                and _job_argv_value(job, "--dossier-id") == dossier_id
+                and _job_argv_value(job, "--pr-url") == url
+            ):
+                return True
+    return False
+
+
+def enqueue_pr_goal_review(
+    conn, org_id: str, dossier_id: str, url: str, *, trigger: str, initiated_by: Optional[str] = None,
+) -> Optional[str]:
+    """Queue one goal review of one PR link (ADR 0230 §2/§5) — a hosted job, never in the
+    request path (ADR 0059). `None` when one is already queued or running for that link.
+    The entry is marked `queued` first; an earlier result stays shown until the new one
+    lands."""
+    if pr_goal_review_in_flight(conn, org_id, dossier_id, url):
+        return None
+    set_pr_review(conn, org_id, dossier_id, url, {
+        "status": "queued", "trigger": trigger, "requested_at": _now_iso(), "error": None,
+    })
+    argv = ["--org-id", org_id, "--dossier-id", dossier_id, "--pr-url", url]
+    return db.create_job(
+        conn, org_id, action=PR_GOAL_REVIEW_ACTION, args_json=json.dumps({"argv": argv}),
+        initiated_by=initiated_by,
+    )
+
+
+def release_readiness_live(dossier: dict, approvals: List[dict]) -> bool:
+    """Is this open request at Release readiness (ADR 0230 §2)? Sequenced: it is the live
+    stage (Verification has passed). Legacy: its closing go/no-go has opened."""
+    if not dossier or dossier.get("status") != "open":
+        return False
+    if request_sequence(dossier, approvals)["live_stage"] == "release_readiness":
+        return True
+    scopes = [
+        a for a in approvals
+        if a.get("run_id") and a["run_id"] == dossier.get("primary_run_id") and a["type"] == "feature_scope"
+    ]
+    return len(scopes) >= 2
+
+
+def enqueue_pr_goal_reviews(conn, org_id: str, dossier_id: str) -> List[str]:
+    """ADR 0230 §2: once Release readiness is live, every PR link on the request with no
+    review yet gets one — at go-live, and once for a link added later. Idempotent: a link
+    with any stored entry is never auto-reviewed again (Review again is the only re-run)."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier or not release_readiness_live(dossier, db.list_approvals(conn, org_id)):
+        return []
+    _, meta = split_dossier_claims(dossier.get("claims_json"))
+    stored = meta.get(PR_REVIEWS_META_KEY) or {}
+    jobs = []
+    for link in request_pr_links(dossier):
+        if link["url"] in stored:
+            continue
+        job_id = enqueue_pr_goal_review(conn, org_id, dossier_id, link["url"], trigger="release_readiness")
+        if job_id:
+            jobs.append(job_id)
+    return jobs
+
+
 def derive_pr_url(conn, org_id: str, repo: Optional[str], pr_number: int, packet: Optional[dict]) -> Optional[str]:
     """The PR link for a native build report, which carries only a repo name and a number.
     The packet's first repo connection wins; without one, the report's `repo` must match
@@ -4524,84 +4622,6 @@ def _approve_cloud_change_gate(conn, approval: dict, org_id: str, resolved_by: s
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def dossier_merge_gate_ledger(conn, org_id: str, dossier_id: str) -> dict:
-    """Spec phase-b/51 VD6 (ADR 0179 §2/§4): one deterministic, LLM-free per-repo merge-gate
-    ledger — one row per **live** (non-`withdrawn`) `repo_handoff` on the dossier. The close
-    condition and the dossier/card payload both read it, so the gate and the display cannot
-    disagree. Built-ness is read the `ready_work` way: one pass over `runs`, one over
-    `approvals`, never a per-hand-off scan. State is exactly one of `no_build_yet` /
-    `build_failed` / `ui_review_pending` / `feature_build_pr_pending` / `decision_recorded`
-    (`approved` or `rejected` — `hold` stays pending). "Merged" is never read (ADR 0153 §4)."""
-    subject = {"subject_type": "dossier", "subject_id": dossier_id}
-    handoffs = [
-        p for p in db.list_packets(conn, org_id, type="repo_handoff", **subject)
-        if p["status"] != "withdrawn"
-    ]
-    if not handoffs:
-        return {"handoffs": [], "totals": {"repos": 0, "merge_gate_decisions_recorded": 0}}
-
-    spec_packet_repo = {
-        p["id"]: (p.get("repo_connection_ids") or [None])[0]
-        for p in db.list_packets(conn, org_id, type="feature_spec", **subject)
-    }
-    build_runs: Dict[str, dict] = {}  # run_id -> {"repo", "status"}
-    for run in db.list_runs(conn, org_id, limit=100000):
-        if run.get("action") == "feature-build" and run.get("packet_id") in spec_packet_repo:
-            build_runs[run["run_id"]] = {
-                "repo": spec_packet_repo[run["packet_id"]], "status": run.get("status"),
-            }
-    # `list_approvals` is newest-first, so the first row per repo is the one that governs.
-    merge_gate: Dict[Any, dict] = {}
-    ui_review_pending: set = set()
-    for a in db.list_approvals(conn, org_id):
-        run = build_runs.get(a.get("run_id"))
-        if run is None:
-            continue
-        if a["type"] == "feature_build_pr":
-            merge_gate.setdefault(run["repo"], a)
-        elif a["type"] == UI_REVIEW_GATE and a["status"] == "pending":
-            ui_review_pending.add(run["repo"])
-
-    rows: list = []
-    for packet in handoffs:
-        repo_id = (packet.get("repo_connection_ids") or [None])[0]
-        connection = db.get_repo_connection(conn, org_id, repo_id) if repo_id else None
-        remote_url = (connection or {}).get("remote_url")
-        statuses = [r["status"] for r in build_runs.values() if r["repo"] == repo_id]
-        gate = merge_gate.get(repo_id)
-        row = {
-            "repo": {
-                "connection_id": repo_id,
-                "name": (remote_url or repo_id or "").rstrip("/").removesuffix(".git").rsplit("/", 1)[-1],
-                "remote_url": remote_url,
-            },
-            "built": "succeeded" in statuses,
-        }
-        if gate and gate["status"] in ("approved", "rejected"):
-            row["merge_gate_state"] = "decision_recorded"
-            row["decision"] = gate.get("decision")
-            row["resolved_by"] = gate.get("resolved_by")
-            row["resolved_at"] = gate.get("resolved_at")
-            if gate.get("decision") in ("reject", "kill"):
-                row["reason"] = gate.get("reason")
-        elif gate:
-            row["merge_gate_state"] = "feature_build_pr_pending"
-        elif repo_id in ui_review_pending:
-            row["merge_gate_state"] = "ui_review_pending"
-        elif statuses and "succeeded" not in statuses:
-            row["merge_gate_state"] = "build_failed"
-        else:
-            row["merge_gate_state"] = "no_build_yet"
-        rows.append(row)
-    return {
-        "handoffs": rows,
-        "totals": {
-            "repos": len(rows),
-            "merge_gate_decisions_recorded": sum(r["merge_gate_state"] == "decision_recorded" for r in rows),
-        },
-    }
-
-
 def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     """The closing go/no-go (D5's "bookending") is the dossier's single mandatory
     close-time human touchpoint — the second of ADR 0094 §7's two unconditional stops
@@ -4639,12 +4659,8 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         for a in run_approvals
     ):
         return
-    # spec phase-b/51 (ADR 0179): close also waits for every LIVE hand-off's merge-gate
-    # decision — read from the current hand-off set, so a level-1 re-cut that withdraws a
-    # repo stops holding close at once. No waiver. Placed before the two-scope guards so a
-    # held close never opens a second go/no-go (Review Note 5).
-    if any(r["merge_gate_state"] != "decision_recorded" for r in dossier_merge_gate_ledger(conn, org_id, dossier_id)["handoffs"]):
-        return
+    # ADR 0230 §1 (supersedes ADR 0179): close no longer waits for any merge decision —
+    # merging happens in GitHub. The PR goal review is advisory and never holds it.
     existing_scope = [a for a in run_approvals if a["type"] == "feature_scope"]
     if any(g["status"] == "pending" for g in existing_scope):
         return
@@ -4665,6 +4681,9 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     # release_readiness's one real "this stage is live" moment, the same shape as
     # `cmd_build`'s implementation-stage flush, so it is flushed here instead.
     flush_pending_stage_questions(conn, org_id, dossier_id, "release_readiness")
+    # ADR 0230 §2: the same moment is when every PR link gets its goal review (a legacy
+    # request has no live stage, so this is its only go-live).
+    enqueue_pr_goal_reviews(conn, org_id, dossier_id)
     # unit U14 (ADR 0192 §2): the version the closing go/no-go reads — every input at its
     # most-real by now, and the guarantee that a no-PR request has a score row by go/no-go
     # time. A scoring failure must not strand the gate that was just opened.
@@ -5296,6 +5315,9 @@ def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
         _, _legacy_meta = split_dossier_claims(dossier.get("claims_json"))
         for _stage_key in list((_legacy_meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).keys()):
             flush_pending_stage_questions(conn, org_id, dossier_id, _stage_key)
+    # ADR 0230 §2: Release readiness live (or a link added while it is) — review each PR
+    # link that has no review yet. Both link writers call this function.
+    enqueue_pr_goal_reviews(conn, org_id, dossier_id)
     return opened
 
 
@@ -6985,7 +7007,7 @@ def resolve_approval_decision(
                     "'ui_review' approvals cannot be recycled — there is no independently "
                     "re-invokable producer for the diff this gate holds. Use 'reject' with "
                     "a reason (it reaches the PR as a blocking comment and the author "
-                    "re-runs the build), 'approve' to open the merge gate, or 'kill' to "
+                    "re-runs the build), 'approve' to sign off the diff, or 'kill' to "
                     "abandon the run."
                 ),
             )

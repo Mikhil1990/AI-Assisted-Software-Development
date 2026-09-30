@@ -361,9 +361,11 @@ packet type** — same app-constant `type` pattern. `run_id` → the **build** r
 UI-touching paths the frozen `agent_core.ui_touching` rule matched, so the reviewer sees why they
 were asked. Opened by `cmd_build` (`db.create_ui_review_approval`) after the draft PR,
 **only when** `ux_designer` is ratified **and** `diff_is_ui_touching(changed_paths_in_patch(result.patch))`;
-`cmd_build` then returns non-zero and creates **no** `feature_build_pr`. Resolved through
+`cmd_build` then returns non-zero. Resolved through
 `/approve` or `/decision`: `approve`/`approve_with_conditions` (`_approve_ui_review`, gated by
-`_require_ui_review_approver`) create the `feature_build_pr` merge gate on the same run + PR url;
+`_require_ui_review_approver`) record the sign-off and pass Implementation — **no merge gate since
+[ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md)** (`feature_build_pr` rows are historical only; the GET dossier `merge_gate_ledger`
+field is removed);
 `reject`/`kill` (`_reject_ui_review`) create none, leave the PR draft, and post the reason to the PR
 as an ADR 0013 blocker via `_post_pr_rejection_blocker` (the one poster, shared with
 `reject_approval`'s generic path); **`recycle` → 422** (no independently re-invokable producer for
@@ -2083,6 +2085,18 @@ key is gone (QA is never auto-decided).
 Read only through `_helpers.request_pr_links` (a pre-0229 row with only `dossiers.pr_url` reads as one
 link); written only through `_helpers.set_request_pr_links`, which keeps `dossiers.pr_url` = the newest
 link (or `NULL` when none). Returned on `GET /api/dossiers/{id}` as `pr_links`.
+
+**request PR goal reviews** (`claims_json` meta key `pr_reviews`, [ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) §3, no migration) — keyed
+by the link URL; **never written inside `pr_links`**. One entry per reviewed link:
+`{"status": "queued"|"running"|"done"|"failed", "trigger": "release_readiness"|"review_again",
+"requested_at", "reviewed_at", "failed_at", "error", "recommendation": "ready"|"not_ready",
+"summary", "criteria": [{"criterion", "verdict": "met"|"partly_met"|"not_met"|"cant_tell",
+"evidence"}], "changes": [...], "criteria_source": "signed"|"draft"|"none", "not_read": [paths],
+"build_run_id", "comment": {"action": "created"|"updated"|null, "url", "error"}}`. Written only
+through `_helpers.set_pr_review` (merges one link's entry into a fresh read). Served on
+`GET /api/dossiers/{id}` as `pr_reviews` by `_helpers.pr_reviews_view`: current links only (a
+removed link's entry stays stored but is not shown), and a queued/running entry with no
+`pr-goal-review` job in flight reads as `failed`. Advisory: no gate or stage reads it.
 
 **auto-resolved dossier gate payload** (phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §5)
 — written onto a `feature_scope`/`feature_spec`/`test_coverage` approval by the

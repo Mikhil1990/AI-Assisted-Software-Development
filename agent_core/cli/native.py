@@ -277,18 +277,18 @@ def cmd_admit_packet(args: argparse.Namespace) -> int:
     return 0
 
 
-# unit D13, ADR 0103 §4 / VD8 / spec Review Note 4: `test_plan`'s consumer is the QA
-# **merge gate** (`feature_build_merge_gate`), not an agent that runs at invocation. The
-# build is what *produces* the plan, so demanding it in the Step-0 whole-set loop is
-# circular — it is admitted separately, immediately before `feature_build_pr` opens, by
-# `cmd_build` calling `_admit_ratified_set(..., only_types=("test_plan",))`.
+# unit D13 VD8 / spec Review Note 4: `test_plan` is not a Step-0 input — it is drafted from
+# the build's PR and signed by QA at Verification's `test_coverage` gate, so demanding it
+# before the build is circular. ADR 0230 §7: the merge-gate admission that once read it
+# (ADR 0103 §4) is gone; Verification carries QA's guarantee. (The registry's
+# `feature_build_merge_gate` consumer label is frozen packet data, ADR 0099.)
 _MERGE_GATE_ONLY_TYPES = ("test_plan",)
 
 
 def _load_required_set(dossier_id: str):
     """`(doc, refusal_text)` — exactly one is non-``None``. The one path that reads
     `GET /api/dossiers/{id}/required-packets`, shared by `_admit_ratified_set` and
-    `cmd_build`'s merge gate so the ratified set is fetched through a single door and
+    `cmd_build` so the ratified set is fetched through a single door and
     the same fail-closed diagnostic (ADR 0101 §2, VD3 — no offline override) covers
     both."""
     from agent_core.hosted_client import HostedClientError, get_dossier_required_packets
@@ -323,7 +323,7 @@ def _load_required_set(dossier_id: str):
         )
 
 
-def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
+def _admit_ratified_set(dossier_id: str, *, doc=None) -> int:
     """`agent-cli admit-packet --dossier-id <id>` — admit a dossier's **whole ratified
     required set in one call** (unit D13, ADR 0103 §1, VD1).
 
@@ -333,10 +333,8 @@ def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
     a loop in `SKILL.md` prose (VD2): a skill runs exactly one Step 0 command however
     many personas were ratified.
 
-    `test_plan` is **never** admitted in the default whole-set loop — it is the QA merge
-    gate's input, admitted at PR-gate-open by `cmd_build` (`only_types=("test_plan",)`),
-    not here where the build has not run (VD8, Review Note 4). `only_types`, when given,
-    restricts the loop to exactly those types (the merge-gate call).
+    `test_plan` is **never** admitted here — the build has not run yet (VD8, Review Note
+    4); QA signs it at Verification (ADR 0230 §7).
 
     Fails closed identically to the single-type door:
 
@@ -389,13 +387,9 @@ def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
         )
         return 0
 
-    if only_types is not None:
-        entries = [e for e in all_entries if e["type"] in only_types]
-    else:
-        entries = [e for e in all_entries if e["type"] not in _MERGE_GATE_ONLY_TYPES]
+    entries = [e for e in all_entries if e["type"] not in _MERGE_GATE_ONLY_TYPES]
     if not entries:
-        # only_types given but that persona was not ratified (e.g. the merge gate on a
-        # dossier without qa_test_owner) — nothing to admit at this checkpoint.
+        # every owed type is one that is not a Step-0 input — nothing to admit here.
         print(
             f"admitted: dossier {dossier_id}'s ratified set owes nothing at this "
             f"checkpoint; proceed."

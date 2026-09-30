@@ -91,6 +91,13 @@ AGENTS: list[AgentRules] = [
         extra_source=REPO / "agent_monitoring" / "personas.py",
         extra_const="GATE_QUESTION_RULES_TEXT",
     ),
+    # ADR 0230 §2: the PR goal review agent runs only inside the hosted `pr-goal-review`
+    # job — no plugin skill — so, like the QE agent, it renders into its prompt file.
+    AgentRules(
+        "pr_goal_review",
+        REPO / "agent_core" / "agents" / "pr_goal_review.py",
+        REPO / "agent_core" / "prompts" / "pr_goal_review" / "system.md",
+    ),
 ]
 
 # The six skills that do NO native reasoning step (ADR 0106 §5 / spec Review Note 7):

@@ -220,6 +220,14 @@ def record_run_complete(
     conn.commit()
 
 
+def set_run_pr_number(conn, run_id: str, pr_number: int) -> None:
+    """ADR 0230: a hosted `build` run learns its PR only after the build — record it on the
+    run so the deploy-check reads it the native way (`runs.pr_number`)."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE runs SET pr_number = %s WHERE run_id = %s", (pr_number, run_id))
+    conn.commit()
+
+
 def save_context_snapshot(conn, run_id: str, context_json: str) -> None:
     with conn.cursor() as cur:
         cur.execute(

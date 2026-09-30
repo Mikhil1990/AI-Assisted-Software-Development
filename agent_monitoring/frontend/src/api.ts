@@ -1295,6 +1295,16 @@ export function setDossierPrUrl(
   });
 }
 
+// ADR 0230 §5: review one of the request's PR links again (re-posts the PR comment).
+// Changes no link and reopens nothing; 409 while that PR's review is still running.
+export function reviewPrAgain(dossierId: string, prUrl: string): Promise<{ job_id: string }> {
+  return request(`/dossiers/${dossierId}/pr-reviews`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pr_url: prUrl }),
+  });
+}
+
 // unit D10 (ADR 0099 §1): every typed packet for one subject (a dossier, today) —
 // type, version, producer, signer and status. Read-only in this task.
 export function fetchPackets(subjectType: string, subjectId: string): Promise<Packet[]> {

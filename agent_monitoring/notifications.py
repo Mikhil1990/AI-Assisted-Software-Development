@@ -34,7 +34,7 @@ _LABELS = {
     "pr_review": "Change Impact review ready — approve to post it to the PR, or reject with a reason",
     "seam_change": "A seam change was raised mid-build — a consuming connection needs to know before it lands",
     "planning_question": "Feature Planning has a clarifying question and needs your answer",
-    "ui_review": "UI review — a Feature Build diff touches UI; approve to open the merge gate, or reject to keep the PR draft",
+    "ui_review": "UI review — a Feature Build diff touches UI; approve to move it on to Verification, or reject to keep the PR draft",
     "packet_recycle": "A packet was recycled and has no agent producer to re-run — it needs a human follow-up",
 }
 

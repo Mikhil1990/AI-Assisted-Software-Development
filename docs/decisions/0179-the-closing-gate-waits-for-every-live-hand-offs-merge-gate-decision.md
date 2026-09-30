@@ -1,6 +1,6 @@
 # 0179. The closing gate waits for every live hand-off's merge-gate decision; the hold has no waiver
 
-**Status:** Accepted
+**Status:** Superseded by [0230](0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) — the app holds no merge decision; the close waits for none.
 **Date:** 2026-09-20
 **Unit:** gap **G9** ([unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `agent-context`
 **Scopes:** spec [phase-b/51](../constitution/specs/phase-b/51-close-waits-for-merge-gate-decisions/spec-plan.md)

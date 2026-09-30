@@ -111,7 +111,7 @@
         "reasoning_effort": "high",
         "max_tokens": 32000
       },
-      "_class_D_document_drafting_for_human_ratification": "accounts/fireworks/models/glm-5p3-flash at max_tokens 8000 (ADR 0119 supersedes ADR 0118 and restores ADR 0116's class-D model): Nemotron Lightning's ~2.4x saving came from the input leg alone and cost ~2x the output tokens, so the quality trade was not worth it. The ceiling is a ceiling, not spend (raised 8000 -> 32000 by ADR 0160) (GLM measured 1020-1644 output tokens, never truncated), and it guarded baseline_deriver._parse_derived's silent fallback until ADR 0170 deleted that fallback. ADR 0119 sec 1-2. reasoning_effort high (ADR 0156) \u2014 drafts prose or guidance a human ratifies, corrects, or follows later; closes ADR 0116 sec 3's deferred classification for baseline_deriver/session_digest/onboarding_interview and newly joins repo_profile_deriver and connector_remediation. qa_engineering (unit U17, ADR 0200 sec 2, 2026-09-23) joins the same class: it drafts a test plan a human always ratifies, so a weaker model is acceptable (ADR 0118).",
+      "_class_D_document_drafting_for_human_ratification": "accounts/fireworks/models/glm-5p3-flash at max_tokens 8000 (ADR 0119 supersedes ADR 0118 and restores ADR 0116's class-D model): Nemotron Lightning's ~2.4x saving came from the input leg alone and cost ~2x the output tokens, so the quality trade was not worth it. The ceiling is a ceiling, not spend (raised 8000 -> 32000 by ADR 0160) (GLM measured 1020-1644 output tokens, never truncated), and it guarded baseline_deriver._parse_derived's silent fallback until ADR 0170 deleted that fallback. ADR 0119 sec 1-2. reasoning_effort high (ADR 0156) \u2014 drafts prose or guidance a human ratifies, corrects, or follows later; closes ADR 0116 sec 3's deferred classification for baseline_deriver/session_digest/onboarding_interview and newly joins repo_profile_deriver and connector_remediation. qa_engineering (unit U17, ADR 0200 sec 2, 2026-09-23) joins the same class: it drafts a test plan a human always ratifies, so a weaker model is acceptable (ADR 0118). pr_goal_review (ADR 0230 sec 8, 2026-09-30) joins too: a reasoning pass over one PR diff (capped at 160,000 characters of whole files) whose advice a human reads before closing; the same ceiling as qa_engineering, which also reads a whole PR diff; ~2.5k visible output for ~8 criteria leaves ~29k for reasoning.",
       "baseline_deriver": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
@@ -143,6 +143,12 @@
         "max_tokens": 32000
       },
       "qa_engineering": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "reasoning_effort": "high",
+        "max_tokens": 32000
+      },
+      "pr_goal_review": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
         "reasoning_effort": "high",

@@ -356,3 +356,15 @@ Owner rulings 2026-09-30, alongside [ADR 0229](0229-a-request-carries-any-number
    A hosted `build` run naming neither (today's `cmd_build` records none) keeps the old org +
    PR-number match.
 3. **The card shows the live evidence first**; the gate's copy saved at open is the fallback only.
+
+## Correction 2026-09-30 (d) — Release readiness holds no merge decision
+
+[ADR 0230](0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md)
+supersedes this ADR's §2 Release readiness row. The row now reads: gate question *Is it ready to
+close?*; inputs — the app's goal review of every PR link against the request and its acceptance
+criteria, the verification summary, the value estimate; must-exist — that review has run (or
+failed with a visible marker) for every PR link, **advisory, never holding the gate**; signer —
+the Business Stakeholder's go/no-go (the PM fallback, admin substitute) only. The merge ledger,
+"every live repo's merge decision recorded" and "Tech Lead: merge" are removed: the app holds no
+merge decision and merging happens in GitHub. `stage_gate_passed("release_readiness")` reads only
+the closing `feature_scope`.

@@ -24,6 +24,7 @@ import {
   declarePacketAbsent,
   editFeatureScore,
   setDossierPrUrl,
+  reviewPrAgain,
   fetchDossier,
   fetchOrgMembers,
   fetchPackets,
@@ -53,6 +54,7 @@ import {
   FEATURE_BRIEF,
   FEATURE_RISKS,
   FEATURE_TERMS,
+  PR_GOAL_REVIEW,
   productSectionHeading,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
   SECTION_STATUS_LABEL,
@@ -95,8 +97,6 @@ import type {
   FeatureScore,
   Level1Dispatch,
   LearningEvent,
-  MergeGateLedger,
-  MergeGateState,
   OrgMember,
   Packet,
   RequiredPacketsResponse,
@@ -105,6 +105,7 @@ import type {
   RequestStageInfo,
   BuildEvidenceEntry,
   PrLinkEntry,
+  PrReview,
 } from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the
@@ -227,53 +228,6 @@ function GateStatusBadge({ status }: { status: string }) {
       <XCircle aria-hidden />
       {status === "rejected" ? "Sent back" : "Closed"}
     </Badge>
-  );
-}
-
-// spec phase-b/51 (ADR 0179 §4/VD7): the server's per-repo merge-gate ledger, rendered as
-// received — never re-derived. Each state reads differently because the remedy differs
-// (Review Note 2): a repo nobody built is not a repo the Tech Lead is holding. Static text:
-// no timer, no age band, no reminder (ADR 0039).
-const MERGE_GATE_STATE_LABEL: Record<MergeGateState, string> = {
-  no_build_yet: "No build yet",
-  build_failed: "Build failed",
-  ui_review_pending: "UI review pending",
-  feature_build_pr_pending: "Merge decision pending",
-  decision_recorded: "Merge decision recorded",
-};
-
-function MergeGateLedgerBlock({
-  ledger,
-  membersById,
-}: {
-  ledger: MergeGateLedger;
-  membersById: Map<string, OrgMember>;
-}) {
-  return (
-    <div className="flex flex-col gap-2" data-testid="merge-gate-ledger">
-      <p className="m-0 text-sm text-fg">
-        {ledger.totals.repos} repos, {ledger.totals.merge_gate_decisions_recorded} merge-gate decisions recorded
-      </p>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {ledger.handoffs.map((r) => (
-          <li key={r.repo.connection_id ?? r.repo.name} className="flex flex-col gap-0.5">
-            <strong className="text-sm text-fg">{r.repo.name}</strong>
-            {r.repo.remote_url && <span className="text-xs text-muted">{r.repo.remote_url}</span>}
-            <span className="text-xs text-muted">
-              {r.built ? "Built" : "Not built"} · {MERGE_GATE_STATE_LABEL[r.merge_gate_state]}
-              {r.merge_gate_state === "decision_recorded" && (
-                <>
-                  {" "}— {(r.decision ?? "decided").replace(/_/g, " ")}
-                  {r.resolved_by ? ` by ${memberName(membersById.get(r.resolved_by), r.resolved_by)}` : ""}
-                  {r.resolved_at ? ` · ${formatDateTime(r.resolved_at)}` : ""}
-                </>
-              )}
-            </span>
-            {r.reason && <span className="text-xs text-muted">Reason: {r.reason}</span>}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -692,18 +646,10 @@ function SectionCardBody({
           .reverse()
           .find((a) => a.gate === "test_coverage" && Array.isArray(a.risks))?.risks ?? []
       : [];
-  // spec phase-b/51 (VD7): on section 01 once ratified, the closing go/no-go card shows the
-  // ledger it signs over; while that gate has not opened, the same ledger is the reason.
-  // "Held" only when everything else is close-ready — other dossiers render as before.
-  const ledger = dossier.merge_gate_ledger;
+  // ADR 0230 §6: on section 01 once ratified, the closing go/no-go shows the app's review of
+  // every PR beside it — advisory, it never holds the decision. (ADR 0179's merge-gate
+  // ledger is gone: the app holds no merge decision, ADR 0230 §1.)
   const closingGateOpen = section.key === "01" && status === "ratified" && gate?.status === "pending";
-  const closeHeld =
-    section.key === "01" &&
-    dossier.status === "open" &&
-    ["01", "03", "11", "12", "10"].every((k) => ["ratified", "not_required"].includes(dossier.sections[k])) &&
-    !dossier.approvals.some((a) => a.status === "pending") &&
-    (ledger?.handoffs ?? []).some((r) => r.merge_gate_state !== "decision_recorded");
-  const showLedger = !!ledger && ledger.handoffs.length > 0 && (closingGateOpen || closeHeld);
   // unit U14 (ADR 0192 §1, VD1): the RICE block is go/no-go advice — it renders only at the
   // closing `feature_scope` gate (§01 pending, status NOT `pending_review` — covers
   // `ratified` and the PM-fallback `not_required`, Review Note 2) or on the closed record.
@@ -976,17 +922,7 @@ function SectionCardBody({
         </Reveal>
       )}
 
-      {showLedger && ledger && (
-        <Reveal label={closingGateOpen ? "Where each repository stands" : "Why the final go/no-go has not opened"}>
-          {!closingGateOpen && (
-            <p className="m-0 mb-2 text-xs text-muted">
-              It opens once every repository&apos;s merge decision is recorded, or a repository is dropped when the
-              feature is re-scoped.
-            </p>
-          )}
-          <MergeGateLedgerBlock ledger={ledger} membersById={membersById} />
-        </Reveal>
-      )}
+      {closingGateOpen && <PrGoalReviews dossier={dossier} compact />}
 
       <EarlierLearnings dossier={dossier} stepKey={section.persona} live={isLive} membersById={membersById} />
 
@@ -1630,7 +1566,109 @@ function FeatureScoreBlock({
 // The request's pull request links (ADR 0229 §1): every link shown, and a way to add,
 // change or remove one by hand — any number, none required. A Claude Code build report adds
 // its own. The server decides who may (assigned Tech Lead or admin).
-function PrLink({ dossier, onSaved }: { dossier: Dossier; onSaved: () => void }) {
+// ADR 0230 §2/§6: the app's advisory review of each PR link against the request — shown in
+// the Release readiness step and, compact, beside the closing go/no-go. It never holds
+// the close. Only current links appear (the server drops a removed link's review).
+function PrGoalReviews({ dossier, compact = false }: { dossier: Dossier; compact?: boolean }) {
+  const links = dossier.pr_links ?? [];
+  const reviews = dossier.pr_reviews ?? {};
+  if (links.length === 0) return compact ? null : <p className="m-0 mb-3 text-sm text-muted">{PR_GOAL_REVIEW.noLinks}</p>;
+  if (!links.some((l) => reviews[l.url])) return compact ? null : <p className="m-0 mb-3 text-sm text-muted">{PR_GOAL_REVIEW.none}</p>;
+  return (
+    <section className="mb-3 flex flex-col gap-2" data-testid="pr-goal-reviews">
+      <SubHeading>{PR_GOAL_REVIEW.heading}</SubHeading>
+      {!compact && <p className="m-0 text-xs text-muted">{PR_GOAL_REVIEW.lead}</p>}
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {links.map((l) => (
+          <PrGoalReviewItem key={l.url} link={l} review={reviews[l.url]} compact={compact} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function PrGoalReviewItem({ link, review, compact }: { link: PrLinkEntry; review?: PrReview; compact: boolean }) {
+  const name = link.number ? `PR #${link.number}${link.repo ? ` · ${link.repo.split("/").pop()}` : ""}` : link.url;
+  const title = (
+    <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-sm font-medium">
+      {name}
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
+  if (!review) return <li className="flex flex-wrap items-center gap-2">{title}<span className="text-xs text-muted">{PR_GOAL_REVIEW.none}</span></li>;
+  const inFlight = review.status === "queued" || review.status === "running";
+  const hasResult = !!review.recommendation;
+  return (
+    <li className="flex flex-col gap-1.5">
+      <span className="flex flex-wrap items-center gap-2">
+        {title}
+        {hasResult && (
+          <Badge tone={review.recommendation === "ready" ? "success" : "warning"}>
+            {review.recommendation === "ready" ? PR_GOAL_REVIEW.ready : PR_GOAL_REVIEW.notReady}
+          </Badge>
+        )}
+        {inFlight && <Badge tone="neutral">{review.status === "queued" ? PR_GOAL_REVIEW.queued : PR_GOAL_REVIEW.running}</Badge>}
+        {review.reviewed_at && <span className="text-xs text-muted">Reviewed {review.reviewed_at} UTC</span>}
+      </span>
+      {review.status === "failed" && (
+        <p role="alert" className={`m-0 ${ALERT}`}>
+          {PR_GOAL_REVIEW.failed}: {review.error}
+        </p>
+      )}
+      {hasResult && review.summary && <p className="m-0 text-sm text-fg">{review.summary}</p>}
+      {hasResult && !compact && (
+        <>
+          {review.criteria_source === "draft" && <p className="m-0 text-xs text-muted">{PR_GOAL_REVIEW.draftCriteria}</p>}
+          {review.criteria_source === "none" && <p className="m-0 text-xs text-muted">{PR_GOAL_REVIEW.noCriteria}</p>}
+          {(review.criteria ?? []).length > 0 && (
+            <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+              {(review.criteria ?? []).map((c, i) => (
+                <li key={i} className="flex flex-col">
+                  <span>
+                    <Badge tone={c.verdict === "met" ? "success" : c.verdict === "cant_tell" ? "neutral" : "warning"}>
+                      {PR_GOAL_REVIEW.verdict[c.verdict]}
+                    </Badge>{" "}
+                    {c.criterion}
+                  </span>
+                  <span className="text-xs text-muted">{c.evidence}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(review.changes ?? []).length > 0 && (
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-fg">{PR_GOAL_REVIEW.changes}</span>
+              <ul className="m-0 list-disc pl-5 text-sm">
+                {(review.changes ?? []).map((c, i) => <li key={i}>{c}</li>)}
+              </ul>
+            </div>
+          )}
+          {(review.not_read ?? []).length > 0 && (
+            <p className="m-0 text-xs text-muted">{PR_GOAL_REVIEW.notRead}: {(review.not_read ?? []).join(", ")}</p>
+          )}
+          {review.comment?.error ? (
+            <p className="m-0 text-xs text-muted">{PR_GOAL_REVIEW.commentFailed}: {review.comment.error}</p>
+          ) : review.comment?.action ? (
+            <p className="m-0 text-xs text-muted">
+              {review.comment.url ? <a href={review.comment.url} target="_blank" rel="noreferrer">{PR_GOAL_REVIEW.commentPosted}</a> : PR_GOAL_REVIEW.commentPosted}
+            </p>
+          ) : null}
+        </>
+      )}
+    </li>
+  );
+}
+
+function PrLink({
+  dossier,
+  onSaved,
+  reviewAgain = false,
+}: {
+  dossier: Dossier;
+  onSaved: () => void;
+  // ADR 0230 §5: the Implementation step's copy offers "Review again" beside each link.
+  reviewAgain?: boolean;
+}) {
   const links: PrLinkEntry[] =
     dossier.pr_links ?? (dossier.pr_url ? [{ url: dossier.pr_url, repo: "", number: 0, source: "request", added_at: "" }] : []);
   // `null` = not editing; "" = adding a new link; a URL = changing that link
@@ -1661,6 +1699,29 @@ function PrLink({ dossier, onSaved }: { dossier: Dossier; onSaved: () => void })
   function startEdit(url: string) {
     setValue(url);
     setEditing(url);
+  }
+  const releaseLive = dossier.request_sequence?.live_stage === "release_readiness";
+  function againFor(url: string) {
+    const review = dossier.pr_reviews?.[url];
+    if (!reviewAgain || !open || (!review && !releaseLive)) return null;
+    const inFlight = review?.status === "queued" || review?.status === "running";
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={busy || inFlight}
+        onClick={() => {
+          setBusy(true);
+          setErr(null);
+          reviewPrAgain(dossier.id, url)
+            .then(() => onSaved())
+            .catch((e2) => setErr(e2 instanceof Error ? e2.message : String(e2)))
+            .finally(() => setBusy(false));
+        }}
+      >
+        {inFlight ? PR_GOAL_REVIEW.running : PR_GOAL_REVIEW.reviewAgain}
+      </Button>
+    );
   }
   const form = (
     <form onSubmit={save} className="inline-flex flex-wrap items-center gap-1.5">
@@ -1696,6 +1757,7 @@ function PrLink({ dossier, onSaved }: { dossier: Dossier; onSaved: () => void })
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => send(setDossierPrUrl(dossier.id, l.url, "remove"))}>
                   Remove
                 </Button>
+                {againFor(l.url)}
               </>
             )}
           </span>
@@ -3055,7 +3117,13 @@ export default function DossierPage() {
           key={stage.key}
           stage={stage}
           live={stage.key === flow.liveStageKey}
-          empty={stage.key !== "triage" && stage.key !== "implementation" && stageSections.length === 0 && !hasGates}
+          empty={
+            stage.key !== "triage" &&
+            stage.key !== "implementation" &&
+            stage.key !== "release_readiness" &&
+            stageSections.length === 0 &&
+            !hasGates
+          }
         >
           {stage.key === "triage" && (
             <ScopePanel
@@ -3068,9 +3136,10 @@ export default function DossierPage() {
           )}
           {stage.key === "implementation" && (
             <p className="m-0 mb-3 flex flex-wrap items-center gap-x-2 text-sm text-muted">
-              <PrLink dossier={dossier} onSaved={load} />
+              <PrLink dossier={dossier} onSaved={load} reviewAgain />
             </p>
           )}
+          {stage.key === "release_readiness" && <PrGoalReviews dossier={dossier} />}
           {stageSections.map((section) => (
               <SectionCard
                 key={section.key}
