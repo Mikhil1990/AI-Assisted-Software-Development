@@ -1,6 +1,6 @@
 # 0015. The hosted app never executes; a read-only, per-run cache stands in for a clone
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted (decision recorded; nothing built) — further named exception: [ADR 0232](0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md) (repo docs and their link index, beside ADR 0075 and ADR 0193)
 **Amended by:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) — the per-run cache on our infrastructure is the default, consented to at repo connection; the never-durable-copy rule stands.
 **Date:** 2026-08-23
 

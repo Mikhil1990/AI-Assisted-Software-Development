@@ -2270,6 +2270,64 @@ def create_app(
         finally:
             conn.close()
 
+    # --- Repo docs: the two read routes (unit U41, ADR 0232 §4, spec phase-b/84 VD13) ---------
+    # Every org member reads (reading is not configuration, ADR 0045); there is no write route —
+    # the pages are written by the read itself and the Profile is edited through its own routes.
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/repo-docs")
+    def api_get_repo_docs(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
+        """The connection's repo-docs page list (no bodies), the Profile entry, the `repo_docs`
+        onboarding step and what the reader needs to link a line to its file. `read` is false
+        until the connection has been read once, so an empty list is never shown as "no docs"
+        for a repo that has not been read."""
+        from agent_core.git_redaction import redact_git_output
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            try:
+                state = json.loads(repo["onboarding_state"]) if repo.get("onboarding_state") else {}
+            except ValueError:
+                state = {}
+            step = dict((state.get("steps") or {}).get("repo_docs") or {})
+            step.pop("calls", None)
+            profile = db.get_repo_connection_repo_profile(conn, org_id, repo_id) or {}
+            return {
+                "repo_id": repo_id,
+                "remote_url": redact_git_output(repo.get("remote_url")),
+                "provider": repo.get("provider"),
+                "read": bool(repo.get("last_reindexed_at")),
+                "status": state.get("status", "not_started"),
+                "step": step or None,
+                "pages": db.list_repo_docs_pages(conn, org_id, repo_id),
+                "profile": (
+                    {"version": profile.get("repo_profile_version")} if profile.get("repo_profile") else None
+                ),
+            }
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/repo-docs/pages/{page_key:path}")
+    def api_get_repo_docs_page(
+        org_id: str, repo_id: str, page_key: str, identity: Identity = Depends(get_identity)
+    ):
+        """One page's markdown body and its links (VD13); `404` for another org's connection or
+        a page that does not exist."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            page = db.get_repo_docs_page(conn, org_id, repo_id, page_key)
+            if page is None:
+                raise HTTPException(status_code=404, detail="Page not found")
+            return page
+        finally:
+            conn.close()
+
     # --- Bearer PATs (D9, ADR 0020) ---------------------------------------
 
     @app.get("/api/tokens")

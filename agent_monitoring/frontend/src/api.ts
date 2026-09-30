@@ -35,6 +35,8 @@ import type {
   RequiredPacketsResponse,
   Recommendation,
   RepoConnection,
+  RepoDocsIndex,
+  RepoDocsPage,
   RepoProfile,
   Run,
   RunContextResponse,
@@ -814,6 +816,15 @@ export function putRepoProfile(orgId: string, repoId: string, body: string, vers
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ body, version }),
   });
+}
+
+// Unit U41 (ADR 0232 §4, phase-b/84 VD13) — the repo docs of one repository. Reads only.
+export function getRepoDocs(orgId: string, repoId: string): Promise<RepoDocsIndex> {
+  return request(`/orgs/${orgId}/repos/${repoId}/repo-docs`);
+}
+
+export function getRepoDocsPage(orgId: string, repoId: string, pageKey: string): Promise<RepoDocsPage> {
+  return request(`/orgs/${orgId}/repos/${repoId}/repo-docs/pages/${pageKey.split("/").map(encodeURIComponent).join("/")}`);
 }
 
 // --- API tokens (PATs, ADR 0020) ----------------------------------------

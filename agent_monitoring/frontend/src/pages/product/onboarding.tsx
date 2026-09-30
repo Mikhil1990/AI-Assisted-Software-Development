@@ -36,6 +36,7 @@ export const EXTRA_STEP_LABELS: Record<string, string> = {
   mirror_docs: "Your documentation has been copied for reference",
   draft_repo_profile: "Your repo notes have been drafted",
   compiled_skills: "Your agent guides have been set up",
+  repo_docs: "Your code has been documented",
 };
 
 // Quality notes on the repo profile, not steps of the onboard — never a pass/fail row.
@@ -208,7 +209,7 @@ function StepRow({ icon, label, detail }: { icon: React.ReactNode; label: string
 }
 
 // The customer's own document, edited freely — nothing here queues a review (ADR 0096 §5, VD9).
-function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string }) {
+export function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string }) {
   const [profile, setProfile] = useState<RepoProfile | null>(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<unknown>(null);

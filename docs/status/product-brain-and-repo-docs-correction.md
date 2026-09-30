@@ -69,3 +69,33 @@ personalAgent git history. No decision is recorded here — decisions go to `doc
     "not required"; the request closed with no test plan and section 01 still waiting for review.
 18. **Personas drifted.** Product manager and architect were proposed but dropped, business
     stakeholder was added without being proposed, and one person stood in for every role.
+
+## 2026-09-30 — Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)
+
+No code, no specs. Request [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md)
+opened with the owner's done scenario and 17 verbatim statements.
+
+**Phases** (unit catalog, in Mode A order):
+
+1. **U41 — Repo docs from the code.** Closes A1 (input half), A4, A5. ADRs
+   [0231](../decisions/0231-repo-docs-are-a-hosted-per-repo-document-set-about-the-code-separate-from-the-product-brain.md)
+   (a hosted per-repo document set, separate from the brain; the repo profile becomes one file of it; ADRs
+   only from real decisions), [0232](../decisions/0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md)
+   (named exception to ADR 0015, answers 0135 §4), [0233](../decisions/0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md)
+   (AI writes, code verifies through a link index; part descriptions from it; the click re-reads stale
+   repos — amends 0141 §3).
+2. **U42 — The brain checked against the code before sign-off.** Closes A1 (brain half), A2, A3, A6.
+   ADR [0234](../decisions/0234-a-brain-claim-about-the-code-is-checked-against-the-repo-docs-before-sign-off-and-signed-sections-are-re-checked-once.md)
+   (flags, not blocks; one-time re-check of signed sections; supersedes 0171 §9 in part).
+3. **U43 — A shipped feature updates only what it changed.** Added by the owner this session.
+   ADR [0235](../decisions/0235-a-shipped-feature-updates-only-what-it-changed-in-the-repo-docs-and-the-product-brain.md)
+   (widens ADR 0154 §2's close pass; built as one with D19).
+
+**A7 is out of scope** (owner, statements #20–#21): U43's update after each shipped request plus the manual Re-read is enough; refresh on every push (unit R1) is not needed for this request.
+
+**Section B boundary (owner confirmed):** which later steps read the repo docs (brief, questions,
+design) and how Claude Code receives them is Section B's decision; level 1 improves in U41 only through
+the code-derived part descriptions.
+
+**Still open:** the repo docs' structure and contents — U41's first Mode A session (ADR 0231 §6); the
+AI pass's caps and workload class (U41 spec); where U42's per-claim marks are stored (U42 spec).

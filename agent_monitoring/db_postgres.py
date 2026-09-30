@@ -1637,6 +1637,16 @@ def delete_repo_connection(conn, org_id: str, connection_id: str, *, product_id:
             "DELETE FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s",
             (connection_id, org_id),
         )
+        # ADR 0232 §3: the repo docs (pages + link index) are deleted with the connection,
+        # in the same transaction, beside the mirror rows.
+        cur.execute(
+            "DELETE FROM repo_docs_links WHERE repo_connection_id = %s AND tenant_id = %s",
+            (connection_id, org_id),
+        )
+        cur.execute(
+            "DELETE FROM repo_docs_pages WHERE repo_connection_id = %s AND tenant_id = %s",
+            (connection_id, org_id),
+        )
     # unit R22 (ADR 0193 §3): the connection's per-connection clone-cache entry is
     # deleted with the connection, beside the doc_mirror_files rows (ADR 0075's
     # delete-on-disconnect precedent). Best-effort and guarded: a missing entry is not
@@ -2687,6 +2697,189 @@ def get_doc_mirror_file(conn, org_id: str, repo_connection_id: str, file_path: s
         )
         row = cur.fetchone()
     return dict(row) if row else None
+
+
+# --- Repo docs: per-repo document set about the code + its link index ---------
+# (unit U41, ADR 0232 §1 / ADR 0233 §1, spec phase-b/84 VD3). Mirror of `db_sqlite` —
+# same contract, ADR 0007.
+
+_REPO_DOCS_PAGE_LIST_COLUMNS = (
+    "id, tenant_id, repo_connection_id, page_key, kind, title, folder_path, summary, "
+    "prior_summary, origin, content_hash, version, commit_sha, status, error, created_at, updated_at"
+)
+
+
+def _repo_docs_recompute_status(cur, org_id: str, repo_connection_id: str, page_keys) -> None:
+    """A page is `stale` while any of its links is, else `current` (VD6)."""
+    for key in set(page_keys):
+        cur.execute(
+            "SELECT 1 AS x FROM repo_docs_links WHERE repo_connection_id = %s AND tenant_id = %s "
+            "AND page_key = %s AND status = 'stale' LIMIT 1",
+            (repo_connection_id, org_id, key),
+        )
+        stale = cur.fetchone()
+        cur.execute(
+            "UPDATE repo_docs_pages SET status = %s, updated_at = %s "
+            "WHERE repo_connection_id = %s AND tenant_id = %s AND page_key = %s",
+            ("stale" if stale else "current", _now(), repo_connection_id, org_id, key),
+        )
+
+
+def replace_repo_docs_pages(
+    conn,
+    org_id: str,
+    repo_connection_id: str,
+    pages: List[dict],
+    links: List[dict],
+    *,
+    only_page_keys: Optional[List[str]] = None,
+) -> List[dict]:
+    """See `db_sqlite.replace_repo_docs_pages` — same contract (one transaction, VD11)."""
+    import hashlib
+
+    scope = None if only_page_keys is None else set(only_page_keys)
+    incoming = {p["page_key"]: p for p in pages if scope is None or p["page_key"] in scope}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM repo_docs_pages WHERE repo_connection_id = %s AND tenant_id = %s",
+                (repo_connection_id, org_id),
+            )
+            existing = {r["page_key"]: dict(r) for r in cur.fetchall()}
+            now = _now()
+            for key, page in incoming.items():
+                digest = hashlib.sha256(page["body_md"].encode("utf-8")).hexdigest()
+                old = existing.get(key)
+                if old is None:
+                    cur.execute(
+                        "INSERT INTO repo_docs_pages (id, tenant_id, repo_connection_id, page_key, kind, title, "
+                        "folder_path, summary, prior_summary, body_md, origin, content_hash, version, commit_sha, "
+                        "status, error, created_at, updated_at) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NULL, %s, %s, %s, 1, %s, 'current', NULL, %s, %s)",
+                        (str(uuid.uuid4()), org_id, repo_connection_id, key, page["kind"], page["title"],
+                         page.get("folder_path"), page.get("summary"), page["body_md"], page["origin"],
+                         digest, page.get("commit_sha"), now, now),
+                    )
+                elif old["content_hash"] != digest:
+                    cur.execute(
+                        "UPDATE repo_docs_pages SET kind = %s, title = %s, folder_path = %s, prior_summary = %s, "
+                        "summary = %s, body_md = %s, origin = %s, content_hash = %s, version = version + 1, "
+                        "commit_sha = %s, status = 'current', error = NULL, updated_at = %s "
+                        "WHERE repo_connection_id = %s AND tenant_id = %s AND page_key = %s",
+                        (page["kind"], page["title"], page.get("folder_path"), old["summary"],
+                         page.get("summary"), page["body_md"], page["origin"], digest,
+                         page.get("commit_sha"), now, repo_connection_id, org_id, key),
+                    )
+                cur.execute(
+                    "DELETE FROM repo_docs_links WHERE repo_connection_id = %s AND tenant_id = %s AND page_key = %s",
+                    (repo_connection_id, org_id, key),
+                )
+            for link in links:
+                if link["page_key"] not in incoming:
+                    continue
+                cur.execute(
+                    "INSERT INTO repo_docs_links (id, tenant_id, repo_connection_id, page_key, line_no, "
+                    "target_kind, target_path, target_name, blob_sha, status, checked_at) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (str(uuid.uuid4()), org_id, repo_connection_id, link["page_key"], link["line_no"],
+                     link["target_kind"], link["target_path"], link.get("target_name"), link.get("blob_sha"),
+                     link["status"], now),
+                )
+            if scope is None:
+                for key in set(existing) - set(incoming):
+                    cur.execute(
+                        "DELETE FROM repo_docs_links WHERE repo_connection_id = %s AND tenant_id = %s "
+                        "AND page_key = %s",
+                        (repo_connection_id, org_id, key),
+                    )
+                    cur.execute(
+                        "DELETE FROM repo_docs_pages WHERE repo_connection_id = %s AND tenant_id = %s "
+                        "AND page_key = %s",
+                        (repo_connection_id, org_id, key),
+                    )
+            _repo_docs_recompute_status(cur, org_id, repo_connection_id, incoming)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return list_repo_docs_pages(conn, org_id, repo_connection_id)
+
+
+def list_repo_docs_pages(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_REPO_DOCS_PAGE_LIST_COLUMNS} FROM repo_docs_pages "
+            "WHERE repo_connection_id = %s AND tenant_id = %s ORDER BY page_key",
+            (repo_connection_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_repo_docs_page(conn, org_id: str, repo_connection_id: str, page_key: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM repo_docs_pages WHERE repo_connection_id = %s AND page_key = %s AND tenant_id = %s",
+            (repo_connection_id, page_key, org_id),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        page = dict(row)
+        cur.execute(
+            "SELECT * FROM repo_docs_links WHERE repo_connection_id = %s AND page_key = %s AND tenant_id = %s "
+            "ORDER BY line_no, id",
+            (repo_connection_id, page_key, org_id),
+        )
+        page["links"] = [dict(r) for r in cur.fetchall()]
+    return page
+
+
+def list_repo_docs_links(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM repo_docs_links WHERE repo_connection_id = %s AND tenant_id = %s "
+            "ORDER BY page_key, line_no, id",
+            (repo_connection_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def set_repo_docs_link_statuses(conn, org_id: str, repo_connection_id: str, updates: List[tuple]) -> None:
+    if not updates:
+        return
+    now = _now()
+    affected = set()
+    with conn.cursor() as cur:
+        for link_id, status in updates:
+            cur.execute(
+                "SELECT page_key FROM repo_docs_links WHERE id = %s AND repo_connection_id = %s AND tenant_id = %s",
+                (link_id, repo_connection_id, org_id),
+            )
+            row = cur.fetchone()
+            if row is None:
+                continue
+            affected.add(row["page_key"])
+            cur.execute(
+                "UPDATE repo_docs_links SET status = %s, checked_at = %s "
+                "WHERE id = %s AND repo_connection_id = %s AND tenant_id = %s",
+                (status, now, link_id, repo_connection_id, org_id),
+            )
+        _repo_docs_recompute_status(cur, org_id, repo_connection_id, affected)
+    conn.commit()
+
+
+def set_repo_docs_step_error(
+    conn, org_id: str, repo_connection_id: str, page_key: str, error: Optional[str]
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_docs_pages SET error = %s, status = %s, updated_at = %s "
+            "WHERE repo_connection_id = %s AND tenant_id = %s AND page_key = %s",
+            (error, "failed" if error else "current", _now(), repo_connection_id, org_id, page_key),
+        )
+    conn.commit()
 
 
 # --- Product roster: blocks, seams, seam consumers, block realizations -------

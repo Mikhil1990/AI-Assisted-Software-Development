@@ -7,120 +7,121 @@
 
 ### Entry index — newest first
 
-110 entries, 3061 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+111 entries, 3072 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-28 | [Work is taken only through the web app and Claude Code (ADR 0226)](#2026-09-28-work-is-taken-only-through-the-web-app-and-claude-code-adr-0226) | 3174–3184 |
-| 2026-09-28 | [A persona owes only the documents the flow produces; no per-gate standard document (ADR 0225)](#2026-09-28-a-persona-owes-only-the-documents-the-flow-produces-no-per-gate-standard-document-adr-0225) | 3164–3173 |
-| 2026-09-26 | [A request moves through stages with handovers, not through persona steps (ADRs 0216–0219, Propos](#2026-09-26-a-request-moves-through-stages-with-handovers-not-through-persona-steps-adrs-0216-0219-proposed) | 3150–3163 |
-| 2026-09-25 | [Three sign-off rulings become standing rules (ADRs 0212–0214)](#2026-09-25-three-sign-off-rulings-become-standing-rules-adrs-0212-0214) | 3134–3149 |
-| 2026-09-24 | [Work is organised by the owner's request, not by spec (ADR 0209)](#2026-09-24-work-is-organised-by-the-owners-request-not-by-spec-adr-0209) | 3122–3133 |
-| 2026-09-24 | [Questions become on-demand and in the moment; the test plan moves to a hosted job and gates the](#2026-09-24-questions-become-on-demand-and-in-the-moment-the-test-plan-moves-to-a-hosted-job-and-gates-the-merge-features-get-their-own-risks-adrs-0202-0208-units-u18-u21) | 3099–3121 |
-| 2026-09-23 | [The QE agent: a seventh agent joins the roster, and the test plan stops being a regex (ADRs 0200](#2026-09-23-the-qe-agent-a-seventh-agent-joins-the-roster-and-the-test-plan-stops-being-a-regex-adrs-0200-0201-unit-u17) | 3072–3098 |
-| 2026-09-23 | [The gate question, generalised: any gate's producing agent can ask the right persona (ADRs 0197–](#2026-09-23-the-gate-question-generalised-any-gates-producing-agent-can-ask-the-right-persona-adrs-0197-0198-unit-u16) | 3052–3071 |
-| 2026-09-23 | [The Feature Brief: gates decide on the feature, not on the product dump (ADRs 0194–0196, unit U1](#2026-09-23-the-feature-brief-gates-decide-on-the-feature-not-on-the-product-dump-adrs-0194-0196-unit-u15) | 3032–3051 |
-| 2026-09-26 | [The hosted worker may keep git objects at rest for 24 hours: the per-connection clone cache (ADR](#2026-09-26-the-hosted-worker-may-keep-git-objects-at-rest-for-24-hours-the-per-connection-clone-cache-adr-0193) | 3020–3031 |
-| 2026-09-22 | [The hosted worker stops failing at packet admission: the platform mints its own per-org credenti](#2026-09-22-the-hosted-worker-stops-failing-at-packet-admission-the-platform-mints-its-own-per-org-credential-adr-0191) | 3004–3019 |
-| 2026-09-21 | [The request walks one live step at a time: gates open in sequence, the order is LLM-finalized at](#2026-09-21-the-request-walks-one-live-step-at-a-time-gates-open-in-sequence-the-order-is-llm-finalized-at-open-dossier-no-admin-override-exists-adr-0185-gap-g14) | 2981–3003 |
-| 2026-09-21 | [The request's journey is the product's spine: Sessions is the live view, the Inbox opens the req](#2026-09-21-the-requests-journey-is-the-products-spine-sessions-is-the-live-view-the-inbox-opens-the-request-product-features-is-the-archive-adrs-0183-0184-gaps-g12-g13) | 2957–2980 |
-| 2026-09-20 | [Submission itself opens the level-1 gate: the intake route mints the first stop, the scope butto](#2026-09-20-submission-itself-opens-the-level-1-gate-the-intake-route-mints-the-first-stop-the-scope-button-becomes-its-re-open-adr-0182-gap-g11) | 2936–2956 |
-| 2026-09-20 | [A per-user profile: first/last name and job title derive the display name, and email stops stand](#2026-09-20-a-per-user-profile-firstlast-name-and-job-title-derive-the-display-name-and-email-stops-standing-in-for-a-person-adr-0181-unit-u9) | 2919–2935 |
-| 2026-09-20 | [The request form picks no repo: intake, dossier-open and PR evidence move to product scope (ADR](#2026-09-20-the-request-form-picks-no-repo-intake-dossier-open-and-pr-evidence-move-to-product-scope-adr-0176-gap-g4d) | 2904–2918 |
-| 2026-09-19 | [Chronic log noise is remembered per product and stops being shown; only new or returned signals](#2026-09-19-chronic-log-noise-is-remembered-per-product-and-stops-being-shown-only-new-or-returned-signals-become-incidents-adr-0174-unit-u8) | 2890–2903 |
-| 2026-09-19 | [§07's deployment write-up is reused from `infra-audit`, not built as a questionnaire (ADR 0173 s](#2026-09-19-07s-deployment-write-up-is-reused-from-infra-audit-not-built-as-a-questionnaire-adr-0173-supersedes-0172-1-3) | 2878–2889 |
-| 2026-09-19 | [Deployment capture widens from pipelines to the whole cloud deployment story, read-and-confirm (](#2026-09-19-deployment-capture-widens-from-pipelines-to-the-whole-cloud-deployment-story-read-and-confirm-adr-0172) | 2867–2877 |
-| 2026-09-17 | [No company mode: the server does all reading and non-code work, Claude Code writes the code and](#2026-09-17-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-the-code-and-only-submits-adr-0149) | 2863–2866 |
-| 2026-09-17 | [Product becomes one five-step guided flow; derived sections are corrected by notes, not edits (A](#2026-09-17-product-becomes-one-five-step-guided-flow-derived-sections-are-corrected-by-notes-not-edits-adr-0145) | 2853–2862 |
-| 2026-09-16 | [The parts tree stops being gated, capped and silent; the SPA takes its first tree dependency (AD](#2026-09-16-the-parts-tree-stops-being-gated-capped-and-silent-the-spa-takes-its-first-tree-dependency-adr-0142) | 2836–2852 |
-| 2026-09-15 | [Product understanding turns AI-led; Settings owns only reaching and reading repos (ADRs 0139–014](#2026-09-15-product-understanding-turns-ai-led-settings-owns-only-reaching-and-reading-repos-adrs-0139-0141) | 2823–2835 |
-| 2026-09-13 | [Repo access gets a front door we own: one VyomGrid GitHub App (ADR 0127); unit X1's spec opens a](#2026-09-13-repo-access-gets-a-front-door-we-own-one-vyomgrid-github-app-adr-0127-unit-x1s-spec-opens-as-phase-b38) | 2735–2822 |
-| 2026-09-12 | [The plain-language layer is decided by what the producing agents actually call; unit A7 closes M](#2026-09-12-the-plain-language-layer-is-decided-by-what-the-producing-agents-actually-call-unit-a7-closes-mode-a) | 2666–2734 |
-| 2026-09-11 | [Approval cards must show what they ask people to sign; unit S7 decided, R18 and A7 catalogued](#2026-09-11-approval-cards-must-show-what-they-ask-people-to-sign-unit-s7-decided-r18-and-a7-catalogued) | 2628–2665 |
-| 2026-09-08 | [The last four gaps in the persona/HITL system are decided; two new units, D16 and D17](#2026-09-08-the-last-four-gaps-in-the-personahitl-system-are-decided-two-new-units-d16-and-d17) | 2552–2627 |
-| 2026-09-05 | ["First sign-in founds an org" is retired; unit P8 complete](#2026-09-05-first-sign-in-founds-an-org-is-retired-unit-p8-complete) | 2542–2551 |
-| 2026-09-05 | [Org founding stops being "every first sign-in founds an org"](#2026-09-05-org-founding-stops-being-every-first-sign-in-founds-an-org) | 2511–2541 |
-| 2026-09-04 | [R16 (AWS multi-region reads) Mode A closed](#2026-09-04-r16-aws-multi-region-reads-mode-a-closed) | 2476–2510 |
-| 2026-09-04 | [Product constitution is one shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-one-shared-file-set-repo-constitution-is-this-tree-only) | 2459–2475 |
-| 2026-09-04 | [Product brain vs constitution; update the brain only at feature close](#2026-09-04-product-brain-vs-constitution-update-the-brain-only-at-feature-close) | 2440–2458 |
-| 2026-09-04 | [AWS reads stay single-region for now; multi-region is its own unit (R16)](#2026-09-04-aws-reads-stay-single-region-for-now-multi-region-is-its-own-unit-r16) | 2422–2439 |
-| 2026-09-03 | [After the mechanism, the experience: three units for the cloud connector, and the platform's fir](#2026-09-03-after-the-mechanism-the-experience-three-units-for-the-cloud-connector-and-the-platforms-first-hosted-llm-call) | 2367–2421 |
-| 2026-09-03 | [The Azure leg of R12 changes anchor: a managed identity in our tenant, not our own issuer (ADR 0](#2026-09-03-the-azure-leg-of-r12-changes-anchor-a-managed-identity-in-our-tenant-not-our-own-issuer-adr-0080) | 2312–2366 |
-| 2026-09-02 | [A new direction: a hosted, credential-free path into a customer's cloud (unit R12)](#2026-09-02-a-new-direction-a-hosted-credential-free-path-into-a-customers-cloud-unit-r12) | 2232–2311 |
-| 2026-09-01 | [Unit D5 decisions closed: a vision section is an ordinary `baseline_sections` row](#2026-09-01-unit-d5-decisions-closed-a-vision-section-is-an-ordinary-baselinesections-row) | 2215–2231 |
-| 2026-09-01 | [Unit A6 decisions closed: the observability connector family ships no receiver](#2026-09-01-unit-a6-decisions-closed-the-observability-connector-family-ships-no-receiver) | 2202–2214 |
-| 2026-09-01 | [Onboarding goes local-first (ADR 0070); the product profile becomes a hosted asset we hold (ADR](#2026-09-01-onboarding-goes-local-first-adr-0070-the-product-profile-becomes-a-hosted-asset-we-hold-adr-0071) | 2123–2201 |
-| 2026-08-31 | [The reactive arc gets a live input: observability becomes a connector *family* (ADR 0068); the o](#2026-08-31-the-reactive-arc-gets-a-live-input-observability-becomes-a-connector-family-adr-0068-the-org-stays-flat-adr-0067) | 2084–2122 |
-| 2026-08-31 | [Unit P7 decisions closed: the hosted org is the tenant, one identity](#2026-08-31-unit-p7-decisions-closed-the-hosted-org-is-the-tenant-one-identity) | 2042–2083 |
-| 2026-08-31 | [Unit R11 built: the hosted webhook PR path is analysis-and-gate](#2026-08-31-unit-r11-built-the-hosted-webhook-pr-path-is-analysis-and-gate) | 2032–2041 |
-| 2026-08-31 | [Unit R11 decisions closed; the hosted webhook PR path becomes analysis-and-gate](#2026-08-31-unit-r11-decisions-closed-the-hosted-webhook-pr-path-becomes-analysis-and-gate) | 2001–2031 |
-| 2026-08-30 | [Units D2 + D3 decisions closed; the document layer's headline capability is specified](#2026-08-30-units-d2-d3-decisions-closed-the-document-layers-headline-capability-is-specified) | 1963–2000 |
-| 2026-08-30 | [The SRE/Ops approver is an org-scoped persona slot (ADR 0063)](#2026-08-30-the-sreops-approver-is-an-org-scoped-persona-slot-adr-0063decisions0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claimmd) | 1944–1962 |
-| 2026-08-30 | [Cloud operations (Track C) is three agents; the after-the-code agents propose, not just review (](#2026-08-30-cloud-operations-track-c-is-three-agents-the-after-the-code-agents-propose-not-just-review-adr-0061decisions0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-findermd) | 1917–1943 |
-| 2026-08-30 | [Unit R3 built: webhook handlers enqueue payload-only (ADR 0059)](#2026-08-30-unit-r3-built-webhook-handlers-enqueue-payload-only-adr-0059decisions0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-workermd) | 1906–1916 |
-| 2026-08-30 | [Cloud operations is a read-and-propose track, split out of R1 (ADR 0057)](#2026-08-30-cloud-operations-is-a-read-and-propose-track-split-out-of-r1-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 1872–1905 |
-| 2026-08-30 | [Onboarding is Job A only; the `deploy` demo scaffolding is retired (ADR 0056)](#2026-08-30-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd) | 1838–1871 |
-| 2026-08-30 | [The runbook is retired; the unit catalog is the single planning document (ADR 0055)](#2026-08-30-the-runbook-is-retired-the-unit-catalog-is-the-single-planning-document-adr-0055decisions0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retiredmd) | 1814–1837 |
-| 2026-08-30 | [Unit S6 (persona coverage fallback) — Mode A decisions closed (ADR 0053)](#2026-08-30-unit-s6-persona-coverage-fallback-mode-a-decisions-closed-adr-0053decisions0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-adminmd) | 1762–1813 |
-| 2026-08-30 | [Unit R2 (publish the runtime distribution) — Mode A decisions closed (ADR 0052)](#2026-08-30-unit-r2-publish-the-runtime-distribution-mode-a-decisions-closed-adr-0052decisions0052-runtime-distribution-is-a-private-org-scoped-marketplacemd) | 1709–1761 |
-| 2026-08-29 | [Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)](#2026-08-29-unit-d1-phase-d10-complete-the-baseline-object-ships-mode-b-tasks02) | 1692–1708 |
-| 2026-08-29 | [Unit S3 (persona slot assignment) — Mode A decisions closed (ADR 0050)](#2026-08-29-unit-s3-persona-slot-assignment-mode-a-decisions-closed-adr-0050decisions0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignmentmd) | 1659–1691 |
-| 2026-08-29 | [Authority docs reconciled to the implementation logs (`/product-change`, no code)](#2026-08-29-authority-docs-reconciled-to-the-2026-08-29-implementation-logs-product-change-no-code) | 1634–1658 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) reopened and closed: the session machinery gets a trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-reopened-and-closed-the-session-machinery-gets-a-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 1587–1633 |
-| 2026-08-29 | [Units P3 / P5 (and P4) reconciled: all of Phase D 01–09 is built](#2026-08-29-units-p3-p5-and-p4-reconciled-all-of-phase-d-01-09-is-built) | 1553–1586 |
-| 2026-08-29 | [Unit P6 (`phase-b/11`) fully built](#2026-08-29-unit-p6-phase-b11-fully-built) | 1529–1552 |
-| 2026-08-29 | [Runbook correction: P4 (`phase-d/08`) was already built](#2026-08-29-runbook-correction-p4-phase-d08-was-already-built) | 1519–1528 |
-| 2026-08-29 | [Unit D1 step 6 reopened decision closed (ADR 0048)](#2026-08-29-unit-d1-step-6-reopened-decision-closed-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 1485–1518 |
-| 2026-08-29 | [Unit D1 (`phase-d/10`) partially built; step 6 sent back to Mode A](#2026-08-29-unit-d1-phase-d10-partially-built-step-6-sent-back-to-mode-a) | 1466–1484 |
-| 2026-08-29 | [Unit D1 decisions closed; the baseline object & `Section` entity are scheduled](#2026-08-29-unit-d1-decisions-closed-the-baseline-object-section-entity-are-scheduled) | 1424–1465 |
-| 2026-08-29 | [Unit S2 decisions closed; `assigned_to` and the per-person approval queue is scheduled](#2026-08-29-unit-s2-decisions-closed-assignedto-and-the-per-person-approval-queue-is-scheduled) | 1398–1423 |
-| 2026-08-29 | [Unit P6 decisions closed; cost, token & prompt-version telemetry is scheduled](#2026-08-29-unit-p6-decisions-closed-cost-token-prompt-version-telemetry-is-scheduled) | 1359–1397 |
-| 2026-08-29 | [Unit S1 decisions closed; the org admin role is scheduled](#2026-08-29-unit-s1-decisions-closed-the-org-admin-role-is-scheduled) | 1322–1358 |
-| 2026-08-29 | [Unit P2 decisions closed; native skill runs get a hosted-backend reporting path](#2026-08-29-unit-p2-decisions-closed-native-skill-runs-get-a-hosted-backend-reporting-path) | 1288–1321 |
-| 2026-08-29 | [Unit P1 built: `app.vyomgrid.com` is live on Auth0](#2026-08-29-unit-p1-built-appvyomgridcom-is-live-on-auth0) | 1279–1287 |
-| 2026-08-29 | [Unit P1 decisions closed; the anonymous local auth path is scheduled for removal](#2026-08-29-unit-p1-decisions-closed-the-anonymous-local-auth-path-is-scheduled-for-removal) | 1253–1278 |
-| 2026-08-28 | [Phases retired; work becomes a flat catalog of units ()](#phases-retired-work-becomes-a-flat-catalog-of-units-2026-08-28) | 1195–1252 |
-| 2026-08-27 | [Persona assignment, recommendation, and the three-tier coverage fallback ()](#persona-assignment-recommendation-and-the-three-tier-coverage-fallback-2026-08-27) | 1142–1194 |
-| 2026-08-27 | [Stakeholder queue display, and why it is not an agent ()](#stakeholder-queue-display-and-why-it-is-not-an-agent-2026-08-27) | 1121–1141 |
-| 2026-08-27 | [Ratification anchored to humans; threshold demoted; all three clouds first-class ()](#ratification-anchored-to-humans-threshold-demoted-all-three-clouds-first-class-2026-08-27) | 1083–1120 |
-| 2026-08-27 | [The "proven itself" gate is defined, and baseline semantics are settled ()](#the-proven-itself-gate-is-defined-and-baseline-semantics-are-settled-2026-08-27) | 1039–1082 |
-| 2026-08-27 | [The org connection is the unit, and all auth moves to the web app ()](#the-org-connection-is-the-unit-and-all-auth-moves-to-the-web-app-2026-08-27) | 989–1038 |
-| 2026-08-27 | [The hosted web app becomes the product; the plugin becomes its runtime ()](#the-hosted-web-app-becomes-the-product-the-plugin-becomes-its-runtime-2026-08-27) | 948–988 |
-| 2026-08-27 | [Vision reframed to two halves, and the docs reconciled to it ()](#vision-reframed-to-two-halves-and-the-docs-reconciled-to-it-2026-08-27) | 902–947 |
-| 2026-08-27 | [Session model: four streams, a queue, apps do docs only ()](#session-model-four-streams-a-queue-apps-do-docs-only-2026-08-27) | 890–901 |
-| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) task 02 built ()](#phase-4-spec-02-infra-messaging-digest-task-02-built-2026-08-25) | 869–889 |
-| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) — Decisions 4 and 5 reopened and closed ()](#phase-4-spec-02-infra-messaging-digest-decisions-4-and-5-reopened-and-closed-2026-08-25) | 841–868 |
-| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) task 01 built ()](#phase-4-spec-02-infra-messaging-digest-task-01-built-2026-08-25) | 822–840 |
-| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) decisions closed — template-only slice ()](#phase-4-spec-02-infra-messaging-digest-decisions-closed-template-only-slice-2026-08-25) | 788–821 |
-| 2026-08-25 | [Phase 4 spec 01 task 01 (Deterministic Reduction Pass) implemented ()](#phase-4-spec-01-task-01-deterministic-reduction-pass-implemented-2026-08-25) | 769–787 |
-| 2026-08-25 | [Phase 4 spec 01 (Compliance & Architecture Audit) decisions closed ()](#phase-4-spec-01-compliance-architecture-audit-decisions-closed-2026-08-25) | 733–768 |
-| 2026-08-25 | [Phase 4 spec 03 (Scheduled Audit Runner) decisions closed ()](#phase-4-spec-03-scheduled-audit-runner-decisions-closed-2026-08-25) | 702–732 |
-| 2026-08-24 | [Phase 3 spec 04 (Prod UX Error Digest) held, not decision-complete ()](#phase-3-spec-04-prod-ux-error-digest-held-not-decision-complete-2026-08-24) | 681–701 |
-| 2026-08-24 | [Phase 3 spec 05 (Policy Guardrail Flow) complete ()](#phase-3-spec-05-policy-guardrail-flow-complete-2026-08-24) | 665–680 |
-| 2026-08-24 | [Phase 3 spec 05 (Policy Guardrail Flow) decisions closed ()](#phase-3-spec-05-policy-guardrail-flow-decisions-closed-2026-08-24) | 646–664 |
-| 2026-08-24 | [Phase 2 spec 04 (Spec Approval UI) feature-complete ()](#phase-2-spec-04-spec-approval-ui-feature-complete-2026-08-24) | 631–645 |
-| 2026-08-24 | [Phase 2 spec 04 (Spec Approval UI) decisions closed ()](#phase-2-spec-04-spec-approval-ui-decisions-closed-2026-08-24) | 612–630 |
-| 2026-08-24 | [Phase 2 spec 03 (Ticketing Intake) decisions closed ()](#phase-2-spec-03-ticketing-intake-decisions-closed-2026-08-24) | 591–611 |
-| 2026-08-24 | [Phase D spec 05 task 02 written; session 2a implemented ()](#phase-d-spec-05-task-02-written-session-2a-implemented-2026-08-24) | 565–590 |
-| 2026-08-24 | [Phase D spec 05 decisions closed ()](#phase-d-spec-05-decisions-closed-2026-08-24) | 541–564 |
-| 2026-08-24 | [Phase D spec 09 built ()](#phase-d-spec-09-built-2026-08-24) | 526–540 |
-| 2026-08-24 | [Phase D spec 09 decisions closed ()](#phase-d-spec-09-decisions-closed-2026-08-24) | 504–525 |
-| 2026-08-24 | [Phase D spec 08 decisions closed ()](#phase-d-spec-08-decisions-closed-2026-08-24) | 484–503 |
-| 2026-08-24 | [Phase D spec 07 task 01 verified; task 02 written ()](#phase-d-spec-07-task-01-verified-task-02-written-2026-08-24) | 467–483 |
-| 2026-08-24 | [Phase D spec 07 decisions closed ()](#phase-d-spec-07-decisions-closed-2026-08-24) | 440–466 |
-| 2026-08-23 | [Phase D spec 06 decisions closed ()](#phase-d-spec-06-decisions-closed-2026-08-23) | 413–439 |
-| 2026-08-23 | [Phase D spec 04 decisions closed ()](#phase-d-spec-04-decisions-closed-2026-08-23) | 396–412 |
-| 2026-08-23 | [Phase D spec 03 decisions closed ()](#phase-d-spec-03-decisions-closed-2026-08-23) | 371–395 |
-| 2026-08-23 | [Phase D spec 02 decisions closed ()](#phase-d-spec-02-decisions-closed-2026-08-23) | 360–370 |
-| 2026-08-23 | [Phase D spec 01 verified against the code before scheduling ()](#phase-d-spec-01-verified-against-the-code-before-scheduling-2026-08-23) | 334–359 |
-| 2026-08-23 | [Phase D spec 01 closed out and made buildable ()](#phase-d-spec-01-closed-out-and-made-buildable-2026-08-23) | 275–333 |
-| 2026-08-23 | [Phase D's nine root decisions answered ()](#phase-ds-nine-root-decisions-answered-2026-08-23) | 244–274 |
-| 2026-08-23 | [Product surfaces become their own phase ()](#product-surfaces-become-their-own-phase-2026-08-23) | 217–243 |
-| 2026-08-22 | [Codebase graph: codebase-memory-mcp replaces graphify ()](#codebase-graph-codebase-memory-mcp-replaces-graphify-2026-08-22) | 183–216 |
-| 2026-08-10 | [gap review: open-source agent studio landscape](#2026-08-10-gap-review-open-source-agent-studio-landscape) | 175–182 |
-| 2026-08-16 | [Deployment target: GCP + Supabase ()](#deployment-target-gcp-supabase-2026-08-16) | 166–174 |
-| 2026-08-16 | [Model provider: Fireworks as a first-class option ()](#model-provider-fireworks-as-a-first-class-option-2026-08-16) | 157–165 |
-| 2026-08-16 | scope expanded to a six-agent closed loop, decided with the first external tester lined up. | 137–156 |
+| 2026-09-30 | [Product setup reads the code, not only the customer's docs (ADRs 0231–0235)](#2026-09-30-product-setup-reads-the-code-not-only-the-customers-docs-adrs-0231-0235) | 3187–3196 |
+| 2026-09-28 | [Work is taken only through the web app and Claude Code (ADR 0226)](#2026-09-28-work-is-taken-only-through-the-web-app-and-claude-code-adr-0226) | 3175–3186 |
+| 2026-09-28 | [A persona owes only the documents the flow produces; no per-gate standard document (ADR 0225)](#2026-09-28-a-persona-owes-only-the-documents-the-flow-produces-no-per-gate-standard-document-adr-0225) | 3165–3174 |
+| 2026-09-26 | [A request moves through stages with handovers, not through persona steps (ADRs 0216–0219, Propos](#2026-09-26-a-request-moves-through-stages-with-handovers-not-through-persona-steps-adrs-0216-0219-proposed) | 3151–3164 |
+| 2026-09-25 | [Three sign-off rulings become standing rules (ADRs 0212–0214)](#2026-09-25-three-sign-off-rulings-become-standing-rules-adrs-0212-0214) | 3135–3150 |
+| 2026-09-24 | [Work is organised by the owner's request, not by spec (ADR 0209)](#2026-09-24-work-is-organised-by-the-owners-request-not-by-spec-adr-0209) | 3123–3134 |
+| 2026-09-24 | [Questions become on-demand and in the moment; the test plan moves to a hosted job and gates the](#2026-09-24-questions-become-on-demand-and-in-the-moment-the-test-plan-moves-to-a-hosted-job-and-gates-the-merge-features-get-their-own-risks-adrs-0202-0208-units-u18-u21) | 3100–3122 |
+| 2026-09-23 | [The QE agent: a seventh agent joins the roster, and the test plan stops being a regex (ADRs 0200](#2026-09-23-the-qe-agent-a-seventh-agent-joins-the-roster-and-the-test-plan-stops-being-a-regex-adrs-0200-0201-unit-u17) | 3073–3099 |
+| 2026-09-23 | [The gate question, generalised: any gate's producing agent can ask the right persona (ADRs 0197–](#2026-09-23-the-gate-question-generalised-any-gates-producing-agent-can-ask-the-right-persona-adrs-0197-0198-unit-u16) | 3053–3072 |
+| 2026-09-23 | [The Feature Brief: gates decide on the feature, not on the product dump (ADRs 0194–0196, unit U1](#2026-09-23-the-feature-brief-gates-decide-on-the-feature-not-on-the-product-dump-adrs-0194-0196-unit-u15) | 3033–3052 |
+| 2026-09-26 | [The hosted worker may keep git objects at rest for 24 hours: the per-connection clone cache (ADR](#2026-09-26-the-hosted-worker-may-keep-git-objects-at-rest-for-24-hours-the-per-connection-clone-cache-adr-0193) | 3021–3032 |
+| 2026-09-22 | [The hosted worker stops failing at packet admission: the platform mints its own per-org credenti](#2026-09-22-the-hosted-worker-stops-failing-at-packet-admission-the-platform-mints-its-own-per-org-credential-adr-0191) | 3005–3020 |
+| 2026-09-21 | [The request walks one live step at a time: gates open in sequence, the order is LLM-finalized at](#2026-09-21-the-request-walks-one-live-step-at-a-time-gates-open-in-sequence-the-order-is-llm-finalized-at-open-dossier-no-admin-override-exists-adr-0185-gap-g14) | 2982–3004 |
+| 2026-09-21 | [The request's journey is the product's spine: Sessions is the live view, the Inbox opens the req](#2026-09-21-the-requests-journey-is-the-products-spine-sessions-is-the-live-view-the-inbox-opens-the-request-product-features-is-the-archive-adrs-0183-0184-gaps-g12-g13) | 2958–2981 |
+| 2026-09-20 | [Submission itself opens the level-1 gate: the intake route mints the first stop, the scope butto](#2026-09-20-submission-itself-opens-the-level-1-gate-the-intake-route-mints-the-first-stop-the-scope-button-becomes-its-re-open-adr-0182-gap-g11) | 2937–2957 |
+| 2026-09-20 | [A per-user profile: first/last name and job title derive the display name, and email stops stand](#2026-09-20-a-per-user-profile-firstlast-name-and-job-title-derive-the-display-name-and-email-stops-standing-in-for-a-person-adr-0181-unit-u9) | 2920–2936 |
+| 2026-09-20 | [The request form picks no repo: intake, dossier-open and PR evidence move to product scope (ADR](#2026-09-20-the-request-form-picks-no-repo-intake-dossier-open-and-pr-evidence-move-to-product-scope-adr-0176-gap-g4d) | 2905–2919 |
+| 2026-09-19 | [Chronic log noise is remembered per product and stops being shown; only new or returned signals](#2026-09-19-chronic-log-noise-is-remembered-per-product-and-stops-being-shown-only-new-or-returned-signals-become-incidents-adr-0174-unit-u8) | 2891–2904 |
+| 2026-09-19 | [§07's deployment write-up is reused from `infra-audit`, not built as a questionnaire (ADR 0173 s](#2026-09-19-07s-deployment-write-up-is-reused-from-infra-audit-not-built-as-a-questionnaire-adr-0173-supersedes-0172-1-3) | 2879–2890 |
+| 2026-09-19 | [Deployment capture widens from pipelines to the whole cloud deployment story, read-and-confirm (](#2026-09-19-deployment-capture-widens-from-pipelines-to-the-whole-cloud-deployment-story-read-and-confirm-adr-0172) | 2868–2878 |
+| 2026-09-17 | [No company mode: the server does all reading and non-code work, Claude Code writes the code and](#2026-09-17-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-the-code-and-only-submits-adr-0149) | 2864–2867 |
+| 2026-09-17 | [Product becomes one five-step guided flow; derived sections are corrected by notes, not edits (A](#2026-09-17-product-becomes-one-five-step-guided-flow-derived-sections-are-corrected-by-notes-not-edits-adr-0145) | 2854–2863 |
+| 2026-09-16 | [The parts tree stops being gated, capped and silent; the SPA takes its first tree dependency (AD](#2026-09-16-the-parts-tree-stops-being-gated-capped-and-silent-the-spa-takes-its-first-tree-dependency-adr-0142) | 2837–2853 |
+| 2026-09-15 | [Product understanding turns AI-led; Settings owns only reaching and reading repos (ADRs 0139–014](#2026-09-15-product-understanding-turns-ai-led-settings-owns-only-reaching-and-reading-repos-adrs-0139-0141) | 2824–2836 |
+| 2026-09-13 | [Repo access gets a front door we own: one VyomGrid GitHub App (ADR 0127); unit X1's spec opens a](#2026-09-13-repo-access-gets-a-front-door-we-own-one-vyomgrid-github-app-adr-0127-unit-x1s-spec-opens-as-phase-b38) | 2736–2823 |
+| 2026-09-12 | [The plain-language layer is decided by what the producing agents actually call; unit A7 closes M](#2026-09-12-the-plain-language-layer-is-decided-by-what-the-producing-agents-actually-call-unit-a7-closes-mode-a) | 2667–2735 |
+| 2026-09-11 | [Approval cards must show what they ask people to sign; unit S7 decided, R18 and A7 catalogued](#2026-09-11-approval-cards-must-show-what-they-ask-people-to-sign-unit-s7-decided-r18-and-a7-catalogued) | 2629–2666 |
+| 2026-09-08 | [The last four gaps in the persona/HITL system are decided; two new units, D16 and D17](#2026-09-08-the-last-four-gaps-in-the-personahitl-system-are-decided-two-new-units-d16-and-d17) | 2553–2628 |
+| 2026-09-05 | ["First sign-in founds an org" is retired; unit P8 complete](#2026-09-05-first-sign-in-founds-an-org-is-retired-unit-p8-complete) | 2543–2552 |
+| 2026-09-05 | [Org founding stops being "every first sign-in founds an org"](#2026-09-05-org-founding-stops-being-every-first-sign-in-founds-an-org) | 2512–2542 |
+| 2026-09-04 | [R16 (AWS multi-region reads) Mode A closed](#2026-09-04-r16-aws-multi-region-reads-mode-a-closed) | 2477–2511 |
+| 2026-09-04 | [Product constitution is one shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-one-shared-file-set-repo-constitution-is-this-tree-only) | 2460–2476 |
+| 2026-09-04 | [Product brain vs constitution; update the brain only at feature close](#2026-09-04-product-brain-vs-constitution-update-the-brain-only-at-feature-close) | 2441–2459 |
+| 2026-09-04 | [AWS reads stay single-region for now; multi-region is its own unit (R16)](#2026-09-04-aws-reads-stay-single-region-for-now-multi-region-is-its-own-unit-r16) | 2423–2440 |
+| 2026-09-03 | [After the mechanism, the experience: three units for the cloud connector, and the platform's fir](#2026-09-03-after-the-mechanism-the-experience-three-units-for-the-cloud-connector-and-the-platforms-first-hosted-llm-call) | 2368–2422 |
+| 2026-09-03 | [The Azure leg of R12 changes anchor: a managed identity in our tenant, not our own issuer (ADR 0](#2026-09-03-the-azure-leg-of-r12-changes-anchor-a-managed-identity-in-our-tenant-not-our-own-issuer-adr-0080) | 2313–2367 |
+| 2026-09-02 | [A new direction: a hosted, credential-free path into a customer's cloud (unit R12)](#2026-09-02-a-new-direction-a-hosted-credential-free-path-into-a-customers-cloud-unit-r12) | 2233–2312 |
+| 2026-09-01 | [Unit D5 decisions closed: a vision section is an ordinary `baseline_sections` row](#2026-09-01-unit-d5-decisions-closed-a-vision-section-is-an-ordinary-baselinesections-row) | 2216–2232 |
+| 2026-09-01 | [Unit A6 decisions closed: the observability connector family ships no receiver](#2026-09-01-unit-a6-decisions-closed-the-observability-connector-family-ships-no-receiver) | 2203–2215 |
+| 2026-09-01 | [Onboarding goes local-first (ADR 0070); the product profile becomes a hosted asset we hold (ADR](#2026-09-01-onboarding-goes-local-first-adr-0070-the-product-profile-becomes-a-hosted-asset-we-hold-adr-0071) | 2124–2202 |
+| 2026-08-31 | [The reactive arc gets a live input: observability becomes a connector *family* (ADR 0068); the o](#2026-08-31-the-reactive-arc-gets-a-live-input-observability-becomes-a-connector-family-adr-0068-the-org-stays-flat-adr-0067) | 2085–2123 |
+| 2026-08-31 | [Unit P7 decisions closed: the hosted org is the tenant, one identity](#2026-08-31-unit-p7-decisions-closed-the-hosted-org-is-the-tenant-one-identity) | 2043–2084 |
+| 2026-08-31 | [Unit R11 built: the hosted webhook PR path is analysis-and-gate](#2026-08-31-unit-r11-built-the-hosted-webhook-pr-path-is-analysis-and-gate) | 2033–2042 |
+| 2026-08-31 | [Unit R11 decisions closed; the hosted webhook PR path becomes analysis-and-gate](#2026-08-31-unit-r11-decisions-closed-the-hosted-webhook-pr-path-becomes-analysis-and-gate) | 2002–2032 |
+| 2026-08-30 | [Units D2 + D3 decisions closed; the document layer's headline capability is specified](#2026-08-30-units-d2-d3-decisions-closed-the-document-layers-headline-capability-is-specified) | 1964–2001 |
+| 2026-08-30 | [The SRE/Ops approver is an org-scoped persona slot (ADR 0063)](#2026-08-30-the-sreops-approver-is-an-org-scoped-persona-slot-adr-0063decisions0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claimmd) | 1945–1963 |
+| 2026-08-30 | [Cloud operations (Track C) is three agents; the after-the-code agents propose, not just review (](#2026-08-30-cloud-operations-track-c-is-three-agents-the-after-the-code-agents-propose-not-just-review-adr-0061decisions0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-findermd) | 1918–1944 |
+| 2026-08-30 | [Unit R3 built: webhook handlers enqueue payload-only (ADR 0059)](#2026-08-30-unit-r3-built-webhook-handlers-enqueue-payload-only-adr-0059decisions0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-workermd) | 1907–1917 |
+| 2026-08-30 | [Cloud operations is a read-and-propose track, split out of R1 (ADR 0057)](#2026-08-30-cloud-operations-is-a-read-and-propose-track-split-out-of-r1-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 1873–1906 |
+| 2026-08-30 | [Onboarding is Job A only; the `deploy` demo scaffolding is retired (ADR 0056)](#2026-08-30-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd) | 1839–1872 |
+| 2026-08-30 | [The runbook is retired; the unit catalog is the single planning document (ADR 0055)](#2026-08-30-the-runbook-is-retired-the-unit-catalog-is-the-single-planning-document-adr-0055decisions0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retiredmd) | 1815–1838 |
+| 2026-08-30 | [Unit S6 (persona coverage fallback) — Mode A decisions closed (ADR 0053)](#2026-08-30-unit-s6-persona-coverage-fallback-mode-a-decisions-closed-adr-0053decisions0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-adminmd) | 1763–1814 |
+| 2026-08-30 | [Unit R2 (publish the runtime distribution) — Mode A decisions closed (ADR 0052)](#2026-08-30-unit-r2-publish-the-runtime-distribution-mode-a-decisions-closed-adr-0052decisions0052-runtime-distribution-is-a-private-org-scoped-marketplacemd) | 1710–1762 |
+| 2026-08-29 | [Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)](#2026-08-29-unit-d1-phase-d10-complete-the-baseline-object-ships-mode-b-tasks02) | 1693–1709 |
+| 2026-08-29 | [Unit S3 (persona slot assignment) — Mode A decisions closed (ADR 0050)](#2026-08-29-unit-s3-persona-slot-assignment-mode-a-decisions-closed-adr-0050decisions0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignmentmd) | 1660–1692 |
+| 2026-08-29 | [Authority docs reconciled to the implementation logs (`/product-change`, no code)](#2026-08-29-authority-docs-reconciled-to-the-2026-08-29-implementation-logs-product-change-no-code) | 1635–1659 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) reopened and closed: the session machinery gets a trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-reopened-and-closed-the-session-machinery-gets-a-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 1588–1634 |
+| 2026-08-29 | [Units P3 / P5 (and P4) reconciled: all of Phase D 01–09 is built](#2026-08-29-units-p3-p5-and-p4-reconciled-all-of-phase-d-01-09-is-built) | 1554–1587 |
+| 2026-08-29 | [Unit P6 (`phase-b/11`) fully built](#2026-08-29-unit-p6-phase-b11-fully-built) | 1530–1553 |
+| 2026-08-29 | [Runbook correction: P4 (`phase-d/08`) was already built](#2026-08-29-runbook-correction-p4-phase-d08-was-already-built) | 1520–1529 |
+| 2026-08-29 | [Unit D1 step 6 reopened decision closed (ADR 0048)](#2026-08-29-unit-d1-step-6-reopened-decision-closed-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 1486–1519 |
+| 2026-08-29 | [Unit D1 (`phase-d/10`) partially built; step 6 sent back to Mode A](#2026-08-29-unit-d1-phase-d10-partially-built-step-6-sent-back-to-mode-a) | 1467–1485 |
+| 2026-08-29 | [Unit D1 decisions closed; the baseline object & `Section` entity are scheduled](#2026-08-29-unit-d1-decisions-closed-the-baseline-object-section-entity-are-scheduled) | 1425–1466 |
+| 2026-08-29 | [Unit S2 decisions closed; `assigned_to` and the per-person approval queue is scheduled](#2026-08-29-unit-s2-decisions-closed-assignedto-and-the-per-person-approval-queue-is-scheduled) | 1399–1424 |
+| 2026-08-29 | [Unit P6 decisions closed; cost, token & prompt-version telemetry is scheduled](#2026-08-29-unit-p6-decisions-closed-cost-token-prompt-version-telemetry-is-scheduled) | 1360–1398 |
+| 2026-08-29 | [Unit S1 decisions closed; the org admin role is scheduled](#2026-08-29-unit-s1-decisions-closed-the-org-admin-role-is-scheduled) | 1323–1359 |
+| 2026-08-29 | [Unit P2 decisions closed; native skill runs get a hosted-backend reporting path](#2026-08-29-unit-p2-decisions-closed-native-skill-runs-get-a-hosted-backend-reporting-path) | 1289–1322 |
+| 2026-08-29 | [Unit P1 built: `app.vyomgrid.com` is live on Auth0](#2026-08-29-unit-p1-built-appvyomgridcom-is-live-on-auth0) | 1280–1288 |
+| 2026-08-29 | [Unit P1 decisions closed; the anonymous local auth path is scheduled for removal](#2026-08-29-unit-p1-decisions-closed-the-anonymous-local-auth-path-is-scheduled-for-removal) | 1254–1279 |
+| 2026-08-28 | [Phases retired; work becomes a flat catalog of units ()](#phases-retired-work-becomes-a-flat-catalog-of-units-2026-08-28) | 1196–1253 |
+| 2026-08-27 | [Persona assignment, recommendation, and the three-tier coverage fallback ()](#persona-assignment-recommendation-and-the-three-tier-coverage-fallback-2026-08-27) | 1143–1195 |
+| 2026-08-27 | [Stakeholder queue display, and why it is not an agent ()](#stakeholder-queue-display-and-why-it-is-not-an-agent-2026-08-27) | 1122–1142 |
+| 2026-08-27 | [Ratification anchored to humans; threshold demoted; all three clouds first-class ()](#ratification-anchored-to-humans-threshold-demoted-all-three-clouds-first-class-2026-08-27) | 1084–1121 |
+| 2026-08-27 | [The "proven itself" gate is defined, and baseline semantics are settled ()](#the-proven-itself-gate-is-defined-and-baseline-semantics-are-settled-2026-08-27) | 1040–1083 |
+| 2026-08-27 | [The org connection is the unit, and all auth moves to the web app ()](#the-org-connection-is-the-unit-and-all-auth-moves-to-the-web-app-2026-08-27) | 990–1039 |
+| 2026-08-27 | [The hosted web app becomes the product; the plugin becomes its runtime ()](#the-hosted-web-app-becomes-the-product-the-plugin-becomes-its-runtime-2026-08-27) | 949–989 |
+| 2026-08-27 | [Vision reframed to two halves, and the docs reconciled to it ()](#vision-reframed-to-two-halves-and-the-docs-reconciled-to-it-2026-08-27) | 903–948 |
+| 2026-08-27 | [Session model: four streams, a queue, apps do docs only ()](#session-model-four-streams-a-queue-apps-do-docs-only-2026-08-27) | 891–902 |
+| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) task 02 built ()](#phase-4-spec-02-infra-messaging-digest-task-02-built-2026-08-25) | 870–890 |
+| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) — Decisions 4 and 5 reopened and closed ()](#phase-4-spec-02-infra-messaging-digest-decisions-4-and-5-reopened-and-closed-2026-08-25) | 842–869 |
+| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) task 01 built ()](#phase-4-spec-02-infra-messaging-digest-task-01-built-2026-08-25) | 823–841 |
+| 2026-08-25 | [Phase 4 spec 02 (Infra & Messaging Digest) decisions closed — template-only slice ()](#phase-4-spec-02-infra-messaging-digest-decisions-closed-template-only-slice-2026-08-25) | 789–822 |
+| 2026-08-25 | [Phase 4 spec 01 task 01 (Deterministic Reduction Pass) implemented ()](#phase-4-spec-01-task-01-deterministic-reduction-pass-implemented-2026-08-25) | 770–788 |
+| 2026-08-25 | [Phase 4 spec 01 (Compliance & Architecture Audit) decisions closed ()](#phase-4-spec-01-compliance-architecture-audit-decisions-closed-2026-08-25) | 734–769 |
+| 2026-08-25 | [Phase 4 spec 03 (Scheduled Audit Runner) decisions closed ()](#phase-4-spec-03-scheduled-audit-runner-decisions-closed-2026-08-25) | 703–733 |
+| 2026-08-24 | [Phase 3 spec 04 (Prod UX Error Digest) held, not decision-complete ()](#phase-3-spec-04-prod-ux-error-digest-held-not-decision-complete-2026-08-24) | 682–702 |
+| 2026-08-24 | [Phase 3 spec 05 (Policy Guardrail Flow) complete ()](#phase-3-spec-05-policy-guardrail-flow-complete-2026-08-24) | 666–681 |
+| 2026-08-24 | [Phase 3 spec 05 (Policy Guardrail Flow) decisions closed ()](#phase-3-spec-05-policy-guardrail-flow-decisions-closed-2026-08-24) | 647–665 |
+| 2026-08-24 | [Phase 2 spec 04 (Spec Approval UI) feature-complete ()](#phase-2-spec-04-spec-approval-ui-feature-complete-2026-08-24) | 632–646 |
+| 2026-08-24 | [Phase 2 spec 04 (Spec Approval UI) decisions closed ()](#phase-2-spec-04-spec-approval-ui-decisions-closed-2026-08-24) | 613–631 |
+| 2026-08-24 | [Phase 2 spec 03 (Ticketing Intake) decisions closed ()](#phase-2-spec-03-ticketing-intake-decisions-closed-2026-08-24) | 592–612 |
+| 2026-08-24 | [Phase D spec 05 task 02 written; session 2a implemented ()](#phase-d-spec-05-task-02-written-session-2a-implemented-2026-08-24) | 566–591 |
+| 2026-08-24 | [Phase D spec 05 decisions closed ()](#phase-d-spec-05-decisions-closed-2026-08-24) | 542–565 |
+| 2026-08-24 | [Phase D spec 09 built ()](#phase-d-spec-09-built-2026-08-24) | 527–541 |
+| 2026-08-24 | [Phase D spec 09 decisions closed ()](#phase-d-spec-09-decisions-closed-2026-08-24) | 505–526 |
+| 2026-08-24 | [Phase D spec 08 decisions closed ()](#phase-d-spec-08-decisions-closed-2026-08-24) | 485–504 |
+| 2026-08-24 | [Phase D spec 07 task 01 verified; task 02 written ()](#phase-d-spec-07-task-01-verified-task-02-written-2026-08-24) | 468–484 |
+| 2026-08-24 | [Phase D spec 07 decisions closed ()](#phase-d-spec-07-decisions-closed-2026-08-24) | 441–467 |
+| 2026-08-23 | [Phase D spec 06 decisions closed ()](#phase-d-spec-06-decisions-closed-2026-08-23) | 414–440 |
+| 2026-08-23 | [Phase D spec 04 decisions closed ()](#phase-d-spec-04-decisions-closed-2026-08-23) | 397–413 |
+| 2026-08-23 | [Phase D spec 03 decisions closed ()](#phase-d-spec-03-decisions-closed-2026-08-23) | 372–396 |
+| 2026-08-23 | [Phase D spec 02 decisions closed ()](#phase-d-spec-02-decisions-closed-2026-08-23) | 361–371 |
+| 2026-08-23 | [Phase D spec 01 verified against the code before scheduling ()](#phase-d-spec-01-verified-against-the-code-before-scheduling-2026-08-23) | 335–360 |
+| 2026-08-23 | [Phase D spec 01 closed out and made buildable ()](#phase-d-spec-01-closed-out-and-made-buildable-2026-08-23) | 276–334 |
+| 2026-08-23 | [Phase D's nine root decisions answered ()](#phase-ds-nine-root-decisions-answered-2026-08-23) | 245–275 |
+| 2026-08-23 | [Product surfaces become their own phase ()](#product-surfaces-become-their-own-phase-2026-08-23) | 218–244 |
+| 2026-08-22 | [Codebase graph: codebase-memory-mcp replaces graphify ()](#codebase-graph-codebase-memory-mcp-replaces-graphify-2026-08-22) | 184–217 |
+| 2026-08-10 | [gap review: open-source agent studio landscape](#2026-08-10-gap-review-open-source-agent-studio-landscape) | 176–183 |
+| 2026-08-16 | [Deployment target: GCP + Supabase ()](#deployment-target-gcp-supabase-2026-08-16) | 167–175 |
+| 2026-08-16 | [Model provider: Fireworks as a first-class option ()](#model-provider-fireworks-as-a-first-class-option-2026-08-16) | 158–166 |
+| 2026-08-16 | scope expanded to a six-agent closed loop, decided with the first external tester lined up. | 138–157 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3182,3 +3183,14 @@ stay; neither creates planned work. [ADR 0226](../decisions/0226-work-is-taken-o
 request [04](../constitution/requests/04-dossier-states-and-question-order/request.md) #87–#97.
 **Not pursued:** keeping an ADO Boards client "for later" (git history has it); a Jira/Linear door
 (unit A1 — a new ADR if a customer needs one).
+
+## 2026-09-30 — Product setup reads the code, not only the customer's docs (ADRs 0231–0235)
+
+**Direction change (the product owner).** Setup now also writes hosted **repo docs** about each
+repository's code — separate from the product brain, every line linked to a file and checked by code.
+The brain's code claims are checked against them before anyone signs, and a shipped feature updates
+only what it changed in both. This reverses ADR 0135 §4's "no code knowledge stored hosted-side" via a
+named ADR 0015 exception (ADR 0232), on the EventSink evidence from request `422e003c`. Units U41 →
+U42 → U43; request [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md).
+**Not pursued:** widening the repo profile to hold code facts; AI-reconstructed ADRs; blocking
+sign-off on unverified claims.

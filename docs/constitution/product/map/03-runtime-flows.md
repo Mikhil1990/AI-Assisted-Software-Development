@@ -1528,6 +1528,10 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
   conflict the way import_repo_proposal does. Idempotent: an unchanged parts tree writes nothing.
   It runs BEFORE the derivation so §05 and 01/03/12 read the roster in the same run.
   Closes the gap where onboarding through the Product tab wrote no roster row at all.
+  Unit U41 (phase-b/84 VD14): each block's `purpose` is the part's folder page `summary` from the
+  repo docs (else the nearest parent page's, else the template sentence); a stored `purpose` is
+  replaced only when it equals the template, that summary, or the summary before its last rewrite
+  — anything else is a person's edit and stays.
 
   Either branch's credential hard-fail (moved off the clone with R21's, ADR 0135 §2 consequences)
   raises inside run_understanding; cmd_onboard_repo's try/except turns that into the command's
@@ -1551,6 +1555,19 @@ click route, and the folder-report bounds all checked.
 this session — it is the only remaining consumer of `code_changed_since_understood` and the parts
 tree/questions UI).
 
+
+**Unit U41 (phase-b/84, ADR 0233 §4) — the `repo_docs` step on every read, and the click's re-read.**
+On the hosted path every read (`first_read`, `new_repo`, `reread`, `webhook`) ends `_finish` with the
+`repo_docs` callback: `check_repo_docs_links` compares each stored link's file blob (`git ls-tree -r
+HEAD`) with what was written — a moved blob or a missing file marks the link, and the page, `stale`.
+`first_read`/`new_repo` also run the AI pass first (all pages in one transaction, or none — a failure
+is the step's `error` and `cmd_onboard_repo` exits 1). A push never runs the AI. `cmd_understand_product`
+(the click, admin "Re-run understanding") first re-reads, one connection at a time through the same
+`cmd_onboard_repo` (`trigger="reread"`, `reindex=True`, `rewrite_stale_repo_docs=True`), every repo with a
+`stale` page — a repo whose pages are all `current` is not read — rewriting only those pages and the
+Overview; a repo that cannot be read keeps its pages `stale`, its `repo_docs` step reads "couldn't
+re-read: <reason>", the cross-repo pass still runs, and the command exits 1 naming it. One job, no
+chaining; the route and its args are unchanged. Nothing waits on a stale page (ADR 0039).
 ---
 
 ## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9

@@ -24,10 +24,13 @@ browser.
 | **Source code** | Cloned into a temporary sandbox for one read, then wiped | ❌ **Never stored** |
 | **Code map** (the structure worked out from your code) | Built in the sandbox during the read, deleted with the clone | ❌ **Not stored** |
 | **Documentation files** | Copied word for word: text files (`.md`, `.mdx`, `.txt`, `.rst`, up to 1 MiB each) under `docs/`, `constitution/` and `incidents/` (not `archive/`), plus top-level README, CONTRIBUTING, CHANGELOG, AGENTS and CLAUDE files | ✅ **Stored** until you disconnect the repository |
+| **Repo docs** (our own documentation of your code) | Written from your code during a read: what each folder does, entry points, contracts, workflows — text we write, each line linked to the file it came from. Never a copy of your code | ✅ **Stored** until you remove the repository |
 | **Your answers, sign-offs and our drafted description of your product** | Written in the app | ✅ **Stored** — it is your product's record |
 | **Secrets and keys** | Cloud access uses short-lived tokens exchanged at read time | ❌ **No customer credential stored** — no cloud or database password |
 | **Cloud configuration** | Read with a short-lived federated token during a run | ❌ Held in memory during the run only |
 | **Your application's data** | Never read | ❌ No access to your application databases |
+
+We keep a read-only mirror of your repository's docs and our own documentation of its code — text we write, with file paths and the names of routes, classes and settings. We never store your source code, config values or secrets. Both are deleted when you remove the repository.
 
 A developer writing code keeps their own checkout on their own machine, as always — that copy was
 never ours.
@@ -256,7 +259,7 @@ workspace you assigned.
 ### Does VyomGrid store copies of our source code?
 
 **No.** Code is cloned into a temporary sandbox for one read and wiped straight after; the code map
-built from it isn't kept either. What is stored is listed in section 1.
+built from it isn't kept either. We keep a read-only mirror of your repository's docs and our own documentation of its code — text we write, with file paths and the names of routes, classes and settings. We never store your source code, config values or secrets. Both are deleted when you remove the repository. What is stored is listed in section 1.
 
 ### What permissions does each cloud grant require?
 

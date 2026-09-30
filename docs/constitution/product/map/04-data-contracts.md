@@ -1593,6 +1593,20 @@ bump `version`). `parts` exists from ontology v3 on (unit U3 `tasks/02`, built 2
 `0055`) — on a profile with no `parts` answer yet (a fresh v3 profile the interview has not reached
 yet, `tasks/03`'s gap) this is a no-op. `product_questions`' own cascade (`source_repo_ids_json`) is `tasks/03`'s — the one
 named call site is the comment inside `delete_repo_connection` itself, no stub table access.
+**`repo_docs_pages` / `repo_docs_links`** (revision `0068`, unit U41 / [ADR 0232](../../../decisions/0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md),
+spec [phase-b/84](../../specs/phase-b/84-repo-docs-from-the-code/spec-plan.md) VD3) — our own AI-written,
+code-checked documentation of a connected repo's code (never source, config values or secrets;
+`repo_docs.assert_storable` refuses fenced code, verbatim ≥60-char source lines and secret-shaped
+assignments before any write). `repo_docs_pages`: `id` · `tenant_id` · `repo_connection_id` ·
+`page_key` (`UNIQUE` with the connection) · `kind` · `title` · `folder_path` · `summary` ·
+`prior_summary` · `body_md` · `origin` (`code｜ai｜flow`) · `content_hash` · `version` (+1 only when the
+hash changes) · `commit_sha` · `status` (`current｜stale｜failed`) · `error` · timestamps.
+`repo_docs_links`: `page_key` · `line_no` · `target_kind` (`file｜route｜class｜name`) · `target_path` ·
+`target_name` · `blob_sha` · `status` (`verified｜unverified｜stale`) · `checked_at`. Written through
+`db.replace_repo_docs_pages` (one transaction) and `set_repo_docs_link_statuses`; read through
+`list_repo_docs_pages` / `get_repo_docs_page` / `list_repo_docs_links`. `db.delete_repo_connection`
+**cascades** to both tables in the same transaction, beside `doc_mirror_files`.
+
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a
 doc extension ([ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)

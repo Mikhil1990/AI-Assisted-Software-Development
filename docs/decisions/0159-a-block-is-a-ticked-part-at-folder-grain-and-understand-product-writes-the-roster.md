@@ -1,6 +1,6 @@
 # 0159. A block is a ticked part at folder grain, and `understand-product` writes the roster
 
-**Status:** Accepted
+**Status:** Accepted — §1 extended by [ADR 0233](0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) §3 (a part's `purpose` comes from its repo-docs folder page); §4's person-edit rule covers `purpose` per spec phase-b/84 VD14
 **Date:** 2026-09-18
 **Unit:** gap G1 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `agent-context`
 **Supersedes:** [ADR 0093](0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)

@@ -12,6 +12,7 @@ from typing import List, Optional, Tuple
 
 from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report_with_totals, discover_doc_mirror_files
 from agent_core import git_credentials
+from agent_core.repo_docs import run_repo_docs_step
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config
 from agent_core.hosted_client import resolve_api_url
@@ -377,6 +378,18 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         def check_repo_profile(clone_dir: Path, codebase_map: dict, notify) -> None:
             _check_repo_profile_quality(clone_dir, org_id, connection_id, prior_onboarding_state, notify)
 
+    # Unit U41 (ADR 0233 §4, spec phase-b/84 VD8/VD10): the repo docs step, hosted path only.
+    # Every trigger runs the link check; a first read or a new repo also writes the
+    # code-written pages. A push or a re-read never rewrites a page body.
+    write_repo_docs = None
+    if org_id and connection_id:
+        def write_repo_docs(clone_dir: Path, codebase_map: dict, notify) -> None:
+            run_repo_docs_step(
+                org_id, connection_id, clone_dir, codebase_map, notify,
+                write_pages=trigger in ("first_read", "new_repo"),
+                rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
+            )
+
     # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
     # agent skills so `materialize` can write them into the tree. **One fetch per run.**
     # Three fallback paths, all handled by passing `None` / an empty dict: no tenant, no
@@ -412,6 +425,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 run_interview=run_interview,
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
+                write_repo_docs=write_repo_docs,
             )
         else:
             result = onboarder.run(
@@ -424,6 +438,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 run_interview=run_interview,
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
+                write_repo_docs=write_repo_docs,
                 credential=credential,
                 compiled_skills=compiled_skills,
                 is_reindex=getattr(args, "reindex", False),
@@ -484,13 +499,17 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,
     ))
+    repo_docs_step = overall["steps"].get("repo_docs") or {}
+    repo_docs_error = repo_docs_step.get("error", "") if repo_docs_step.get("status") == "error" else ""
+    if repo_docs_error:
+        print(f"error: repo docs not written: {repo_docs_error}", file=sys.stderr)
     if product_sections_error:
         print(
             f"error: product baseline sections (arc42 01/03/12 and 11) not derived: {product_sections_error}",
             file=sys.stderr,
         )
         return 1
-    return 0
+    return 1 if repo_docs_error else 0
 
 
 def cmd_import_product(args: argparse.Namespace) -> int:
@@ -939,18 +958,63 @@ def run_understanding(
         conn.close()
 
 
+def _reread_stale_repos(org_id: str) -> List[str]:
+    """The click's first half (ADR 0233 §4, VD12): re-read every connection with a `stale`
+    repo-docs page through the ordinary read, rewriting only those pages. A repo whose pages are
+    all current is not read (Review Note 8). Returns one line per repo that could not be read;
+    its pages stay `stale` and its `repo_docs` step says why."""
+    conn = monitoring_db.get_connection()
+    try:
+        stale = [
+            c for c in monitoring_db.list_repo_connections(conn, org_id)
+            if any(p["status"] == "stale" for p in monitoring_db.list_repo_docs_pages(conn, org_id, c["id"]))
+        ]
+    finally:
+        conn.close()
+    failures: List[str] = []
+    for c in stale:
+        exit_code = cmd_onboard_repo(argparse.Namespace(
+            repo_url=c["remote_url"], scan_root=c.get("scan_root") or "src", org_id=org_id,
+            connection_id=c["id"], trigger="reread", reindex=True, rewrite_stale_repo_docs=True,
+        ))
+        if exit_code == 0:
+            continue
+        conn = monitoring_db.get_connection()
+        try:
+            row = monitoring_db.get_repo_connection(conn, org_id, c["id"]) or {}
+            try:
+                state = json.loads(row.get("onboarding_state") or "{}")
+            except ValueError:
+                state = {}
+            step = (state.get("steps") or {}).get("repo_docs") or {}
+            reason = (state.get("error") or step.get("error") or f"exit {exit_code}").split("\n\n")[0]
+            state.setdefault("steps", {})["repo_docs"] = {"status": "error", "error": f"couldn't re-read: {reason}"}
+            monitoring_db.update_repo_connection_onboarding_state(conn, org_id, c["id"], json.dumps(state))
+        finally:
+            conn.close()
+        failures.append(f"{c['remote_url']} ({reason})")
+    return failures
+
+
 def cmd_understand_product(args: argparse.Namespace) -> int:
     """`agent-cli understand-product --org-id --product-id` (unit U3, ADR 0141 §3,
-    VD12): the cross-repo pass + derivation, on demand, no read. Backs the Product
-    page's admin-only "Re-run understanding" button, enqueued by `POST
+    VD12): the cross-repo pass + derivation, on demand. Backs the Product page's
+    admin-only "Re-run understanding" button, enqueued by `POST
     /api/products/{id}/understand` (`org_id` travels in the job args because the
-    product's own row carries no org back-pointer a CLI-only caller can use)."""
+    product's own row carries no org back-pointer a CLI-only caller can use).
+    Unit U41 (ADR 0233 §4, VD12): first re-reads any repo whose repo docs are out of date;
+    a repo that cannot be read never stops the others or the cross-repo pass, and the
+    command exits 1 naming it."""
+    unread = _reread_stale_repos(args.org_id)
     try:
         run_understanding(args.org_id, args.product_id, "cross_repo")
     except Exception as exc:
         print(f"error: product understanding not derived: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"product_id": args.product_id, "moment": "cross_repo"}, indent=2))
+    if unread:
+        print("error: couldn't re-read: " + "; ".join(unread), file=sys.stderr)
+        return 1
     return 0
 
 

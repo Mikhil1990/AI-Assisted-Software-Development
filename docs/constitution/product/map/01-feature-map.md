@@ -388,6 +388,18 @@ Unit U9 · spec [phase-b/53](../../specs/phase-b/53-user-profile-display-name/sp
 | **Profile edit + derived display name** | Nav account dropdown "Profile" → `/settings/profile` · `agent_monitoring/frontend/src/pages/Settings/ProfileSection.tsx` → `PUT /api/me/profile` (`api/_app.py`, `db.update_user_profile`); `derive_display_name` (`api/_helpers.py`) feeds `_me_payload` and the members list · persists `users.first_name/last_name/job_title` (migration `0061`) · seeded once from Auth0 `given_name`/`family_name` in `_auth_callback_impl` |
 | **Render-time resolution of stored emails** | `frontend/src/members.ts::memberNameForEmail` (Dossier "Raised by"), `memberName` (Approvals "Resolved … by") · attribution columns keep the email (ADR 0181 §5) |
 
+
+## F23 — Repo docs: a hosted per-repo document set about the code ✅ — [ADR 0231](../../../decisions/0231-repo-docs-are-a-hosted-per-repo-document-set-about-the-code-separate-from-the-product-brain.md) + [ADR 0232](../../../decisions/0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md) + [ADR 0233](../../../decisions/0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md)
+
+Unit U41 · spec [phase-b/84](../../specs/phase-b/84-repo-docs-from-the-code/spec-plan.md) · stream `agent-context`.
+
+| Feature | Invoked by · core |
+|---|---|
+| **The pages, the link index and the storable guard** | every onboard read → `agent_core/repo_docs.py::run_repo_docs_step` (the `repo_docs` `_finish` callback wired in `cli/onboard.py::cmd_onboard_repo`, hosted path only): `check_repo_docs_links` every read; `write_repo_docs_pages` (AI pass, prompts in `agent_core/prompts/repo_docs/`, agent key `repo_docs`) on `first_read`/`new_repo` · `assert_storable` · tables `repo_docs_pages`, `repo_docs_links` (migration `0068`) · test `tests/test_repo_docs_storable.py` |
+| **Part descriptions from folder pages** | `agent_core/agents/product_import.py::propose_part_block` / `sync_roster_from_parts` via `repo_docs.part_summary` (VD14) |
+| **The click re-reads out-of-date repos** | Product "Re-run understanding" → `POST /api/products/{id}/understand` (unchanged) → `cli/onboard.py::cmd_understand_product` → `_reread_stale_repos` → `cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True)` per repo with a `stale` page → `run_repo_docs_step(rewrite_stale=True)` (VD12) |
+| **The reader** | Product → Repositories → each repo card's **Repo docs** · `frontend/src/pages/product/RepoDocs.tsx` → `GET /api/orgs/{org_id}/repos/{repo_id}/repo-docs` and `…/repo-docs/pages/{page_key:path}` (`api/_app.py`, member-scoped, read-only) · Profile opens the existing `RepoProfileEditor` |
+
 ---
 
 Files reached by more than one feature are where a change ripples. Sorted by reach.

@@ -267,6 +267,7 @@ class RepoOnboarder:
         report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
+        write_repo_docs: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
         compiled_skills: Optional[Dict[str, str]] = None,
@@ -346,6 +347,7 @@ class RepoOnboarder:
                 report_docs_mirror=report_docs_mirror,
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
+                write_repo_docs=write_repo_docs,
             )
         finally:
             if not local_checkout:
@@ -472,6 +474,7 @@ class RepoOnboarder:
         report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
+        write_repo_docs: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
     ) -> Dict[str, Any]:
         """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
         sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
@@ -528,6 +531,16 @@ class RepoOnboarder:
                 check_repo_profile(clone_dir, map_data, notify)
             except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
                 notify("repo_profile_check", "error", {"error": redact_git_output(str(exc))})
+        if write_repo_docs is not None:
+            # Unit U41 (ADR 0233 §4, spec phase-b/84 VD8/VD11): the repo docs link check
+            # (every read) and the code-written pages (first read / new repo). This
+            # callback calls `notify` itself on success; a failure is recorded as the
+            # `repo_docs` step's `error` — loud in the caller, which exits 1 — but never
+            # fails the read itself, and the previous pages stay as they were.
+            try:
+                write_repo_docs(clone_dir, map_data, notify)
+            except Exception as exc:  # noqa: BLE001 - recorded as the step's error, see above
+                notify("repo_docs", "error", {"error": redact_git_output(str(exc))})
         return {
             "repo_url": materialized["repo_url"] or str(clone_dir),
             "scan_root": materialized["scan_root"],

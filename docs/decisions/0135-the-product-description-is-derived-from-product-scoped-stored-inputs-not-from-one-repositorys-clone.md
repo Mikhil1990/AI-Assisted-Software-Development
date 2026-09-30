@@ -1,6 +1,6 @@
 # 0135. The product description is derived from product-scoped stored inputs, not from one repository's clone
 
-**Status:** Accepted
+**Status:** Accepted — §4 answered by [ADR 0232](0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md) (repo docs and their link index are stored hosted-side; the map itself still is not)
 **Date:** 2026-09-15
 **Unit:** gap G4 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `agent-context`
 **Scopes:** spec [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)

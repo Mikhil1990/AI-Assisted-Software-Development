@@ -30,6 +30,7 @@ import uuid
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import urlparse
 
+from agent_core.repo_docs import part_summary
 from agent_monitoring import db as monitoring_db
 
 logger = logging.getLogger(__name__)
@@ -109,7 +110,7 @@ def propose_seams(block_key: str, codebase_map: Optional[dict]) -> List[Dict[str
     return seams
 
 
-def propose_part_block(url: str, path: str, role: str) -> Dict[str, Any]:
+def propose_part_block(url: str, path: str, role: str, summary: Optional[str] = None) -> Dict[str, Any]:
     """One block per **part** — a repository, or one folder inside it (ADR 0159).
 
     The `propose_block` sibling, at the grain the owner actually works in. `propose_block`
@@ -120,6 +121,9 @@ def propose_part_block(url: str, path: str, role: str) -> Dict[str, Any]:
 
     `block_key` is the repository slug plus the path slug, so it is stable across runs the
     way `slugify_repo_url` alone is, and two parts of one repository cannot collide.
+
+    `summary` is the part's folder page's "what it does" line from the repo docs (ADR 0233
+    §3); without one, `purpose` is the template sentence.
     """
     repo_slug = slugify_repo_url(url)
     path = (path or "").strip().strip("/")
@@ -129,7 +133,7 @@ def propose_part_block(url: str, path: str, role: str) -> Dict[str, Any]:
     return {
         "block_key": f"{repo_slug}--{path_slug}",
         "name": path.rsplit("/", 1)[-1] or repo_slug,
-        "purpose": f"Realizes the {role} part at `{path}` of the repository at {url}.",
+        "purpose": summary or f"Realizes the {role} part at `{path}` of the repository at {url}.",
         "kind": _ROLE_TO_KIND.get(role, "service"),
         "owner_persona": None,
         "describing_section": "05",
@@ -178,15 +182,24 @@ def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
             # written as a block with no realization, which would read as a part the
             # platform has looked at.
             continue
-        proposed = propose_part_block(url, item.get("path") or "", item.get("role") or "other")
+        part_path, part_role = item.get("path") or "", item.get("role") or "other"
+        described = part_summary(conn, org_id, connection["id"], part_path)
+        proposed = propose_part_block(url, part_path, part_role, described[0] if described else None)
         key = proposed["block_key"]
         existing = monitoring_db.get_product_block(conn, org_id, product_id, key)
         if existing is None:
             monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
             blocks_written += 1
-        elif not _block_conflict(existing, proposed) and not _block_unchanged(existing, proposed):
-            monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
-            blocks_written += 1
+        elif not _block_conflict(existing, proposed):
+            # VD14: a stored `purpose` is ours to replace only when it is the template
+            # sentence, the folder page's summary, or the summary before its last rewrite;
+            # anything else is a person's edit and stays.
+            ours = {propose_part_block(url, part_path, part_role)["purpose"], *(described or ())}
+            if existing.get("purpose") and existing["purpose"] not in ours:
+                proposed = {**proposed, "purpose": existing["purpose"]}
+            if not _block_unchanged(existing, proposed):
+                monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
+                blocks_written += 1
 
         realization_path = (item.get("path") or "").strip().strip("/") or "."
         already = any(

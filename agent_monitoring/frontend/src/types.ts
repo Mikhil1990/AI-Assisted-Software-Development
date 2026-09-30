@@ -423,6 +423,45 @@ export interface RepoProfile {
   version: string | null;
 }
 
+// Unit U41 (ADR 0232 §4, phase-b/84 VD13) — one repository's repo docs, read-only.
+export type RepoDocsKind = "overview" | "entry_points" | "contracts" | "folder" | "workflow" | "decisions";
+
+export interface RepoDocsPageSummary {
+  page_key: string;
+  kind: RepoDocsKind;
+  title: string;
+  folder_path: string | null;
+  summary: string | null;
+  version: number;
+  commit_sha: string;
+  status: "current" | "stale" | "failed";
+  error: string | null;
+}
+
+export interface RepoDocsLink {
+  line_no: number;
+  target_kind: "file" | "route" | "class" | "name";
+  target_path: string;
+  target_name: string | null;
+  status: "verified" | "unverified" | "stale";
+}
+
+export interface RepoDocsPage extends RepoDocsPageSummary {
+  body_md: string;
+  links: RepoDocsLink[];
+}
+
+export interface RepoDocsIndex {
+  repo_id: string;
+  remote_url: string | null;
+  provider: string | null;
+  read: boolean;
+  status: string;
+  step: { status: string; error?: string } | null;
+  pages: RepoDocsPageSummary[];
+  profile: { version: string | null } | null;
+}
+
 export interface OnboardingChecklist {
   repo_id: string;
   status: string;
