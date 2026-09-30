@@ -400,6 +400,17 @@ Unit U41 · spec [phase-b/84](../../specs/phase-b/84-repo-docs-from-the-code/spe
 | **The click re-reads out-of-date repos** | Product "Re-run understanding" → `POST /api/products/{id}/understand` (unchanged) → `cli/onboard.py::cmd_understand_product` → `_reread_stale_repos` → `cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True)` per repo with a `stale` page → `run_repo_docs_step(rewrite_stale=True)` (VD12) |
 | **The reader** | Product → Repositories → each repo card's **Repo docs** · `frontend/src/pages/product/RepoDocs.tsx` → `GET /api/orgs/{org_id}/repos/{repo_id}/repo-docs` and `…/repo-docs/pages/{page_key:path}` (`api/_app.py`, member-scoped, read-only) · Profile opens the existing `RepoProfileEditor` |
 
+## F24 — The brain checked against the code: claim marks on the sign-off card ✅ — [ADR 0234](../../../decisions/0234-a-brain-claim-about-the-code-is-checked-against-the-repo-docs-before-sign-off-and-signed-sections-are-re-checked-once.md) + [ADR 0236](../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md)
+
+Unit U42 · spec [phase-b/85](../../specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) · stream `agent-context`.
+
+| Feature | Invoked by · core |
+|---|---|
+| **The marks** | end of every hosted `first_read`/`new_repo` (`cmd_onboard_repo`) and of "Re-run understanding" (`cmd_understand_product`) → `agent_core/brain_claims.py::check_brain_claims` (extraction + cited-line check, agent key `brain_claims`, prompts `agent_core/prompts/brain_claims/`; code decides every mark) → one `section_claim_checks` row per section 01/03/12 version (migration `0069`); a failure writes no row and exits 1 (VD7) |
+| **A signature made before its flags returns** | `brain_claims.return_flagged_signatures` right after an insert holding a `not_found` claim → stale + one fresh gate for the same persona/assignee (VD9); `staleness.py` is neither edited nor called |
+| **The panel** | Inbox `section_ratification` card → `frontend/src/components/ClaimChecksPanel.tsx` (rendered by `pages/Approvals.tsx` above the section text) ← `claim_checks` on `GET /api/products/{id}/baseline/{section}`; advice only, Approve/Reject never disabled |
+| **Keep as a plan / remove** | panel *Apply changes* → `api.ts::applyClaimActions` → `POST /api/products/{id}/baseline/{section}/claim-actions` (`api/_app.py::api_apply_claim_actions`) → `brain_claims.plan_claim_actions` → `baseline_ops.apply_ops` via `SECTION_SHAPES` → `db.upsert_baseline_section` (ADR 0168 withdraws the open card) → `recompute_section_staleness` → one fresh gate only if none open → a copied marks row for the new version (VD12); no model call |
+
 ---
 
 Files reached by more than one feature are where a change ripples. Sorted by reach.

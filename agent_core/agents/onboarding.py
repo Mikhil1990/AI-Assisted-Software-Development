@@ -268,6 +268,7 @@ class RepoOnboarder:
         draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         write_repo_docs: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
+        check_brain_claims: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
         compiled_skills: Optional[Dict[str, str]] = None,
@@ -348,6 +349,7 @@ class RepoOnboarder:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 write_repo_docs=write_repo_docs,
+                check_brain_claims=check_brain_claims,
             )
         finally:
             if not local_checkout:
@@ -475,6 +477,7 @@ class RepoOnboarder:
         draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         write_repo_docs: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
+        check_brain_claims: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
     ) -> Dict[str, Any]:
         """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
         sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
@@ -541,6 +544,15 @@ class RepoOnboarder:
                 write_repo_docs(clone_dir, map_data, notify)
             except Exception as exc:  # noqa: BLE001 - recorded as the step's error, see above
                 notify("repo_docs", "error", {"error": redact_git_output(str(exc))})
+        if check_brain_claims is not None:
+            # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6/VD7): mark the drafted brain's code
+            # claims against the repo docs just written. Same shape as `repo_docs`: the
+            # callback notifies itself on success; a failure is the `brain_claims` step's
+            # `error` — loud in the caller, which exits 1 — and writes no row for the section.
+            try:
+                check_brain_claims(clone_dir, map_data, notify)
+            except Exception as exc:  # noqa: BLE001 - recorded as the step's error, see above
+                notify("brain_claims", "error", {"error": redact_git_output(str(exc))})
         return {
             "repo_url": materialized["repo_url"] or str(clone_dir),
             "scan_root": materialized["scan_root"],

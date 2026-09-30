@@ -507,6 +507,21 @@ export function fetchProductBaselineSection(
 ): Promise<BaselineSectionDetail> {
   return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}`);
 }
+// unit U42 (ADR 0236 §4, spec phase-b/85 VD12): every keep-as-a-plan / remove choice the signer made
+// on the card, sent in one request — the server makes one new version and opens its sign-off card.
+export function applyClaimActions(
+  productId: string,
+  arc42Section: string,
+  version: number,
+  actions: { claim_id: string; action: "keep_as_plan" | "remove" }[],
+): Promise<BaselineSectionDetail> {
+  return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}/claim-actions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ version, actions }),
+  });
+}
+
 export function fetchOntology(orgId: string, version?: number): Promise<Ontology> {
   const versionQuery = version != null ? `&version=${version}` : "";
   return request<Ontology>(`/ontology?org_id=${encodeURIComponent(orgId)}${versionQuery}`);
@@ -734,6 +749,38 @@ export interface BaselineSectionRow {
 // authored) has landed; a 404 means the slot is empty (unit D5 `tasks/02`).
 export interface BaselineSectionDetail extends BaselineSectionRow {
   text: string;
+  // unit U42 (ADR 0236, spec phase-b/85 VD11): the brain-claim marks for this version; null
+  // until the check has run for it. Only the sign-off card reads it.
+  claim_checks?: ClaimChecks | null;
+}
+
+export interface ClaimLink {
+  target_kind: string;
+  target_path: string;
+  target_name: string | null;
+  page_key: string;
+  line_no: number;
+}
+
+export interface BrainClaim {
+  claim_id: string;
+  kind: "name" | "route" | "where" | "table";
+  unit_key: string;
+  quote: string;
+  mark: "found" | "not_found" | "not_checked";
+  links: ClaimLink[];
+  cited_lines: string[];
+  reason: string;
+  action: "kept_as_plan" | "removed" | null;
+}
+
+export interface ClaimChecks {
+  status: "done" | "error";
+  error: string | null;
+  section_version: number;
+  checked_at: string;
+  claims_json: BrainClaim[];
+  limits_json: { dropped?: number; not_checked?: number; repos_without_docs?: string[] };
 }
 
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {

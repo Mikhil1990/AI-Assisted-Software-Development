@@ -1568,6 +1568,18 @@ is the step's `error` and `cmd_onboard_repo` exits 1). A push never runs the AI.
 Overview; a repo that cannot be read keeps its pages `stale`, its `repo_docs` step reads "couldn't
 re-read: <reason>", the cross-repo pass still runs, and the command exits 1 naming it. One job, no
 chaining; the route and its args are unchanged. Nothing waits on a stale page (ADR 0039).
+
+**Unit U42 (phase-b/85, ADR 0234/0236) — the `brain_claims` step after `repo_docs`.** On a hosted
+`first_read`/`new_repo`, `cmd_onboard_repo` calls `brain_claims.check_brain_claims` after the
+`repo_docs` block, and `cmd_understand_product` calls it after `run_understanding`; `reread` and
+`webhook` never do. Per section 01/03/12 at its current version: a row for the current repo-docs
+fingerprint is skipped (no call); otherwise claims are extracted (or reused from an earlier row) and
+code marks them against verified links, with one model call that only cites repo-docs lines for
+"where" claims. A failure writes no row for that section; the command prints its success result
+first, then the error, and exits 1 (VD7). A `not_found` mark returns an earlier signature once
+(`return_flagged_signatures`). Signing is never blocked. On the card, *Apply changes* posts every
+keep-as-a-plan / remove choice to `POST …/claim-actions` — one new version, the open card withdrawn
+by ADR 0168, one fresh card, the marks copied to the new version (no model call).
 ---
 
 ## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9

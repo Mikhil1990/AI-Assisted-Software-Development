@@ -1,0 +1,529 @@
+"""Brain claims checked against the repo docs (unit U42, ADR 0234, ADR 0236; spec phase-b/85).
+
+For each of the drafted sections 01, 03 and 12 at its current version, a model extracts the
+claims the text makes about the code and code marks each one against U41's repo docs
+(`repo_docs_pages` / `repo_docs_links`):
+
+- `name` / `route` claims are checked by code alone against **verified** links (VD3);
+- `where` claims ("pause and exclusions live in one place") go through one model call that
+  only *cites* repo-docs lines; code decides the mark from the citations (VD4);
+- `table` claims are always *not checked* (U41 VD2: repo docs don't link tables).
+
+The model never sees a mark and never writes one. One row per section version goes to
+`section_claim_checks`; **a failure writes no row for that section** and is raised after the
+loop, so a broken check can never read as "all found" (VD7, ADR 0122). Nothing here writes
+`baseline_sections`; the only `approvals` writes are `return_flagged_signatures` (VD9), and only
+for a section with a `not_found` claim. The marks never block a sign-off (ADR 0234, ADR 0039).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from agent_core.audit import _route_key
+from agent_core.baseline_ops import SECTION_SHAPES
+from agent_monitoring import db as monitoring_db
+from agent_monitoring import staleness
+
+SECTIONS = ("01", "03", "12")
+MAX_LINES_PER_CLAIM = 40
+MAX_LINES_PER_CALL = 200
+_PROMPT_ROOT = Path(__file__).resolve().parent / "prompts" / "brain_claims"
+_KINDS = ("name", "route", "where", "table")
+_STOP = frozenset({"that", "this", "with", "from", "them", "then", "than", "into", "have", "been", "will", "when"})
+_ROUTE_TOKEN = re.compile(r"/[A-Za-z0-9_\-./{}:<>]*")
+_CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+NOT_CHECKED_TABLE = "repo docs don't link tables"
+
+
+class BrainClaimsError(RuntimeError):
+    """One or more sections could not be checked; each is named with its reason."""
+
+
+# --- the docs the marks read -----------------------------------------------------------------
+
+
+class _Docs:
+    """Every repo-docs page and link of the org's connections, loaded once per run."""
+
+    def __init__(self, conn, org_id: str):
+        self.lines: Dict[str, Tuple[str, str, int, str]] = {}  # line id -> (connection, page_key, line_no, text)
+        self.links: Dict[Tuple[str, str, int], List[dict]] = {}  # (connection, page_key, line_no) -> verified links
+        self.verified: List[dict] = []
+        self.stale: List[dict] = []  # links whose target no longer checks out
+        self.without_docs: List[str] = []
+        self.fingerprint_parts: List[Tuple[str, str, str, str]] = []
+        connections = monitoring_db.list_repo_connections(conn, org_id)
+        with_pages = []
+        for c in connections:
+            pages = monitoring_db.list_repo_docs_pages(conn, org_id, c["id"])
+            label = _repo_label(c)
+            try:
+                state = json.loads(c.get("onboarding_state") or "{}")
+            except ValueError:
+                state = {}
+            step = (state.get("steps") or {}).get("repo_docs") or {}
+            if not pages or step.get("status") == "error":
+                self.without_docs.append(label)
+            for p in pages:
+                self.fingerprint_parts.append((c["id"], p["page_key"], p["content_hash"], p["status"]))
+            if pages:
+                with_pages.append((c, label, pages))
+        many = len(with_pages) > 1
+        for c, label, pages in with_pages:
+            for link in monitoring_db.list_repo_docs_links(conn, org_id, c["id"]):
+                if link["status"] == "verified":
+                    self.links.setdefault((c["id"], link["page_key"], link["line_no"]), []).append(link)
+                    self.verified.append({**link, "connection": c["id"]})
+                elif link["status"] == "stale":
+                    self.stale.append(link)
+            for p in pages:
+                page = monitoring_db.get_repo_docs_page(conn, org_id, c["id"], p["page_key"])
+                for n, text in enumerate((page["body_md"] or "").splitlines(), start=1):
+                    line_id = f"{label}/{p['page_key']}:{n}" if many else f"{p['page_key']}:{n}"
+                    self.lines[line_id] = (c["id"], p["page_key"], n, text)
+
+    def fingerprint(self) -> str:
+        return hashlib.sha256(json.dumps(sorted(self.fingerprint_parts)).encode("utf-8")).hexdigest()
+
+    def links_on(self, line_id: str) -> List[dict]:
+        conn_id, key, n, _ = self.lines[line_id]
+        return self.links.get((conn_id, key, n), [])
+
+
+def _repo_label(connection: dict) -> str:
+    url = (connection.get("remote_url") or connection["id"]).rstrip("/")
+    return url.rsplit("/", 1)[-1].removesuffix(".git") or connection["id"]
+
+
+def docs_fingerprint(conn, org_id: str, product_id: str) -> str:
+    """sha256 of the sorted `(repo_connection_id, page_key, content_hash, status)` tuples of
+    every repo-docs page of the product's connections (VD5)."""
+    return _Docs(conn, org_id).fingerprint()
+
+
+# --- claims -----------------------------------------------------------------------------------
+
+
+def _claim_id(section: str, unit_key: str, kind: str, quote: str) -> str:
+    """Derived, never model-supplied (as `audit.promise_id`)."""
+    return hashlib.sha256("\0".join([section, unit_key, kind, quote]).encode("utf-8")).hexdigest()[:12]
+
+
+def _prompt(name: str) -> str:
+    return (_PROMPT_ROOT / f"{name}.md").read_text(encoding="utf-8")
+
+
+def _parse_reply(raw: str, key: str, label: str) -> list:
+    text = re.sub(r"^```(?:json)?\s*\n|```\s*$", "", (raw or "").strip())
+    for candidate in (text, text[text.find("{"): text.rfind("}") + 1]):
+        try:
+            data = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(data, list):
+            return data
+        if isinstance(data, dict) and isinstance(data.get(key), list):
+            return data[key]
+    raise RuntimeError(f"the model's '{label}' reply was not the stated JSON")
+
+
+class _Model:
+    """The `LLMClient`, resolved lazily — a run that needs no call needs no credentials."""
+
+    def __init__(self, client=None):
+        self._client = client
+        self.usages: List[dict] = []
+
+    def call(self, label: str, user: str) -> str:
+        if self._client is None:
+            from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
+
+            config = load_config(Path(__file__).resolve().parent.parent, agent="brain_claims")
+            if not config_has_credentials(config):
+                raise RuntimeError("no credentials: LLM API key not found in environment or config files")
+            self._client = build_llm_client(config)
+        raw = self._client.call(_prompt("system"), user)
+        u = getattr(self._client, "last_usage", None)
+        self.usages.append({"call": label, "input_tokens": getattr(u, "input_tokens", None),
+                            "output_tokens": getattr(u, "output_tokens", None)})
+        return raw
+
+
+def extract_claims(section_row: dict, model: _Model) -> Tuple[List[dict], int]:
+    """`(claims, dropped)`. The reply is parsed, then each claim is held to the section's own
+    text: its `unit_key` must be a unit and its `quote` must appear verbatim in that unit (VD2).
+    A claim that fails is dropped and counted, never silently."""
+    section = section_row["arc42_section"]
+    shape = SECTION_SHAPES[section]
+    units = {u.key: u for u in shape.parse(section_row["text"]).units}
+    if not units:
+        return [], 0
+    listing = "\n\n".join(f"### {u.label}\n{u.body.strip()}" for u in units.values())
+    user = _prompt("extract").replace("{{SECTION}}", section).replace("{{UNITS}}", listing)
+    replies = _parse_reply(model.call(f"extract:{section}", user), "claims", f"extract:{section}")
+    claims: List[dict] = []
+    seen: set = set()
+    dropped = 0
+    for r in replies:
+        if not isinstance(r, dict) or r.get("kind") not in _KINDS:
+            dropped += 1
+            continue
+        quote = str(r.get("quote") or "").strip()
+        unit = units.get(shape.normalize(str(r.get("unit_key") or "")))
+        if quote.startswith("Planned:"):
+            continue  # already worded as a plan: not extracted (VD2)
+        target = str(r.get("target") or "").strip()
+        if (unit is None or not quote or (quote not in unit.body and quote not in unit.label)
+                or (r["kind"] in ("name", "route", "table")
+                    and (not target or target.casefold() not in f"{unit.label}\n{unit.body}".casefold()))):
+            dropped += 1
+            continue
+        cid = _claim_id(section, unit.label, r["kind"], quote)
+        if cid in seen:
+            continue
+        seen.add(cid)
+        claims.append({"claim_id": cid, "kind": r["kind"], "unit_key": unit.label, "quote": quote, "target": target})
+    return claims, dropped
+
+
+# --- the marks (code decides) -----------------------------------------------------------------
+
+
+def _mark(claim: dict, mark: str, *, links=None, cited=None, reason: str = "") -> dict:
+    return {**{k: claim[k] for k in ("claim_id", "kind", "unit_key", "quote", "target")},
+            "mark": mark, "links": links or [], "cited_lines": cited or [], "reason": reason,
+            "action": None, "acted_by": None, "acted_at": None}
+
+
+def _link_view(link: dict) -> dict:
+    return {"target_kind": link["target_kind"], "target_path": link["target_path"],
+            "target_name": link.get("target_name"), "page_key": link["page_key"], "line_no": link["line_no"]}
+
+
+def _name_links(name: str, docs: _Docs) -> List[dict]:
+    """Verified links that name it: a `target_name` equal to the name (a `Class.method` also by
+    its method part), or a verified `file` link whose file stem equals the name."""
+    out = []
+    for link in docs.verified:
+        tn = link.get("target_name")
+        if link["target_kind"] == "route":
+            continue
+        if tn and name in (tn, tn.rsplit(".", 1)[-1]):
+            out.append(link)
+        elif link["target_kind"] == "file" and Path(link["target_path"]).stem == name:
+            out.append(link)
+    return out
+
+
+def _route_links(target: str, docs: _Docs) -> List[dict]:
+    parts = target.split(None, 1)
+    path = parts[1] if len(parts) == 2 and parts[0].isalpha() else target
+    want = _route_key(path)
+    out = [l for l in docs.verified if l["target_kind"] == "route" and _route_key(l.get("target_name") or "") == want]
+    if out:
+        return out
+    # entry-points lines that name the path and carry a verified file link (Review Note 8)
+    for line_id, (conn_id, key, n, text) in docs.lines.items():
+        if key != "entry-points" or not any(_route_key(t) == want for t in _ROUTE_TOKEN.findall(text)):
+            continue
+        out += [l for l in docs.links.get((conn_id, key, n), []) if l["target_kind"] == "file"]
+    return out
+
+
+def mark_code_claims(claims: List[dict], docs: _Docs) -> List[Optional[dict]]:
+    """The `name` / `route` / `table` marks. `where` claims are returned as `None` for
+    `mark_where_claims`. A connection whose repo docs are absent or in error makes **every**
+    claim not checked, with the repo named — it never makes one found (VD3)."""
+    if docs.without_docs:
+        return [_mark(c, "not_checked", reason=_missing(docs)) for c in claims]
+    out: List[Optional[dict]] = []
+    for c in claims:
+        if c["kind"] == "where":
+            out.append(None)
+        elif c["kind"] == "table":
+            out.append(_mark(c, "not_checked", reason=NOT_CHECKED_TABLE))
+        else:
+            hits = _name_links(c["target"], docs) if c["kind"] == "name" else _route_links(c["target"], docs)
+            if hits:
+                seen, shown = set(), []
+                for h in hits:
+                    key = (h["target_path"], h.get("target_name"))
+                    if key not in seen:
+                        seen.add(key)
+                        shown.append(_link_view(h))
+                out.append(_mark(c, "found", links=shown[:5]))
+            elif c["kind"] == "name" and _mentioned(c["target"], docs) and not _name_links(c["target"], _Only(docs.stale)):
+                # owner ruling 2026-09-30 (VD3 note): named in a repo-docs line but never linked
+                # to its own code is unknown, not absent. A *stale* link stays not_found.
+                out.append(_mark(c, "not_checked", reason="named in your repo docs, not linked to code"))
+            else:
+                out.append(_mark(c, "not_found", reason="no verified link in the repo docs"))
+    return out
+
+
+class _Only:
+    """`_name_links` reads `.verified`; this lets it read another list of links."""
+
+    def __init__(self, links: List[dict]):
+        self.verified = links
+
+
+def _mentioned(name: str, docs: _Docs) -> bool:
+    pat = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])")
+    return any(pat.search(text) for (_c, _k, _n, text) in docs.lines.values())
+
+
+def _missing(docs: _Docs) -> str:
+    return f"repo docs not written for {', '.join(docs.without_docs)}"
+
+
+def _words(text: str) -> set:
+    words = set()
+    for token in re.findall(r"[A-Za-z0-9]+", text):
+        for w in _CAMEL.findall(token):
+            w = w.casefold()
+            if len(w) >= 4 and w not in _STOP:
+                words.add(w)
+    return words
+
+
+def candidate_lines(claim: dict, docs: _Docs, limit: int = MAX_LINES_PER_CLAIM) -> List[str]:
+    """Repo-docs lines sharing at least one content word with the claim, best-shared first (VD4)."""
+    want = _words(claim["quote"])
+    scored = []
+    for line_id, (_c, _k, _n, text) in docs.lines.items():
+        shared = len(want & _words(text))
+        if shared:
+            scored.append((-shared, line_id))
+    scored.sort()
+    return [line_id for _s, line_id in scored[:limit]]
+
+
+def mark_where_claims(claims: List[dict], docs: _Docs, model: _Model, section: str) -> Dict[str, dict]:
+    """Marks for the `where` claims of one section, keyed by claim id. One model call; the
+    model returns verdicts and citations only. `found` / `not_found` need at least one cited
+    line that exists and carries a verified link; anything else is `not_checked` (VD4)."""
+    where = [c for c in claims if c["kind"] == "where"]
+    if not where or docs.without_docs:
+        return {}
+    per_claim = max(1, min(MAX_LINES_PER_CLAIM, MAX_LINES_PER_CALL // len(where)))
+    cands = {c["claim_id"]: candidate_lines(c, docs, per_claim) for c in where}
+    shown = list(dict.fromkeys(l for ids in cands.values() for l in ids))
+    marks: Dict[str, dict] = {}
+    if not shown:
+        return {c["claim_id"]: _mark(c, "not_checked", reason="no repo-docs line speaks to it") for c in where}
+    user = (_prompt("check")
+            .replace("{{CLAIMS}}", "\n".join(f"{c['claim_id']} — {c['quote']}" for c in where))
+            .replace("{{LINES}}", "\n".join(f"{i} — {docs.lines[i][3]}" for i in shown)))
+    replies = _parse_reply(model.call(f"check:{section}", user), "checks", f"check:{section}")
+    by_id = {str(r.get("claim_id")): r for r in replies if isinstance(r, dict)}
+    for c in where:
+        r = by_id.get(c["claim_id"])
+        verdict = (r or {}).get("verdict")
+        cites = [str(x) for x in ((r or {}).get("cites") or []) if isinstance(x, str)]
+        valid = [x for x in dict.fromkeys(cites) if x in docs.lines and docs.links_on(x)]
+        if r is None or verdict not in ("backed", "contradicted", "silent"):
+            marks[c["claim_id"]] = _mark(c, "not_checked", reason="the check gave no verdict for it")
+        elif verdict == "silent":
+            marks[c["claim_id"]] = _mark(c, "not_checked", reason="the repo docs are silent on it")
+        elif not valid:
+            gone = [x for x in cites if x not in docs.lines]
+            why = f"cited line not in the repo docs: {', '.join(gone)}" if gone else "no cited line carries a verified link"
+            marks[c["claim_id"]] = _mark(c, "not_checked", reason=why)
+        elif verdict == "backed":
+            links = [_link_view(l) for x in valid for l in docs.links_on(x)][:5]
+            marks[c["claim_id"]] = _mark(c, "found", links=links, cited=valid)
+        else:
+            links = [_link_view(l) for x in valid for l in docs.links_on(x)][:5]  # the card shows what the docs cite
+            marks[c["claim_id"]] = _mark(c, "not_found", links=links, cited=valid, reason="from your docs, not found in code")
+    return marks
+
+
+# --- the step ---------------------------------------------------------------------------------
+
+
+def _mark_all(claims: List[dict], docs: _Docs, model: _Model, section: str) -> List[dict]:
+    marks = mark_code_claims(claims, docs)
+    where = mark_where_claims(claims, docs, model, section)
+    return [m if m is not None else where[c["claim_id"]] for c, m in zip(claims, marks)]
+
+
+def _aware(ts: str) -> datetime:
+    d = datetime.fromisoformat(ts)
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def return_flagged_signatures(conn, org_id: str, section_row: dict, check_row: dict) -> int:
+    """VD9: a signature made before its version's flagging check returns as needs re-signing.
+
+    For every approved, non-stale ratification of this section whose snapshot version equals the
+    checked version, whose `resolved_at` is earlier than the check, and that has no open gate for
+    (section, persona, version): mark it stale against that version, then open a fresh gate for
+    the same persona and assignee that supersedes it. The store calls are the ones
+    `staleness.recompute_section_staleness` uses; that function is neither edited nor called.
+    Idempotent: `stale` is monotonic and the open-gate lookup stops a duplicate. Returns how many
+    signatures were returned."""
+    version = check_row["section_version"]
+    section, section_id = section_row["arc42_section"], section_row["id"]
+    checked_at = _aware(check_row["checked_at"])
+    returned = 0
+    for appr in monitoring_db.list_resolved_section_ratifications(conn, org_id, section_id):
+        if appr.get("stale") or staleness._snapshot_version(appr) != version:
+            continue
+        if not appr.get("resolved_at") or _aware(appr["resolved_at"]) >= checked_at:
+            continue
+        if monitoring_db.find_open_section_ratification(conn, org_id, section_id, appr.get("persona"), version):
+            continue
+        monitoring_db.mark_ratification_stale(conn, appr["id"], against_version=version)
+        monitoring_db.create_section_ratification_approval(
+            conn, org_id,
+            baseline_section_id=section_id, arc42_section=section, target_version=version,
+            persona=appr.get("persona"), assigned_to=appr.get("assigned_to"), supersedes=appr["id"],
+            extra_patch_data={**(staleness._substitute_flag(appr) or {}),
+                              **staleness.reliability_digest_patch_data(conn, org_id, section)},
+        )
+        returned += 1
+    return returned
+
+
+class ClaimActionError(ValueError):
+    """A keep-as-a-plan / remove request that cannot be applied; the route turns it into a 422."""
+
+
+def plan_claim_actions(
+    section: str, text: str, claims: List[dict], actions: List[dict], user: str
+) -> Tuple[str, List[dict]]:
+    """VD12 steps 1–2 and the claim half of step 6: turn the signer's choices into one change list,
+    apply it with `baseline_ops.apply_ops` through `SECTION_SHAPES[section]` (no model), and return
+    `(new_text, new_claims)`. A removed claim is absent from `new_claims`; a kept one carries
+    `action = kept_as_plan` and its quote as rewritten. Raises `ClaimActionError` for an unknown
+    or not-flagged claim, a quote the text no longer holds, or any op `apply_ops` rejects."""
+    from agent_core.baseline_ops import apply_ops
+
+    shape = SECTION_SHAPES[section]
+    by_id = {c["claim_id"]: c for c in claims}
+    chosen: Dict[str, str] = {}
+    for a in actions:
+        claim = by_id.get(a["claim_id"])
+        if claim is None:
+            raise ClaimActionError(f"unknown claim {a['claim_id']!r}")
+        if claim["mark"] != "not_found" or claim.get("action"):
+            raise ClaimActionError(f"claim {a['claim_id']!r} is not a flagged claim")
+        if a["claim_id"] in chosen:
+            raise ClaimActionError(f"claim {a['claim_id']!r} chosen twice")
+        chosen[a["claim_id"]] = a["action"]
+
+    parsed = shape.parse(text)
+    units = {u.key: u for u in parsed.units}
+    per_unit: Dict[str, List[dict]] = {}
+    for cid in chosen:
+        per_unit.setdefault(shape.normalize(by_id[cid]["unit_key"]), []).append(by_id[cid])
+
+    ops: List[dict] = []
+    rewritten: Dict[str, str] = {}  # claim_id -> new quote, for kept claims
+    dropped_units: set = set()
+    for key, group in per_unit.items():
+        unit = units.get(key)
+        if unit is None:
+            raise ClaimActionError(f"{group[0]['unit_key']!r} is no longer in the section")
+        if section == "12":
+            if any(chosen[c["claim_id"]] == "remove" for c in group):
+                dropped_units.add(key)
+                ops.append({"op": "drop", shape.key_field: unit.label,
+                            "evidence": f"removed at sign-off by {user}: not found in code"})
+            else:
+                body = unit.body if unit.body.startswith("Planned: ") else f"Planned: {unit.body}"
+                ops.append({"op": "amend", shape.key_field: unit.label, shape.body_field: body})
+                rewritten.update({c["claim_id"]: c["quote"] for c in group})
+            continue
+        body = unit.body.strip()
+        for c in group:
+            if c["quote"] not in body:
+                raise ClaimActionError(f"the line {c['quote']!r} is no longer in {unit.label!r}")
+            if chosen[c["claim_id"]] == "keep_as_plan":
+                body = body.replace(c["quote"], f"Planned: {c['quote']}", 1)
+                rewritten[c["claim_id"]] = f"Planned: {c['quote']}"
+            else:
+                body = body.replace(c["quote"], "", 1)
+        body = re.sub(r"[ \t]+\n", "\n", re.sub(r"\n{3,}", "\n\n", body)).strip()
+        ops.append({"op": "amend", shape.key_field: unit.label, shape.body_field: body})
+
+    new_text, rejected = apply_ops(text, parsed, ops, {"text": text}, shape)
+    if rejected:
+        raise ClaimActionError("; ".join(rejected))
+    if new_text == text:
+        raise ClaimActionError("the choices change nothing in the section")
+
+    now = datetime.now(timezone.utc).isoformat()
+    out: List[dict] = []
+    for c in claims:
+        if shape.normalize(c["unit_key"]) in dropped_units or chosen.get(c["claim_id"]) == "remove":
+            continue
+        if c["claim_id"] in rewritten:
+            c = {**c, "quote": rewritten[c["claim_id"]], "action": "kept_as_plan", "acted_by": user, "acted_at": now}
+        out.append(c)
+    return new_text, out
+
+
+def check_brain_claims(
+    conn, org_id: str, product_id: str, client: Any = None
+) -> Dict[str, dict]:
+    """Mark the code claims of sections 01, 03 and 12 at their current versions and write one
+    `section_claim_checks` row each (VD6). Per section: a row for the current docs fingerprint
+    → skipped with no call; a row under another fingerprint → its claims are reused (no
+    extraction call) and only the marks re-run; otherwise extract, then mark. Any failure
+    writes no row for that section; the function raises `BrainClaimsError` after the loop,
+    naming each failed section, and sections already written stay written (VD7).
+
+    Returns `{section: {"outcome", "claims", "calls"}}` for the sections that ran."""
+    docs = _Docs(conn, org_id)
+    fingerprint = docs.fingerprint()
+    model = _Model(client)
+    out: Dict[str, dict] = {}
+    failures: List[str] = []
+    for section in SECTIONS:
+        row = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
+        if row is None or not (row.get("text") or "").strip():
+            out[section] = {"outcome": "no section text"}
+            continue
+        version = row["version"]
+        try:
+            if monitoring_db.get_section_claim_check(conn, org_id, row["id"], version, fingerprint):
+                out[section] = {"outcome": "skipped"}
+                continue
+            calls_before = len(model.usages)
+            prior = monitoring_db.get_latest_section_claim_check(conn, org_id, row["id"], version)
+            if prior:
+                claims = [{k: c.get(k, "") for k in ("claim_id", "kind", "unit_key", "quote", "target")}
+                          for c in json.loads(prior["claims_json"])]
+                dropped = int(json.loads(prior["limits_json"]).get("dropped", 0))
+                outcome = "reused"
+            else:
+                claims, dropped = extract_claims(row, model)
+                outcome = "extracted"
+            marked = _mark_all(claims, docs, model, section)
+            limits = {"dropped": dropped, "not_checked": sum(1 for m in marked if m["mark"] == "not_checked"),
+                      "repos_without_docs": docs.without_docs}
+            check_row = {
+                "product_id": product_id, "baseline_section_id": row["id"], "arc42_section": section,
+                "section_version": version, "docs_fingerprint": fingerprint,
+                "claims_json": json.dumps(marked), "limits_json": json.dumps(limits),
+                "status": "done", "error": None,
+                "checked_at": datetime.now(timezone.utc).isoformat(),
+            }
+            monitoring_db.insert_section_claim_check(conn, org_id, check_row)
+            out[section] = {"outcome": outcome, "claims": marked, "limits": limits,
+                            "calls": model.usages[calls_before:]}
+            if any(m["mark"] == "not_found" for m in marked):
+                out[section]["returned_signatures"] = return_flagged_signatures(conn, org_id, row, check_row)
+        except Exception as exc:  # noqa: BLE001 - collected, raised after the loop (VD7)
+            failures.append(f"{section}: {exc}")
+    if failures:
+        raise BrainClaimsError("; ".join(failures))
+    return out

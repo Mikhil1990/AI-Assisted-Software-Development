@@ -35,7 +35,7 @@
         "reasoning_effort": "high",
         "max_tokens": 32000
       },
-      "_class_B_narrating_bounded_deterministic_findings": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort low (ADR 0156) \u2014 narrates already-computed deterministic findings, no interpretation happens in the call. repo_docs (unit U41, spec phase-b/84 VD9) narrates a folder's or entry point's files into a linked page; every line is then checked by code.",
+      "_class_B_narrating_bounded_deterministic_findings": "accounts/fireworks/models/glm-5p3-flash at reasoning_effort low (ADR 0156) \u2014 narrates already-computed deterministic findings, no interpretation happens in the call. repo_docs (unit U41, spec phase-b/84 VD9) narrates a folder's or entry point's files into a linked page; every line is then checked by code. brain_claims (unit U42, spec phase-b/85 VD8) extracts code claims from drafted sections and cites repo-docs lines; code decides every mark.",
       "audit": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
@@ -55,6 +55,12 @@
         "max_tokens": 8000
       },
       "repo_docs": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "reasoning_effort": "low",
+        "max_tokens": 8000
+      },
+      "brain_claims": {
         "provider": "fireworks",
         "model": "accounts/fireworks/models/glm-5p3-flash",
         "reasoning_effort": "low",

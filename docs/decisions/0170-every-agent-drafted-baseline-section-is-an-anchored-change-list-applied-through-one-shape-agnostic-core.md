@@ -1,6 +1,6 @@
 # 0170. Every agent-drafted baseline section is an anchored change list applied through one shape-agnostic core
 
-**Status:** Accepted
+**Status:** Accepted — extended by [ADR 0236](0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §4 (2026-09-30: a signer's keep-as-a-plan or remove on a flagged claim is the one human edit of section text, applied through the change-list applier)
 **Date:** 2026-09-19
 **Stream:** `agent-context`
 **Extends:** [ADR 0169](0169-baseline-section-12-is-drafted-as-an-anchored-change-list-applied-by-code.md)

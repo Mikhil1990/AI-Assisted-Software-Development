@@ -390,6 +390,25 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
             )
 
+    # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6): mark the drafted brain's code claims against
+    # the repo docs. Only the moments that draft (`first_read`, `new_repo`), hosted path only;
+    # `reread` and `webhook` never run it.
+    check_brain_claims = None
+    if org_id and connection_id and trigger in ("first_read", "new_repo"):
+        def check_brain_claims(clone_dir: Path, codebase_map: dict, notify) -> None:
+            from agent_core.brain_claims import check_brain_claims as run_brain_claims
+            from agent_monitoring.api._helpers import _resolve_org_product_id
+
+            conn = monitoring_db.get_connection()
+            try:
+                ran = run_brain_claims(conn, org_id, _resolve_org_product_id(conn, org_id))
+            finally:
+                conn.close()
+            notify("brain_claims", "done", {
+                **{s: r["outcome"] for s, r in ran.items()},
+                "returned_signatures": sum(r.get("returned_signatures", 0) for r in ran.values()),
+            })
+
     # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
     # agent skills so `materialize` can write them into the tree. **One fetch per run.**
     # Three fallback paths, all handled by passing `None` / an empty dict: no tenant, no
@@ -426,6 +445,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 write_repo_docs=write_repo_docs,
+                check_brain_claims=check_brain_claims,
             )
         else:
             result = onboarder.run(
@@ -439,6 +459,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 write_repo_docs=write_repo_docs,
+                check_brain_claims=check_brain_claims,
                 credential=credential,
                 compiled_skills=compiled_skills,
                 is_reindex=getattr(args, "reindex", False),
@@ -503,13 +524,17 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     repo_docs_error = repo_docs_step.get("error", "") if repo_docs_step.get("status") == "error" else ""
     if repo_docs_error:
         print(f"error: repo docs not written: {repo_docs_error}", file=sys.stderr)
+    brain_claims_step = overall["steps"].get("brain_claims") or {}
+    brain_claims_error = brain_claims_step.get("error", "") if brain_claims_step.get("status") == "error" else ""
+    if brain_claims_error:
+        print(f"error: brain claims not checked: {brain_claims_error}", file=sys.stderr)
     if product_sections_error:
         print(
             f"error: product baseline sections (arc42 01/03/12 and 11) not derived: {product_sections_error}",
             file=sys.stderr,
         )
         return 1
-    return 1 if repo_docs_error else 0
+    return 1 if (repo_docs_error or brain_claims_error) else 0
 
 
 def cmd_import_product(args: argparse.Namespace) -> int:
@@ -1012,10 +1037,24 @@ def cmd_understand_product(args: argparse.Namespace) -> int:
         print(f"error: product understanding not derived: {exc}", file=sys.stderr)
         return 1
     print(json.dumps({"product_id": args.product_id, "moment": "cross_repo"}, indent=2))
+    # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6/VD7): mark the redrafted brain's code claims.
+    # After the success line above, so a check failure never hides a good redraft.
+    claims_error = ""
+    try:
+        from agent_core.brain_claims import check_brain_claims
+
+        conn = monitoring_db.get_connection()
+        try:
+            check_brain_claims(conn, args.org_id, args.product_id)
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 - reported below, exit 1
+        claims_error = str(exc)
+    if claims_error:
+        print(f"error: brain claims not checked: {claims_error}", file=sys.stderr)
     if unread:
         print("error: couldn't re-read: " + "; ".join(unread), file=sys.stderr)
-        return 1
-    return 0
+    return 1 if (unread or claims_error) else 0
 
 
 def _discover_and_report_docs_mirror(

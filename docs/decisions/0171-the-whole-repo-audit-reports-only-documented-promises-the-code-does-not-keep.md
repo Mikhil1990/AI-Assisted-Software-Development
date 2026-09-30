@@ -1,6 +1,6 @@
 # 0171. The whole-repo audit reports only documented promises the code does not keep — a human reads it and raises work by hand
 
-**Status:** Accepted
+**Status:** Accepted — §9 narrowed by [ADR 0234](0234-a-brain-claim-about-the-code-is-checked-against-the-repo-docs-before-sign-off-and-signed-sections-are-re-checked-once.md) and [ADR 0236](0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) (2026-09-30: its checker's method also runs on drafted brain sections; the manual Run audit and its report are unchanged)
 **Date:** 2026-09-19
 **Stream:** `agent-context`
 **Raised by:** the U7 Mode A session for the whole-repo audit (temp-backlog item 2, decided 2026-09-19).

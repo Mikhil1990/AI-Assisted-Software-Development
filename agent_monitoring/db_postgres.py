@@ -5262,3 +5262,67 @@ def insert_incident_record(
         row = cur.fetchone()
     conn.commit()
     return dict(row)
+
+
+# --- section_claim_checks (ADR 0234, ADR 0236 §2-§3; spec phase-b/85 VD5) -----------------------
+_SECTION_CLAIM_CHECK_COLUMNS = (
+    "tenant_id", "product_id", "baseline_section_id", "arc42_section", "section_version",
+    "docs_fingerprint", "claims_json", "limits_json", "status", "error", "checked_at",
+)
+
+
+def insert_section_claim_check(conn, org_id: str, row: dict) -> dict:
+    """Insert one mark row for a section version (VD5). `row` carries every column but `id`;
+    `tenant_id` is always `org_id`. A second row for the same
+    (section, version, fingerprint) raises the backend's integrity error."""
+    values = {**row, "tenant_id": org_id}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"INSERT INTO section_claim_checks (id, {', '.join(_SECTION_CLAIM_CHECK_COLUMNS)}) "
+                f"VALUES (%s, {', '.join('%s' for _ in _SECTION_CLAIM_CHECK_COLUMNS)}) RETURNING *",
+                (uuid.uuid4().hex, *(values[c] for c in _SECTION_CLAIM_CHECK_COLUMNS)),
+            )
+            out = cur.fetchone()
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return dict(out)
+
+
+def get_latest_section_claim_check(
+    conn, org_id: str, baseline_section_id: str, section_version: int
+) -> Optional[dict]:
+    """Newest `checked_at` for (section, version) under any fingerprint, or None (VD5)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM section_claim_checks WHERE baseline_section_id = %s AND section_version = %s "
+            "AND tenant_id = %s ORDER BY checked_at DESC, id DESC LIMIT 1",
+            (baseline_section_id, section_version, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_section_claim_check(
+    conn, org_id: str, baseline_section_id: str, section_version: int, docs_fingerprint: str
+) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM section_claim_checks WHERE baseline_section_id = %s AND section_version = %s "
+            "AND docs_fingerprint = %s AND tenant_id = %s",
+            (baseline_section_id, section_version, docs_fingerprint, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_section_claim_actions(conn, org_id: str, check_id: str, claims_json: str) -> None:
+    """Replace `claims_json` of one row (keep-as-a-plan / remove bookkeeping, VD12)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE section_claim_checks SET claims_json = %s WHERE id = %s AND tenant_id = %s",
+            (claims_json, check_id, org_id),
+        )
+    conn.commit()

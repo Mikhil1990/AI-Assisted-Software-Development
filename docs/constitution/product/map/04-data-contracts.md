@@ -1607,6 +1607,16 @@ hash changes) · `commit_sha` · `status` (`current｜stale｜failed`) · `error
 `list_repo_docs_pages` / `get_repo_docs_page` / `list_repo_docs_links`. `db.delete_repo_connection`
 **cascades** to both tables in the same transaction, beside `doc_mirror_files`.
 
+**`section_claim_checks`** (revision `0069`, unit U42 / [ADR 0236](../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §2–§3,
+spec [phase-b/85](../../specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) VD5) — the marks for one
+brain section version: `id` · `tenant_id` · `product_id` · `baseline_section_id` · `arc42_section` (`01｜03｜12`) ·
+`section_version` · `docs_fingerprint` (`UNIQUE` with the two before it) · `claims_json` (per claim: `claim_id`,
+`kind` `name｜route｜where｜table`, `unit_key`, `quote`, `mark` `found｜not_found｜not_checked`, `links`,
+`cited_lines`, `reason`, `action` `kept_as_plan｜null`, `acted_by`, `acted_at`) · `limits_json` · `status`
+(`done｜error`) · `error` · `checked_at`. Written by `db.insert_section_claim_check` (`brain_claims.check_brain_claims`;
+the `claim-actions` route copies the row to the new version); read through `get_latest_section_claim_check` /
+`get_section_claim_check`. A failed check writes **no** row. Never read by staleness or the Product list.
+
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a
 doc extension ([ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)

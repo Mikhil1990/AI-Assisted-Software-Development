@@ -440,6 +440,30 @@ export const SECTION_RATIFICATION = {
   adminCanSign: "You can sign this as an org admin",
 } as const;
 
+// unit U42 (ADR 0236, spec phase-b/85 VD10): the "Checked against the code" panel on a section
+// sign-off card. Flags inform; they never disable Approve or Reject (ADR 0039).
+export const CLAIM_CHECKS = {
+  heading: "Checked against the code",
+  notCheckedYet: "Claims not checked yet",
+  couldNotCheck: "Couldn't check:",
+  notFound: "from your docs, not found in code",
+  whatDocsSay: "What your code docs say:",
+  nothingFlagged: "Nothing flagged.",
+  found: "found",
+  notChecked: "not checked",
+  droppedNote: "could not be read as claims and were left out",
+  noDocsNote: "Repo docs not written for",
+  choiceLabel: "What to do with this line",
+  leave: "Leave it",
+  keepAsPlan: "Keep as a plan",
+  remove: "Remove it",
+  keptAsPlan: "Kept as a plan",
+  apply: "Apply changes",
+  applying: "Applying…",
+  applyHint: "Applying makes a new version of this section and a new sign-off request; you sign that one.",
+  applyFailed: "Couldn't apply:",
+} as const;
+
 export const UI_REVIEW = {
   screensHeading: "What this changes",
   screensNone: "We could not tell which screens this affects. The changed files are listed below.",

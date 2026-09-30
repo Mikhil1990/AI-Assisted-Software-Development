@@ -99,3 +99,36 @@ the code-derived part descriptions.
 
 **Still open:** the repo docs' structure and contents — U41's first Mode A session (ADR 0231 §6); the
 AI pass's caps and workload class (U41 spec); where U42's per-claim marks are stored (U42 spec).
+
+## 2026-09-30 — U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)
+
+No code. Closes the last "still open" item above (where U42's marks live).
+
+**Two evidence gaps closed** ([evidence.md](../constitution/requests/05-product-brain-and-repo-docs-from-code/evidence.md) § U42 Mode A):
+
+- The audit's extraction prompt emits only claims with a literal target. On §12 it would mark EventSink
+  found and never extract the false half.
+- personalAgent's repo docs at `5b9fd8a` state, with verified links, that pause is checked in each
+  collector and exclusions in the mapper.
+
+**Findings A2/A3 restated:** at HEAD, EventSink exists and both collectors emit into it; only "pause,
+exclusions and persistence live in one place" is untrue.
+
+**Decisions** — statements #30–#37 confirmed at read-back: [ADR 0236](../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md)
+amends ADR 0234 §1–§3. The implementation shape is in spec [phase-b/85](../constitution/specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) VD1–VD15.
+
+- The acceptance case is the "one place" half.
+- Code checks names; AI judges where/how claims only by citing repo-docs lines.
+- There is no ship-time job: the next Re-run understanding returns signatures made before their flags.
+- Keep-as-a-plan or remove is applied by code, then the new version is signed.
+
+**Schedule:** three sessions (A: `tasks/01`→`02`, migration `0069`; B: `03`→`04`; C: `05`); one
+owner-approved test. The unit-catalog U42 done-condition is reworded to the "one place" claim.
+
+**Not verified:**
+
+- The live §12 text in production (`agent-cli proddb` not run).
+- How many signed sections the first Re-run will return.
+- Class B's quality on citation judgement (measured in session A).
+
+**Next:** Mode B, spec phase-b/85, session A.

@@ -22,6 +22,7 @@ import {
   fetchApprovals,
   fetchDossier,
   fetchOrgMembers,
+  applyClaimActions,
   fetchProductBaselineSection,
   fetchProductProfile,
   raiseUrgency,
@@ -74,6 +75,7 @@ import {
   UX_INTENT,
   PLAN_READY,
 } from "../copy";
+import ClaimChecksPanel from "../components/ClaimChecksPanel";
 import type {
   Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, ProfileAnswer,
   UiReviewEvidence,
@@ -910,6 +912,19 @@ export function ApprovalCard({
           are withdrawn (below), because the server would refuse them. */}
       {isSectionRatification && sectionLoadFailed && (
         <p className="m-0 text-sm text-muted">{SECTION_RATIFICATION.loadFailed}</p>
+      )}
+      {isSectionRatification && !sectionLoadFailed && sectionDetail && (
+        <ClaimChecksPanel
+          checks={sectionDetail.claim_checks}
+          onApply={
+            !approval.resolved_at && !ratificationVersionMismatch
+              ? async (actions) => {
+                  await applyClaimActions(productId!, ratificationArc42Section, sectionDetail.version, actions);
+                  onResolved();
+                }
+              : undefined
+          }
+        />
       )}
       {isSectionRatification && !sectionLoadFailed && sectionDetail && (
         <section className="flex flex-col gap-2">

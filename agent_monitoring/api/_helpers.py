@@ -757,6 +757,20 @@ class SectionRatificationOpenRequest(BaseModel):
     persona: Optional[str] = None
 
 
+class ClaimActionItem(BaseModel):
+    claim_id: str
+    action: Literal["keep_as_plan", "remove"]
+
+
+class ClaimActionsRequest(BaseModel):
+    """POST /api/products/{id}/baseline/{section}/claim-actions body (unit U42, ADR 0236 §4,
+    spec phase-b/85 VD12): every choice the signer made on the card, sent once. `version` is the
+    section version the card showed."""
+
+    version: int
+    actions: List[ClaimActionItem] = Field(min_length=1)
+
+
 PRODUCT_BLOCK_KINDS = (
     "service",
     "app",

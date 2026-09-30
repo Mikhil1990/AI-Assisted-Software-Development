@@ -2895,11 +2895,105 @@ def create_app(
             if not product:
                 raise HTTPException(status_code=404, detail="Product profile not found")
             row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
+            check = (
+                db.get_latest_section_claim_check(conn, identity.org_id, row["id"], row["version"])
+                if row else None
+            )
         finally:
             conn.close()
         if not row:
             raise HTTPException(status_code=404, detail="baseline section not derived yet")
-        return {**_baseline_row_public(row), "text": row["text"]}
+        # unit U42 (ADR 0236, spec phase-b/85 VD11): the brain-claim marks for this version, or null.
+        return _section_with_claim_checks(row, check)
+
+    def _section_with_claim_checks(row: dict, check: Optional[dict]) -> dict:
+        """The section lookup's shape (VD11): the row, its text, and the parsed marks or null."""
+        claim_checks = (
+            {**check, "claims_json": json.loads(check["claims_json"]), "limits_json": json.loads(check["limits_json"])}
+            if check else None
+        )
+        return {**_baseline_row_public(row), "text": row["text"], "claim_checks": claim_checks}
+
+    @app.post(
+        "/api/products/{product_id}/baseline/{arc42_section}/claim-actions",
+        dependencies=[Depends(require_cookie_decider)],
+    )
+    def api_apply_claim_actions(
+        product_id: str,
+        arc42_section: str,
+        body: ClaimActionsRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Keep flagged claims as plans or remove them, before signing (unit U42, ADR 0236 §4,
+        spec phase-b/85 VD12). All of the signer's choices arrive in one POST and make **one**
+        new version: code (`brain_claims.plan_claim_actions` → `baseline_ops.apply_ops`) does the
+        edit, no model is called, then the new version gets its own sign-off card."""
+        from agent_core.brain_claims import ClaimActionError, SECTIONS, plan_claim_actions
+        from agent_monitoring.staleness import _substitute_flag
+
+        if arc42_section not in SECTIONS:
+            raise HTTPException(status_code=422, detail=f"section {arc42_section} has no claim marks")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
+            if not row:
+                raise HTTPException(status_code=404, detail="baseline section not derived yet")
+            if row["version"] != body.version:
+                raise HTTPException(status_code=409, detail=f"the section is at version {row['version']}, not {body.version}")
+            persona = SECTION_ACCOUNTABLE_PERSONA[arc42_section]
+            gate = db.find_open_section_ratification(conn, identity.org_id, row["id"], persona, row["version"])
+            if gate is None:
+                raise HTTPException(status_code=409, detail="no open sign-off for this version")
+            try:
+                _require_section_ratification_approver(conn, gate, identity)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            check = db.get_latest_section_claim_check(conn, identity.org_id, row["id"], row["version"])
+            if not check or check["status"] != "done":
+                raise HTTPException(status_code=422, detail="this version's claims are not checked")
+            try:
+                new_text, new_claims = plan_claim_actions(
+                    arc42_section, row["text"], json.loads(check["claims_json"]),
+                    [a.model_dump() for a in body.actions], identity.user_id or "a signer",
+                )
+            except ClaimActionError as exc:
+                raise HTTPException(status_code=422, detail=str(exc))
+            # `upsert_baseline_section` no-ops when the incoming digest equals the stored one, so the
+            # edit goes in with no digest (the version bumps, ADR 0168 withdraws the open card), then
+            # the stored digest is put back (same content hash → digest refresh only, no second bump):
+            # an unchanged Re-run understanding still digest-matches and leaves the edit alone.
+            db.upsert_baseline_section(
+                conn, identity.org_id, id=row["id"], product_id=product_id, arc42_section=arc42_section,
+                text=new_text, produced_by="claim_action", input_digest=None,
+            )
+            if row["input_digest"] is not None:
+                db.upsert_baseline_section(
+                    conn, identity.org_id, id=row["id"], product_id=product_id, arc42_section=arc42_section,
+                    text=new_text, produced_by="claim_action", input_digest=row["input_digest"],
+                )
+            new_row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
+            recompute_section_staleness(
+                conn, identity.org_id, repo_connection_id=product_id,
+                arc42_section=arc42_section, current_version=new_row["version"],
+            )
+            if db.find_open_section_ratification(conn, identity.org_id, row["id"], persona, new_row["version"]) is None:
+                db.create_section_ratification_approval(
+                    conn, identity.org_id, baseline_section_id=row["id"], arc42_section=arc42_section,
+                    target_version=new_row["version"], persona=persona, assigned_to=gate.get("assigned_to"),
+                    supersedes=gate["id"],
+                    extra_patch_data={**(_substitute_flag(gate) or {}),
+                                      **reliability_digest_patch_data(conn, identity.org_id, arc42_section)},
+                )
+            new_check = db.insert_section_claim_check(conn, identity.org_id, {
+                "product_id": product_id, "baseline_section_id": row["id"], "arc42_section": arc42_section,
+                "section_version": new_row["version"], "docs_fingerprint": check["docs_fingerprint"],
+                "claims_json": json.dumps(new_claims), "limits_json": check["limits_json"],
+                "status": "done", "error": None, "checked_at": datetime.now(timezone.utc).isoformat(),
+            })
+            return _section_with_claim_checks(new_row, new_check)
+        finally:
+            conn.close()
 
     def _require_product(conn, org_id: str, product_id: str) -> dict:
         product = db.get_product_profile(conn, org_id, product_id)
