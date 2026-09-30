@@ -2941,14 +2941,27 @@ def create_app(
                 raise HTTPException(status_code=404, detail="baseline section not derived yet")
             if row["version"] != body.version:
                 raise HTTPException(status_code=409, detail=f"the section is at version {row['version']}, not {body.version}")
-            persona = SECTION_ACCOUNTABLE_PERSONA[arc42_section]
-            gate = db.find_open_section_ratification(conn, identity.org_id, row["id"], persona, row["version"])
+            # The open card for this version that the caller may resolve — whatever its persona: a
+            # returned card keeps its original signer's persona (Review Note 12, 2026-09-30).
+            gate, forbidden = None, None
+            for cand in db.list_approvals(conn, identity.org_id, status="pending"):
+                data = cand.get("patch_data")
+                data = json.loads(data or "{}") if isinstance(data, str) else (data or {})
+                if (cand.get("type") != "section_ratification" or data.get("baseline_section_id") != row["id"]
+                        or data.get("target_version") != row["version"]):
+                    continue
+                try:
+                    _require_section_ratification_approver(conn, cand, identity)
+                except DossierGateForbidden as exc:
+                    forbidden = forbidden or exc
+                    continue
+                gate = cand
+                break
+            if gate is None and forbidden is not None:
+                raise HTTPException(status_code=403, detail=str(forbidden))
             if gate is None:
                 raise HTTPException(status_code=409, detail="no open sign-off for this version")
-            try:
-                _require_section_ratification_approver(conn, gate, identity)
-            except DossierGateForbidden as exc:
-                raise HTTPException(status_code=403, detail=str(exc))
+            persona = gate.get("persona")
             check = db.get_latest_section_claim_check(conn, identity.org_id, row["id"], row["version"])
             if not check or check["status"] != "done":
                 raise HTTPException(status_code=422, detail="this version's claims are not checked")
@@ -2967,30 +2980,51 @@ def create_app(
                 conn, identity.org_id, id=row["id"], product_id=product_id, arc42_section=arc42_section,
                 text=new_text, produced_by="claim_action", input_digest=None,
             )
-            if row["input_digest"] is not None:
-                db.upsert_baseline_section(
-                    conn, identity.org_id, id=row["id"], product_id=product_id, arc42_section=arc42_section,
-                    text=new_text, produced_by="claim_action", input_digest=row["input_digest"],
+            new_version = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)["version"]
+
+            def open_new_card() -> None:
+                if db.find_open_section_ratification(conn, identity.org_id, row["id"], persona, new_version) is None:
+                    db.create_section_ratification_approval(
+                        conn, identity.org_id, baseline_section_id=row["id"], arc42_section=arc42_section,
+                        target_version=new_version, persona=persona, assigned_to=gate.get("assigned_to"),
+                        supersedes=gate["id"],
+                        extra_patch_data={**(_substitute_flag(gate) or {}),
+                                          **reliability_digest_patch_data(conn, identity.org_id, arc42_section)},
+                    )
+
+            # VD12 note 2026-09-30: each store call commits on its own, so the version has moved and
+            # the old card is withdrawn from here on. The new card opens first; every later step
+            # failing still leaves the section with a card to sign.
+            try:
+                open_new_card()
+                if row["input_digest"] is not None:
+                    db.upsert_baseline_section(
+                        conn, identity.org_id, id=row["id"], product_id=product_id, arc42_section=arc42_section,
+                        text=new_text, produced_by="claim_action", input_digest=row["input_digest"],
+                    )
+                recompute_section_staleness(
+                    conn, identity.org_id, repo_connection_id=product_id,
+                    arc42_section=arc42_section, current_version=new_version,
+                )
+                new_check = db.insert_section_claim_check(conn, identity.org_id, {
+                    "product_id": product_id, "baseline_section_id": row["id"], "arc42_section": arc42_section,
+                    "section_version": new_version, "docs_fingerprint": check["docs_fingerprint"],
+                    "claims_json": json.dumps(new_claims), "limits_json": check["limits_json"],
+                    "status": "done", "error": None, "checked_at": datetime.now(timezone.utc).isoformat(),
+                })
+            except Exception as exc:  # noqa: BLE001 - the section moved; never leave it without a card
+                logger.exception("claim actions: a step after the version bump failed")
+                try:
+                    open_new_card()
+                    card = "its sign-off card is open"
+                except Exception:  # noqa: BLE001
+                    card = "its sign-off card could not be opened"
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"the section moved to version {new_version} and {card}; "
+                           f"the rest of the change did not finish: {exc}",
                 )
             new_row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
-            recompute_section_staleness(
-                conn, identity.org_id, repo_connection_id=product_id,
-                arc42_section=arc42_section, current_version=new_row["version"],
-            )
-            if db.find_open_section_ratification(conn, identity.org_id, row["id"], persona, new_row["version"]) is None:
-                db.create_section_ratification_approval(
-                    conn, identity.org_id, baseline_section_id=row["id"], arc42_section=arc42_section,
-                    target_version=new_row["version"], persona=persona, assigned_to=gate.get("assigned_to"),
-                    supersedes=gate["id"],
-                    extra_patch_data={**(_substitute_flag(gate) or {}),
-                                      **reliability_digest_patch_data(conn, identity.org_id, arc42_section)},
-                )
-            new_check = db.insert_section_claim_check(conn, identity.org_id, {
-                "product_id": product_id, "baseline_section_id": row["id"], "arc42_section": arc42_section,
-                "section_version": new_row["version"], "docs_fingerprint": check["docs_fingerprint"],
-                "claims_json": json.dumps(new_claims), "limits_json": check["limits_json"],
-                "status": "done", "error": None, "checked_at": datetime.now(timezone.utc).isoformat(),
-            })
             return _section_with_claim_checks(new_row, new_check)
         finally:
             conn.close()

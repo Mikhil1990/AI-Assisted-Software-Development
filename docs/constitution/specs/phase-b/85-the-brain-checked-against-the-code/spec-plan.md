@@ -5,7 +5,7 @@
 **Governing ADRs:** [0234](../../../../decisions/0234-a-brain-claim-about-the-code-is-checked-against-the-repo-docs-before-sign-off-and-signed-sections-are-re-checked-once.md) (flags before sign-off, never blocking; signed sections re-checked; the audit stays a manual report) ·
 [0236](../../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) (amends 0234: the acceptance case, how each claim is checked, what starts the re-check, what keep/remove does).
 Reads what [0233](../../../../decisions/0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) / U41 built (the repo docs and their verified links).
-**Status:** `decisions-closed` · 2026-09-30 · unit U42 · decisions closed 2026-09-30; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`, migration `0069`; B: `tasks/03` → `tasks/04`; C: `tasks/05`) · one owner-approved test
+**Status:** `built` · 2026-09-30 · unit U42 · sessions A, B and C built, uncommitted, not deployed · one new test (`tests/test_brain_claims_leave_sections_alone.py`); full `uv run pytest` 671 passed / 10 failed / 13 skipped (7 of the 10 fail identically at `HEAD`; 3 sandboxed-onboarding failures unexplained, see the log) · **fixed 2026-09-30:** a signature made after its flags no longer returns (VD9 note), setup checks the draft that run just made (VD6 note), keep/remove always leaves an open card (VD12 note); full pytest not re-run by owner instruction · Postgres run of `0069`, the live prod §12 text and a multi-repo product not verified · `has_stale_ratification` on the Product list is unchanged by design (owner, 2026-09-30)
 **Request:** [05-product-brain-and-repo-docs-from-code](../../../requests/05-product-brain-and-repo-docs-from-code/request.md)
 
 Moves the scenario's second sentence: *"When the brain is drafted, anything the code doesn't back is
@@ -168,6 +168,11 @@ All closed 2026-09-30. Each row names where it landed.
       (`agent_core/cli/onboard.py:999-1020`), after `run_understanding` returns.
   - It never runs on `reread` or `webhook`. `run_understanding`, `derive_product_sections_from_inputs`
     and `_reread_stale_repos` are not changed.
+  - *Note 2026-09-30 (fix, owner #33 honoured):* (a) as built ran inside `_finish`, **before**
+    `cmd_onboard_repo` redrafted the brain, so a first setup checked nothing and a new repo checked
+    the previous version. (a) now runs in `cmd_onboard_repo` right after `run_understanding` succeeds
+    for `cross_repo`/`new_repo` (the per-repo `"repo"` pass drafts nothing), recorded as the
+    `brain_claims` step through `on_progress`; the `_finish` callback is removed. Same exit-1 shape.
 - **VD7 — failure is loud and never reads as "all found"** (ADR 0122, ADR 0132). The failures are
   `LLMEmptyContentError`, missing credentials, a reply that is not the stated JSON, and a store error.
   - In (a): no row for that section (earlier rows stay), step `brain_claims` = `error` with the reason,
@@ -205,6 +210,13 @@ All closed 2026-09-30. Each row names where it landed.
   - Signatures on older versions stay the stale path's business.
   - Running twice changes nothing: the stale flag is monotonic, and the open-gate lookup stops a
     duplicate.
+  - *Note 2026-09-30 (ADR 0236 §3, "a signature made after the signer saw the flags is never returned
+    for them"):* a flag is a `not_found` claim with no `action`. A signature returns only when the new
+    row flags a claim that was **not** `not_found` in the latest row for (section, version) checked
+    before the signature's `resolved_at` (`get_latest_section_claim_check(…, before=)`, an optional
+    argument on both backends); with no such row every flag counts (the one-time re-check). A claim's
+    `action`/`acted_by`/`acted_at` now survive a re-check (reuse path and `_mark`), so a claim kept as
+    a plan stays kept and never returns a signature.
 - **VD10 — the sign-off card** (ADR 0234 §2, ADR 0039). Only `Approvals.tsx`'s `isSectionRatification`
   branch changes. A "Checked against the code" panel renders **above** the section text block
   (`Approvals.tsx:914`), from the `claim_checks` field (VD11):
@@ -253,6 +265,14 @@ All closed 2026-09-30. Each row names where it landed.
        `docs_fingerprint`: removed claims are gone, and kept claims carry `action = kept_as_plan` and
        their quote as rewritten. No model call.
   - Returns the section as VD11 shapes it.
+  - *Note 2026-09-30:* "one transaction" is not what the store gives — every store call commits on its
+    own. The route now guarantees the outcome instead: right after the version-bumping upsert it opens
+    the new card (step 5 moved up), then restores the digest, runs step 4 and step 6. If any of those
+    fails it re-opens the card if missing and returns `500` saying the section moved and its card is
+    open; the marks copy may be missing ("Claims not checked yet"), a card never is. A permanent
+    failure of the card write itself would need a real transaction (a store change, K1) — not done.
+    The open card is now found by (section, version) for any persona the caller may resolve (a
+    returned card keeps its original signer's persona), and the new card copies that persona.
 - **VD13 — housekeeping** (ADR 0234, ADR 0236).
   - The `cmd_audit` docstring (`agent_core/cli/audit.py:196-199`) keeps "no trigger, no schedule" for
     the manual Run audit and adds "its checker's method is reused on drafted brain sections by
@@ -364,6 +384,12 @@ name the criterion that proves it.
 11. **A check failure hiding a good redraft.** At the end of Re-run understanding the command must
     print that understanding succeeded before it prints the check error (VD7). A test that only checks
     the exit code misses this.
+12. **`test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done` has a U41 cause
+    (2026-09-30, from reading the code; not run by owner instruction).** Its `_FakeConn` has no
+    `execute`, so U41's `repo_docs` step (84ca93e) errors on `first_read` and the command exits 1 where
+    the test asserts 0. U42's second cause (the `brain_claims` step on the same fake connection) is gone
+    since the VD6 note moved the check behind `run_understanding`. The U41 cause is owed by U41's
+    owner; the sandboxed-materialize failures in all three tests are environmental (cbm daemon).
 
 ## Constitutional Alignment
 

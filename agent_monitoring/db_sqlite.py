@@ -5376,15 +5376,27 @@ def insert_section_claim_check(conn: sqlite3.Connection, org_id: str, row: dict)
 
 
 def get_latest_section_claim_check(
-    conn: sqlite3.Connection, org_id: str, baseline_section_id: str, section_version: int
+    conn: sqlite3.Connection, org_id: str, baseline_section_id: str, section_version: int,
+    before=None,
 ) -> Optional[dict]:
-    """Newest `checked_at` for (section, version) under any fingerprint, or None (VD5)."""
-    row = conn.execute(
-        "SELECT * FROM section_claim_checks WHERE baseline_section_id = ? AND section_version = ? "
-        "AND tenant_id = ? ORDER BY checked_at DESC, rowid DESC LIMIT 1",
-        (baseline_section_id, section_version, org_id),
-    ).fetchone()
+    """Newest `checked_at` for (section, version) under any fingerprint, or None (VD5). With
+    `before`, the newest checked strictly before it — the card a signer saw (VD9 note 2026-09-30)."""
+    sql = ("SELECT * FROM section_claim_checks WHERE baseline_section_id = ? AND section_version = ? "
+           "AND tenant_id = ? ORDER BY checked_at DESC, rowid DESC")
+    args = (baseline_section_id, section_version, org_id)
+    if before is not None:
+        return _claim_check_before(conn.execute(sql, args).fetchall(), before)
+    row = conn.execute(sql + " LIMIT 1", args).fetchone()
     return dict(row) if row else None
+
+
+def _claim_check_before(rows, before) -> Optional[dict]:
+    """The first of `rows` (newest first) checked strictly before `before` (str or datetime)."""
+    def aware(ts):
+        d = ts if isinstance(ts, datetime) else datetime.fromisoformat(str(ts))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    cutoff = aware(before)
+    return next((dict(r) for r in rows if aware(r["checked_at"]) < cutoff), None)
 
 
 def get_section_claim_check(

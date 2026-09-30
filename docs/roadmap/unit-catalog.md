@@ -121,7 +121,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U39** | [phase-b/82](../constitution/specs/phase-b/82-stage-turn-engine/spec-plan.md) | ✅ Built |
 | **U40** | [phase-b/83](../constitution/specs/phase-b/83-request-flow-controller/spec-plan.md) | ✅ Built |
 | **U41** | [phase-b/84](../constitution/specs/phase-b/84-repo-docs-from-the-code/spec-plan.md) | ✅ Built |
-| **U42** | [phase-b/85](../constitution/specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) | 🟡 Decisions closed |
+| **U42** | [phase-b/85](../constitution/specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) | ✅ Built |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 

@@ -390,25 +390,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
             )
 
-    # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6): mark the drafted brain's code claims against
-    # the repo docs. Only the moments that draft (`first_read`, `new_repo`), hosted path only;
-    # `reread` and `webhook` never run it.
-    check_brain_claims = None
-    if org_id and connection_id and trigger in ("first_read", "new_repo"):
-        def check_brain_claims(clone_dir: Path, codebase_map: dict, notify) -> None:
-            from agent_core.brain_claims import check_brain_claims as run_brain_claims
-            from agent_monitoring.api._helpers import _resolve_org_product_id
-
-            conn = monitoring_db.get_connection()
-            try:
-                ran = run_brain_claims(conn, org_id, _resolve_org_product_id(conn, org_id))
-            finally:
-                conn.close()
-            notify("brain_claims", "done", {
-                **{s: r["outcome"] for s, r in ran.items()},
-                "returned_signatures": sum(r.get("returned_signatures", 0) for r in ran.values()),
-            })
-
     # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
     # agent skills so `materialize` can write them into the tree. **One fetch per run.**
     # Three fallback paths, all handled by passing `None` / an empty dict: no tenant, no
@@ -445,7 +426,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 write_repo_docs=write_repo_docs,
-                check_brain_claims=check_brain_claims,
             )
         else:
             result = onboarder.run(
@@ -459,7 +439,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 write_repo_docs=write_repo_docs,
-                check_brain_claims=check_brain_claims,
                 credential=credential,
                 compiled_skills=compiled_skills,
                 is_reindex=getattr(args, "reindex", False),
@@ -516,6 +495,25 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 )
             except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
                 product_sections_error = str(exc)
+            else:
+                # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6 note 2026-09-30): mark the code
+                # claims of the brain *this run just drafted* — only here, where a draft happened
+                # (`cross_repo`/`new_repo`; the per-repo `"repo"` pass drafts nothing, and
+                # `reread`/`webhook` never set `understand_moment`). A failure is the
+                # `brain_claims` step's error, printed after the result JSON; exit 1 (VD7).
+                from agent_core.brain_claims import check_brain_claims
+
+                conn = monitoring_db.get_connection()
+                try:
+                    ran = check_brain_claims(conn, org_id, product_id)
+                    on_progress("brain_claims", "done", {
+                        **{s: r["outcome"] for s, r in ran.items()},
+                        "returned_signatures": sum(r.get("returned_signatures", 0) for r in ran.values()),
+                    })
+                except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
+                    on_progress("brain_claims", "error", {"error": str(exc)})
+                finally:
+                    conn.close()
     print(json.dumps(
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,

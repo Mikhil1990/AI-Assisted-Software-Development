@@ -1614,8 +1614,8 @@ brain section version: `id` · `tenant_id` · `product_id` · `baseline_section_
 `kind` `name｜route｜where｜table`, `unit_key`, `quote`, `mark` `found｜not_found｜not_checked`, `links`,
 `cited_lines`, `reason`, `action` `kept_as_plan｜null`, `acted_by`, `acted_at`) · `limits_json` · `status`
 (`done｜error`) · `error` · `checked_at`. Written by `db.insert_section_claim_check` (`brain_claims.check_brain_claims`;
-the `claim-actions` route copies the row to the new version); read through `get_latest_section_claim_check` /
-`get_section_claim_check`. A failed check writes **no** row. Never read by staleness or the Product list.
+the `claim-actions` route copies the row to the new version); read through `get_latest_section_claim_check` (optional `before=` — the newest row checked before a
+signature, VD9 note 2026-09-30) / `get_section_claim_check`. A failed check writes **no** row. Never read by staleness or the Product list.
 
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a

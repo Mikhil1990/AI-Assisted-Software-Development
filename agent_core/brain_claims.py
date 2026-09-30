@@ -49,7 +49,8 @@ class BrainClaimsError(RuntimeError):
 
 
 class _Docs:
-    """Every repo-docs page and link of the org's connections, loaded once per run."""
+    """Every repo-docs page and link of the org's connections, loaded once per run (one product
+    per org today, ADR 0077, so that is the product's set)."""
 
     def __init__(self, conn, org_id: str):
         self.lines: Dict[str, Tuple[str, str, int, str]] = {}  # line id -> (connection, page_key, line_no, text)
@@ -103,7 +104,7 @@ def _repo_label(connection: dict) -> str:
 
 def docs_fingerprint(conn, org_id: str, product_id: str) -> str:
     """sha256 of the sorted `(repo_connection_id, page_key, content_hash, status)` tuples of
-    every repo-docs page of the product's connections (VD5)."""
+    every repo-docs page of the org's connections (VD5; one product per org, ADR 0077)."""
     return _Docs(conn, org_id).fingerprint()
 
 
@@ -196,9 +197,10 @@ def extract_claims(section_row: dict, model: _Model) -> Tuple[List[dict], int]:
 
 
 def _mark(claim: dict, mark: str, *, links=None, cited=None, reason: str = "") -> dict:
+    # A signer's keep-as-a-plan travels with the claim through a re-check (VD9 note 2026-09-30).
     return {**{k: claim[k] for k in ("claim_id", "kind", "unit_key", "quote", "target")},
             "mark": mark, "links": links or [], "cited_lines": cited or [], "reason": reason,
-            "action": None, "acted_by": None, "acted_at": None}
+            **{k: claim.get(k) for k in ("action", "acted_by", "acted_at")}}
 
 
 def _link_view(link: dict) -> dict:
@@ -359,6 +361,11 @@ def _aware(ts: str) -> datetime:
     return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
+def _flags(claims: List[dict]) -> set:
+    """The claim ids a check row flags: `not_found` and not already kept as a plan."""
+    return {c["claim_id"] for c in claims if c.get("mark") == "not_found" and not c.get("action")}
+
+
 def return_flagged_signatures(conn, org_id: str, section_row: dict, check_row: dict) -> int:
     """VD9: a signature made before its version's flagging check returns as needs re-signing.
 
@@ -367,17 +374,29 @@ def return_flagged_signatures(conn, org_id: str, section_row: dict, check_row: d
     (section, persona, version): mark it stale against that version, then open a fresh gate for
     the same persona and assignee that supersedes it. The store calls are the ones
     `staleness.recompute_section_staleness` uses; that function is neither edited nor called.
-    Idempotent: `stale` is monotonic and the open-gate lookup stops a duplicate. Returns how many
-    signatures were returned."""
+
+    ADR 0236 §3 (VD9 note 2026-09-30): a signature made after the signer saw the flags is never
+    returned for them. It returns only when this row flags a claim that was not `not_found` in
+    the latest row for (section, version) checked before the signature — the card the signer
+    saw. No such row → every flag counts (the one-time re-check). A claim kept as a plan never
+    counts. Idempotent: `stale` is monotonic and the open-gate lookup stops a duplicate. Returns
+    how many signatures were returned."""
     version = check_row["section_version"]
     section, section_id = section_row["arc42_section"], section_row["id"]
     checked_at = _aware(check_row["checked_at"])
+    flags = _flags(json.loads(check_row["claims_json"]))
+    if not flags:
+        return 0
     returned = 0
     for appr in monitoring_db.list_resolved_section_ratifications(conn, org_id, section_id):
         if appr.get("stale") or staleness._snapshot_version(appr) != version:
             continue
         if not appr.get("resolved_at") or _aware(appr["resolved_at"]) >= checked_at:
             continue
+        seen = monitoring_db.get_latest_section_claim_check(
+            conn, org_id, section_id, version, before=appr["resolved_at"])
+        if seen and not flags - {c["claim_id"] for c in json.loads(seen["claims_json"]) if c.get("mark") == "not_found"}:
+            continue  # every flag was already on the card the signer saw
         if monitoring_db.find_open_section_ratification(conn, org_id, section_id, appr.get("persona"), version):
             continue
         monitoring_db.mark_ratification_stale(conn, appr["id"], against_version=version)
@@ -500,7 +519,8 @@ def check_brain_claims(
             calls_before = len(model.usages)
             prior = monitoring_db.get_latest_section_claim_check(conn, org_id, row["id"], version)
             if prior:
-                claims = [{k: c.get(k, "") for k in ("claim_id", "kind", "unit_key", "quote", "target")}
+                claims = [{**{k: c.get(k, "") for k in ("claim_id", "kind", "unit_key", "quote", "target")},
+                           **{k: c.get(k) for k in ("action", "acted_by", "acted_at")}}
                           for c in json.loads(prior["claims_json"])]
                 dropped = int(json.loads(prior["limits_json"]).get("dropped", 0))
                 outcome = "reused"
@@ -520,7 +540,7 @@ def check_brain_claims(
             monitoring_db.insert_section_claim_check(conn, org_id, check_row)
             out[section] = {"outcome": outcome, "claims": marked, "limits": limits,
                             "calls": model.usages[calls_before:]}
-            if any(m["mark"] == "not_found" for m in marked):
+            if _flags(marked):
                 out[section]["returned_signatures"] = return_flagged_signatures(conn, org_id, row, check_row)
         except Exception as exc:  # noqa: BLE001 - collected, raised after the loop (VD7)
             failures.append(f"{section}: {exc}")

@@ -1569,17 +1569,22 @@ Overview; a repo that cannot be read keeps its pages `stale`, its `repo_docs` st
 re-read: <reason>", the cross-repo pass still runs, and the command exits 1 naming it. One job, no
 chaining; the route and its args are unchanged. Nothing waits on a stale page (ADR 0039).
 
-**Unit U42 (phase-b/85, ADR 0234/0236) — the `brain_claims` step after `repo_docs`.** On a hosted
-`first_read`/`new_repo`, `cmd_onboard_repo` calls `brain_claims.check_brain_claims` after the
-`repo_docs` block, and `cmd_understand_product` calls it after `run_understanding`; `reread` and
-`webhook` never do. Per section 01/03/12 at its current version: a row for the current repo-docs
+**Unit U42 (phase-b/85, ADR 0234/0236) — the `brain_claims` step after the redraft.** On a hosted
+`first_read`/`new_repo`, `cmd_onboard_repo` calls `brain_claims.check_brain_claims` right after its
+own `run_understanding` (`cross_repo`/`new_repo`) succeeds, recording the `brain_claims` step on
+`onboarding_state` — so it checks the draft this run made (moved out of `_finish` 2026-09-30, VD6
+note); a `first_read` that does not yet make `all_read` true drafts nothing and checks nothing.
+`cmd_understand_product` calls it after `run_understanding`; `reread` and `webhook` never do. Per section 01/03/12 at its current version: a row for the current repo-docs
 fingerprint is skipped (no call); otherwise claims are extracted (or reused from an earlier row) and
 code marks them against verified links, with one model call that only cites repo-docs lines for
 "where" claims. A failure writes no row for that section; the command prints its success result
-first, then the error, and exits 1 (VD7). A `not_found` mark returns an earlier signature once
-(`return_flagged_signatures`). Signing is never blocked. On the card, *Apply changes* posts every
-keep-as-a-plan / remove choice to `POST …/claim-actions` — one new version, the open card withdrawn
-by ADR 0168, one fresh card, the marks copied to the new version (no model call).
+first, then the error, and exits 1 (VD7). A `not_found` claim not kept as a plan returns an earlier
+signature only if it was not already flagged on the card that signature saw
+(`return_flagged_signatures`, VD9 note 2026-09-30). Signing is never blocked. On the card, *Apply
+changes* posts every keep-as-a-plan / remove choice to `POST …/claim-actions` — one new version, the
+open card withdrawn by ADR 0168, the fresh card opened **immediately** after the bump, then digest
+restore, staleness and the marks copy (no model call); a later failure is a `500` with the card
+still open (VD12 note).
 ---
 
 ## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9
