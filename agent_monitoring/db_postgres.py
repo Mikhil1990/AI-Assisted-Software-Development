@@ -3115,10 +3115,12 @@ def update_dossier_work_kind(conn, org_id: str, dossier_id: str, work_kind: str)
     return changed
 
 
-def update_dossier_pr_url(conn, run_id: str, dossier_id: str, pr_url: str) -> bool:
+def update_dossier_pr_url(
+    conn, run_id: Optional[str], dossier_id: str, pr_url: str, tenant_id: Optional[str] = None,
+) -> bool:
     """ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a) — mirrors
     `db_sqlite.update_dossier_pr_url` (ADR 0007)."""
-    tenant_id = _run_tenant_id(conn, run_id)
+    tenant_id = tenant_id or _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE dossiers SET pr_url = %s WHERE id = %s AND tenant_id = %s",

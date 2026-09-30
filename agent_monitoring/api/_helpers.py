@@ -338,6 +338,12 @@ class DecisionRequest(BaseModel):
     answers: Optional[List[str]] = None
 
 
+class PrUrlRequest(BaseModel):
+    """PUT /api/dossiers/{id}/pr-url body — the pull request link a person adds or corrects."""
+
+    pr_url: str
+
+
 class FeatureScoreEditRequest(BaseModel):
     """PATCH /api/dossiers/{id}/feature-score body (unit D12 tasks/04, ADR 0102 §4). Every
     field is optional — only the ones given are recorded with `*_source='human'`
@@ -4332,6 +4338,29 @@ def _repo_full_name_from_remote_url(url: str) -> Optional[str]:
     if len(parts) >= 2:
         return "/".join(parts[-2:])
     return None
+
+
+def derive_pr_url(conn, org_id: str, repo: Optional[str], pr_number: int, packet: Optional[dict]) -> Optional[str]:
+    """The PR link for a native build report, which carries only a repo name and a number.
+    The packet's first repo connection wins; without one, the report's `repo` must match
+    exactly one of the org's connections. GitHub only — `parse_pr_url` is GitHub-only, so
+    any other host returns `None` and the request page asks for the link by hand."""
+    rc = None
+    ids = (packet or {}).get("repo_connection_ids") or []
+    if ids:
+        rc = db.get_repo_connection(conn, org_id, ids[0])
+    elif repo:
+        want = repo.strip().lower()
+        matches = []
+        for c in db.list_repo_connections(conn, org_id):
+            name = (_repo_full_name_from_remote_url(c.get("remote_url") or "") or "").lower()
+            if name == want or name.endswith("/" + want):
+                matches.append(c)
+        rc = matches[0] if len(matches) == 1 else None
+    if not rc or (rc.get("provider") or "").lower() != "github":
+        return None
+    full_name = _repo_full_name_from_remote_url(rc.get("remote_url") or "")
+    return f"https://github.com/{full_name}/pull/{int(pr_number)}" if full_name else None
 
 
 def _build_tenant_config_dict(conn, org_id: str) -> dict:

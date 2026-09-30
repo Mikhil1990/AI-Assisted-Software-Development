@@ -1965,7 +1965,10 @@ def update_dossier_work_kind(conn: sqlite3.Connection, org_id: str, dossier_id: 
     return cur.rowcount > 0
 
 
-def update_dossier_pr_url(conn: sqlite3.Connection, run_id: str, dossier_id: str, pr_url: str) -> bool:
+def update_dossier_pr_url(
+    conn: sqlite3.Connection, run_id: Optional[str], dossier_id: str, pr_url: str,
+    tenant_id: Optional[str] = None,
+) -> bool:
     """ADR 0216 Correction 2026-09-27 (owner ruling 2026-09-27, option a): `dossiers.pr_url`
     was write-once at `create_dossier`, so a non-PR-originated request's build never had
     its own PR recorded on the dossier — `section_artifact_ready`'s `implementation` and
@@ -1973,8 +1976,9 @@ def update_dossier_pr_url(conn: sqlite3.Connection, run_id: str, dossier_id: str
     calls this once its own PR exists, resolving the tenant from the run the same way
     `create_ui_review_approval`/`create_approval` already do (`_run_tenant_id` —
     `cmd_build` has no `--org-id`), so it overwrites whatever `pr_url` the dossier started
-    with with the build's actual PR."""
-    tenant_id = _run_tenant_id(conn, run_id)
+    with with the build's actual PR. `tenant_id` overrides the run-derived tenant — a
+    hand-set link (`PUT /api/dossiers/{id}/pr-url`) has no run."""
+    tenant_id = tenant_id or _run_tenant_id(conn, run_id)
     cur = conn.execute(
         "UPDATE dossiers SET pr_url = ? WHERE id = ? AND tenant_id = ?",
         (pr_url, dossier_id, tenant_id),

@@ -1280,6 +1280,15 @@ export function editFeatureScore(
   });
 }
 
+// ADR 0216 correction 2026-09-30: add or correct a request's pull request link by hand.
+export function setDossierPrUrl(dossierId: string, prUrl: string): Promise<Dossier> {
+  return request(`/dossiers/${dossierId}/pr-url`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pr_url: prUrl }),
+  });
+}
+
 // unit D10 (ADR 0099 §1): every typed packet for one subject (a dossier, today) —
 // type, version, producer, signer and status. Read-only in this task.
 export function fetchPackets(subjectType: string, subjectId: string): Promise<Packet[]> {

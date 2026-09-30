@@ -292,3 +292,25 @@ customer request, i.e. exactly the case this correction exists to fix. `cmd_buil
 `admitted_spec.packet.get("tenant_id") or "local"`, mirroring `cmd_level2`'s pattern exactly. This
 was not previously named in any ADR or spec; recorded here because it was found in the course of
 closing this one, not as a separate ruling.
+
+## Correction 2026-09-30 — a native build report and a person can also set the PR link
+
+The 2026-09-27 ruling wrote the build's PR back only from the hosted `cmd_build`. A build reported
+from a local Claude Code session (`report-run` → `POST /api/runs`) never set it, so the request
+stayed short of "built" with an empty link. Two additions, same store function
+(`update_dossier_pr_url`, now taking an optional `tenant_id` so a hand-set link, which has no run,
+can name the org — the `create_approval(tenant_id=)` pattern):
+
+1. **Automatic.** A `succeeded` `build`/`feature-build` report with a PR number and a dossier
+   (direct or via a dossier-subject packet) sets `dossiers.pr_url` server-side, best-effort. The URL
+   is derived, not reported: the packet's first repo connection (else the report's `repo` matching
+   exactly one org connection) → its `remote_url` + the PR number. GitHub connections only. The
+   response gains `pr_link` (`"set"`, or a plain reason); a failure never fails the ingest. The
+   plugin and `RunIngestRequest` are unchanged.
+2. **By hand.** `PUT /api/dossiers/{id}/pr-url` — assigned Tech Lead or org admin
+   (`_require_assigned_or_substitute`, as `feature-score`), a GitHub PR link only, canonicalised to
+   `https://github.com/owner/repo/pull/N`. Not a decision act, so a PAT may call it.
+
+**Precedence:** last write wins in both directions — the build's actual PR overwrites (as ruled
+above) and a hand correction overwrites. Not covered: non-GitHub hosts (`parse_pr_url` is
+GitHub-only) fall back to the hand-set link.

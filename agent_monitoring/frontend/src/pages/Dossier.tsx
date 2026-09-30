@@ -23,6 +23,7 @@ import {
   clearAutoDelegation,
   declarePacketAbsent,
   editFeatureScore,
+  setDossierPrUrl,
   fetchDossier,
   fetchOrgMembers,
   fetchPackets,
@@ -1589,6 +1590,61 @@ function FeatureScoreBlock({
   );
 }
 
+// The request's pull request link: shown when set, and a way to add or correct it by hand
+// (ADR 0216 correction 2026-09-30). The server decides who may (assigned Tech Lead or admin).
+function PrLink({ dossier, onSaved }: { dossier: Dossier; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(dossier.pr_url ?? "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  function save(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    setDossierPrUrl(dossier.id, value.trim())
+      .then(() => {
+        setEditing(false);
+        onSaved();
+      })
+      .catch((e2) => setErr(e2 instanceof Error ? e2.message : String(e2)))
+      .finally(() => setBusy(false));
+  }
+  if (editing) {
+    return (
+      <form onSubmit={save} className="inline-flex flex-wrap items-center gap-1.5">
+        <input
+          className={`${INPUT} h-7 w-72 py-0 text-xs`}
+          aria-label="Pull request link"
+          placeholder="https://github.com/owner/repo/pull/123"
+          value={value}
+          disabled={busy}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <Button type="submit" size="sm" loading={busy}>Save</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(false)}>Cancel</Button>
+        {err && <span role="alert" className={ALERT}>{err}</span>}
+      </form>
+    );
+  }
+  return (
+    <>
+      {dossier.pr_url ? (
+        <a href={dossier.pr_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5">
+          View pull request
+          <ExternalLink className="size-3" aria-hidden />
+        </a>
+      ) : (
+        <span>No pull request linked yet</span>
+      )}
+      {dossier.status !== "closed" && (
+        <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
+          {dossier.pr_url ? "Change link" : "Add the link"}
+        </Button>
+      )}
+    </>
+  );
+}
+
 // A list of plain names as chips.
 function Chips({ items }: { items: string[] }) {
   if (items.length === 0) return <span className="text-sm text-faint">None</span>;
@@ -2857,15 +2913,8 @@ export default function DossierPage() {
               <span>Closed {formatDateTime(dossier.closed_at)}</span>
             </>
           )}
-          {dossier.pr_url && (
-            <>
-              <span aria-hidden>·</span>
-              <a href={dossier.pr_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5">
-                View pull request
-                <ExternalLink className="size-3" aria-hidden />
-              </a>
-            </>
-          )}
+          <span aria-hidden>·</span>
+          <PrLink dossier={dossier} onSaved={load} />
           {orgId && dossier.primary_run_id && (
             <>
               <span aria-hidden>·</span>

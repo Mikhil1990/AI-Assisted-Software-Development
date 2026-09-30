@@ -2463,6 +2463,22 @@ def create_app(
                     db.append_dossier_feature_brief(
                         conn, identity.org_id, dossier_id, {"gate": "build_finished", "text": text},
                     )
+                    # The request's PR link comes from this report (ADR 0216 correction
+                    # 2026-09-30) — best-effort, never fails the ingest; the request page
+                    # asks for the link by hand when it stays empty.
+                    if body.status == "succeeded" and body.pr_number:
+                        try:
+                            pr_link = _helpers.derive_pr_url(
+                                conn, identity.org_id, body.repo, body.pr_number,
+                                db.get_packet(conn, identity.org_id, body.packet_id) if body.packet_id else None,
+                            )
+                            if pr_link and db.update_dossier_pr_url(conn, record.run_id, dossier_id, pr_link):
+                                response["pr_link"] = "set"
+                            else:
+                                response["pr_link"] = "could not work out the pull request link — add it on the request page"
+                        except Exception as exc:  # noqa: BLE001
+                            _helpers.logger.warning("pr link set failed for run %s: %s", record.run_id, exc)
+                            response["pr_link"] = "could not set the pull request link — add it on the request page"
             except Exception:  # noqa: BLE001 - the brief append never fails the ingest
                 _helpers.logger.warning("build-finished brief append failed for run %s", record.run_id, exc_info=True)
             finally:
@@ -4977,6 +4993,39 @@ def create_app(
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
             return feature_score.as_response(updated)
+        finally:
+            conn.close()
+
+    @app.put("/api/dossiers/{dossier_id}/pr-url")
+    def api_set_dossier_pr_url(
+        dossier_id: str,
+        body: _helpers.PrUrlRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Add or correct a request's pull request link by hand (ADR 0216 correction
+        2026-09-30). Assigned Tech Lead or org admin; a GitHub PR link only."""
+        from agent_core.integrations.github_pr import parse_pr_url
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _helpers._require_assigned_or_substitute(conn, dossier, "tech_lead", identity)
+            except _helpers.DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            try:
+                ref = parse_pr_url(body.pr_url)
+                url = f"https://github.com/{ref.owner}/{ref.repo}/pull/{ref.number}"
+            except ValueError:
+                raise HTTPException(
+                    status_code=422,
+                    detail="That doesn't look like a GitHub pull request link. "
+                    "It should look like https://github.com/owner/repo/pull/123.",
+                )
+            db.update_dossier_pr_url(conn, None, dossier_id, url, tenant_id=identity.org_id)
+            return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()
 
