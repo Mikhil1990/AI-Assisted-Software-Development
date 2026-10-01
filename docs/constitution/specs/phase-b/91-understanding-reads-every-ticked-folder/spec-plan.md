@@ -133,6 +133,16 @@ clone's blob list (`ctx.blobs`), not the code map. The page's `## Files` list in
    folder's "what it does" line from the per-call summaries (our text only). Each call's `max_tokens` is the
    key's ceiling (VD12); a cut-off reply raises (ADR 0122) and fails the repo's write (spec 84 VD11, one
    transaction — no half-written set).
+   - **Amended 2026-10-02 (follow-up session brief, stream agent-context).** A ticked folder page that has
+     ticked subfolders writes its "What it does" line for the **whole subtree**: one summary call
+     (`folder_summary`) given the folder's own summary (or its per-call notes) plus each direct subfolder
+     page's summary. Folder pages are therefore read **deepest-first**. "What each file owns", `## Files` and
+     the skip lines stay about the folder's own direct files; a folder with no subfolders, and unticked folders
+     (spec 84 VD9), are unchanged. Reason: `android/` directly holds only Gradle files, so the part's purpose
+     (`part_summary`, spec 84 VD14) read as build config. **Accepted staleness:** a partial rewrite
+     (`only_pages`, spec 86 / ADR 0235) or an unchanged-folder keep never rewrites ancestors because a child
+     changed; they are re-summarised on the next full write of that folder. The summary is our own text
+     (`assert_storable`, ADR 0232); the call input is summaries only; a cut-off reply raises (ADR 0122).
 6. *Page size.* A ticked folder page has no ~120-line target (ADR 0231 amendment, amended by 0244 §1); it lists
    every file.
 7. *Ordering with spec 86.* `only_pages` and stale rewrites use the same rules for a page under a ticked path;
@@ -176,6 +186,12 @@ with reason `text match in <repo>/<path>:<line>` and no link row (the reason car
 connection → stays `not_found`. A clone failure → the claim becomes `not_checked` with reason
 `code search failed for <repo>: <error>` (never found, never silently not_found) and the job exits 1 as spec 85
 does for a failed check. Clones are only made when at least one claim needs the search.
+  - **Amended 2026-10-02 (follow-up, owner #102).** The search also runs for a `name` claim marked
+    `not_checked` "named in your repo docs, not linked to code" (spec 85 VD3's note): a hit → `found`
+    (`text match in <repo>/<path>:<line>`); no hit in any connection → `not_found` ("no verified link in the
+    repo docs and not found in code"); a clone failure → stays `not_checked` with the `code search failed`
+    reason and the job exits 1. The exclusions above are unchanged — markdown never counts as code — which is
+    what keeps a plan-only name such as `GoogleWorkspaceProvider` `not_found` now that docs folders are read (VD3).
 
 **VD9 — two buttons.** Product keeps **Re-run understanding** (unchanged). A second admin-only **Start fresh**
 button calls `POST /api/products/{id}/understand` with body `{"fresh": true}`. Without `"confirm": true` the route

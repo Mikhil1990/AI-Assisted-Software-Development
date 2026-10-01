@@ -966,7 +966,15 @@ def _read_ticked_folders(conn, org_id, connection, ctx, ai, call, system, want, 
     for f in wanted:
         tick["skipped"][f] = {**keep_skipped[f], **{p: r for p, r in skips.items() if p in listing[f]}}
 
-    for folder in wanted:
+    # VD4 (2026-10-02): a folder's "what it does" covers its subtree, so children are written first
+    subs: Dict[str, List[str]] = {}
+    for d in listing:
+        up = d.rsplit("/", 1)[0] if "/" in d else ""
+        while up and up not in listing:
+            up = up.rsplit("/", 1)[0] if "/" in up else ""
+        if up:
+            subs.setdefault(up, []).append(d)
+    for folder in sorted(wanted, key=lambda f: (-f.count("/"), f)):
         files = listing[folder]
         unchanged = (
             not any(not current(p) for p in files)
@@ -994,22 +1002,25 @@ def _read_ticked_folders(conn, org_id, connection, ctx, ai, call, system, want, 
         for r in replies:
             if not " ".join(str(r.get("summary") or "").split()):
                 raise RuntimeError(f"the model returned no summary for folder '{folder}'")
-        if len(replies) == 1:
+        kids = [(s, (ai["folders"].get(s) or stored["said"].get(s) or {}).get("summary")) for s in sorted(subs.get(folder, []))]
+        kids = [(s, " ".join(str(v).split())) for s, v in kids if v]
+        if len(replies) == 1 and not kids:
             r = replies[0]
             said = {"summary": " ".join(str(r["summary"]).split()),
                     "summary_sources": [x for x in r.get("summary_sources") or [] if isinstance(x, str)],
                     "body_md": str(r.get("body_md") or "").strip()}
         else:
             notes = "\n".join(
-                f"- {' '.join(str(r['summary']).split())} " + " ".join(f"[{x}]" for x in r.get("summary_sources") or [] if isinstance(x, str))
-                for r in replies)
+                [f"- {' '.join(str(r['summary']).split())} " + " ".join(f"[{x}]" for x in r.get("summary_sources") or [] if isinstance(x, str))
+                 for r in replies] + [f"- the subfolder `{s}/`: {v}" for s, v in kids])
             top = call(f"folder-summary:{folder}", "folder_summary", {"FOLDER": folder, "NOTES": notes})
             summary = " ".join(str(top.get("summary") or "").split())
             if not summary:
                 raise RuntimeError(f"the model returned no summary for folder '{folder}'")
             said = {"summary": summary,
                     "summary_sources": [x for x in top.get("summary_sources") or [] if isinstance(x, str)],
-                    "body_md": _merge_bodies([str(r.get("body_md") or "") for r in replies])}
+                    "body_md": (str(replies[0].get("body_md") or "").strip() if len(replies) == 1
+                                else _merge_bodies([str(r.get("body_md") or "") for r in replies]))}
         ai["folders"][folder] = said
         tick["folders_read"] += 1
 

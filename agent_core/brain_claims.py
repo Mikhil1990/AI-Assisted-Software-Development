@@ -41,6 +41,7 @@ _KINDS = ("name", "route", "where", "table")
 _STOP = frozenset({"that", "this", "with", "from", "them", "then", "than", "into", "have", "been", "will", "when"})
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 NOT_CHECKED_TABLE = "repo docs don't link tables"
+NOT_CHECKED_MENTIONED = "named in your repo docs, not linked to code"
 MAX_SEARCH_FILE_BYTES = 1 << 20
 _DOC_SUFFIXES = (".md", ".mdx", ".txt", ".rst")
 
@@ -287,7 +288,7 @@ def mark_code_claims(claims: List[dict], docs: _Docs) -> List[Optional[dict]]:
             elif c["kind"] == "name" and _mentioned(c["target"], docs) and not _name_links(c["target"], _Only(docs.stale)):
                 # owner ruling 2026-09-30 (VD3 note): named in a repo-docs line but never linked
                 # to its own code is unknown, not absent. A *stale* link stays not_found.
-                out.append(_mark(c, "not_checked", reason="named in your repo docs, not linked to code"))
+                out.append(_mark(c, "not_checked", reason=NOT_CHECKED_MENTIONED))
             else:
                 out.append(_mark(c, "not_found", reason="no verified link in the repo docs"))
     return out
@@ -398,6 +399,10 @@ def mark_where_claims(
 # --- the step ---------------------------------------------------------------------------------
 
 
+def _needs_search(m: dict) -> bool:
+    return m["kind"] == "name" and (m["mark"] == "not_found" or (m["mark"] == "not_checked" and m.get("reason") == NOT_CHECKED_MENTIONED))
+
+
 class _CodeSearch:
     """Spec phase-b/91 VD8: a `name` claim no repo-docs link backs is searched for, whole-word and
     case-sensitive, in the code of each connection's repo. One `clone` (default `per_run_checkout`)
@@ -449,9 +454,11 @@ class _CodeSearch:
         return hits
 
     def apply(self, marked: List[dict]) -> Tuple[List[dict], List[str]]:
-        """`(marks, errors)`: each `not_found` name claim becomes `found` on a hit, `not_checked` when
-        a connection could not be cloned and no other connection has a hit; `errors` names each failure."""
-        names = sorted({m["target"] for m in marked if m["kind"] == "name" and m["mark"] == "not_found"})
+        """`(marks, errors)`: each `not_found` name claim — and each one only mentioned in the repo docs
+        (`NOT_CHECKED_MENTIONED`) — becomes `found` on a hit, `not_found` on a miss in every connection,
+        `not_checked` when a connection could not be cloned and no other connection has a hit; `errors`
+        names each failure."""
+        names = sorted({m["target"] for m in marked if _needs_search(m)})
         if not names:
             return marked, []
         failed: Dict[str, str] = {}
@@ -468,9 +475,11 @@ class _CodeSearch:
             self.misses[conn_id] |= set(todo) - set(hits)
         out = []
         for m in marked:
-            if m["kind"] == "name" and m["mark"] == "not_found":
+            if _needs_search(m):
                 if m["target"] in self.found:
                     m = {**m, "mark": "found", "reason": f"text match in {self.found[m['target']]}"}
+                elif not failed and m["mark"] == "not_checked":
+                    m = {**m, "mark": "not_found", "reason": "no verified link in the repo docs and not found in code"}
                 elif failed:
                     repo, err = next(iter(failed.items()))
                     m = {**m, "mark": "not_checked", "reason": f"code search failed for {repo}: {err}"}

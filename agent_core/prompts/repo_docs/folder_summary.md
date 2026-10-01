@@ -1,6 +1,6 @@
-The folder `{{FOLDER}}/` was read in several parts, one after another. Below is what was
-written about each part. Write one plain sentence saying what the whole folder does, from
-these notes only.
+The folder `{{FOLDER}}/` was read in parts (its own files, one call after another) and may
+have subfolders. Below is what was written about each part and each subfolder. Write one plain
+sentence saying what the whole folder, including its subfolders, does, from these notes only.
 
 Notes:
 {{NOTES}}
