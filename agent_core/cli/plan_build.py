@@ -1,7 +1,6 @@
 """agent-cli plan / build — Feature Planning and Feature Build."""
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -43,6 +42,101 @@ def _generate_map_fail_open(clone_dir: Path) -> None:
         logger.warning(
             "codebase-map.json generation failed for per-run clone %s: %s", clone_dir, exc
         )
+
+
+def _load_planning_inputs(
+    args: argparse.Namespace,
+    *,
+    org_id: Optional[str],
+    connection_id: Optional[str],
+    dossier_id: Optional[str],
+    repo_root: Path,
+    phase: str,
+    action: str,
+    answers_file_text: Optional[str] = None,
+    learnings_file_text: Optional[str] = None,
+):
+    """ADR 0238 (spec phase-b/87 VD1, VD8): every planning run reads its inputs once, from
+    the runtime-context bundle, before Product Understanding and before any LLM call.
+    Returns `(slots, manifest, code_files)`, or `None` after failing the run loudly — the
+    run record finishes `failed` with the reason, stderr says it, and on the DB-direct path
+    the dossier meta records `run_inputs_error`. There is no "plan without it" fallback."""
+    from datetime import datetime, timezone
+
+    from agent_core.cli.run_inputs import (
+        RunInputsError,
+        load_run_inputs,
+        platform_pat,
+        render_run_inputs,
+    )
+
+    db_direct = platform_pat() is None
+    loaded = None
+    if connection_id:
+        try:
+            loaded = load_run_inputs(org_id, connection_id, dossier_id, repo_root, phase=phase)
+        except RunInputsError as exc:
+            reason = (
+                "Could not read this request's context (brief, answers, learnings, repo docs, "
+                f"profile): {exc}. Nothing was drafted."
+            )
+            run_record = start_run_record(
+                tenant_id=org_id or "local", repo=repo_root.name, pr_number=0, action=action,
+                initiated_by=_resolve_initiated_by(args, repo_root),
+            )
+            finish_run_record(
+                run_record.run_id, status="failed",
+                context=ContextBus(metadata={"repo_root": str(repo_root)}), error=reason,
+            )
+            print(reason, file=sys.stderr)
+            if db_direct and dossier_id:
+                _set_run_inputs_error(org_id, dossier_id, {
+                    "phase": phase, "reason": reason, "at": datetime.now(timezone.utc).isoformat(),
+                })
+            return None
+        if db_direct and dossier_id:
+            _set_run_inputs_error(org_id, dossier_id, None, clear_phase=phase)
+
+    slots, manifest = render_run_inputs(
+        loaded.bundle if loaded else None,
+        phase=phase,
+        source=loaded.source if loaded else None,
+        answers_file_text=answers_file_text,
+        learnings_file_text=learnings_file_text,
+        code_files=(getattr(args, "files", None) or (loaded.code_files if loaded else [])),
+    )
+    return slots, manifest, (loaded.code_files if loaded else [])
+
+
+def _set_run_inputs_error(org_id: Optional[str], dossier_id: str, error: Optional[dict], *, clear_phase: Optional[str] = None) -> None:
+    """VD8: record (or, after a later successful load of the same phase, clear) why a run
+    could not read its inputs, read back by `GET /api/dossiers/{id}` as `run_inputs_error`."""
+    from agent_monitoring.api._helpers import merge_dossier_meta, split_dossier_claims
+
+    conn = monitoring_db.get_connection()
+    try:
+        if clear_phase is not None:
+            dossier = monitoring_db.get_dossier(conn, org_id, dossier_id)
+            current = split_dossier_claims((dossier or {}).get("claims_json"))[1].get("run_inputs_error")
+            if not current or current.get("phase") != clear_phase:
+                return
+        merge_dossier_meta(conn, org_id, dossier_id, {"run_inputs_error": error})
+    except Exception:  # noqa: BLE001 - the run's own outcome is already decided; never mask it
+        logger.warning("could not record run_inputs_error on dossier %s", dossier_id, exc_info=True)
+    finally:
+        conn.close()
+
+
+def _apply_planning_inputs(context: ContextBus, slots: dict, manifest: dict) -> None:
+    """Hand the loader's slots and manifest to Feature Planning. The bundle's answers and
+    learnings also become the text a decision citation resolves against (unit U13) when no
+    argv file already set it."""
+    context.metadata["run_inputs_slots"] = slots
+    context.metadata["context_manifest"] = manifest
+    if slots.get("CLARIFYING_ANSWERS") and not context.metadata.get("clarifying_answers"):
+        context.metadata["clarifying_answers"] = slots["CLARIFYING_ANSWERS"]
+    if slots.get("DOSSIER_LEARNINGS") and not context.metadata.get("dossier_learnings"):
+        context.metadata["dossier_learnings"] = slots["DOSSIER_LEARNINGS"]
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
@@ -217,15 +311,32 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
             f"reason]\nReason: {recycle_reason}\n\n{feature_request}"
         )
 
+    answers_file_text = (
+        Path(args.clarifying_answers).read_text(encoding="utf-8") if args.clarifying_answers else None
+    )
+    learnings_file_text = (
+        Path(args.dossier_learnings).read_text(encoding="utf-8")
+        if getattr(args, "dossier_learnings", None) else None
+    )
+    inputs = _load_planning_inputs(
+        args, org_id=getattr(args, "org_id", None), connection_id=connection_id,
+        dossier_id=dossier_id, repo_root=repo_root, phase=planning_phase, action="plan",
+        answers_file_text=answers_file_text, learnings_file_text=learnings_file_text,
+    )
+    if inputs is None:
+        return 1
+    slots, manifest, code_files = inputs
+
     context = ContextBus(
-        modified_files=args.files or [],
+        modified_files=args.files or code_files,
         feature_request=feature_request,
         metadata={"repo_root": str(repo_root)},
     )
-    if args.clarifying_answers:
-        context.metadata["clarifying_answers"] = Path(args.clarifying_answers).read_text(encoding="utf-8")
-    if getattr(args, "dossier_learnings", None):
-        context.metadata["dossier_learnings"] = Path(args.dossier_learnings).read_text(encoding="utf-8")
+    if answers_file_text is not None:
+        context.metadata["clarifying_answers"] = answers_file_text
+    if learnings_file_text is not None:
+        context.metadata["dossier_learnings"] = learnings_file_text
+    _apply_planning_inputs(context, slots, manifest)
 
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
@@ -332,7 +443,9 @@ def _run_feature_planning(
     # (no PAT — nothing to submit to) still writes `monitoring_db` directly, through the
     # same `submit_plan` helper (identity=None, an automatic trigger, ADR 0151 §3) so
     # there is exactly one place either shape writes (Review Note — no second copy).
-    pat = None if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1" else os.environ.get("AGENT_PLATFORM_PAT")
+    from agent_core.cli.run_inputs import platform_pat
+
+    pat = platform_pat()
     dossier_id_for_check = subject_id if subject_type == "dossier" else None
     if pat:
         from agent_core import hosted_client
@@ -549,6 +662,12 @@ def _run_feature_planning(
             submission_body["supersedes_packet_id"] = recycle_of or supersedes_packet_id
         if is_analysis_phase:
             submission_body["analysis_only"] = True
+        # ADR 0238 (spec phase-b/87 VD7): what this run read, on the packet it produces —
+        # never on a clarifying-questions body (that run stores no packet). The manifest
+        # carries the bundle's `context_version` itself (contract row N2: the payload gains
+        # `context_manifest` only).
+        if context.metadata.get("context_manifest"):
+            submission_body["context_manifest"] = context.metadata["context_manifest"]
 
         try:
             submit_result = _submit(submission_body)
@@ -734,10 +853,22 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
 
+    # ADR 0238 (spec phase-b/87 VD1): the level-2 run is the Analysis phase; its request is
+    # the hand-off's subject, its connection the one it was admitted against.
+    inputs = _load_planning_inputs(
+        args, org_id=packet.get("tenant_id"), connection_id=args.repo_connection_id,
+        dossier_id=dossier_id, repo_root=repo_root, phase="analysis", action="level-2",
+    )
+    if inputs is None:
+        return 1
+    slots, manifest, code_files = inputs
+
     context = ContextBus(
+        modified_files=code_files,
         feature_request=feature_request,
         metadata={"repo_root": str(repo_root)},
     )
+    _apply_planning_inputs(context, slots, manifest)
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
     if context.product_understanding:

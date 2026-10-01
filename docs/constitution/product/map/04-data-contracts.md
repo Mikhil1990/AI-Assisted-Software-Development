@@ -2269,3 +2269,11 @@ the next `#`) · rules as self-contained lines · literal file paths · output c
 
 `<target-repo>/incidents/*.md`, YAML frontmatter: `title`, `date`, `severity`, `files`, `commit`.
 A postmortem with no `files` is reported as a **blind spot** rather than silently dropped.
+
+### Run inputs and the context manifest (unit U44, spec phase-b/87, [ADR 0238](../../../decisions/0238-every-planning-run-reads-the-runtime-context-bundle-which-gains-repo-docs-session-digests-answers-and-learnings.md))
+
+- **Bundle** (`GET /api/runtime/context`, `runtime_context.build_runtime_context`): gains top-level `repo_docs` (the connection's pages: `page_key`, `kind`, `title`, `version`, `body_md`) and, in the `dossier` half, `intake_answers`, `dossier_learnings`, `session_digests`; `context_version` gains one item per page, digest, answer and learning. Old keys unchanged; the docs mirror, compiled skills, the section digest and `work_kind` stay out.
+- **`feature_spec.payload.context_manifest`** (additive; `packet_types.feature_spec.optional_fields`): `{phase, source, context_version, inputs: [7 rows in order: brief, intake_answers, learnings, session_digests, repo_docs, repo_profile, code_facts]}`, each row `{key, label, state: included|trimmed|none, count, chars_kept, chars_total, version, reason}`. Built by `run_inputs.render_run_inputs` (loader: `agent_core/cli/run_inputs.py` — `run_inputs`); read by the request page's "What this run read" panel. A run that ends in clarifying questions stores no packet, so no manifest.
+- **`PlanSubmissionRequest.context_manifest`** (`Optional[dict]`): the same object on the `plan-submissions` body; `plan_submissions.submit_plan` copies it to the packet payload.
+- **Dossier meta `run_inputs_error`** (`{phase, reason, at}`, no migration): written by `plan_build._set_run_inputs_error` when a planning run cannot read its inputs (DB-direct path), cleared by the next successful load of the same phase; exposed on `GET /api/dossiers/{id}` as `run_inputs_error`.
+- **`plan-context` / `context` output** gains `repo_docs`, `repo_docs_pages`, `feature_brief`, `intake_answers`, `dossier_learnings`, `session_digests`, `context_version`, `context_manifest` only when a bundle was read.

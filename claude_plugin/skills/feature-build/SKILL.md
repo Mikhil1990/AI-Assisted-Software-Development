@@ -104,12 +104,15 @@ narrative.
 ## Step 1 — gather context (deterministic, no LLM call)
 
 ```bash
-uv run agent-cli plan-context --repo-path /path/to/repo --output build-context.json
+uv run agent-cli plan-context --repo-path /path/to/repo \
+  --repo-connection-id <repo-connection-id> --dossier-id <request-id> --output build-context.json
 ```
 
 Same command the `feature-planning` skill uses (reuse the file from that skill's run if
 you already have one in this conversation) — `product_understanding` and
-`product_rules_full`.
+`product_rules_full`. Pass `--repo-connection-id` and `--dossier-id` when you have them (the
+request id is on the request's page, the repo connection id in Settings → Repos, with
+`AGENT_PLATFORM_PAT` set) to also get `repo_docs`; read it and cite page keys in backticks.
 
 ## Step 2 — write the implementation yourself (native reasoning, no subprocess)
 

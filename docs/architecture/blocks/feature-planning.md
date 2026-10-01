@@ -18,6 +18,17 @@ deterministic `agent-cli plan-context` for repo context and reasons in the calli
 `ContextBus.feature_request` (plain language), Product Understanding context scoped to related
 files, `product-rules.md`, `ContextBus.past_incidents`, and any prior clarifying answers.
 
+Every planning run (`plan` full/analysis/design and `level-2`) with a repo connection also reads
+the runtime-context bundle once, before Product Understanding, through
+`agent_core/cli/run_inputs.py` ([ADR 0238](../../decisions/0238-every-planning-run-reads-the-runtime-context-bundle-which-gains-repo-docs-session-digests-answers-and-learnings.md),
+spec phase-b/87): the repo profile and session digest are written into its tree, and the repo
+docs, feature brief, intake answers, learnings and session digests fill their own prompt slots
+under per-input character caps. The prompt order stays static-first: rules → repo docs → PU
+context → incidents → brief → answers → learnings → digests → Analysis handover → request. What
+the run read (or why an input was left out) is stored as `context_manifest` on the `feature_spec`
+packet. If the bundle cannot be read, the run fails before any model call and records
+`run_inputs_error` on the dossier.
+
 Incident Learning runs on this path as of
 [ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5 —
 before it, the identical code earned incident citations through `agent-cli impact` and none through

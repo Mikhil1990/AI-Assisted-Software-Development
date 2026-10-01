@@ -204,13 +204,17 @@ DESIGN_SYSTEM_PROMPT = f"""You are the Feature Planning Agent, running its Desig
 A signed Analysis handover — the requirements a Domain Expert already reviewed and
 signed off on (summary, acceptance criteria, risks, terms, decisions) — is given below in
 the user message. Using it together with the Product Understanding context (dependency
-graph + product rules), draft the Spec Plan and Task File that build it. The Analysis
-handover is settled input: read it, do not re-derive requirements from the original
-feature request, and do not restate or re-decide anything it already settled.
+graph + product rules), the repo docs, the feature brief, the intake answers, the
+learnings from this request and the session digests, draft the Spec Plan and Task File
+that build it. The Analysis handover is settled input: read it, do not re-derive
+requirements from the original feature request, and do not restate or re-decide anything
+it already settled.
 
 Rules:
 {SHARED_RULES}
 {GATE_QUESTION_RULES_TEXT}
+- Where a repo-docs page or a learning shaped the spec, cite it inline: the page key in
+  backticks, the learning by its `origin_id`.
 - Output ONLY ONE of the two formats below, never both, and use these exact headings:
 
   Format A — need more information:
@@ -241,9 +245,16 @@ Rules:
 # request: the incidents correlated for a feature do not change between clarifying rounds,
 # so appending them at the end would have pushed the growing-answers boundary earlier and
 # thrown away a cache hit this agent actually gets (measured 96% on DeepSeek, ADR 0117).
+# ADR 0238 (spec phase-b/87 VD4, contract C6) keeps that rule with the bundle's inputs:
+# repo docs sit in the static half beside the rules; brief, answers, learnings and digests
+# follow the incidents; the handover and the request come last.
 DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 
 {{PRODUCT_RULES}}
+
+## Repo docs
+
+{{REPO_DOCS}}
 
 ## Product Understanding context
 
@@ -253,17 +264,29 @@ DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 
 {{PAST_INCIDENTS}}
 
-## Feature request
+## Feature brief
 
-{{FEATURE_REQUEST}}
+{{FEATURE_BRIEF}}
 
-## Prior clarifying answers (may be empty)
+## Intake answers
 
 {{CLARIFYING_ANSWERS}}
+
+## Learnings from this request
+
+{{DOSSIER_LEARNINGS}}
+
+## Session digests
+
+{{SESSION_DIGESTS}}
 
 ## Analysis handover (present only for a Design-phase run; otherwise "(none)")
 
 {{ANALYSIS_HANDOVER}}
+
+## Feature request
+
+{{FEATURE_REQUEST}}
 
 Produce Format A or Format B per your system instructions.
 """
@@ -758,11 +781,21 @@ class FeaturePlanningAgent(BaseAgent):
 
         pu_context_json = context.product_understanding.render_for_prompt()
         rules_text = "\n".join(context.product_understanding.rules) if context.product_understanding.rules else self._full_rules_fallback(context)
-        clarifying_answers = context.metadata.get("clarifying_answers") or "(none)"
-        # unit U13: the request's learnings are prompt-visible so a decision row can cite one
-        # (their front-matter carries the `origin_id`); no ledger → the section is unchanged.
-        if context.metadata.get("dossier_learnings"):
-            clarifying_answers += "\n\n" + context.metadata["dossier_learnings"]
+        # ADR 0238 (spec phase-b/87 VD4): the run's loader fills these slots under its caps.
+        # A call without the loader still gets the argv answers/learnings files, each in its
+        # own slot — learnings appear once, never appended to the answers (Review Note 2).
+        # unit U13: the learnings stay prompt-visible so a decision row can cite one by the
+        # `origin_id` in its front matter.
+        slots = context.metadata.get("run_inputs_slots")
+        if slots is None:
+            slots = {
+                "CLARIFYING_ANSWERS": context.metadata.get("clarifying_answers"),
+                "DOSSIER_LEARNINGS": context.metadata.get("dossier_learnings"),
+            }
+
+        def _slot(key: str) -> str:
+            return slots.get(key) or "(none)"
+
         # Same rendering the Change Impact prompt uses for this field, so a planner and a
         # reviewer read an incident the same way (G1.1, ADR 0122 §5).
         past_incidents = (
@@ -773,7 +806,11 @@ class FeaturePlanningAgent(BaseAgent):
 
         user_content = (
             user_template.replace("{{FEATURE_REQUEST}}", context.feature_request)
-            .replace("{{CLARIFYING_ANSWERS}}", clarifying_answers)
+            .replace("{{CLARIFYING_ANSWERS}}", _slot("CLARIFYING_ANSWERS"))
+            .replace("{{DOSSIER_LEARNINGS}}", _slot("DOSSIER_LEARNINGS"))
+            .replace("{{REPO_DOCS}}", _slot("REPO_DOCS"))
+            .replace("{{FEATURE_BRIEF}}", _slot("FEATURE_BRIEF"))
+            .replace("{{SESSION_DIGESTS}}", _slot("SESSION_DIGESTS"))
             .replace("{{PU_CONTEXT}}", pu_context_json)
             .replace("{{PAST_INCIDENTS}}", past_incidents)
             .replace("{{PRODUCT_RULES}}", rules_text or "(none)")

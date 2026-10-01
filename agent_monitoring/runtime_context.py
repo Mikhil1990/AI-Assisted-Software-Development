@@ -2,6 +2,11 @@
 phase-d/30 `tasks/06`) — one read joining reads that already exist, so a developer
 does not stitch together nine round trips. Composes existing `db.`/`_helpers.`
 functions; the one join with no `db.` function of its own is called out below.
+
+ADR 0238 (spec phase-b/87 VD2): every planning run reads this same bundle, which also
+carries the connection's `repo_docs` and, under `dossier`, `session_digests`,
+`intake_answers` and `dossier_learnings` — full data; the caps live in the run's loader
+(`agent_core/cli/run_inputs.py`), never here.
 """
 from __future__ import annotations
 
@@ -42,13 +47,15 @@ def _context_version(items: list) -> str:
 def build_runtime_context(
     conn, org_id: str, repo_connection_id: str, dossier_id: Optional[str] = None
 ) -> dict:
-    """ADR 0152 §1's bundle: `repo`, `product` (with `absent`), `blocks`, optional
-    `dossier`, and `context_version`. Raises `RuntimeContextNotFound` for an unknown or
+    """ADR 0152 §1's bundle: `repo`, `repo_docs`, `product` (with `absent`), `blocks`,
+    optional `dossier` (with `session_digests`, `intake_answers`, `dossier_learnings`,
+    ADR 0238), and `context_version`. Raises `RuntimeContextNotFound` for an unknown or
     other-org `repo_connection_id` / `dossier_id`.
 
     Never includes `work_kind` (ADR 0107 §4), the docs mirror, compiled skills, or the
-    digest (ADR 0152 §1) — the dossier row's `work_kind` column is never read into any
-    value placed in the response.
+    **section** digest (ADR 0152 §1, ADR 0238) — the dossier row's `work_kind` column is
+    never read into any value placed in the response. The session digests it does carry
+    are the dossier's own `sessions` rows, a different object.
     """
     repo_row = db.get_repo_connection(conn, org_id, repo_connection_id)
     if repo_row is None:
@@ -137,9 +144,25 @@ def build_runtime_context(
         })
     blocks.sort(key=lambda b: b["block_key"])
 
-    result: dict = {"repo": repo, "product": product, "blocks": blocks}
+    # ADR 0238 (VD2): the connection's repo-docs set, every page in `page_key` order with
+    # its body — uncapped here; `[]` for a connection with no pages yet.
+    repo_docs = []
+    for page in db.list_repo_docs_pages(conn, org_id, repo_connection_id):
+        full = db.get_repo_docs_page(conn, org_id, repo_connection_id, page["page_key"]) or {}
+        repo_docs.append({
+            "page_key": page["page_key"],
+            "title": page["title"],
+            "version": page["version"],
+            "content_hash": page["content_hash"],
+            "status": page["status"],
+            "body_md": full.get("body_md") or "",
+        })
+
+    result: dict = {"repo": repo, "product": product, "blocks": blocks, "repo_docs": repo_docs}
 
     version_items: list = [["repo_profile", repo_connection_id, repo["repo_profile_version"]]]
+    for p in repo_docs:
+        version_items.append(["repo_docs_page", p["page_key"], p["version"]])
     for s in sections:
         version_items.append(["baseline_section", s["arc42_section"], s["version"]])
     for b in blocks:
@@ -205,6 +228,50 @@ def build_runtime_context(
         # one yet. The composed log joins the same three sources that route reads.
         feature_brief = db.get_dossier_feature_brief(conn, org_id, dossier_id)
 
+        # ADR 0238 (VD2): the dossier's own session digest (ADR 0049) — not the section
+        # digest, which stays out of the bundle (ADR 0152 §1).
+        session = db.get_session_by_dossier_id(conn, org_id, dossier_id)
+        session_digests = (
+            [{
+                "session_id": session["id"],
+                "digest_markdown": session["digest_markdown"],
+                "reviewed_at": session.get("reviewed_at"),
+                "expires_at": session.get("expires_at"),
+            }]
+            if session is not None and session.get("digest_markdown")
+            else []
+        )
+
+        # ADR 0238 (VD2): the same answered set a planning replay's `--clarifying-answers`
+        # file holds — `_helpers._maybe_resume_planning`'s filter, oldest first.
+        intake_answers = []
+        for a in sorted(
+            db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id),
+            key=lambda r: r["created_at"],
+        ):
+            if a["status"] not in ("approved", "rejected") or a.get("decision") == "kill":
+                continue
+            payload = json.loads(a["patch_data"] or "{}")
+            if not payload.get("answers") or payload.get("resolved_via"):
+                continue
+            intake_answers.append({
+                "approval_id": a["id"],
+                "persona": a.get("persona"),
+                "stage": payload.get("stage"),
+                "questions": payload.get("questions") or [],
+                "answers": payload["answers"],
+                "resolved_at": a.get("resolved_at"),
+            })
+
+        # ADR 0238 (VD2): the request's learning ledger (ADR 0189), newest first.
+        dossier_learnings = [
+            {k: e.get(k) for k in (
+                "event", "origin_kind", "origin_type", "origin_id",
+                "author_persona", "author_user_id", "created_at", "text",
+            )}
+            for e in db.list_dossier_learnings(conn, org_id, dossier_id)
+        ]
+
         result["dossier"] = {
             "id": dossier_id,
             "sections": dossier_sections,
@@ -212,6 +279,9 @@ def build_runtime_context(
             "handoff": handoff,
             "feature_brief": feature_brief,
             "feature_brief_log": _compose_feature_brief_log(conn, org_id, dossier_row),
+            "session_digests": session_digests,
+            "intake_answers": intake_answers,
+            "dossier_learnings": dossier_learnings,
         }
 
         for s in dossier_sections:
@@ -224,6 +294,15 @@ def build_runtime_context(
             )
         if feature_brief is not None:
             version_items.append(["feature_brief", dossier_id, feature_brief.get("version")])
+        for d in session_digests:
+            version_items.append([
+                "session_digest", d["session_id"],
+                d["reviewed_at"] or "sha256:" + hashlib.sha256(d["digest_markdown"].encode("utf-8")).hexdigest(),
+            ])
+        for a in intake_answers:
+            version_items.append(["intake_answer", a["approval_id"], a["resolved_at"]])
+        for e in dossier_learnings:
+            version_items.append(["learning", e["origin_id"] or e["created_at"], e["created_at"]])
 
     result["context_version"] = _context_version(version_items)
     return result

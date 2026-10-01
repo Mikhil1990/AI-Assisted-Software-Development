@@ -440,6 +440,8 @@ class PlanSubmissionRequest(BaseModel):
     handoff_packet_id: Optional[str] = None
     repo_connection_id: Optional[str] = None
     context_version: Optional[str] = None
+    # spec phase-b/87 VD7 (ADR 0238): what the run read — copied onto the packet payload.
+    context_manifest: Optional[dict] = None
     supersedes_packet_id: Optional[str] = None
     task_file: Optional[str] = None
     feature_spec: Optional[dict] = None
@@ -6223,6 +6225,22 @@ def _compose_feature_brief_log(conn, org_id: str, dossier: dict) -> List[dict]:
     return entries
 
 
+def dossier_learning_block(e: dict) -> str:
+    """One learning as a front-matter block (ids in the front matter, never in the prose
+    line — ADR 0024). Shared by the replay file below and a planning run's learnings slot
+    (spec phase-b/87 VD4), so a U13 citation by `origin_id` reads the same in both."""
+    return (
+        "---\n"
+        + "".join(
+            f"{k}: {e.get(k) if e.get(k) is not None else ''}\n"
+            for k in ("event", "origin_kind", "origin_type", "origin_id",
+                      "author_persona", "author_user_id", "created_at")
+        )
+        + "---\n"
+        + f"{e['text']}\n"
+    )
+
+
 def _compose_dossier_learnings_file(conn, org_id: str, dossier_id: Optional[str]) -> Optional[str]:
     """The request's learning ledger as one markdown file for a planning replay (spec
     phase-b/60, ADR 0189 §3b), oldest first for narrative order. Each entry is a small
@@ -6234,18 +6252,7 @@ def _compose_dossier_learnings_file(conn, org_id: str, dossier_id: Optional[str]
     entries = list(reversed(db.list_dossier_learnings(conn, org_id, dossier_id)))
     if not entries:
         return None
-    blocks: List[str] = []
-    for e in entries:
-        blocks.append(
-            "---\n"
-            + "".join(
-                f"{k}: {e[k] if e[k] is not None else ''}\n"
-                for k in ("event", "origin_kind", "origin_type", "origin_id",
-                          "author_persona", "author_user_id", "created_at")
-            )
-            + "---\n"
-            + f"{e['text']}\n"
-        )
+    blocks: List[str] = [dossier_learning_block(e) for e in entries]
     learnings_dir = Path(tempfile.mkdtemp(prefix="dossier-learnings-"))
     path = learnings_dir / f"{dossier_id}.md"
     path.write_text("\n".join(blocks), encoding="utf-8")

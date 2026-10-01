@@ -705,6 +705,26 @@ export interface BuildEvidenceEntry {
   report?: string;
 }
 
+// spec phase-b/87 (VD7): what a planning run read — one row per input, in this order.
+export interface ContextManifestRow {
+  key: string;
+  label: string;
+  state: "included" | "trimmed" | "none";
+  count: number;
+  chars_kept: number | null;
+  chars_total: number | null;
+  version?: number | null;
+  reason?: string | null;
+  source?: string;
+}
+
+export interface ContextManifest {
+  phase: string;
+  source: string | null;
+  context_version: string | null;
+  inputs: ContextManifestRow[];
+}
+
 export interface Dossier {
   id: string;
   tenant_id: string;
@@ -826,6 +846,8 @@ export interface Dossier {
   // blocking (surfaced only, ADR 0039).
   feature_brief?: FeatureBrief | null;
   feature_brief_error?: string | null;
+  // spec phase-b/87 (VD8): a planning run that could not read its inputs — the reason, in words.
+  run_inputs_error?: { phase: string; reason: string; at: string } | null;
   // unit U15 (ADR 0195 §1): the composed "what happened so far" log — the brief's own
   // appends joined with the request's learning ledger and resolved gate decisions, in
   // timestamp order. A degraded read appends one "notice" entry rather than going silently

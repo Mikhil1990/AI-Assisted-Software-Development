@@ -78,6 +78,27 @@ def _fetch_runtime_context(args: argparse.Namespace, repo_root: Path) -> Optiona
     return bundle
 
 
+def _run_inputs_output(runtime_context: Optional[dict], code_files=()) -> dict:
+    """Spec phase-b/87 (VD9): the bundle's run inputs, sliced by the one loader render — the
+    same slicer and caps the hosted planning runs use, so Claude Code reads the same repo
+    docs the Design panel counted. Empty with no bundle, so old output is unchanged."""
+    if runtime_context is None:
+        return {}
+    from agent_core.cli.run_inputs import render_run_inputs
+
+    slots, manifest = render_run_inputs(runtime_context, phase="plan-context", source="api", code_files=code_files)
+    return {
+        "repo_docs": slots.get("REPO_DOCS", ""),
+        "repo_docs_pages": slots.get("REPO_DOCS_PAGES", []),
+        "feature_brief": slots.get("FEATURE_BRIEF", ""),
+        "intake_answers": slots.get("CLARIFYING_ANSWERS", ""),
+        "dossier_learnings": slots.get("DOSSIER_LEARNINGS", ""),
+        "session_digests": slots.get("SESSION_DIGESTS", ""),
+        "context_version": manifest["context_version"],
+        "context_manifest": manifest,
+    }
+
+
 def cmd_context(args: argparse.Namespace) -> int:
     """Deterministic context gathering (diff + Product Understanding + Incident Learning) —
     no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
@@ -118,6 +139,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         "diff_meta": diff_meta,
         "product_sections": (runtime_context or {}).get("product", {}).get("sections", []),
         "blocks": (runtime_context or {}).get("blocks", []),
+        **_run_inputs_output(runtime_context),
     }
     text = json.dumps(output, indent=2)
     if args.output:
@@ -162,6 +184,7 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
         "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
         "product_sections": (runtime_context or {}).get("product", {}).get("sections", []),
         "blocks": (runtime_context or {}).get("blocks", []),
+        **_run_inputs_output(runtime_context, args.files or ()),
     }
     text = json.dumps(output, indent=2)
     if args.output:

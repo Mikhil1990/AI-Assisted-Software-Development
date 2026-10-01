@@ -98,6 +98,8 @@ import type {
   Level1Dispatch,
   LearningEvent,
   OrgMember,
+  ContextManifest,
+  ContextManifestRow,
   Packet,
   RequiredPacketsResponse,
   RiskScore,
@@ -258,6 +260,91 @@ function latestFeatureSpecPacket(packets: Packet[]): Packet | undefined {
   const candidates = packets.filter((p) => p.type === "feature_spec" && p.status !== "superseded");
   if (candidates.length === 0) return undefined;
   return candidates.reduce((best, p) => (p.version > best.version ? p : best));
+}
+
+// spec phase-b/87 (VD10): "What this run read" — the context manifest of the newest planning
+// packet of THIS phase (not the latest packet: Design's would otherwise show on Analysis).
+// Words only, never colour alone (ADR 0162).
+function runInputsManifest(packets: Packet[], phase: string): { manifest: ContextManifest; packet: Packet } | undefined {
+  let best: { manifest: ContextManifest; packet: Packet } | undefined;
+  for (const p of packets) {
+    if (p.type !== "feature_spec") continue;
+    const m = p.payload_json?.context_manifest as ContextManifest | undefined;
+    if (!m || m.phase !== phase) continue;
+    if (!best || p.created_at > best.packet.created_at) best = { manifest: m, packet: p };
+  }
+  return best;
+}
+
+function runInputsFailure(dossier: Dossier, packets: Packet[], phase: string) {
+  const err = dossier.run_inputs_error;
+  if (!err || err.phase !== phase) return undefined;
+  const found = runInputsManifest(packets, phase);
+  return !found || err.at > found.packet.created_at ? err : undefined;
+}
+
+function hasRunInputsPanel(dossier: Dossier, packets: Packet[], phase: string): boolean {
+  return !!runInputsManifest(packets, phase) || !!runInputsFailure(dossier, packets, phase);
+}
+
+function runInputsRowText(r: ContextManifestRow): string {
+  if (r.state === "none") return `${r.label} — ${r.reason ?? "none"}`;
+  const chars = `${r.chars_kept ?? 0} characters`;
+  let text: string;
+  switch (r.key) {
+    case "brief":
+      text = `${r.label} — v${r.version ?? "?"}, ${chars}`;
+      break;
+    case "intake_answers":
+      text = `${r.label} — ${r.count}, ${chars}`;
+      break;
+    case "learnings":
+      text = `${r.label} — ${r.count} rows`;
+      break;
+    case "session_digests":
+      text = `${r.label} — ${r.count}`;
+      break;
+    case "repo_docs":
+      text = `${r.label} — ${r.count} pages, ${chars}`;
+      break;
+    case "repo_profile":
+      text = `${r.label} — ${chars}`;
+      break;
+    case "code_facts":
+      text = `${r.label} — ${r.count} files from the brief`;
+      break;
+    default:
+      text = `${r.label} — ${r.count}`;
+  }
+  if (r.state === "trimmed") text += ` — trimmed: kept ${r.chars_kept} of ${r.chars_total}`;
+  return text;
+}
+
+function RunInputsPanel({ dossier, packets, phase }: { dossier: Dossier; packets: Packet[]; phase: string }) {
+  const failure = runInputsFailure(dossier, packets, phase);
+  const found = runInputsManifest(packets, phase);
+  if (!failure && !found) return null;
+  return (
+    <section className="mb-3 rounded-md border border-border bg-surface px-3 py-2 text-sm" aria-label="What this run read">
+      <h3 className="m-0 mb-1 text-sm font-semibold text-fg">What this run read</h3>
+      {failure ? (
+        <p className="m-0 text-fg">This run did not start: {failure.reason}</p>
+      ) : (
+        found && (
+          <>
+            <ul className="m-0 list-none p-0">
+              {found.manifest.inputs.map((r) => (
+                <li key={r.key}>{runInputsRowText(r)}</li>
+              ))}
+            </ul>
+            <p className="m-0 mt-1 text-xs text-muted">
+              Read {formatDateTime(found.packet.created_at)}, context {(found.manifest.context_version ?? "").slice(0, 12)}
+            </p>
+          </>
+        )
+      )}
+    </section>
+  );
 }
 
 // spec phase-b/58 (ADR 0187 §3): an empty artifact says who produces it and links where — or
@@ -3122,7 +3209,8 @@ export default function DossierPage() {
             stage.key !== "implementation" &&
             stage.key !== "release_readiness" &&
             stageSections.length === 0 &&
-            !hasGates
+            !hasGates &&
+            !((stage.key === "analysis" || stage.key === "design") && hasRunInputsPanel(dossier, packets, stage.key))
           }
         >
           {stage.key === "triage" && (
@@ -3140,6 +3228,9 @@ export default function DossierPage() {
             </p>
           )}
           {stage.key === "release_readiness" && <PrGoalReviews dossier={dossier} />}
+          {(stage.key === "analysis" || stage.key === "design") && (
+            <RunInputsPanel dossier={dossier} packets={packets} phase={stage.key} />
+          )}
           {stageSections.map((section) => (
               <SectionCard
                 key={section.key}

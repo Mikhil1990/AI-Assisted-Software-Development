@@ -398,6 +398,10 @@ def submit_plan(
         payload["submission_key"] = submission_key
     if body.get("context_version"):
         payload["context_version"] = body["context_version"]
+    # spec phase-b/87 VD7 (ADR 0238): what the run read — brief, answers, learnings,
+    # digests, repo docs, profile, code facts — each with its size or why it was left out.
+    if body.get("context_manifest"):
+        payload["context_manifest"] = body["context_manifest"]
     if body.get("replay_action") and body.get("replay_argv"):
         # unit D12 tasks/02: stashed on every feature_spec packet so a *future* recycle
         # of this one has something to replay.

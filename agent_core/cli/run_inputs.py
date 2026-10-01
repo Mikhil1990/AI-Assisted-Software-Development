@@ -1,0 +1,330 @@
+"""What a planning run reads (ADR 0238, spec phase-b/87 VD1–VD7) — the one loader and the
+one render every planning run uses (`plan` full/analysis/design and `level-2`), and that
+Claude Code's `plan-context`/`context` reuse, so there is no second slicer.
+
+`load_run_inputs` fetches the runtime-context bundle once, by the same transport switch
+`_run_feature_planning`'s `_submit` uses, and writes the repo profile and the dossier's
+session digest into the run's tree before Product Understanding runs. `render_run_inputs`
+turns the bundle into the prompt slots, under the caps, and the context manifest that is
+stored on the `feature_spec` packet. The caps live here and only here (VD5).
+"""
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+# VD5 — characters. Repo docs count page bodies only.
+CAPS = {
+    "repo_profile": 16_000,
+    "repo_docs": 24_000,
+    "brief": 6_000,
+    "intake_answers": 6_000,
+    "learnings": 6_000,
+    "session_digests": 8_000,
+}
+CUT_MARK = "… (cut at the cap)"
+
+NOT_LOADED_NO_CONNECTION = "none: no repo connection — not loaded"
+NOT_LOADED_NO_REQUEST = "none: no request — not loaded"
+
+
+class RunInputsError(Exception):
+    """The bundle could not be read (VD8). The run fails loudly; there is no fallback to
+    planning without it."""
+
+
+@dataclass
+class RunInputs:
+    bundle: dict
+    source: str  # "hosted_db" | "api"
+    code_files: List[str] = field(default_factory=list)
+
+
+def platform_pat() -> Optional[str]:
+    """The one transport switch (ADR 0152 §3/§4, ADR 0153 §4): a PAT on a developer's
+    machine means "over HTTP"; a hosted worker (marked, and holding only the platform's
+    internal admission credential) or a bare local run means "this process's database"."""
+    if os.environ.get("AGENT_PLATFORM_HOSTED_WORKER") == "1":
+        return None
+    return os.environ.get("AGENT_PLATFORM_PAT")
+
+
+def load_run_inputs(
+    org_id: Optional[str],
+    repo_connection_id: str,
+    dossier_id: Optional[str],
+    repo_root: Path,
+    *,
+    phase: str,
+) -> RunInputs:
+    """Fetch the bundle (VD1), write the capped profile and the dossier's digest into
+    `repo_root` (VD3), and return the bundle, its source, and the brief's `touches` paths
+    that exist under `repo_root` (VD5). Raises `RunInputsError` when the fetch fails."""
+    pat = platform_pat()
+    try:
+        if pat:
+            from agent_core import hosted_client
+
+            bundle = hosted_client.get_runtime_context(
+                repo_connection_id, dossier_id, api_url=hosted_client.resolve_api_url(), pat=pat,
+            )
+            source = "api"
+        else:
+            from agent_monitoring import db as monitoring_db
+            from agent_monitoring.runtime_context import build_runtime_context
+
+            conn = monitoring_db.get_connection()
+            try:
+                bundle = build_runtime_context(conn, org_id, repo_connection_id, dossier_id=dossier_id)
+            finally:
+                conn.close()
+            source = "hosted_db"
+    except Exception as exc:  # noqa: BLE001 - RuntimeContextNotFound, HostedClientError, any DB error
+        raise RunInputsError(str(exc) or exc.__class__.__name__) from exc
+
+    profile_text, _ = _capped_profile(bundle)
+    if profile_text:
+        from agent_core.cli.native import _materialize_repo_profile
+
+        _materialize_repo_profile(repo_root, profile_text)
+
+    # VD3: for Product Understanding's own reader only — the prompt gets the digest
+    # through the `{{SESSION_DIGESTS}}` slot (Review Note 1). Skipped when there is none,
+    # so an existing local `session-digests/` is never emptied by a run with nothing to add.
+    digests = (bundle.get("dossier") or {}).get("session_digests") or []
+    if digests:
+        from agent_core.context.docs_bridge import materialize_session_digests
+
+        materialize_session_digests(repo_root, [
+            {"id": d["session_id"], "digest_markdown": d["digest_markdown"], "expires_at": d.get("expires_at")}
+            for d in digests
+        ])
+
+    return RunInputs(bundle=bundle, source=source, code_files=_touches_files(bundle, repo_root))
+
+
+def _touches_files(bundle: dict, repo_root: Path) -> List[str]:
+    """VD5 / contract C2a: the files the brief points at, kept where the path is a file in
+    `repo_root`. Intake writes `touches` as `{block_keys, seam_keys, repos, note}`, so the
+    files are the realization paths of the bundle's `blocks` named by `touches.block_keys`.
+    A list (or comma-separated string) of paths still works. Any other shape names no files."""
+    brief = (bundle.get("dossier") or {}).get("feature_brief") or {}
+    touches = brief.get("touches")
+    if isinstance(touches, dict):
+        keys = {k for k in (touches.get("block_keys") or []) if isinstance(k, str)}
+        paths = [
+            r.get("path")
+            for b in bundle.get("blocks") or []
+            if b.get("block_key") in keys
+            for r in b.get("realizations") or []
+        ]
+    elif isinstance(touches, str):
+        paths = [t.strip() for t in touches.split(",")]
+    elif isinstance(touches, list):
+        paths = touches
+    else:
+        return []
+    out: List[str] = []
+    for path in paths:
+        if isinstance(path, str) and path and path not in out and (repo_root / path).is_file():
+            out.append(path)
+    return out
+
+
+def _capped_profile(bundle: Optional[dict]) -> Tuple[str, int]:
+    """The profile text as it enters the run (capped), and its full length."""
+    profile = ((bundle or {}).get("repo") or {}).get("repo_profile") or ""
+    kept, _, _ = _cap_items([profile], CAPS["repo_profile"]) if profile else ([], 0, [])
+    return ("".join(kept), len(profile))
+
+
+def _cap_items(items: List[str], cap: int, *, sizes: Optional[List[int]] = None) -> Tuple[List[str], int, List[int]]:
+    """VD5 trimming: whole items in order while they fit; the item that crosses the cap is
+    cut at it and ends with `CUT_MARK`; later items are left out. `sizes` lets a caller
+    count only part of an item (repo docs count bodies, not their headings) — then each
+    item is `(head, body)` joined by the caller and only the body is cut. Returns the kept
+    texts, the characters kept (counted the way the cap counts), and the left-out indices."""
+    kept: List[str] = []
+    used = 0
+    left_out: List[int] = []
+    for i, item in enumerate(items):
+        size = len(item) if sizes is None else sizes[i]
+        if used >= cap:
+            left_out.append(i)
+            continue
+        if used + size <= cap:
+            kept.append(item)
+            used += size
+            continue
+        room = cap - used
+        cut_at = len(item) - size + room  # cut the counted part only
+        kept.append(item[:cut_at] + "\n" + CUT_MARK)
+        used = cap
+    return kept, used, left_out
+
+
+def _row(key: str, label: str, *, count: int = 0, chars_kept: Optional[int] = None,
+         chars_total: Optional[int] = None, version=None, reason: Optional[str] = None,
+         source: Optional[str] = None) -> dict:
+    if reason:
+        state = "none"
+    elif chars_total is not None and chars_kept is not None and chars_kept < chars_total:
+        state = "trimmed"
+    else:
+        state = "included"
+    row = {
+        "key": key, "label": label, "state": state, "count": count,
+        "chars_kept": chars_kept, "chars_total": chars_total, "version": version, "reason": reason,
+    }
+    if source:
+        row["source"] = source
+    return row
+
+
+def _count_answer_lines(text: str) -> int:
+    return sum(1 for line in text.splitlines() if "] Q: " in line)
+
+
+def _count_learning_blocks(text: str) -> int:
+    return sum(1 for line in text.splitlines() if line.startswith("event: "))
+
+
+def render_run_inputs(
+    bundle: Optional[dict],
+    *,
+    phase: str,
+    source: Optional[str],
+    answers_file_text: Optional[str] = None,
+    learnings_file_text: Optional[str] = None,
+    code_files=(),
+) -> Tuple[dict, dict]:
+    """The prompt slots (VD4) and the context manifest (VD7). `bundle` is `None` when the
+    run has no repo connection — nothing was fetched. An argv answers/learnings file wins
+    over the bundle's same field, which is then not rendered (VD6)."""
+    from agent_core.agents.qa_engineering import _render_brief
+    from agent_monitoring.api._helpers import _append_answer_lines, dossier_learning_block
+
+    slots: dict = {}
+    rows: List[dict] = []
+    dossier = (bundle or {}).get("dossier")
+    # VD1 / N1: the four request rows say "no request" whenever there is no dossier half
+    # (no connection, or a connection without a request); the two repo rows say
+    # "no repo connection" only when nothing was fetched.
+    no_dossier_reason = NOT_LOADED_NO_REQUEST
+
+    # --- brief
+    brief = (dossier or {}).get("feature_brief")
+    if dossier is None:
+        rows.append(_row("brief", "brief", reason=no_dossier_reason))
+    elif not brief:
+        rows.append(_row("brief", "brief", reason="none: no brief drafted yet"))
+    else:
+        text = _render_brief(brief)
+        kept, chars, _ = _cap_items([text], CAPS["brief"])
+        slots["FEATURE_BRIEF"] = "".join(kept)
+        rows.append(_row("brief", "brief", count=1, chars_kept=chars, chars_total=len(text),
+                         version=brief.get("version")))
+
+    # --- intake answers
+    if answers_file_text is not None:
+        items = [b for b in answers_file_text.split("\n\n") if b.strip()]
+        kept, chars, _ = _cap_items(items, CAPS["intake_answers"])
+        slots["CLARIFYING_ANSWERS"] = "\n\n".join(kept)
+        rows.append(_row("intake_answers", "intake answers", count=_count_answer_lines(answers_file_text),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items), source="replay file"))
+    elif dossier is None:
+        rows.append(_row("intake_answers", "intake answers", reason=no_dossier_reason))
+    elif not dossier.get("intake_answers"):
+        rows.append(_row("intake_answers", "intake answers", reason="none: no answered questions on this request"))
+    else:
+        items = []
+        for a in dossier["intake_answers"]:
+            lines: List[str] = []
+            _append_answer_lines(lines, {"id": a["approval_id"], "persona": a.get("persona")},
+                                 {"questions": a["questions"], "answers": a["answers"]})
+            items.append("\n".join(lines).strip())
+        kept, chars, _ = _cap_items(items, CAPS["intake_answers"])
+        slots["CLARIFYING_ANSWERS"] = "\n\n".join(kept)
+        rows.append(_row("intake_answers", "intake answers",
+                         count=sum(len(a["questions"]) for a in dossier["intake_answers"]),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items)))
+
+    # --- learnings (newest first)
+    if learnings_file_text is not None:
+        import re
+
+        items = [b for b in re.split(r"(?m)^(?=---\nevent: )", learnings_file_text) if b.strip()]
+        kept, chars, _ = _cap_items(items, CAPS["learnings"])
+        slots["DOSSIER_LEARNINGS"] = "\n".join(kept)
+        rows.append(_row("learnings", "learnings", count=_count_learning_blocks(learnings_file_text),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items), source="replay file"))
+    elif dossier is None:
+        rows.append(_row("learnings", "learnings", reason=no_dossier_reason))
+    elif not dossier.get("dossier_learnings"):
+        rows.append(_row("learnings", "learnings", reason="none: no learnings on this request"))
+    else:
+        items = [dossier_learning_block(e) for e in dossier["dossier_learnings"]]
+        kept, chars, _ = _cap_items(items, CAPS["learnings"])
+        slots["DOSSIER_LEARNINGS"] = "\n".join(kept)
+        rows.append(_row("learnings", "learnings", count=len(items),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items)))
+
+    # --- session digests (newest first)
+    if dossier is None:
+        rows.append(_row("session_digests", "session digests", reason=no_dossier_reason))
+    elif not dossier.get("session_digests"):
+        rows.append(_row("session_digests", "session digests", reason="none: no sessions on this request"))
+    else:
+        items = [f"### Session {d['session_id']}\n\n{d['digest_markdown']}" for d in dossier["session_digests"]]
+        kept, chars, _ = _cap_items(items, CAPS["session_digests"])
+        slots["SESSION_DIGESTS"] = "\n\n".join(kept)
+        rows.append(_row("session_digests", "session digests", count=len(items),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items)))
+
+    # --- repo docs (bodies count against the cap; pages in page_key order)
+    pages = (bundle or {}).get("repo_docs")
+    if bundle is None:
+        rows.append(_row("repo_docs", "repo docs", reason=NOT_LOADED_NO_CONNECTION))
+    elif not pages:
+        rows.append(_row("repo_docs", "repo docs", reason="none: not generated yet"))
+    else:
+        items = [f"### {p['title']} (`{p['page_key']}`, v{p['version']})\n\n{p['body_md']}" for p in pages]
+        sizes = [len(p["body_md"]) for p in pages]
+        kept, chars, left_out = _cap_items(items, CAPS["repo_docs"], sizes=sizes)
+        text = "\n\n".join(kept)
+        if left_out:
+            text += "\n\nOther pages (not included — over the cap):\n" + "\n".join(
+                f"- {pages[i]['title']} (`{pages[i]['page_key']}`)" for i in left_out
+            )
+        slots["REPO_DOCS"] = text
+        slots["REPO_DOCS_PAGES"] = [p["page_key"] for i, p in enumerate(pages) if i not in left_out]
+        rows.append(_row("repo_docs", "repo docs", count=len(pages) - len(left_out),
+                         chars_kept=chars, chars_total=sum(sizes)))
+
+    # --- repo profile (written into the tree by the loader, capped the same way)
+    if bundle is None:
+        rows.append(_row("repo_profile", "repo profile", reason=NOT_LOADED_NO_CONNECTION))
+    else:
+        profile_text, profile_total = _capped_profile(bundle)
+        if not profile_text:
+            rows.append(_row("repo_profile", "repo profile", reason="none: repo not onboarded"))
+        else:
+            kept_chars = min(profile_total, CAPS["repo_profile"])
+            rows.append(_row("repo_profile", "repo profile", count=1, chars_kept=kept_chars,
+                             chars_total=profile_total,
+                             version=(bundle.get("repo") or {}).get("repo_profile_version")))
+
+    # --- code facts (Product Understanding's render, scoped by these files; its cap is ADR 0121's)
+    code_files = list(code_files)
+    if code_files:
+        rows.append(_row("code_facts", "code facts", count=len(code_files)))
+    else:
+        rows.append(_row("code_facts", "code facts", reason="none: the brief names no files"))
+
+    manifest = {
+        "phase": phase,
+        "source": source,
+        "context_version": (bundle or {}).get("context_version"),
+        "inputs": rows,
+    }
+    return slots, manifest

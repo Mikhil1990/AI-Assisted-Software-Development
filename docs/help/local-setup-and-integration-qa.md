@@ -136,6 +136,16 @@ curl -s -X POST -H "Authorization: Bearer $AGENT_PLATFORM_PAT" https://app.vyomg
    ```
 5. **If it has open questions or TBDs, stop and ask the human** before any edit.
 
+### Your repo docs in Claude Code
+
+When you plan or build a request in Claude Code, pass the two ids to `plan-context` so your session reads the same repo docs the hosted Design step reads:
+
+```bash
+agent-cli plan-context --repo-path . --repo-connection-id <repo-connection-id> --dossier-id <request-id>
+```
+
+The request id is in the request page's address; the repo connection id is on the repo's row in Settings → Repos. With your token set, the output includes `repo_docs` (the pages), `repo_docs_pages` (their keys) and `context_manifest` (what was kept, trimmed or left out). Without the ids or the token it prints exactly what it did before.
+
 ## Q5 — "How do I report back, and how do I know it landed?"
 
 After you raise the pull request on your git host:

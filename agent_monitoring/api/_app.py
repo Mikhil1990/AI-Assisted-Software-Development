@@ -1747,12 +1747,14 @@ def create_app(
         identity: Identity = Depends(require_org_identity),
     ):
         """The mid-task context bundle (unit R19, ADR 0152 §1, spec phase-d/30
-        `tasks/06`) — `repo`, `product` (with `absent`), `blocks`, an optional
-        `dossier`, and a stable `context_version` (VD12). One read so `agent-cli
-        context`/`plan-context` and Claude Code don't stitch together nine round trips.
-        PAT or cookie; `404` for a `repo_connection_id` or `dossier_id` in another org —
-        never the docs mirror, compiled skills, the digest, or `work_kind` (ADR 0107
-        §4). Composed entirely from `agent_monitoring.runtime_context.build_runtime_context`."""
+        `tasks/06`) — `repo`, `repo_docs`, `product` (with `absent`), `blocks`, an
+        optional `dossier` (with `session_digests`, `intake_answers` and
+        `dossier_learnings`, ADR 0238), and a stable `context_version` (VD12). One read so
+        `agent-cli context`/`plan-context`, Claude Code and every planning run don't
+        stitch together nine round trips. PAT or cookie; `404` for a `repo_connection_id`
+        or `dossier_id` in another org — never the docs mirror, compiled skills, the
+        **section** digest, or `work_kind` (ADR 0107 §4). Composed entirely from
+        `agent_monitoring.runtime_context.build_runtime_context`."""
         from agent_monitoring.runtime_context import RuntimeContextNotFound, build_runtime_context
 
         conn = db.get_connection(app.state.db_path)
@@ -5087,6 +5089,9 @@ def create_app(
                 # failed (`meta.brief_error` names why). Never signed, never blocking.
                 "feature_brief": db.get_dossier_feature_brief(conn, identity.org_id, dossier_id),
                 "feature_brief_error": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("brief_error"),
+                # spec phase-b/87 VD8 (ADR 0238): a planning run that could not read this
+                # request's context — `{phase, reason, at}`, cleared by a later good load.
+                "run_inputs_error": _helpers.split_dossier_claims(dossier["claims_json"])[1].get("run_inputs_error"),
                 # unit U24 (ADR 0212 §4, spec phase-b/73 VD1/VD3): the intake-layer terms
                 # a signer needs defined — the spec-layer terms (once planning has run) come
                 # from the admitted `feature_spec` packet payload, read on the §12 card itself.
