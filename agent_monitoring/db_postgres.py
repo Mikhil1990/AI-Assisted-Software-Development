@@ -1001,6 +1001,34 @@ def attach_conditions_to_packet(conn, org_id: str, packet_id: str, conditions: l
     return get_packet(conn, org_id, packet_id)
 
 
+def close_packet_decision(
+    conn, org_id: str, packet_id: str, *, question: str, answer: str,
+    closed_by_persona: Optional[str], origin_id: str,
+) -> Optional[dict]:
+    """ADR 0243 — see `db_sqlite.close_packet_decision` for the contract."""
+    packet = get_packet(conn, org_id, packet_id)
+    if not packet or packet["status"] != "draft":
+        return None
+    payload = dict(packet["payload_json"] or {})
+    open_rows = list(payload.get("decisions_required") or [])
+    remaining = [r for r in open_rows if r.get("question") != question]
+    if len(remaining) == len(open_rows):
+        return None
+    if remaining:
+        payload["decisions_required"] = remaining
+    else:
+        payload.pop("decisions_required", None)
+    payload["decisions_verified"] = list(payload.get("decisions_verified") or []) + [
+        {"question": question, "answer": answer, "closed_by_persona": closed_by_persona or "unassigned", "origin_id": origin_id}
+    ]
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET payload_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(payload), packet_id, org_id),
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
 def get_stats(conn, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
     db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""

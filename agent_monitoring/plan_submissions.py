@@ -25,7 +25,9 @@ from agent_monitoring.api._helpers import (
     dossier_persona_claims,
     dossier_required_personas,
     queue_pending_stage_questions,
+    spec_decision_questions,
     split_questions_by_target_stage,
+    SPEC_DECISION_ORIGIN,
 )
 from agent_monitoring.notifications import notify_approval_created
 from agent_monitoring.personas import GATE_QUESTION_ROUTING, QUESTION_KIND_OWNERS
@@ -258,6 +260,50 @@ def _compose_feature_brief_entry_text(
     return "\n".join(lines)
 
 
+def _ask_spec_decisions(
+    conn, org_id: str, run_id: Optional[str], dossier_id: str, open_rows: List[dict], *,
+    target_stage: str, stage: str, asked_by: Optional[str],
+) -> None:
+    """ADR 0243: each open `decisions_required` row becomes a question to its owner through
+    the one question channel (ADR 0206) — opened now, or queued until `target_stage` is
+    live. A row already asked on this request (any status, by normalized text) is never
+    asked again, so a resubmitted spec opens nothing new. `origin` lets the answer close
+    the row on the spec and the sign check find what is still open."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        return
+    asked = {
+        _normalize_question_text(q.get("question"))
+        for q, a in spec_decision_questions(conn, org_id, dossier_id)
+        if not a or a["status"] != "withdrawn"
+    }
+    questions = []
+    for r in open_rows:
+        key = _normalize_question_text(r["question"])
+        if key in asked:
+            continue
+        asked.add(key)
+        questions.append({
+            "question": r["question"],
+            "persona": None if r["owner_persona"] == "unassigned" else r["owner_persona"],
+            "target_stage": target_stage,
+            "origin": SPEC_DECISION_ORIGIN,
+        })
+    if not questions:
+        return
+    open_now, deferred = split_questions_by_target_stage(dossier, questions, conn, org_id)
+    if open_now:
+        _open_planning_question_gates(
+            conn, org_id, run_id, dossier_id, open_now,
+            replay_action=None, replay_argv=None, stage=stage, asked_by=asked_by,
+        )
+    if deferred:
+        queue_pending_stage_questions(
+            conn, org_id, dossier_id, deferred,
+            replay_action=None, replay_argv=None, stage=stage, asked_by=asked_by,
+        )
+
+
 def submit_plan(
     conn,
     org_id: str,
@@ -461,6 +507,14 @@ def submit_plan(
             db.append_dossier_feature_brief(conn, org_id, subject_id, entry)
         except Exception:  # noqa: BLE001 - fail-open (ADR 0194 §2)
             logger.warning("feature brief append failed for dossier %s", subject_id, exc_info=True)
+
+    if subject_type == "dossier" and open_rows:
+        _ask_spec_decisions(
+            conn, org_id, run_id, subject_id, open_rows,
+            target_stage="analysis" if analysis_only else "design",
+            stage=body.get("stage", "plan"),
+            asked_by=identity.user_id if identity is not None else None,
+        )
 
     # unit U34 (ADR 0217 §3, spec phase-b/77 VD3): an Analysis-phase submission writes only
     # the `feature_spec` packet above — it is signed by a Domain Expert ratifying §12, not

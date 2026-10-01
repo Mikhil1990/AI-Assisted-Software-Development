@@ -1815,23 +1815,54 @@ def create_app(
         stays the existing approval routes. Opens through `_open_planning_question_gates`
         (routing check, dedup, assignment chain) — no second opening path. `404` for a
         dossier in another org, `422` for a `stage` outside `GATE_QUESTION_ROUTING` or a
-        question the routing row refuses."""
-        from agent_monitoring.personas import GATE_QUESTION_ROUTING
+        question the routing row refuses, an empty question, or one naming no persona or kind.
+        Each question gets the stage's default `target_stage` when it names none, and one
+        about a stage ahead of the live one is queued, not opened (ADR 0218 §2/§3/§6) —
+        the same split `submit_plan` runs. `text` is accepted for `question` (older plugins)."""
+        from agent_monitoring.personas import GATE_QUESTION_ROUTING, default_target_stage
         from agent_monitoring.plan_submissions import _open_planning_question_gates
 
         if body.stage not in GATE_QUESTION_ROUTING:
             raise HTTPException(status_code=422, detail=f"unknown stage {body.stage!r}")
         if not body.questions:
             raise HTTPException(status_code=422, detail="no questions given")
+        questions = []
+        for q in body.questions:
+            text = str(q.get("question") or q.get("text") or "").strip()
+            if not text:
+                raise HTTPException(status_code=422, detail="a question has no text")
+            if not q.get("persona") or not q.get("kind"):
+                raise HTTPException(status_code=422, detail=f"question {text!r} names no persona or kind")
+            # Checked here for every question, not only those opened now: a queued one would
+            # otherwise first meet the routing row when its stage goes live.
+            if q["kind"] not in GATE_QUESTION_ROUTING[body.stage].get(q["persona"], frozenset()):
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"(stage={body.stage!r}, persona={q['persona']!r}, kind={q['kind']!r}) is not admitted by this stage's routing row",
+                )
+            questions.append({
+                **{k: v for k, v in q.items() if k != "text"},
+                "question": text,
+                "target_stage": q.get("target_stage") or default_target_stage(body.stage),
+            })
         conn = db.get_connection(app.state.db_path)
         try:
-            if db.get_dossier(conn, identity.org_id, body.dossier_id) is None:
+            dossier = db.get_dossier(conn, identity.org_id, body.dossier_id)
+            if dossier is None:
                 raise HTTPException(status_code=404, detail="Dossier not found")
-            opened = _open_planning_question_gates(
-                conn, identity.org_id, None, body.dossier_id, body.questions,
-                replay_action=None, replay_argv=None, stage=body.stage, asked_by=identity.user_id,
-            )
-            return {"opened": opened}
+            open_now, deferred = split_questions_by_target_stage(dossier, questions, conn, identity.org_id)
+            opened = []
+            if open_now:
+                opened = _open_planning_question_gates(
+                    conn, identity.org_id, None, body.dossier_id, open_now,
+                    replay_action=None, replay_argv=None, stage=body.stage, asked_by=identity.user_id,
+                )
+            if deferred:
+                queue_pending_stage_questions(
+                    conn, identity.org_id, body.dossier_id, deferred,
+                    replay_action=None, replay_argv=None, stage=body.stage, asked_by=identity.user_id,
+                )
+            return {"opened": opened, "queued": sum(len(v) for v in deferred.values())}
         finally:
             conn.close()
 
@@ -5537,6 +5568,15 @@ def create_app(
                 )
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
+            # ADR 0243: a dossier's spec (Analysis or Design) can't be signed while any of the
+            # spec's own open decisions on the request waits on an answer.
+            if packet["type"] == "feature_spec" and packet["subject_type"] == "dossier":
+                open_q = [
+                    q for stage in ("analysis", "design")
+                    for q in _helpers.open_spec_decisions(conn, identity.org_id, packet["subject_id"], stage)
+                ]
+                if open_q:
+                    raise HTTPException(status_code=409, detail=_helpers.open_decisions_refusal(open_q, None))
             result = db.sign_packet(
                 conn, identity.org_id, packet_id,
                 signed_by=identity.email or identity.user_id,
@@ -5908,6 +5948,14 @@ def create_app(
                 raise HTTPException(
                     status_code=409,
                     detail=personas.refusal_text(f"artifact_missing_{section}", DOSSIER_SECTION_PERSONA[section]),
+                )
+            # ADR 0243: the spec's own open decisions (§12 Analysis, §11 Design) hold the sign
+            # until their owners answer — on every request, sequenced or not.
+            open_q = _helpers.open_spec_decisions(conn, identity.org_id, dossier_id, stage_key) if stage_key else []
+            if open_q:
+                raise HTTPException(
+                    status_code=409,
+                    detail=_helpers.open_decisions_refusal(open_q, DOSSIER_SECTION_PERSONA[section]),
                 )
             # spec phase-b/57 (ADR 0185 §1): §11/§12 have no approvals row, so absence cannot protect
             # them — a sequenced request refuses the flip until it is that step's turn.

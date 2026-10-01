@@ -19,6 +19,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from agent_core.context.codebase_map_project import CODE_SUFFIXES
+from agent_core.git_credentials import repo_full_name_from_url
 from agent_monitoring import db as monitoring_db
 
 MIN_COPIED_LINE = 60
@@ -717,7 +718,8 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
                     continue
                 for pg in monitoring_db.list_repo_docs_pages(conn, org_id, c["id"]):
                     if pg["page_key"].startswith("contracts"):
-                        other.append(f"@{c['id']}/{pg['page_key']} — {c.get('remote_url') or ''}")
+                        # X3 / ADR 0070: the repo's `owner/name`, never its raw URL.
+                        other.append(f"@{c['id']}/{pg['page_key']} — {repo_full_name_from_url(c.get('remote_url')) or ''}")
             reply = call("contracts", "contracts", {"FILES": _files_block(files), "OTHER_CONTRACTS": "\n".join(other) or "(none)"})
             body = str(reply.get("body_md") or "").strip()
             if body:
@@ -769,7 +771,9 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
 
     # workflows
     folder_paths = [f["path"] for f in report]
-    if folder_paths and (endpoints or others_found or len(folder_paths) > 1):
+    # M3: the list call runs only when a workflow page is wanted, so a bad reply never fails
+    # a rewrite that asked for no workflow page.
+    if want("workflows") and folder_paths and (endpoints or others_found or len(folder_paths) > 1):
         depends: Dict[str, set] = {}
         for e in map_data.get("edges", []):
             a, b = _folder_of(e["from"]), _folder_of(e["to"])
@@ -831,8 +835,15 @@ def write_repo_docs_pages(
     nothing written (VD11)."""
     ctx = _LinkContext(clone_dir, map_data, {}, conn, org_id, connection["id"])
     only = None if only_pages is None else set(only_pages)
-    want = (lambda key: True) if only is None else (lambda key: key in only)
+    # M3: a stale split page `contracts/<slug>` is rewritten through the one contracts call,
+    # and every contracts page that call produces is written with it.
+    if only is not None and any(k.startswith("contracts/") for k in only):
+        only.add("contracts")
+    want = (lambda key: True) if only is None else (
+        lambda key: key in only or (key == "workflows" and any(k.startswith("workflows/") for k in only)))
     ai, usages = _run_ai_calls(conn, org_id, connection, map_data, ctx, want)
+    if only is not None and "contracts" in only:
+        only |= {e["key"] for e in ai["extra_pages"] if e["kind"] == "contracts"}
     pages, links = build_code_pages(conn, org_id, connection, clone_dir, map_data, ai=ai, ctx=ctx, only_pages=only)
     if only is None:
         # U43 (VD8): a full write deletes every page it did not produce, so the request

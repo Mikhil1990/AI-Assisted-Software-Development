@@ -1,6 +1,6 @@
 # 0239. Every question carries one recommendation, and an answer records whether it was the recommendation; a human still answers
 
-**Status:** Accepted (decision recorded; nothing built — unit U45, spec [phase-b/88](../constitution/specs/phase-b/88-trust-your-recommendation/spec-plan.md))
+**Status:** Accepted (decision recorded; code built, owner demo pending — see the spec Status line — unit U45, spec [phase-b/88](../constitution/specs/phase-b/88-trust-your-recommendation/spec-plan.md))
 **Date:** 2026-10-01
 **Request:** [07-trust-your-recommendation](../constitution/requests/07-trust-your-recommendation/request.md) — contract rows C1, C2, C3
 **Amends:** [ADR 0114](0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md) §4(a) (options only "when the question has a small set of plausible answers"); [ADR 0206](0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) §1 (the intake item's `options?` shape).

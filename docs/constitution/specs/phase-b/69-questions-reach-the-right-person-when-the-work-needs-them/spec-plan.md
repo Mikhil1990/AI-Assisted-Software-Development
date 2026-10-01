@@ -140,6 +140,8 @@ All rows closed 2026-09-24 by owner rulings. None may be re-opened by a build se
 
     **Note 2026-10-01 (VD5, VD7, VD8, VD9, VD11 — Mode A correction):** [ADR 0218](../../../../decisions/0218-a-question-for-an-earlier-stage-locks-the-live-stage-a-question-for-a-later-stage-does-not-exist-until-it-and-every-question-blocks.md) §6 retired `blocking` and `assumed_option` (the trailing-marker parse is already removed). Wherever VD5, VD7, VD8, VD9 say `blocking`, `--blocking`, `--assume`, `assumed_option` or `differs_from_assumption`, those are struck: every question blocks, and the `answered_questions` entry is `{approval_id, dossier_id, stage, question, answer}`. The ask route, `agent-cli ask`, the bucket and the `feature-build` step are still unbuilt and kept (owner, statement #24); the skill step drops "if it blocks". VD11 stands (statement #25). Session A is built; sessions B and C are folded into one task file, `tasks/03` (session B).
 
+    **Note 2026-10-01 (owner, request 01 statement #27 — [ADR 0243](../../../../decisions/0243-a-specs-own-open-decisions-are-asked-through-the-one-question-channel-and-hold-its-sign.md)):** the one question channel now also carries the spec's own `decisions_required` rows — each becomes a question to its owner (`origin: "decisions_required"`, target stage `analysis` or `design`), a row already asked is never re-asked, the §11/§12 ratify, the packet sign and mark-ready return 409 naming any still open, and an answer moves the row to `decisions_verified` on every draft spec of the request. Review #11.
+
 ## Scope boundary — not in this spec
 
 - Email or Slack notification of a waiting question (parked, P3).

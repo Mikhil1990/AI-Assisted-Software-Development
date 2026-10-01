@@ -110,6 +110,12 @@ never becomes a checkbox or part of `ratified_repos`.
 - When the brief gave no usable repo the card says *"the brief named no repos"*.
 - Each name in `brief_repos_unmatched` and each VD5 repo is a note, not a checkbox.
 - The card **always** sends the ticked set as `ratified_repos` (today it sends only when changed).
+- *Amended 2026-10-01 (owner, request 09 statements #11–#14; code review M4):* with **every** proposed repo
+  ticked the card sends **no** `ratified_repos`, so the server keeps the full keyword match and its predicted
+  touches lose no block that no repo realizes (and are not emptied when `dispatch.repos` is empty). Any narrower
+  ticked set — the brief's untouched pre-ticks included — is still sent, so Walk 1 holds. Repos read as
+  `owner/name` (from `GET /orgs/{org}/repos` via `repoLabel`), never a connection id or a URL; the ids stay the
+  values sent (D4, L1). Server unchanged.
 - The wording lives in `frontend/src/copy.ts`. No new server field: the reasons are built in the SPA
   from `dispatch` and the two `patch_data` keys.
 
@@ -181,6 +187,7 @@ and any matched-but-outside repo is shown as a VD5 note.
    Walk 1 and 5 (A5, A8).
 8. **Always send `ratified_repos`.** With today's "only when changed" rule, a card seeded to A-only that
    the PM approves untouched sends nothing, and the server cuts A and B.
+   *(2026-10-01: narrowed by the VD6 amendment — only an all-ticked set is omitted; an A-only card still sends `[A]`.)*
 9. **Reuse the guard** (C8). `required_personas_pending` already blocks approval until the job's call
    (which drafts the brief) lands. Do not add a second guard or a brief-specific wait.
 10. **Both backends** for `refresh_level_1_brief_repos`. Same signature, same guard.

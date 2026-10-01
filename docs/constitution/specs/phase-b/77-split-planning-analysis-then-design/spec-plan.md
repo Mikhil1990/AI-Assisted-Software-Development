@@ -95,6 +95,11 @@ a dated note if a later step needs to revise one.
   Becomes `bool((_dossier_feature_spec_packet(conn, org_id, dossier) or {}).get("payload_json",
   {}).get("acceptance_criteria"))`. This is a correction inherited from phase-b/75's own recorded
   placeholder (VD1 there), not a reopening of that spec.
+- **VD7 (2026-10-01, owner, request 04 statement #100 — [ADR 0242](../../../../decisions/0242-analysis-waits-for-the-intake-answers-a-pending-intake-question-holds-the-level-2-jobs.md), amends ADR 0103 §5).**
+  Analysis waits for the intake answers: while an intake question is pending, level-1 approval cuts the
+  hand-offs but holds their `level-2` jobs on the dossier meta (`held_level_2`); the last answer (or reject /
+  kill) enqueues one per hand-off. The request page offers an earlier-stage question (intake included) before
+  the live stage's signer. Review #8.
 
 ## Steps
 

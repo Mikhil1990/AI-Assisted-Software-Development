@@ -301,7 +301,31 @@ def docs_relevant_to_files(repo_root: Path, files: Set[str], db_path: Optional[P
 SESSION_DIGESTS_ROOT = "session-digests"
 
 
-def materialize_session_digests(repo_root: Path, sessions: List[Dict], now: Optional[str] = None) -> int:
+def digest_expired(expires_at: Optional[str], now: Optional[str] = None) -> bool:
+    """True when a session digest's `expires_at` has passed (Phase D spec 09 D6, ADR 0049).
+    Timestamps in this store mix naive and UTC-aware ISO strings (SQLite stores what it's
+    given; Postgres round-trips tz-aware), so both sides compare as naive UTC wall-clock
+    values — a session written by either backend expires consistently. An unparseable or
+    absent value never expires."""
+    from datetime import datetime, timezone
+
+    def _naive_utc(dt: datetime) -> datetime:
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+
+    if not expires_at:
+        return False
+    try:
+        expires = _naive_utc(datetime.fromisoformat(expires_at))
+    except ValueError:
+        return False
+    return expires <= _naive_utc(datetime.fromisoformat(now) if now else datetime.now(timezone.utc))
+
+
+def materialize_session_digests(
+    repo_root: Path, sessions: List[Dict], now: Optional[str] = None, *, prune: bool = True,
+) -> int:
     """Project session digests (Phase D spec 09) from their platform-side source of
     record onto disk, under `<repo_root>/session-digests/`, so `build_index()` can walk
     them like any other doc root — D2 (Verified Decisions, spec 09): platform-side
@@ -320,32 +344,16 @@ def materialize_session_digests(repo_root: Path, sessions: List[Dict], now: Opti
 
     Idempotent: re-running replaces the digest file for every session encountered and
     removes stale ones for sessions no longer eligible, matching `build_index()`'s own
-    idempotency contract just above."""
-    from datetime import datetime, timezone
-
-    def _naive_utc(dt: datetime) -> datetime:
-        # Timestamps in this store mix naive and UTC-aware ISO strings (SQLite stores
-        # what it's given; Postgres round-trips tz-aware). Compare on naive UTC wall-clock
-        # values so a session written by either backend expires consistently.
-        if dt.tzinfo is not None:
-            return dt.astimezone(timezone.utc).replace(tzinfo=None)
-        return dt
-
-    now_dt = _naive_utc(datetime.fromisoformat(now) if now else datetime.now(timezone.utc))
-
+    idempotency contract just above. `prune=False` writes without removing any other file —
+    for a caller writing into a developer's own checkout, whose other digests are not ours."""
     digests_dir = repo_root / SESSION_DIGESTS_ROOT
     digests_dir.mkdir(parents=True, exist_ok=True)
 
     written_ids = set()
     written = 0
     for session in sessions:
-        expires_at = session.get("expires_at")
-        if expires_at:
-            try:
-                if _naive_utc(datetime.fromisoformat(expires_at)) <= now_dt:
-                    continue
-            except ValueError:
-                pass
+        if digest_expired(session.get("expires_at"), now):
+            continue
         digest_markdown = session.get("digest_markdown")
         if not digest_markdown:
             continue
@@ -354,7 +362,7 @@ def materialize_session_digests(repo_root: Path, sessions: List[Dict], now: Opti
         written_ids.add(session_id)
         written += 1
 
-    if digests_dir.is_dir():
+    if prune and digests_dir.is_dir():
         for existing in digests_dir.glob("*.md"):
             if existing.stem not in written_ids:
                 existing.unlink()

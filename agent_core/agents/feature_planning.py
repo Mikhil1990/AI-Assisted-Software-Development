@@ -1,7 +1,7 @@
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
@@ -319,19 +319,21 @@ _UX_INTENT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORE
 # considered. A risk without a non-empty `source` is dropped, not shown (VD3) — the same
 # regex both requires and captures it, so a malformed or source-less line simply fails
 # the match and is logged, never raised.
-RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL | re.IGNORECASE)
 # unit U46 (ADR 0240, spec phase-b/89 VD3): an optional trailing criterion number — the
 # `source` group is lazy and stops before it, so a line without the suffix matches exactly as before.
 _RISK_LINE_RE = re.compile(
-    r"^-\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+?)(?:\s*—\s*criterion:\s*(\d+))?\s*$",
+    r"^(?:[-*]|\d+[.)])\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+?)(?:\s*—\s*criterion:\s*(\d+))?\s*$",
     re.IGNORECASE,
 )
 
 # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Analysis-phase-only required heading —
 # a plain bullet list, one criterion per line, no em-dash-delimited fields (unlike every
 # other section here, a criterion is a single string, not a structured dict).
-ACCEPTANCE_CRITERIA_RE = re.compile(r"##\s*Acceptance Criteria\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
-_ACCEPTANCE_CRITERION_LINE_RE = re.compile(r"^-\s*(.+)$")
+# spec phase-b/89 (D6, 2026-10-01): any heading case, and `-`, `*` or `1.` bullets — Claude
+# Code's direct submit parses a file a person may have edited by hand.
+ACCEPTANCE_CRITERIA_RE = re.compile(r"##\s*Acceptance Criteria\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL | re.IGNORECASE)
+_ACCEPTANCE_CRITERION_LINE_RE = re.compile(r"^(?:[-*]|\d+[.)])\s*(.+)$")
 
 # unit U13 (ADR 0190 §1/§2): the decision ledger's two Format B headings, also before
 # `## Spec Plan`. Bounded by the next `##`; searched only in the text ahead of the spec so a
@@ -600,6 +602,25 @@ def resolve_carried_decisions(carried_required: List[dict], answers_text: str) -
     return verified, still_open
 
 
+def parse_criteria_and_risks(text: str) -> Tuple[List[str], List[dict]]:
+    """`## Acceptance Criteria` and `## Risks` out of a whole reply or spec file — the one
+    parser for the hosted Analysis reply and Claude Code's direct submit (`submit-plan`).
+    Unit U46 (ADR 0240, VD3): a risk's `criterion` must name a criterion that exists; out
+    of range, only the number is dropped — the risk is kept (Review Note 2)."""
+    accept_match = ACCEPTANCE_CRITERIA_RE.search(text)
+    risks_match = RISKS_RE.search(text)
+    acceptance_criteria = _parse_acceptance_criteria(accept_match.group(1)) if accept_match else []
+    risks = _parse_risks(risks_match.group(1)) if risks_match else []
+    for risk in risks:
+        if "criterion" in risk and not 1 <= risk["criterion"] <= len(acceptance_criteria):
+            logger.warning(
+                "feature_planning._parse_plan_output: risk %r names criterion %d, outside "
+                "1..%d — the number is dropped, the risk is kept",
+                risk["risk"], risk["criterion"], len(acceptance_criteria),
+            )
+            del risk["criterion"]
+    return acceptance_criteria, risks
+
 def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
     spec_match = SPEC_RE.search(text)
     task_match = TASK_RE.search(text)
@@ -612,24 +633,12 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
     if planned:
         summary_match = PLAIN_SUMMARY_RE.search(text)
         alt_match = ALTERNATIVES_RE.search(text)
-        risks_match = RISKS_RE.search(text)
         terms_match = TERMS_RE.search(text)
         constraints_match = CONSTRAINTS_RE.search(text)
         ux_intent_match = UX_INTENT_RE.search(text)
         head = text[: spec_match.start()] if spec_match else text
         required, claims = _parse_decisions(head)
-        acceptance_criteria = _parse_acceptance_criteria(accept_match.group(1)) if accept_match else []
-        risks = _parse_risks(risks_match.group(1)) if risks_match else []
-        # unit U46 (ADR 0240, VD3): a risk's `criterion` must name a criterion that exists;
-        # out of range, only the number is dropped — the risk is kept (Review Note 2).
-        for risk in risks:
-            if "criterion" in risk and not 1 <= risk["criterion"] <= len(acceptance_criteria):
-                logger.warning(
-                    "feature_planning._parse_plan_output: risk %r names criterion %d, outside "
-                    "1..%d — the number is dropped, the risk is kept",
-                    risk["risk"], risk["criterion"], len(acceptance_criteria),
-                )
-                del risk["criterion"]
+        acceptance_criteria, risks = parse_criteria_and_risks(text)
         return FeaturePlanResult(
             status="planned",
             spec_plan=spec_match.group(1).strip() if spec_match else "",

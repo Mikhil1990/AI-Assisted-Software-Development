@@ -28,6 +28,7 @@ import {
   fetchDossier,
   fetchOrgMembers,
   fetchPackets,
+  fetchRepoConnections,
   fetchRequiredPackets,
   openLevel1Decision,
   closeDossier,
@@ -70,6 +71,7 @@ import { useIdentity } from "../identity";
 import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
 import TestPlanByCriterion from "../components/TestPlanByCriterion";
 import { stripFrontmatter } from "./Sessions";
+import { repoLabel } from "./product/repos";
 import Markdown from "../components/Markdown";
 import { requestPath } from "../requestLinks";
 import {
@@ -2000,7 +2002,9 @@ function ScopePanel({
   const seededFor = useRef<string | null>(null);
   // ADR 0177 §1 / ADR 0241: the editable repo set. A repo is seeded ticked iff the join proposed it
   // (`dispatch.repos`) AND the brief names it (`brief_repos`); when no proposed repo is in the brief,
-  // every proposed repo is ticked. The ticked set is always sent as `ratified_repos` on approve.
+  // every proposed repo is ticked. Spec phase-b/90 VD6 (amended 2026-10-01, D3): with every proposed
+  // repo ticked nothing is sent, so the server keeps the full keyword match and loses no touched
+  // block (M4); any narrower set — the brief's untouched pre-ticks included — is sent.
   const dispatchRepos = dispatch?.repos ?? [];
   const briefRepos = gatePayload?.brief_repos;
   const usableRepos = dispatchRepos.filter((r) => briefRepos?.includes(r));
@@ -2032,6 +2036,19 @@ function ScopePanel({
     });
   };
   const briefNamedNone = usableRepos.length === 0;
+  const reposToSend = () =>
+    repoSet.size === dispatchRepos.length && dispatchRepos.every((r) => repoSet.has(r)) ? undefined : [...repoSet];
+  // L1 (D4): repos read as `owner/name`, never a connection id or a URL (ADR 0070). The ids stay
+  // the values sent; until the list loads (or if it fails) the id is the fallback label.
+  const { orgId } = useParams<{ orgId: string }>();
+  const [repoNames, setRepoNames] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!orgId) return;
+    fetchRepoConnections(orgId)
+      .then((conns) => setRepoNames(new Map(conns.map((c) => [c.id, repoLabel(c.remote_url)]))))
+      .catch(() => setRepoNames(new Map()));
+  }, [orgId]);
+  const repoName = (id: string) => repoNames.get(id) ?? id;
   const blockNamesForRepo = (repo: string) => {
     const keys = new Set((dispatch?.realizations ?? []).filter((x) => x.repo_connection_id === repo).map((x) => x.block_key));
     return (dispatch?.blocks ?? []).filter((b) => keys.has(b.block_key)).map((b) => b.name ?? humaniseKey(b.block_key));
@@ -2115,7 +2132,7 @@ function ScopePanel({
                       <li key={r}>
                         <label className="flex cursor-pointer items-center gap-2 text-sm">
                           <input type="checkbox" checked={repoSet.has(r)} disabled={busy} onChange={() => toggleRepo(r)} />
-                          <span className="text-fg">{r}</span>
+                          <span className="text-fg">{repoName(r)}</span>
                           {!briefNamedNone && !usableRepos.includes(r) && (
                             <span className="text-muted">
                               {noMatch || blockNamesForRepo(r).length === 0
@@ -2128,7 +2145,7 @@ function ScopePanel({
                     ))}
                   </ul>
                 ) : (
-                  <Chips items={dispatch.repos} />
+                  <Chips items={dispatch.repos.map(repoName)} />
                 )}
                 {pending && briefNamedNone && !stillComputing && (
                   <span className="text-xs text-muted">{LEVEL_1_REPOS.briefNamedNone}</span>
@@ -2138,7 +2155,7 @@ function ScopePanel({
                     .filter((r) => !dispatchRepos.includes(r))
                     .map((r) => (
                       <span key={`other-${r}`} className="text-xs text-muted">
-                        {LEVEL_1_REPOS.briefOtherRepo(r)}
+                        {LEVEL_1_REPOS.briefOtherRepo(repoName(r))}
                       </span>
                     ))}
                 {pending &&
@@ -2282,7 +2299,7 @@ function ScopePanel({
               {handoffs.map((h) => (
                 <li key={h.id} className="flex flex-col gap-1">
                   <Tooltip content={`Cut from building-blocks version ${h.section_05_version}.`}>
-                    <strong tabIndex={0} className="w-fit text-sm text-fg">{h.repo_connection_id}</strong>
+                    <strong tabIndex={0} className="w-fit text-sm text-fg">{repoName(h.repo_connection_id)}</strong>
                   </Tooltip>
                   <span className="text-xs text-muted">
                     Parts: {h.document.slice.blocks.map((b) => b.name ?? humaniseKey(b.block_key)).join(", ") || "none"}
@@ -2363,7 +2380,7 @@ function ScopePanel({
                       gate.id,
                       [...ratified],
                       (workKind || undefined) as WorkKind | undefined,
-                      [...repoSet],
+                      reposToSend(),
                     ),
                   )
                 }

@@ -369,7 +369,13 @@ def _compute_and_store_required_personas(
                     conn, org_id, name=(org or {}).get("name") or "Product",
                     ontology_version=CURRENT_ONTOLOGY_VERSION,
                 )
-                mirrored = _load_product_inputs(conn, org_id, product["id"])
+                # X3 / ADR 0070: the model sees `owner/name`, never a raw URL. A copy — the
+                # loader's `(remote_url, scan_root)` identity feeds the 01/03/12 input digest
+                # (ADR 0047 §2, ADR 0135 §1) and is not changed.
+                mirrored = json.loads(
+                    json.dumps(_load_product_inputs(conn, org_id, product["id"])),
+                    object_hook=lambda d: {**d, "remote_url": repo_connection_name(d)} if "remote_url" in d else d,
+                )
                 connections = monitoring_db.list_repo_connections(conn, org_id)
                 # spec phase-b/90 VD4: the model sees `owner/name`, never a raw URL (X3 / ADR 0070).
                 repo_names = [repo_connection_name(c) for c in connections]
@@ -472,6 +478,9 @@ def _compute_and_store_required_personas(
                     conn, org_id, dossier_id, brief_repos, brief_repos_unmatched
                 )
             except Exception as exc:  # noqa: BLE001 - best-effort, like the sibling writes
+                # A failed statement leaves a Postgres connection in an aborted transaction;
+                # every write above has committed, so roll back before the writes below.
+                conn.rollback()
                 logger.warning("brief repos not written to the level-1 gate: %s", exc)
             # unit U19 (ADR 0206 §1, VD6): a tagged decision opens the same one question
             # channel every other stage uses — never a second path, and never at the cost
@@ -516,6 +525,7 @@ def _compute_and_store_required_personas(
                             asked_by=initiated_by,
                         )
             except Exception as _intake_exc:  # noqa: BLE001 - never costs the brief
+                conn.rollback()  # as above: the error write below needs a live transaction
                 merge_dossier_meta(
                     conn, org_id, dossier_id,
                     {"intake_question_error": f"{type(_intake_exc).__name__}: {_intake_exc}"},

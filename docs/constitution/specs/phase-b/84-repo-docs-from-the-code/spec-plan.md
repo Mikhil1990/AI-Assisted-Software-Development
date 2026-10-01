@@ -169,6 +169,20 @@ All closed 2026-09-30. Each row names where it landed.
   only the stale pages. A repo that cannot be read keeps its pages `stale`, its `repo_docs` step shows
   "couldn't re-read: <reason>", and the remaining repos and the cross-repo pass still run; the job then
   exits 1 naming each repo that failed. No second job, no job chaining.
+  *Amended 2026-10-01 (owner, request 05 statement #62; review G1):* the click also re-reads every
+  connection that has **no** repo-docs pages and has been read once (`last_reindexed_at` set) — a repo
+  connected before U41 — and writes **all** its pages, as on a first read (one full sandboxed read plus
+  the repo-docs AI calls). Same `cmd_onboard_repo` re-read, with `write_all_repo_docs=True` making
+  `write_pages` true; `cmd_understand_product`'s helper is renamed `_reread_repos_needing_docs`. The
+  diff-first rule is unchanged: a repo with pages is re-read only when one is stale and only the stale
+  pages are rewritten; brain sections still skip on a matching input digest and otherwise apply a
+  change list (ADR 0047/0135, 0169/0170). A zero-page repo has nothing to diff against. Push and the
+  Settings Re-read stay link-check only (VD10). Failure stays VD11-loud.
+  *Note 2026-10-01 (owner, request 05 statement #66; review M3):* a stale split contracts page
+  (`contracts/<slug>`) is rewritten through the one contracts call, and every contracts page that call produces
+  is written with it; the `workflow-list` call runs only when a `workflows/<slug>` page (or a full write) is
+  wanted, so a bad list reply can no longer fail a rewrite that asked for no workflow page. VD11 unchanged. A
+  partial write still never deletes a page, so a contracts section renamed by the model leaves its old page.
 - **VD13 — where people read it** (Q6 = A, #27). Product → Repositories: each repo card gets a
   **Repo docs** link opening a reader (page list — Overview, Profile, Entry points, Contracts, Folders,
   Workflows, Decisions — and the selected page). Each line shows its source links; a GitHub connection's

@@ -63,3 +63,7 @@ data/agent_history.jsonl
 
 # maintenance-skill reports (local analysis output)
 .audit-reports/
+
+# Production DB digests from `agent-cli proddb` — real customer data, never committed (2026-10-01).
+proddb-*.jsonl
+proddb-*.md

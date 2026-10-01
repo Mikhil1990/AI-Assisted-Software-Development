@@ -1055,6 +1055,36 @@ def attach_conditions_to_packet(conn: sqlite3.Connection, org_id: str, packet_id
     return get_packet(conn, org_id, packet_id)
 
 
+def close_packet_decision(
+    conn: sqlite3.Connection, org_id: str, packet_id: str, *, question: str, answer: str,
+    closed_by_persona: Optional[str], origin_id: str,
+) -> Optional[dict]:
+    """ADR 0243: an answered spec-decision question moves its `decisions_required` row to
+    `decisions_verified` on the still-`draft` packet that asked it — an in-place annotation
+    like `attach_conditions_to_packet`, never a new version. A packet that is gone or no
+    longer a draft is left alone (returns None): the next re-draft carries the answer."""
+    packet = get_packet(conn, org_id, packet_id)
+    if not packet or packet["status"] != "draft":
+        return None
+    payload = dict(packet["payload_json"] or {})
+    open_rows = list(payload.get("decisions_required") or [])
+    remaining = [r for r in open_rows if r.get("question") != question]
+    if len(remaining) == len(open_rows):
+        return None
+    if remaining:
+        payload["decisions_required"] = remaining
+    else:
+        payload.pop("decisions_required", None)
+    payload["decisions_verified"] = list(payload.get("decisions_verified") or []) + [
+        {"question": question, "answer": answer, "closed_by_persona": closed_by_persona or "unassigned", "origin_id": origin_id}
+    ]
+    conn.execute(
+        "UPDATE packets SET payload_json = ? WHERE id = ? AND tenant_id = ?",
+        (json.dumps(payload), packet_id, org_id),
+    )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
 def get_stats(conn: sqlite3.Connection, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — run volume,
     per-action pass/fail, pending-approval count, and average approval turnaround.

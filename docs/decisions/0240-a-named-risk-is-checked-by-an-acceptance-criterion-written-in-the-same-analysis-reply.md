@@ -1,6 +1,6 @@
 # 0240. A named risk is checked by an acceptance criterion, written in the same Analysis reply
 
-**Status:** Accepted (decision recorded; nothing built — unit U46, spec [phase-b/89](../constitution/specs/phase-b/89-the-spec-carries-a-checkable-list/spec-plan.md))
+**Status:** Accepted (decision recorded; code built, owner demo pending — see the spec Status line — unit U46, spec [phase-b/89](../constitution/specs/phase-b/89-the-spec-carries-a-checkable-list/spec-plan.md))
 **Date:** 2026-10-01
 **Request:** [08-spec-carries-checkable-list](../constitution/requests/08-spec-carries-checkable-list/request.md) — contract row C2
 **Amends:** [ADR 0208](0208-a-features-risks-start-from-product-incidents-and-are-filled-in-for-the-feature-at-spec-writing-and-after-the-build.md) §2 (the spec-writing risk entry `{risk, why, source}` gains `criterion`).

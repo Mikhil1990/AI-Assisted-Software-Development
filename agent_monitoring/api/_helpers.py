@@ -456,8 +456,9 @@ class PlanSubmissionRequest(BaseModel):
 
 class AskQuestionsRequest(BaseModel):
     """POST /api/runtime/questions body (unit U19, ADR 0204 §3, VD7) — a developer's Claude
-    Code session asking questions mid-build. Each question dict is `{text, persona, kind,
-    options?}`; every question blocks (ADR 0218 §6)."""
+    Code session asking questions mid-build. Each question dict is `{question, persona, kind,
+    target_stage?, options?}` (`text` still accepted for `question`); every question blocks
+    (ADR 0218 §6)."""
 
     dossier_id: str
     stage: str = "build"
@@ -1161,6 +1162,11 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
     data = FeatureSpecBuildApproval.model_validate_json(approval["patch_data"] or "{}")
     if data.feature_spec_packet_id:
         packet = db.get_packet(conn, org_id, data.feature_spec_packet_id)
+        # ADR 0243: the spec's own open decisions hold its sign until they're answered.
+        if packet and packet["subject_type"] == "dossier":
+            open_q = open_spec_decisions(conn, org_id, packet["subject_id"], "design")
+            if open_q:
+                raise HTTPException(status_code=409, detail=open_decisions_refusal(open_q, approval.get("persona")))
         if packet and packet["status"] != "signed":
             db.sign_packet(
                 conn, org_id, data.feature_spec_packet_id, signed_by=resolved_by
@@ -1929,6 +1935,43 @@ def flush_pending_stage_questions(conn, org_id: str, dossier_id: str, target_sta
     merge_dossier_meta(conn, org_id, dossier_id, {PENDING_STAGE_QUESTIONS_META_KEY: queues})
 
 
+SPEC_DECISION_ORIGIN = "decisions_required"
+
+
+def spec_decision_questions(conn, org_id: str, dossier_id: str) -> List[Tuple[dict, dict]]:
+    """Every spec-decision question on this request (ADR 0243) as `(question, approval)` —
+    the asked ones, any status — plus the still-queued ones as `(question, {})`."""
+    out: List[Tuple[dict, dict]] = []
+    for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id):
+        for q in json.loads(a.get("patch_data") or "{}").get("questions") or []:
+            if q.get("origin") == SPEC_DECISION_ORIGIN:
+                out.append((q, a))
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    _, meta = split_dossier_claims((dossier or {}).get("claims_json"))
+    for entries in (meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).values():
+        for entry in entries:
+            for q in entry.get("questions") or []:
+                if q.get("origin") == SPEC_DECISION_ORIGIN:
+                    out.append((q, {}))
+    return out
+
+
+def open_spec_decisions(conn, org_id: str, dossier_id: Optional[str], stage: str) -> List[str]:
+    """ADR 0243: the spec's own open decisions for `stage` (`analysis` | `design`) still
+    waiting on an answer — pending or queued. Non-empty ⇒ that stage's spec can't be
+    signed. No model call."""
+    if not dossier_id:
+        return []
+    return [
+        q["question"] for q, a in spec_decision_questions(conn, org_id, dossier_id)
+        if q.get("target_stage") == stage and (not a or a["status"] == "pending")
+    ]
+
+
+def open_decisions_refusal(questions: List[str], persona: Optional[str]) -> str:
+    return " ".join([personas.refusal_text("open_decisions", persona)] + [f"“{q}”" for q in questions])
+
+
 def request_section_signers() -> list:
     """The dossier's ratifiable arc42 sections and who signs each, in sign-off order — the
     server's single source (spec phase-b/74, ADR 0216 §1-§2 VD3), replacing `Dossier.tsx`'s
@@ -2174,12 +2217,25 @@ def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org
             # stage locks it and goes first — the signer waits on the answer, not the
             # reverse. ADR 0222 §2: among several pending stage questions, the one offered
             # is the ratified sequence's first signer, not the newest row (`list_approvals`
-            # orders `created_at DESC`, which is recency, not sign-off order).
+            # orders `created_at DESC`, which is recency, not sign-off order). ADR 0242: an
+            # earlier stage's question (intake included — `live_stage` is never `intake`)
+            # is offered too, earliest stage first, so its persona is never out of turn.
+            order = list(REQUEST_STAGES)
+            live_index = order.index(live_stage)
+
+            def _earliest_stage(a: dict) -> Optional[int]:
+                idx = [
+                    order.index(q.get("target_stage"))
+                    for q in (json.loads(a.get("patch_data") or "{}").get("questions") or [])
+                    if q.get("target_stage") in order and order.index(q.get("target_stage")) <= live_index
+                ]
+                return min(idx) if idx else None
+
             stage_questions = sorted(
                 (a for a in approvals if a["type"] == "planning_question" and a["status"] == "pending"
                  and json.loads(a.get("patch_data") or "{}").get("dossier_id") == dossier_id
-                 and live_stage in {q.get("target_stage") for q in (json.loads(a.get("patch_data") or "{}").get("questions") or [])}),
-                key=lambda a: (_signoff_rank(a.get("persona")), a["created_at"]),
+                 and _earliest_stage(a) is not None),
+                key=lambda a: (_earliest_stage(a), _signoff_rank(a.get("persona")), a["created_at"]),
             )
             stage_question = stage_questions[0] if stage_questions else None
             if stage_question:
@@ -5096,6 +5152,14 @@ def _approve_close_proposal(conn, approval: dict, org_id: str, resolved_by: str)
             payload["target_version"] = version
             db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
             raise ValueError(f"section {section_key} already reads as this proposal — nothing to sign; reject the card")
+        if section and section.get("input_digest") is not None:
+            # As the claim-actions route does: put the stored input digest back (same text, so a
+            # digest refresh only, no second version bump), so an unchanged next understanding
+            # run digest-matches and leaves the signed text alone.
+            new = db.upsert_baseline_section(
+                conn, org_id, id=payload["baseline_section_id"], product_id=product_id, arc42_section=section_key,
+                text=proposal["proposed_text"], produced_by=produced_by, input_digest=section["input_digest"],
+            )
     recompute_section_staleness(
         conn, org_id, repo_connection_id=product_id, arc42_section=section_key, current_version=new["version"]
     )
@@ -5508,6 +5572,57 @@ def _withdraw_dropped_repo_handoffs(conn, org_id: str, dossier: dict, effective_
     return withdrawn
 
 
+HELD_LEVEL_2_META_KEY = "held_level_2"
+
+
+def _enqueue_level_2(org_id: str, packet_id: str, repo_connection_id: str) -> None:
+    from agent_core.orchestrator import enqueue_job
+
+    # unit R19 tasks/05 (VD11): no `--repo-path` — `cmd_level_2` clones the
+    # connection's repo itself, through `per_run_checkout`, never `/app`.
+    enqueue_job(
+        "level-2",
+        ["--handoff-packet-id", packet_id, "--repo-connection-id", repo_connection_id],
+        org_id,
+    )
+
+
+def _pending_intake_questions(conn, org_id: str, dossier_id: str) -> list:
+    """Pending `planning_question` rows on this dossier that carry an `intake` question."""
+    return [
+        a for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id)
+        if a["status"] == "pending"
+        and any(q.get("target_stage") == "intake"
+                for q in (json.loads(a.get("patch_data") or "{}").get("questions") or []))
+    ]
+
+
+def _release_held_level_2(conn, org_id: str, dossier_id: Optional[str]) -> None:
+    """ADR 0242: once no intake question is pending, enqueue the `level-2` jobs level-1
+    approval held — one per held hand-off (ADR 0103 §5). The meta entry is cleared before
+    enqueueing, and a packet that is withdrawn or already has a `level-2` job is skipped,
+    so a second answer or a re-run enqueues nothing."""
+    if not dossier_id or _pending_intake_questions(conn, org_id, dossier_id):
+        return
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    _, meta = split_dossier_claims((dossier or {}).get("claims_json"))
+    held = list(meta.get(HELD_LEVEL_2_META_KEY) or [])
+    if not held:
+        return
+    merge_dossier_meta(conn, org_id, dossier_id, {HELD_LEVEL_2_META_KEY: []})
+    enqueued: set = set()
+    for job in db.list_jobs(conn, org_id):
+        if job["action"] != "level-2":
+            continue
+        argv = json.loads(job["args_json"] or "{}").get("argv") or []
+        enqueued.update(argv[i + 1] for i, a in enumerate(argv) if a == "--handoff-packet-id" and i + 1 < len(argv))
+    for entry in held:
+        packet = db.get_packet(conn, org_id, entry["packet_id"])
+        if not packet or packet["status"] == "withdrawn" or entry["packet_id"] in enqueued:
+            continue
+        _enqueue_level_2(org_id, entry["packet_id"], entry["repo_connection_id"])
+
+
 def _approve_level_1_decision(
     conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
@@ -5628,6 +5743,10 @@ def _approve_level_1_decision(
 
     section_05 = db.get_baseline_section(conn, org_id, dossier["product_id"], "05")
     section_05_version = section_05["version"] if section_05 else 0
+    # ADR 0242: while an intake question is pending, Analysis waits — the cut hand-offs are
+    # held on the dossier's meta and `_release_held_level_2` enqueues them on the last answer.
+    hold_level_2 = bool(_pending_intake_questions(conn, org_id, dossier["id"]))
+    held: list = []
     for repo_connection_id in effective_repos:
         if any(
             p["status"] != "withdrawn"
@@ -5660,17 +5779,15 @@ def _approve_level_1_decision(
         # above (hand-off already existed) enqueues nothing: re-approving a level-1 gate
         # must not re-dispatch level-2 sessions (spec Review Note 12 / Evaluation
         # Criteria — zero additional packets, zero additional jobs on a re-resolve).
-        from agent_core.orchestrator import enqueue_job
-
-        # unit R19 tasks/05 (VD11): no `--repo-path` — `cmd_level_2` clones the
-        # connection's repo itself, through `per_run_checkout`, never `/app`.
-        enqueue_job(
-            "level-2",
-            [
-                "--handoff-packet-id", handoff_packet["id"],
-                "--repo-connection-id", repo_connection_id,
-            ],
-            org_id,
+        if hold_level_2:
+            held.append({"packet_id": handoff_packet["id"], "repo_connection_id": repo_connection_id})
+        else:
+            _enqueue_level_2(org_id, handoff_packet["id"], repo_connection_id)
+    if held:
+        _, _meta = split_dossier_claims((db.get_dossier(conn, org_id, dossier["id"]) or {}).get("claims_json"))
+        merge_dossier_meta(
+            conn, org_id, dossier["id"],
+            {HELD_LEVEL_2_META_KEY: list(_meta.get(HELD_LEVEL_2_META_KEY) or []) + held},
         )
 
     # unit D10 (ADR 0100 §3): ratify the required-persona set and open its gates. This is
@@ -5988,26 +6105,35 @@ def answer_sources(questions: List[dict], answers: List[str]) -> List[str]:
     return sources
 
 
-def _answered_as_substitute(conn, org_id: str, approval: dict, payload: dict, resolved_by: str) -> bool:
-    """spec phase-b/88 VD3: the ADR 0045 admin branch — `resolved_by` is neither the
-    question's assignee nor the dossier's claim holder for its persona."""
-    if resolved_by and resolved_by == approval.get("assigned_to"):
+def _answered_as_substitute(conn, org_id: str, approval: dict, payload: dict, answerer_id: str) -> bool:
+    """spec phase-b/88 VD3: the ADR 0045 admin branch — the answerer is neither the
+    question's assignee nor the dossier's claim holder for its persona. Both of those are
+    user ids, so `answerer_id` is the caller's user id, never the email `resolved_by` stores."""
+    if answerer_id and answerer_id == approval.get("assigned_to"):
         return False
     persona = approval.get("persona")
     dossier_id = payload.get("dossier_id")
     if persona and dossier_id:
         dossier = db.get_dossier(conn, org_id, dossier_id)
-        if dossier_persona_claims(dossier).get(persona) == resolved_by:
+        if dossier_persona_claims(dossier).get(persona) == answerer_id:
             return False
     return True
 
 
-def _record_answers(conn, org_id: str, approval: dict, payload: dict, answers: List[str], resolved_by: str) -> None:
+def _answerer_id(identity: Optional["Identity"], resolved_by: str) -> str:
+    """The answerer's user id for the substitute check; `resolved_by` only when a caller passes
+    no identity (it is then the user id itself, as the auto-persona job passes it)."""
+    return (identity.user_id if identity is not None else None) or resolved_by
+
+
+def _record_answers(
+    conn, org_id: str, approval: dict, payload: dict, answers: List[str], answerer_id: str,
+) -> None:
     """spec phase-b/88 VD3: the one place a planning question's answers are written onto
     `patch_data` — the answers, their sources, and the substitute flag when it applies."""
     payload["answers"] = list(answers)
     payload["answer_sources"] = answer_sources(payload.get("questions") or [], list(answers))
-    if _answered_as_substitute(conn, org_id, approval, payload, resolved_by):
+    if _answered_as_substitute(conn, org_id, approval, payload, answerer_id):
         payload["answered_as_substitute"] = True
     else:
         payload.pop("answered_as_substitute", None)
@@ -6059,6 +6185,7 @@ def _append_gate_question_brief(
 
 def _approve_planning_question(
     conn, approval: dict, org_id: str, resolved_by: str, answers: Optional[List[str]],
+    answerer_id: str,
 ) -> dict:
     """Resolve a `planning_question` gate (unit D16, ADR 0108 §3). `approve` with no
     `answers` is a **422** — a `ValueError` here would be a 409 (`/approve`) or 400
@@ -6076,7 +6203,7 @@ def _approve_planning_question(
             ),
         )
     payload = json.loads(approval["patch_data"] or "{}")
-    _record_answers(conn, org_id, approval, payload, list(answers), resolved_by)
+    _record_answers(conn, org_id, approval, payload, list(answers), answerer_id)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
     _append_gate_question_brief(
@@ -6089,8 +6216,32 @@ def _approve_planning_question(
     _maybe_resume_planning(conn, org_id, approval["run_id"])
     for run_id in sibling_runs:
         _maybe_resume_planning(conn, org_id, run_id)
+    _close_spec_decisions(conn, org_id, approval, payload, list(answers))
+    _release_held_level_2(conn, org_id, payload.get("dossier_id"))
     return db.get_approval(conn, org_id, approval["id"])
 
+
+
+def _close_spec_decisions(conn, org_id: str, approval: dict, payload: dict, answers: List[str]) -> None:
+    """ADR 0243: an answered spec-decision question moves its row from the asking packet's
+    `decisions_required` to `decisions_verified` (`origin_id` = this question's approval) —
+    on every still-`draft` spec of the request that lists it, since a resubmit carries the
+    row forward onto a newer packet than the one that asked it."""
+    dossier_id = payload.get("dossier_id")
+    asked = [
+        (q, answers[i]) for i, q in enumerate(payload.get("questions") or [])
+        if q.get("origin") == SPEC_DECISION_ORIGIN and i < len(answers)
+    ]
+    if not dossier_id or not asked:
+        return
+    drafts = db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier_id, type="feature_spec")
+    for q, answer in asked:
+        for p in drafts:
+            if p["status"] == "draft":
+                db.close_packet_decision(
+                    conn, org_id, p["id"], question=q["question"], answer=answer,
+                    closed_by_persona=approval.get("persona"), origin_id=approval["id"],
+                )
 
 # spec phase-b/82 (ADR 0220 §3): the stages an answered question can send back for
 # re-signing. Triage is changed through the level-1 re-cut instead (ADR 0100 §6), and
@@ -6236,7 +6387,7 @@ def _resolve_duplicate_questions(
 
 
 def _reject_planning_question(
-    conn, approval: dict, org_id: str, reason: str, resolved_by: str, decision: str,
+    conn, approval: dict, org_id: str, reason: str, resolved_by: str, decision: str, answerer_id: str,
 ) -> dict:
     """`reject` re-runs planning with the reason as the answer of record (Review Note 9,
     `approval-model.md` rule 5) — it does not kill the run. `kill` abandons it: the row
@@ -6244,7 +6395,7 @@ def _reject_planning_question(
     enqueued (VD1 — the job boundary is the only pause/resume mechanism, so "abandoned"
     just means nothing picks it up)."""
     payload = json.loads(approval["patch_data"] or "{}")
-    _record_answers(conn, org_id, approval, payload, [reason], resolved_by)
+    _record_answers(conn, org_id, approval, payload, [reason], answerer_id)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     if approval["run_id"]:
@@ -6259,6 +6410,10 @@ def _reject_planning_question(
         _maybe_resume_planning(conn, org_id, approval["run_id"])
         for run_id in sibling_runs:
             _maybe_resume_planning(conn, org_id, run_id)
+        # ADR 0243: the reason is the answer of record, so the decision closes with it.
+        _close_spec_decisions(conn, org_id, approval, payload, [reason] * len(payload.get("questions") or []))
+    # ADR 0242: a rejected or killed intake question no longer holds Analysis back.
+    _release_held_level_2(conn, org_id, payload.get("dossier_id"))
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -6723,7 +6878,9 @@ def approve_approval(
     _require_current_turn(conn, org_id, approval)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
-        return _approve_planning_question(conn, approval, org_id, resolved_by, answers)
+        return _approve_planning_question(
+            conn, approval, org_id, resolved_by, answers, _answerer_id(identity, resolved_by),
+        )
     if approval["type"] == "code_correction_patch":
         return _approve_patch_approval(conn, approval, org_id, resolved_by)
     if approval["type"] == "policy_guardrail":
@@ -6795,7 +6952,9 @@ def reject_approval(
         _require_gate_owner(conn, approval, org_id, identity)
 
     if approval["type"] == PLANNING_QUESTION_GATE:
-        return _reject_planning_question(conn, approval, org_id, reason, resolved_by, decision)
+        return _reject_planning_question(
+            conn, approval, org_id, reason, resolved_by, decision, _answerer_id(identity, resolved_by),
+        )
     if approval["type"] == SEAM_CHANGE_GATE:
         return _reject_seam_change(conn, approval, org_id, reason, resolved_by, identity)
     if approval["type"] == UI_REVIEW_GATE:

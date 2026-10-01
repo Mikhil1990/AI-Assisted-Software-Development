@@ -1,6 +1,6 @@
 # 0238. Every planning run reads the runtime-context bundle, which gains repo docs, session digests, answers and learnings
 
-**Status:** Accepted (decision recorded; nothing built — unit U44, spec [phase-b/87](../constitution/specs/phase-b/87-design-gets-full-context/spec-plan.md))
+**Status:** Accepted (decision recorded; code built, owner demo pending — see the spec Status line — unit U44, spec [phase-b/87](../constitution/specs/phase-b/87-design-gets-full-context/spec-plan.md))
 **Date:** 2026-10-01
 **Request:** [06-design-gets-full-context](../constitution/requests/06-design-gets-full-context/request.md) — contract rows C1, C5, C10 (X4)
 **Amends:** [ADR 0152](0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §1 (what the bundle returns).

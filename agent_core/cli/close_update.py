@@ -13,14 +13,16 @@ The close is written before this job exists; nothing here can undo or block it."
 import argparse
 import json
 import os
+import re
 import sys
 import uuid
 from typing import Dict, List
 
 from agent_core import git_credentials
+from agent_core.git_redaction import redact_git_output
 from agent_core.close_proposals import propose_close_amendments
 from agent_core.repo_docs import (
-    UnstorableText, decisions_index_with_request_pages, render_request_decision_page, request_decision_page_key,
+    decisions_index_with_request_pages, render_request_decision_page, request_decision_page_key,
 )
 from agent_core.cli.onboard import cmd_onboard_repo, record_reread_failure
 from agent_core.integrations.github_api import compare_commits, get_pull_request, list_pull_request_files
@@ -77,18 +79,26 @@ def _skip_pages_already_at_merge(
     return kept
 
 
+def _is_github_connection(c: dict) -> bool:
+    """A `github` connection, or a `generic` one on github.com — what import-product creates.
+    Both resolve through the GitHub App adapter below (ADR 0127)."""
+    provider = c.get("provider") or "github"
+    if provider == "github":
+        return True
+    url = str(c.get("remote_url") or "").lower()
+    return provider == "generic" and re.match(r"^(https?://([^/@]+@)?|ssh://git@|git@)github\.com[:/]", url) is not None
+
+
 def _merged_files_by_connection(
-    conn, org_id: str, dossier: dict, skipped: List[str], reads: Dict[str, dict],
+    conn, org_id: str, dossier: dict, skipped: List[str], reads: Dict[str, dict], failures: List[str],
 ) -> Dict[str, List[dict]]:
     """`{connection_id: [changed files of every merged PR in it]}`, reading GitHub read-only. `reads`
     gets `{connection_id: {token, owner, repo, shas}}` for the compare. A PR that is not merged, has
-    no connection or no token is named in `skipped` (VD5)."""
+    no connection or no token is named in `skipped` (VD5); a GitHub read that raises is a failure of
+    that repo only, named in `failures`, and the other PRs are still read (contract C4/C15)."""
     from agent_monitoring.api._helpers import request_pr_links
 
-    connections = [
-        c for c in monitoring_db.list_repo_connections(conn, org_id)
-        if (c.get("provider") or "github") == "github"
-    ]
+    connections = [c for c in monitoring_db.list_repo_connections(conn, org_id) if _is_github_connection(c)]
     merged: Dict[str, List[dict]] = {}
     for link in request_pr_links(dossier):
         url = link["url"]
@@ -100,19 +110,22 @@ def _merged_files_by_connection(
         if connection is None:
             skipped.append(f"skipped {url}: no connection")
             continue
-        credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
-        if credential is None:
-            skipped.append(f"skipped {url}: no GitHub token")
-            continue
         owner, repo = link["repo"].split("/", 1)
-        pr = get_pull_request(credential[1], owner, repo, link["number"])
-        print(f"{url}: merged={bool(pr.get('merged'))}")
-        if not pr.get("merged"):
-            skipped.append(f"skipped {url}: not merged")
+        try:
+            credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
+            if credential is None:
+                skipped.append(f"skipped {url}: no GitHub token")
+                continue
+            pr = get_pull_request(credential[1], owner, repo, link["number"])
+            print(f"{url}: merged={bool(pr.get('merged'))}")
+            if not pr.get("merged"):
+                skipped.append(f"skipped {url}: not merged")
+                continue
+            files = list_pull_request_files(credential[1], owner, repo, link["number"])
+        except Exception as exc:  # noqa: BLE001 - one repo's GitHub read never stops the others
+            failures.append(f"GitHub read of {url} ({redact_git_output(str(exc))})")
             continue
-        merged.setdefault(connection["id"], []).extend(
-            list_pull_request_files(credential[1], owner, repo, link["number"])
-        )
+        merged.setdefault(connection["id"], []).extend(files)
         info = reads.setdefault(connection["id"], {"token": credential[1], "owner": owner, "repo": repo, "shas": []})
         if pr.get("merge_commit_sha"):
             info["shas"].append(pr["merge_commit_sha"])
@@ -261,8 +274,9 @@ def cmd_close_update(args: argparse.Namespace) -> int:
             print(f"Error: dossier {dossier_id} is not closed", file=sys.stderr)
             return 1
         skipped: List[str] = []
+        failures: List[str] = []
         reads: Dict[str, dict] = {}
-        merged = _merged_files_by_connection(conn, org_id, dossier, skipped, reads)
+        merged = _merged_files_by_connection(conn, org_id, dossier, skipped, reads, failures)
         connections = {c["id"]: c for c in monitoring_db.list_repo_connections(conn, org_id)}
         stored_pages = {cid: monitoring_db.list_repo_docs_pages(conn, org_id, cid) for cid in merged}
     finally:
@@ -275,10 +289,11 @@ def cmd_close_update(args: argparse.Namespace) -> int:
 
     repos_updated: List[str] = []
     pages_rewritten: Dict[str, List[str]] = {}
-    failures: List[str] = []
     repo_adr_pages = 0
     for cid in sorted(merged):
         c = connections[cid]
+        # X3 / ADR 0070: job output names a repo `owner/name`, never its raw URL.
+        name = git_credentials.repo_full_name_from_url(c.get("remote_url")) or cid
         also = _folder_pages_for_added_files(merged[cid], [p["page_key"] for p in stored_pages[cid]])
         also = _skip_pages_already_at_merge(reads[cid], stored_pages[cid], also, skipped)
         exit_code = cmd_onboard_repo(argparse.Namespace(
@@ -288,7 +303,7 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         ))
         if exit_code != 0:
             reason = record_reread_failure(org_id, cid, exit_code)
-            failures.append(f"{c['remote_url']} ({reason})")
+            failures.append(f"{name} ({reason})")
             continue
         conn = monitoring_db.get_connection()
         try:
@@ -296,12 +311,12 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         finally:
             conn.close()
         step = (json.loads(row.get("onboarding_state") or "{}").get("steps") or {}).get("repo_docs") or {}
-        repos_updated.append(c["remote_url"])
-        pages_rewritten[c["remote_url"]] = step.get("pages_rewritten") or []
+        repos_updated.append(name)
+        pages_rewritten[name] = step.get("pages_rewritten") or []
         try:
-            repo_adr_pages += _write_repo_adr_page(org_id, dossier, cid, pages_rewritten[c["remote_url"]])
-        except UnstorableText as exc:
-            failures.append(f"{c['remote_url']} (repo ADR page not stored: {exc})")
+            repo_adr_pages += _write_repo_adr_page(org_id, dossier, cid, pages_rewritten[name])
+        except Exception as exc:  # noqa: BLE001 - UnstorableText or a store error: this repo only
+            failures.append(f"{name} (repo ADR page not stored: {exc})")
 
     cards_opened = 0
     try:
@@ -314,5 +329,5 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         "cards_opened": cards_opened, "skipped": skipped, "failures": failures,
     }))
     for f in failures:
-        print(f"Error: {f}" if f.startswith(("section ", "brain proposals")) else f"Error: couldn't re-read {f}", file=sys.stderr)
+        print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
     return 1 if failures else 0

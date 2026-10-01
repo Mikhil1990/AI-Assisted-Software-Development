@@ -380,13 +380,15 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
 
     # Unit U41 (ADR 0233 §4, spec phase-b/84 VD8/VD10): the repo docs step, hosted path only.
     # Every trigger runs the link check; a first read or a new repo also writes the
-    # code-written pages. A push or a re-read never rewrites a page body.
+    # code-written pages, as does the click's re-read of a repo with no pages yet (VD12
+    # amendment 2026-10-01). A push or a Settings re-read never rewrites a page body.
     write_repo_docs = None
     if org_id and connection_id:
         def write_repo_docs(clone_dir: Path, codebase_map: dict, notify) -> None:
             run_repo_docs_step(
                 org_id, connection_id, clone_dir, codebase_map, notify,
-                write_pages=trigger in ("first_read", "new_repo"),
+                write_pages=trigger in ("first_read", "new_repo")
+                or bool(getattr(args, "write_all_repo_docs", False)),
                 rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
                 also_pages=tuple(getattr(args, "extra_repo_docs_pages", ()) or ()),
             )
@@ -982,29 +984,37 @@ def run_understanding(
         conn.close()
 
 
-def _reread_stale_repos(org_id: str) -> List[str]:
+def _reread_repos_needing_docs(org_id: str) -> List[str]:
     """The click's first half (ADR 0233 §4, VD12): re-read every connection with a `stale`
-    repo-docs page through the ordinary read, rewriting only those pages. A repo whose pages are
-    all current is not read (Review Note 8). Returns one line per repo that could not be read;
-    its pages stay `stale` and its `repo_docs` step says why."""
+    repo-docs page through the ordinary read, rewriting only those pages; and (VD12 amendment
+    2026-10-01) every connection read once but holding no pages at all — a repo connected before
+    repo docs existed — writing all its pages, as a first read does. A repo whose pages are all
+    current is not read (Review Note 8). Returns one line per repo that could not be read;
+    its pages stay as they were and its `repo_docs` step says why."""
+    from agent_core.git_credentials import repo_full_name_from_url
+
     conn = monitoring_db.get_connection()
     try:
-        stale = [
-            c for c in monitoring_db.list_repo_connections(conn, org_id)
-            if any(p["status"] == "stale" for p in monitoring_db.list_repo_docs_pages(conn, org_id, c["id"]))
-        ]
+        to_read = []
+        for c in monitoring_db.list_repo_connections(conn, org_id):
+            pages = monitoring_db.list_repo_docs_pages(conn, org_id, c["id"])
+            if any(p["status"] == "stale" for p in pages):
+                to_read.append((c, False))
+            elif not pages and c.get("last_reindexed_at"):
+                to_read.append((c, True))
     finally:
         conn.close()
     failures: List[str] = []
-    for c in stale:
+    for c, write_all in to_read:
         exit_code = cmd_onboard_repo(argparse.Namespace(
             repo_url=c["remote_url"], scan_root=c.get("scan_root") or "src", org_id=org_id,
             connection_id=c["id"], trigger="reread", reindex=True, rewrite_stale_repo_docs=True,
+            write_all_repo_docs=write_all,
         ))
         if exit_code == 0:
             continue
         reason = record_reread_failure(org_id, c["id"], exit_code)
-        failures.append(f"{c['remote_url']} ({reason})")
+        failures.append(f"{repo_full_name_from_url(c['remote_url']) or c['id']} ({reason})")
     return failures
 
 
@@ -1033,10 +1043,11 @@ def cmd_understand_product(args: argparse.Namespace) -> int:
     admin-only "Re-run understanding" button, enqueued by `POST
     /api/products/{id}/understand` (`org_id` travels in the job args because the
     product's own row carries no org back-pointer a CLI-only caller can use).
-    Unit U41 (ADR 0233 §4, VD12): first re-reads any repo whose repo docs are out of date;
+    Unit U41 (ADR 0233 §4, VD12): first re-reads any repo whose repo docs are out of date, or
+    that has none yet (VD12 amendment 2026-10-01);
     a repo that cannot be read never stops the others or the cross-repo pass, and the
     command exits 1 naming it."""
-    unread = _reread_stale_repos(args.org_id)
+    unread = _reread_repos_needing_docs(args.org_id)
     try:
         run_understanding(args.org_id, args.product_id, "cross_repo")
     except Exception as exc:

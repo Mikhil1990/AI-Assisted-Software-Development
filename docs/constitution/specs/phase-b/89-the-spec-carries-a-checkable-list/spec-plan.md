@@ -141,6 +141,12 @@ All closed 2026-10-01 by request 08's contract (owner tick 2026-10-01, statement
 - **VD9 — No backfill** (C5). The 10 packets with `[]` stay as stored.
 - **VD10 — Size** (C7). One ADR (0240), no migration, two Mode B sessions. Every change rides
   `feature_spec.acceptance_criteria`, `feature_spec.risks[]` and `test_plan.cases[].source`.
+- **VD11 — Claude Code's direct submit keeps the list and the risks** (owner 2026-10-01, request 08
+  statement #13: "Skill asks + loose parse (Recommended)"; review #14/#15). `feature-planning` SKILL.md Step 3
+  asks for `## Acceptance Criteria` (one criterion per bullet) and `## Risks` (each line ending
+  `— criterion: <N>`). `submit-plan` parses the spec file with the hosted reply's own parser
+  (`feature_planning.parse_criteria_and_risks`): any heading case, `-`, `*` or `1.` bullets, risks kept with an
+  in-range `criterion` and sent as `feature_spec.risks`. A file with neither sends `[]` and no risks. Plugin 0.6.17.
 
 ## Existing System Fit
 

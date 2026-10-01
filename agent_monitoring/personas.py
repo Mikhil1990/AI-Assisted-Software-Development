@@ -473,6 +473,12 @@ REQUEST_REFUSALS: Dict[str, Dict[str, str]] = {
         "tech": "A different item on this request is live right now — this one isn't yet.",
         "plain": "Something else on this request needs answering first — this isn't your turn yet.",
     },
+    # ADR 0243: the spec lists decisions it still needs — each is a question to its owner,
+    # and the spec can't be signed until every one is answered. The open questions follow.
+    "open_decisions": {
+        "tech": "The spec still has open decisions — sign once their owners answer:",
+        "plain": "This still has decisions waiting on an answer — you can sign once they're answered:",
+    },
 }
 
 

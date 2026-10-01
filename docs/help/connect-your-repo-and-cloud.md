@@ -222,7 +222,9 @@ repository you declared has been read.
 A push re-reads your code so impact checks on pull requests stay current, but it deliberately does
 **not** redo the whole understanding of your product — that would re-ask questions you have already
 answered. When your code has moved on since the last time we worked out what the product is, Product
-says so, and an admin can click **Re-run understanding** when it's worth doing.
+says so, and an admin can click **Re-run understanding** when it's worth doing. The click re-reads only
+the repos whose repo docs are out of date. A repo connected before repo docs existed has none yet, so the
+first click reads it in full and writes all of them; this takes longer than a normal re-run.
 
 ### How do I sign off on the architecture description?
 

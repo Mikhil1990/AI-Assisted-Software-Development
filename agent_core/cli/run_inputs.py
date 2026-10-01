@@ -89,8 +89,9 @@ def load_run_inputs(
         _materialize_repo_profile(repo_root, profile_text)
 
     # VD3: for Product Understanding's own reader only — the prompt gets the digest
-    # through the `{{SESSION_DIGESTS}}` slot (Review Note 1). Skipped when there is none,
-    # so an existing local `session-digests/` is never emptied by a run with nothing to add.
+    # through the `{{SESSION_DIGESTS}}` slot (Review Note 1). `repo_root` may be a
+    # developer's own `--repo-path` checkout, so this writes the dossier's digests and
+    # never removes another file there (`prune=False`).
     digests = (bundle.get("dossier") or {}).get("session_digests") or []
     if digests:
         from agent_core.context.docs_bridge import materialize_session_digests
@@ -98,7 +99,7 @@ def load_run_inputs(
         materialize_session_digests(repo_root, [
             {"id": d["session_id"], "digest_markdown": d["digest_markdown"], "expires_at": d.get("expires_at")}
             for d in digests
-        ])
+        ], prune=False)
 
     return RunInputs(bundle=bundle, source=source, code_files=_touches_files(bundle, repo_root))
 
@@ -271,13 +272,16 @@ def render_run_inputs(
         rows.append(_row("learnings", "learnings", count=len(items),
                          chars_kept=chars, chars_total=sum(len(i) for i in items)))
 
-    # --- session digests (newest first)
+    # --- session digests (newest first; an expired digest never reaches the prompt, ADR 0049)
+    from agent_core.context.docs_bridge import digest_expired
+
+    live_digests = [d for d in (dossier or {}).get("session_digests") or [] if not digest_expired(d.get("expires_at"))]
     if dossier is None:
         rows.append(_row("session_digests", "session digests", reason=no_dossier_reason))
-    elif not dossier.get("session_digests"):
+    elif not live_digests:
         rows.append(_row("session_digests", "session digests", reason="none: no sessions on this request"))
     else:
-        items = [f"### Session {d['session_id']}\n\n{d['digest_markdown']}" for d in dossier["session_digests"]]
+        items = [f"### Session {d['session_id']}\n\n{d['digest_markdown']}" for d in live_digests]
         kept, chars, _ = _cap_items(items, CAPS["session_digests"])
         slots["SESSION_DIGESTS"] = "\n\n".join(kept)
         rows.append(_row("session_digests", "session digests", count=len(items),

@@ -147,7 +147,10 @@ to land) and **`--dossier-id`** (2026-09-18: a natively drafted plan has no run 
 its own, so the dossier is the only subject this path can name; it used to be optional and
 a submission without it reached `packets.subject_id`, NOT NULL, as an opaque server error)
 and posts straight to `POST /api/runtime/plan-submissions` via
-`hosted_client.post_plan_submission`, the same route and the same `submit_plan` helper R4
+`hosted_client.post_plan_submission` (spec phase-b/89 VD11, 2026-10-01: the spec file's
+`## Acceptance Criteria` and `## Risks` are read by `feature_planning.parse_criteria_and_risks`,
+the hosted reply's own parser, and sent as `feature_spec.acceptance_criteria` / `.risks`),
+the same route and the same `submit_plan` helper R4
 step 3 uses. The `feature-build` skill starts its Step 0 with `agent-cli ready-work` →
 `GET /api/runtime/ready-work` → `plan_submissions.ready_work` instead of asking the user
 for a packet id: `ready` items are picked up and admitted as usual (R4 step 5); `sent_back`
@@ -915,7 +918,13 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        NEWLY cut hand-off, `enqueue_job("level-2", ["--handoff-packet-id", <id>,
        "--repo-connection-id", repo], org_id)` — no `--repo-path` (unit R19 tasks/05, VD11 —
        `cmd_level_2` clones the connection itself) — one job per repo, the id
-       never travelling by convention. See R4b above for what that job does
+       never travelling by convention. See R4b above for what that job does.
+       ADR 0242 (2026-10-01): while an `intake`-target `planning_question` is pending on the
+       dossier, the job is NOT enqueued — `{packet_id, repo_connection_id}` is appended to
+       `__dossier_meta__.held_level_2` instead; `_approve_planning_question` /
+       `_reject_planning_question` (reject and kill) call `_release_held_level_2`, which on the
+       last intake answer clears the list and enqueues one `level-2` per held packet (skipping a
+       withdrawn packet or one that already has a `level-2` job)
     4. RATIFY the required-persona set (unit D10, ADR 0100 §3 — THE ONLY place a dossier
        persona gate opens): ratified = body.ratified_personas, else the computed `proposed`
        set stored on the dossier (claims_json.__dossier_meta__.required_personas.proposed).
@@ -1574,7 +1583,8 @@ is the step's `error` and `cmd_onboard_repo` exits 1). A push never runs the AI.
 (the click, admin "Re-run understanding") first re-reads, one connection at a time through the same
 `cmd_onboard_repo` (`trigger="reread"`, `reindex=True`, `rewrite_stale_repo_docs=True`), every repo with a
 `stale` page — a repo whose pages are all `current` is not read — rewriting only those pages and the
-Overview; a repo that cannot be read keeps its pages `stale`, its `repo_docs` step reads "couldn't
+Overview, and (VD12 amendment 2026-10-01, `_reread_repos_needing_docs`) every repo read once that holds
+**no** pages, with `write_all_repo_docs=True` so the AI pass writes all its pages as a first read would; a repo that cannot be read keeps its pages `stale`, its `repo_docs` step reads "couldn't
 re-read: <reason>", the cross-repo pass still runs, and the command exits 1 naming it. One job, no
 chaining; the route and its args are unchanged. Nothing waits on a stale page (ADR 0039).
 
@@ -1598,8 +1608,10 @@ still open (VD12 note).
 **Unit U43 + D19 (phase-b/86, ADR 0235/0237) — the `close-update` job.** Enqueued by `_approve_dossier_gate`
 right after the closing go/no-go writes its `closed` experience entry (best-effort; it can never undo or
 block the close) and run by the worker as `cmd_close_update`. It refuses a dossier that is not closed. It
-reads each PR link's `merged` flag from GitHub read-only; a PR that is not merged, has no connection or no
-token is named in `skipped`. Per connection with a merged PR it makes the Re-run click's re-read
+reads each PR link's `merged` flag from GitHub read-only, over `github` connections and `generic` ones whose
+URL is on github.com (an import-made row), always through the GitHub App adapter; a PR that is not merged,
+has no connection or no token is named in `skipped`, and a GitHub read that raises is a per-repo failure
+(2026-10-01) — the other repos and the brain half still run. Output names repos `owner/name`, never the raw URL. Per connection with a merged PR it makes the Re-run click's re-read
 (`cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True, extra_repo_docs_pages=…)`), where the extra
 pages are the stored `folders/<p>` pages that the PR's *added* files fall under, minus any already written
 from a commit that contains the merge (`compare_commits`). It then writes the request's `decisions/request-<id>`

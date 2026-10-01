@@ -491,18 +491,18 @@ def cmd_submit_plan(args: argparse.Namespace) -> int:
         return 1
 
     from agent_core.hosted_client import HostedClientError, post_plan_submission
-    from agent_core.agents.feature_planning import ACCEPTANCE_CRITERIA_RE, _parse_acceptance_criteria
+    from agent_core.agents.feature_planning import parse_criteria_and_risks
 
-    # unit U46 (spec phase-b/89 VD1): the spec's own `## Acceptance Criteria` list, `[]` without it.
+    # unit U46 (spec phase-b/89 VD1, D6): the spec's own `## Acceptance Criteria` list, `[]`
+    # without it, and its `## Risks` (each may name its criterion) — the hosted reply's parser.
     spec_text = Path(args.spec_file).read_text(encoding="utf-8")
-    criteria_match = ACCEPTANCE_CRITERIA_RE.search(spec_text)
+    criteria, risks = parse_criteria_and_risks(spec_text)
+    feature_spec = {"summary": args.summary, "spec_markdown": spec_text, "acceptance_criteria": criteria}
+    if risks:
+        feature_spec["risks"] = risks
     body = {
         "submission_key": args.submission_key,
-        "feature_spec": {
-            "summary": args.summary,
-            "spec_markdown": spec_text,
-            "acceptance_criteria": _parse_acceptance_criteria(criteria_match.group(1)) if criteria_match else [],
-        },
+        "feature_spec": feature_spec,
         "task_file": Path(args.task_file).read_text(encoding="utf-8"),
     }
     if args.dossier_id:
@@ -569,7 +569,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
         if persona not in GATE_QUESTION_PERSONAS or kind not in QUESTION_KIND_OWNERS:
             print(f"Error: unknown persona or kind in {raw!r}", file=sys.stderr)
             return 1
-        questions.append({"text": text, "persona": persona, "kind": kind})
+        questions.append({"question": text, "persona": persona, "kind": kind})
 
     from agent_core.hosted_client import HostedClientError, post_questions
 

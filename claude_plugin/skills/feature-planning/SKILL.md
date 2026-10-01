@@ -200,14 +200,19 @@ with settled scope needs zero.
 Once you have enough information, produce both, grounded only in real files/modules from
 `product_understanding` (don't invent ones that aren't there):
 
-- **Spec Plan** — goal, scope, acceptance criteria, explicit out-of-scope items.
+- **Spec Plan** — goal, scope, acceptance criteria, explicit out-of-scope items. Put the
+  acceptance criteria under a `## Acceptance Criteria` heading, one checkable criterion per
+  bullet — `submit-plan` reads that list into the request's test plan.
 - **Task File** — an ordered checklist of concrete implementation tasks, referencing real
   files/modules where possible, sized for the `feature-build` skill to implement as one
   patch.
 
 Name a risk in the Spec Plan only when the past incidents, the touched blocks, or the
 spec itself give you a reason for it (unit U21, ADR 0208 §2) — never for its own sake,
-and never one that does not touch the code this feature changes.
+and never one that does not touch the code this feature changes. List them under a
+`## Risks` heading, one per line, as
+`- <risk> — why: <why> — source: <file or incident> — criterion: <N>`, where `<N>` is the
+number of the acceptance criterion that checks it (ADR 0240) — write that criterion if none does yet.
 
 Write both to files (e.g. `feature-plans/<slug>/spec.md` and
 `feature-plans/<slug>/task.md` in the repo root) using the Write tool.
