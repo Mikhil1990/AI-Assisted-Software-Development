@@ -974,13 +974,18 @@ def _decision_entry(title_fallback: str, text: str, record: str) -> str:
         return "not stated"
 
     decision = "not stated"
-    for i, l in enumerate(lines):
-        if l.lstrip().startswith("#") and "decision" in l.lower():
-            for nxt in lines[i + 1:]:
-                if nxt.strip() and not nxt.lstrip().startswith("#"):
-                    decision = " ".join(nxt.split())[:_DECISION_CAP]
-                    break
-            break
+    if record.startswith("decisions/request-"):  # our repo-ADR page: its own `- Decided:` rows
+        decided = [" ".join(m.group(1).split()) for l in lines if (m := re.match(r"^- Decided: (.*\S)\s*$", l))]
+        if decided:
+            decision = "; ".join(decided)[:_DECISION_CAP]
+    else:
+        for i, l in enumerate(lines):
+            if l.lstrip().startswith("#") and "decision" in l.lower():
+                for nxt in lines[i + 1:]:
+                    if nxt.strip() and not nxt.lstrip().startswith("#"):
+                        decision = " ".join(nxt.split())[:_DECISION_CAP]
+                        break
+                break
     return (f"## {title}\n- Status: {field('status')}\n- Date: {field('date')}\n"
             f"- Decision: {decision}\n- Record: {record}")
 

@@ -370,14 +370,16 @@ def _add_ai_lines(page: "_Page", md: str, ctx: _LinkContext, sources: Optional[L
 
 def build_code_pages(
     conn, org_id: str, connection: dict, clone_dir: Path, map_data: dict,
-    ai: Optional[dict] = None, ctx: Optional["_LinkContext"] = None,
+    ai: Optional[dict] = None, ctx: Optional["_LinkContext"] = None, only_pages: Optional[set] = None,
 ) -> Tuple[List[dict], List[dict]]:
     """`(pages, links)`: `overview`, `entry-points`, one `folders/<path>` per folder of depth
     <= 2 in the connection's folder report, and `decisions` when the mirror holds the
     customer's records — written by code alone. With `ai` (the AI pass's parsed replies, see
     `_run_ai_calls`) the "what it does" cells, folder narration, contracts and workflow pages
-    are filled in as well. Every body passes `assert_storable`; every link carries its blob and
-    is `verified` when its target resolves (VD2), else `unverified`."""
+    are filled in as well. `only_pages` (a partial rewrite) makes the Overview describe the pages
+    that will exist after the write — the stored ones it leaves alone included. Every body passes
+    `assert_storable`; every link carries its blob and is `verified` when its target resolves
+    (VD2), else `unverified`."""
     ai = ai or {}
     ctx = ctx or _LinkContext(clone_dir, map_data, {}, conn, org_id, connection["id"])
     sha = head_sha(clone_dir)
@@ -391,10 +393,11 @@ def build_code_pages(
     records = _decision_records(
         [r["file_path"] for r in monitoring_db.get_doc_mirror_files(conn, org_id, connection["id"])]
     )
-    stale_pages = [
-        p["page_key"] for p in monitoring_db.list_repo_docs_pages(conn, org_id, connection["id"])
-        if p["status"] == "stale"
-    ]
+    stored = monitoring_db.list_repo_docs_pages(conn, org_id, connection["id"])
+    rewriting = (lambda key: True) if only_pages is None else (lambda key: key in only_pages or key == "overview")
+    # what this write leaves alone: nothing on a full write (it deletes what it does not produce)
+    kept = [p for p in stored if only_pages is not None and not rewriting(p["page_key"])]
+    stale_pages = [p["page_key"] for p in stored if p["status"] == "stale" and not rewriting(p["page_key"])]
 
     built: List[_Page] = []
 
@@ -516,6 +519,15 @@ def build_code_pages(
         built.append(dec)
 
     extra = ai.get("extra_pages") or []
+    # a stored contracts/workflow page a partial write was not asked for — or asked for but got nothing — stays
+    kinds = {e["kind"] for e in extra} | {
+        p["kind"] for p in stored if only_pages is not None and p["page_key"] not in {e["key"] for e in extra}}
+    over_limit = set(ai.get("over_limit") or ()) | {
+        p["folder_path"] for p in kept
+        if p["kind"] == "folder" and p.get("folder_path")
+        and "not described (limit reached)" in (
+            monitoring_db.get_repo_docs_page(conn, org_id, connection["id"], p["page_key"]) or {}).get("body_md", "")
+    }
     for e in extra:
         page = _Page(e["key"], e["kind"], e["title"])
         page.ai_written, page.origin = True, "ai"
@@ -535,9 +547,9 @@ def build_code_pages(
     overview.add("- Entry points — which routes the code exposes, and which file handles each.")
     if folders:
         overview.add("- Folders — what each folder holds, what it depends on, what uses it, and its tests.")
-    if any(e["kind"] == "contracts" for e in extra):
+    if "contracts" in kinds:
         overview.add("- Contracts — the events, schemas and allowed values its parts agree on.")
-    if any(e["kind"] == "workflow" for e in extra):
+    if "workflow" in kinds:
         overview.add("- Workflows — how a request moves across folders.")
     if records or request_pages:
         overview.add("- Decisions — where this repository records its decisions.")
@@ -553,10 +565,10 @@ def build_code_pages(
         overview.add("## Folders")
         for folder in folders:
             overview.add(f"{'  ' * folder.count('/')}- `{folder}/`")
-    if ai.get("over_limit"):
+    if over_limit:
         overview.add()
         overview.add("## Not described (limit reached)")
-        for folder in sorted(ai["over_limit"]):
+        for folder in sorted(over_limit):
             overview.add(f"- `{folder}/`")
     built.insert(0, overview)
 
@@ -821,7 +833,7 @@ def write_repo_docs_pages(
     only = None if only_pages is None else set(only_pages)
     want = (lambda key: True) if only is None else (lambda key: key in only)
     ai, usages = _run_ai_calls(conn, org_id, connection, map_data, ctx, want)
-    pages, links = build_code_pages(conn, org_id, connection, clone_dir, map_data, ai=ai, ctx=ctx)
+    pages, links = build_code_pages(conn, org_id, connection, clone_dir, map_data, ai=ai, ctx=ctx, only_pages=only)
     if only is None:
         # U43 (VD8): a full write deletes every page it did not produce, so the request
         # decision pages are carried through unchanged (equal content_hash -> untouched).

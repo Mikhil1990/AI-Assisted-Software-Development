@@ -94,6 +94,10 @@ All closed 2026-09-30. Each row names where it landed.
     heading, so they show on separate lines on the card and on Product. The `Decision:` bullet's text
     is still the claim `quote` (VD3). Nothing is deployed, so the one version bump this causes on the
     next run affects no signature.
+  - *Note 2026-10-01 (code-lane fix, request-05 review finding 1):* for our own pages (`Record:`
+    key `decisions/request-*`) the `Decision:` line is the page's `- Decided:` rows joined with `; `
+    (cut at 300), `not stated` when there are none — the first-heading rule above read the page's own
+    title and returned its `Serves:` URL. Customer records keep the rule above unchanged.
   - **No record anywhere in the product → no §09 row is written** (and none is deleted; no code
     deletes `baseline_sections` rows).
   - Written through `upsert_baseline_section` with `produced_by="decision_records"` and
