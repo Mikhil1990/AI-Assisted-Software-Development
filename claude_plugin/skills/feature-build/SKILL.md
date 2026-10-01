@@ -49,6 +49,13 @@ uv run agent-cli ready-work
   `--supersedes-packet-id <packet_id>` on the resubmit — do not build a sent-back plan.
 - `waiting_on_questions` — a submission still waiting on a clarifying-question answer;
   nothing to build yet.
+- `answered_questions` — answers to questions **you** asked in an earlier session, from the
+  last 14 days. Read them before you write anything: they may change work you already did.
+
+**When you reach a point where a product or business answer changes what you write next, run
+`agent-cli ask --dossier-id <id> --question "[persona|kind] <the question>"`. Every question
+blocks: tell the developer what you are waiting on and who has it, then stop that piece of
+work. Check `agent-cli ready-work` at the start of the next session.**
 
 Once you have a `ready` item's `packet_id`, admit it — this reaches the exact same
 validation function `agent-cli build --packet-id` uses, never a second copy. Feature Build

@@ -1,6 +1,6 @@
 # Spec Plan: Questions reach the right person, in their own words, when the work needs them
 
-**Status:** `decisions-closed` · 2026-09-24 · unit U19 · decisions closed 2026-09-24; ready to schedule · three sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03`; C: `tasks/04`, its dialog half retired 2026-09-25 by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md)), no migration · ADRs [0203](../../../../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md)
+**Status:** `partial` · 2026-10-01 · unit U19 · decisions closed 2026-10-01; session A built (`tasks/01`+`02`, phase-b log 2026-09-24); **session B built 2026-10-01, uncommitted** (`tasks/03` Steps 1–6; route/bucket verified against a scratch DB, build passes). **Not verified:** the full `uv run pytest` (owner said not to run), `agent-cli ask` against a live `serve`, the §01/§03 counts card in a browser, Postgres. Flips to `built` when those are recorded · no migration · (B was `tasks/03`, which now carries the §01/§03 counts; `tasks/04` retired — dialog half by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md)), no migration · ADRs [0203](../../../../decisions/0203-a-question-is-worded-for-the-person-who-answers-it-in-their-own-register-never-in-code-terms-for-a-business-persona.md)–[0206](../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md)
 **Request:** [01-open-dossier](../../../requests/01-open-dossier/request.md) — [ADR 0209](../../../../decisions/0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md)
 **Phase:** b — Platform & hosted surfaces (historical grouping; phases are retired —
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
@@ -13,8 +13,8 @@
 | Session | Task files | Reads first |
 |---|---|---|
 | **A** | [`tasks/01-the-register-and-on-demand-rules.md`](tasks/01-the-register-and-on-demand-rules.md) → [`tasks/02-the-briefs-decisions-open-as-questions.md`](tasks/02-the-briefs-decisions-open-as-questions.md) | ADRs 0203, 0204 §1–§2, 0206; U16's implementation-log entry |
-| **B** | [`tasks/03-claude-code-asks-and-resumes.md`](tasks/03-claude-code-asks-and-resumes.md) | ADR 0204 §3–§4; this spec's VD5–VD9 |
-| **C** | [`tasks/04-the-focused-dialog.md`](tasks/04-the-focused-dialog.md) — **dialog half retired 2026-09-25** by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md); build only the §01/§03 counts (VD11), link retargeted — see the note under Verified Decisions | ADR 0205, ADR 0206 §3; the `planning_question` branch of `Approvals.tsx` |
+| **B** | [`tasks/03-claude-code-asks-and-resumes.md`](tasks/03-claude-code-asks-and-resumes.md) — the only task file left (steps 1–5 the ask route; step 6 the §01/§03 counts, folded in from the old `tasks/04`) | ADR 0204 §3; ADR 0218 §6; this spec's VD7–VD9, VD11 |
+| ~~**C**~~ | ~~`tasks/04`~~ — **folded into session B 2026-10-01**: the dialog half was retired by [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md) and built as U38 (phase-b/81); the §01/§03 counts became `tasks/03` step 6 | — |
 
 Each task's Evaluation Criteria are verified in full before the next task starts. **No migration in
 any session.** Everything new rides on existing columns: the question payload in the approval, the
@@ -137,6 +137,8 @@ All rows closed 2026-09-24 by owner rulings. None may be re-opened by a build se
     list as stored (read-compat, no backfill).
 
     **Note 2026-09-25 (VD10, VD11):** [ADR 0211](../../../../decisions/0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md) supersedes ADR 0205 §2. There is no self-opening dialog — questions are answered on the request page only, in its "Waiting on you" section, and the Inbox shows one row per request. VD10 is withdrawn (`tasks/04`'s dialog steps are not built); VD11 stands, but its "view" link goes to the request page's `#waiting-on-you` section instead of the Inbox. Owner statements #17–#22 (request 01).
+
+    **Note 2026-10-01 (VD5, VD7, VD8, VD9, VD11 — Mode A correction):** [ADR 0218](../../../../decisions/0218-a-question-for-an-earlier-stage-locks-the-live-stage-a-question-for-a-later-stage-does-not-exist-until-it-and-every-question-blocks.md) §6 retired `blocking` and `assumed_option` (the trailing-marker parse is already removed). Wherever VD5, VD7, VD8, VD9 say `blocking`, `--blocking`, `--assume`, `assumed_option` or `differs_from_assumption`, those are struck: every question blocks, and the `answered_questions` entry is `{approval_id, dossier_id, stage, question, answer}`. The ask route, `agent-cli ask`, the bucket and the `feature-build` step are still unbuilt and kept (owner, statement #24); the skill step drops "if it blocks". VD11 stands (statement #25). Session A is built; sessions B and C are folded into one task file, `tasks/03` (session B).
 
 ## Scope boundary — not in this spec
 

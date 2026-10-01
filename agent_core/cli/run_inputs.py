@@ -240,8 +240,10 @@ def render_run_inputs(
         items = []
         for a in dossier["intake_answers"]:
             lines: List[str] = []
-            _append_answer_lines(lines, {"id": a["approval_id"], "persona": a.get("persona")},
-                                 {"questions": a["questions"], "answers": a["answers"]})
+            _append_answer_lines(lines, {"id": a["approval_id"], "persona": a.get("persona"),
+                                         "resolved_by": a.get("resolved_by")},
+                                 {"questions": a["questions"], "answers": a["answers"],
+                                  "answer_sources": a.get("answer_sources")})
             items.append("\n".join(lines).strip())
         kept, chars, _ = _cap_items(items, CAPS["intake_answers"])
         slots["CLARIFYING_ANSWERS"] = "\n\n".join(kept)

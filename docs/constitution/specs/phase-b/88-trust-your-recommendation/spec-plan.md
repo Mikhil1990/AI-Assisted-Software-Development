@@ -6,7 +6,7 @@
 (every question carries one recommendation; an answer records its source; a human still answers) · amends
 [0114](../../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md) §4(a) and
 [0206](../../../../decisions/0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) §1.
-**Status:** `decisions-closed` · 2026-10-01 · unit U45 · decisions closed 2026-10-01 (read-back #1–#9 ✓); ready to schedule · one session, `tasks/01` → `tasks/02`, no migration
+**Status:** `partial` · 2026-10-01 · unit U45 · session A code-complete (`tasks/01` + `tasks/02` steps all done, uncommitted, no migration, no new test). **Open:** the owner demo (`tasks/02` criterion 8, waiting for owner deploy). **Not verified (owner said stop tests, statements #11–#12):** the full `uv run pytest` (baseline 691), the stub-model intake runs and browser screenshots (`tasks/01` 1-run half, 2–4; `tasks/02` 1–3), the live `auto-persona-decision` skip (`tasks/02` 4b)
 **Request:** [07-trust-your-recommendation](../../../requests/07-trust-your-recommendation/request.md)
 
 This spec moves the whole of request 07's scenario: *"I open a request with a waiting question and see

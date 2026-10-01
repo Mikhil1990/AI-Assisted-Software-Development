@@ -5,16 +5,18 @@
 
 ### Entry index — newest first
 
-6 entries, 198 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+8 entries, 225 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 202–217 |
-| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 174–201 |
-| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 154–173 |
-| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 121–153 |
-| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 91–120 |
-| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 26–90 |
+| 2026-10-01 | [B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)](#2026-10-01-b4-12-is-request-09-not-part-of-b1-writer-docs-lane-stream-agent-context) | 238–246 |
+| 2026-10-01 | [Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, s](#2026-10-01-request-08-b3-decided-and-specified-adr-0240-spec-phase-b89-unit-u46-writer-docs-lane-stream-agent-context) | 221–237 |
+| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 204–220 |
+| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 176–203 |
+| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 156–175 |
+| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 123–155 |
+| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 93–122 |
+| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 28–92 |
 
 <!-- END GENERATED: log-index -->
 
@@ -215,3 +217,30 @@ shared evidence session.
     `tasks/02`) was built on 2026-09-24 (phase-b implementation log). Its later sessions are still
     waiting.
   - ADR 0206 §1's `blocking` key is superseded by ADR 0218 §6 (built, spec phase-b/79). No amendment.
+
+## 2026-10-01 — Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, stream `agent-context`)
+
+- B3 (#14, #15) is covered by [request 08](../constitution/requests/08-spec-carries-checkable-list/request.md),
+  [ADR 0240](../decisions/0240-a-named-risk-is-checked-by-an-acceptance-criterion-written-in-the-same-analysis-reply.md)
+  and spec [phase-b/89](../constitution/specs/phase-b/89-the-spec-carries-a-checkable-list/spec-plan.md) (two
+  Mode B sessions, no migration). Its contract maps 13 of 13 acceptance rows to task criteria. Not built.
+- **Corrections to this ledger's earlier entries** (request 08 contract C6; the earlier entries are not
+  rewritten):
+  - Finding #14's "`acceptance_criteria: []`" holds only for the 10 `feature_spec` packets made
+    2026-09-22 → 09-25. The 9 made from 2026-09-27T21:17 on store 6–10 criteria (production snapshot
+    2026-10-01). The Claude Code direct submit still stores `[]`; phase-b/89 changes that.
+  - Finding #15's two risks were not dropped: the signed spec `155e27e6` stored both in `risks`. What was
+    missing was an acceptance criterion that checks each one, and a test case for the revoke risk (it
+    appears only as a sentence inside one case).
+- **Sent back to the decider:** contract C1 does not say whether the `feature-planning` SKILL.md should tell
+  Claude Code to write an `## Acceptance Criteria` heading; phase-b/89 does not edit it.
+
+## 2026-10-01 — B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)
+
+- **Correction to the 2026-10-01 *Section B: proposed split* table** (the earlier entry is not rewritten):
+  its B4 row says #12 is "folded into B1's Mode A". It was not. Request 06 (B1) left it out (its
+  contract C9), and **request 09** ([request.md](../constitution/requests/09-level-1-follows-the-briefs-repo-list/request.md),
+  statements #1–#2) owns #12.
+- Decided by request 09's contract and written up as [ADR 0241](../decisions/0241-the-brief-pre-ticks-level-1s-repo-checkboxes-the-keyword-join-stays-the-ceiling.md)
+  and spec [phase-b/90](../constitution/specs/phase-b/90-level-1-follows-the-briefs-repo-list/spec-plan.md),
+  unit U47. Not built; the spec waits on the owner's read-back.

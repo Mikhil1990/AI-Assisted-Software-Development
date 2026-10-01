@@ -326,7 +326,13 @@ def _compute_and_store_required_personas(
     list `compute_required_personas` itself may have returned on a parse failure."""
     from agent_core.agents.product_import import _load_product_inputs
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
-    from agent_monitoring.api._helpers import REQUEST_STAGES, merge_dossier_meta, store_dossier_proposed_personas
+    from agent_monitoring.api._helpers import (
+        REQUEST_STAGES,
+        match_brief_repos,
+        merge_dossier_meta,
+        repo_connection_name,
+        store_dossier_proposed_personas,
+    )
 
     proposed: list = []
     over_inclusive = False
@@ -364,14 +370,17 @@ def _compute_and_store_required_personas(
                     ontology_version=CURRENT_ONTOLOGY_VERSION,
                 )
                 mirrored = _load_product_inputs(conn, org_id, product["id"])
+                connections = monitoring_db.list_repo_connections(conn, org_id)
+                # spec phase-b/90 VD4: the model sees `owner/name`, never a raw URL (X3 / ADR 0070).
+                repo_names = [repo_connection_name(c) for c in connections]
                 repo_profiles = [
                     {
-                        "repository": c.get("remote_url"),
+                        "repository": repo_connection_name(c),
                         "repo_profile": (
                             monitoring_db.get_repo_connection_repo_profile(conn, org_id, c["id"]) or {}
                         ).get("repo_profile"),
                     }
-                    for c in monitoring_db.list_repo_connections(conn, org_id)
+                    for c in connections
                 ]
             finally:
                 conn.close()
@@ -382,6 +391,7 @@ def _compute_and_store_required_personas(
                 repo_profile=repo_profiles,
                 work_kind=work_kind,
                 request_text=request_text,
+                repo_names=repo_names,
             )
             proposed = result["required_personas"]
             over_inclusive = result["over_inclusive"]
@@ -451,6 +461,18 @@ def _compute_and_store_required_personas(
                     "appends": [],
                 },
             )
+            # spec phase-b/90 (ADR 0241 VD3): the brief's repos, matched to connection ids, ride
+            # on the PENDING level-1 gate. Best-effort — a failure here never costs the brief or
+            # the persona set stored above; a failed brief (`brief is None`) writes nothing.
+            try:
+                brief_repos, brief_repos_unmatched = match_brief_repos(
+                    monitoring_db.list_repo_connections(conn, org_id), brief["touches"]["repos"]
+                )
+                monitoring_db.refresh_level_1_brief_repos(
+                    conn, org_id, dossier_id, brief_repos, brief_repos_unmatched
+                )
+            except Exception as exc:  # noqa: BLE001 - best-effort, like the sibling writes
+                logger.warning("brief repos not written to the level-1 gate: %s", exc)
             # unit U19 (ADR 0206 §1, VD6): a tagged decision opens the same one question
             # channel every other stage uses — never a second path, and never at the cost
             # of the brief already stored above.

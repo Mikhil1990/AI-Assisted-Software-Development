@@ -454,6 +454,16 @@ class PlanSubmissionRequest(BaseModel):
     analysis_only: Optional[bool] = False
 
 
+class AskQuestionsRequest(BaseModel):
+    """POST /api/runtime/questions body (unit U19, ADR 0204 §3, VD7) — a developer's Claude
+    Code session asking questions mid-build. Each question dict is `{text, persona, kind,
+    options?}`; every question blocks (ADR 0218 §6)."""
+
+    dossier_id: str
+    stage: str = "build"
+    questions: List[dict]
+
+
 class SeamChangeRequest(BaseModel):
     """POST /api/seams/{seam_key}/changes body (unit D8, ADR 0094 §4 — the mid-flight
     callback). `breaks_existing_callers` is a **required human tick** — a request that
@@ -2400,6 +2410,40 @@ def store_dossier_proposed_personas(
     })
 
 
+def repo_connection_name(connection: dict) -> str:
+    """A connection's name is `owner/name` — the last two path segments of its `remote_url`,
+    trailing `/` and `.git` stripped (spec phase-b/90 VD4). Segments are split on `/` and
+    `:` so an scp-style URL works; any userinfo sits before the host, never in the last two
+    segments, so a URL credential cannot reach the prompt or the card (unit X3, ADR 0070)."""
+    url = str((connection or {}).get("remote_url") or "").strip().rstrip("/").removesuffix(".git")
+    parts = [s for s in url.replace(":", "/").split("/") if s]
+    return "/".join(parts[-2:])
+
+
+def match_brief_repos(connections: List[dict], names: List[str]) -> Tuple[List[str], List[str]]:
+    """The one matcher from the brief's repo names to connection ids (spec phase-b/90 VD4):
+    exact, case-insensitive, whole string against `repo_connection_name`. A name matching no
+    connection, or matching two, goes to `unmatched` — no substring, prefix or fuzzy match.
+    Returns `(connection ids, unmatched names)`, order kept, names deduplicated."""
+    by_name: Dict[str, List[str]] = {}
+    for c in connections:
+        by_name.setdefault(repo_connection_name(c).lower(), []).append(c["id"])
+    ids: List[str] = []
+    unmatched: List[str] = []
+    seen: set = set()
+    for raw in names or []:
+        name = str(raw).strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        hit = by_name.get(name.lower()) or []
+        if len(hit) == 1:
+            ids.append(hit[0])
+        else:
+            unmatched.append(name)
+    return ids, unmatched
+
+
 def open_level_1_for_dossier(conn, org_id: str, dossier_id: str) -> str:
     """The one path that opens a `level_1_decision` gate (spec phase-b/54, ADR 0182 §1) —
     called by the intake route at submission and by the re-open route. The join's
@@ -2430,6 +2474,14 @@ def open_level_1_for_dossier(conn, org_id: str, dossier_id: str) -> str:
     dispatch["work_kind"] = dossier.get("work_kind")
     dispatch["requested_by"] = dossier.get("requested_by")
     claims = json.loads(dossier["claims_json"] or "{}")
+    # spec phase-b/90 VD10: a re-opened gate gets the stored brief's repos (the job does not
+    # run again). Read here, never in the join (VD2). No brief ⇒ neither key is written.
+    brief = db.get_dossier_feature_brief(conn, org_id, dossier_id)
+    brief_repos = brief_repos_unmatched = None
+    if brief:
+        brief_repos, brief_repos_unmatched = match_brief_repos(
+            db.list_repo_connections(conn, org_id), (brief.get("touches") or {}).get("repos") or []
+        )
     return db.create_level_1_decision_approval(
         conn,
         org_id,
@@ -2437,6 +2489,8 @@ def open_level_1_for_dossier(conn, org_id: str, dossier_id: str) -> str:
         dispatch=dispatch,
         persona=LEVEL_1_DECISION_PERSONA,
         assigned_to=claims.get(LEVEL_1_DECISION_PERSONA),
+        brief_repos=brief_repos,
+        brief_repos_unmatched=brief_repos_unmatched,
     )
 
 
@@ -5916,6 +5970,62 @@ def _argv_value(argv: List[str], flag: str) -> Optional[str]:
     return None
 
 
+def answer_sources(questions: List[dict], answers: List[str]) -> List[str]:
+    """spec phase-b/88 VD3 (ADR 0239 §2): each answer's source, set by the server by exact
+    text match against that question's options — `recommendation`, `other_option` or
+    `own_words`. No trimming or case-folding (Review Note 5): the option button fills the
+    box with the option's text verbatim, and an edited text is the person's own words."""
+    sources: List[str] = []
+    for i, answer in enumerate(answers):
+        q = questions[i] if i < len(questions) else (questions[0] if questions else {})
+        options = [o for o in (q or {}).get("options") or [] if isinstance(o, dict)]
+        if any(o.get("recommended") and o.get("text") == answer for o in options):
+            sources.append("recommendation")
+        elif any(o.get("text") == answer for o in options):
+            sources.append("other_option")
+        else:
+            sources.append("own_words")
+    return sources
+
+
+def _answered_as_substitute(conn, org_id: str, approval: dict, payload: dict, resolved_by: str) -> bool:
+    """spec phase-b/88 VD3: the ADR 0045 admin branch — `resolved_by` is neither the
+    question's assignee nor the dossier's claim holder for its persona."""
+    if resolved_by and resolved_by == approval.get("assigned_to"):
+        return False
+    persona = approval.get("persona")
+    dossier_id = payload.get("dossier_id")
+    if persona and dossier_id:
+        dossier = db.get_dossier(conn, org_id, dossier_id)
+        if dossier_persona_claims(dossier).get(persona) == resolved_by:
+            return False
+    return True
+
+
+def _record_answers(conn, org_id: str, approval: dict, payload: dict, answers: List[str], resolved_by: str) -> None:
+    """spec phase-b/88 VD3: the one place a planning question's answers are written onto
+    `patch_data` — the answers, their sources, and the substitute flag when it applies."""
+    payload["answers"] = list(answers)
+    payload["answer_sources"] = answer_sources(payload.get("questions") or [], list(answers))
+    if _answered_as_substitute(conn, org_id, approval, payload, resolved_by):
+        payload["answered_as_substitute"] = True
+    else:
+        payload.pop("answered_as_substitute", None)
+
+
+def _answer_line(answer: str, source: Optional[str], resolved_by: Optional[str]) -> str:
+    """spec phase-b/88 VD5: the answer line a brief or a re-run reads; `A: <text>` when the
+    row predates answer sources (VD6)."""
+    who = resolved_by or "unknown"
+    if source == "recommendation":
+        return f"A (recommendation accepted by {who}): {answer}"
+    if source == "other_option":
+        return f"A (option picked by {who}): {answer}"
+    if source == "own_words":
+        return f"A (own words, {who}): {answer}"
+    return f"A: {answer}"
+
+
 def _append_gate_question_brief(
     conn, org_id: str, approval: dict, payload: dict, answers: List[str], *, verb: str, resolved_by: str,
 ) -> None:
@@ -5934,10 +6044,12 @@ def _append_gate_question_brief(
             f"Gate question ({stage}, round {payload.get('round')}) {verb} by "
             f"{resolved_by} for {persona}:"
         ]
+        sources = payload.get("answer_sources") or []
         for i, q in enumerate(payload.get("questions") or []):
             answer = answers[i] if i < len(answers) else (answers[0] if answers else "(no answer recorded)")
+            source = sources[i] if i < len(sources) else (sources[0] if sources and i >= len(answers) else None)
             lines.append(f"Q: {q.get('question')}")
-            lines.append(f"A: {answer}")
+            lines.append(_answer_line(answer, source, resolved_by))
         db.append_dossier_feature_brief(
             conn, org_id, dossier_id, {"gate": "gate_question", "text": "\n".join(lines)},
         )
@@ -5964,7 +6076,7 @@ def _approve_planning_question(
             ),
         )
     payload = json.loads(approval["patch_data"] or "{}")
-    payload["answers"] = list(answers)
+    _record_answers(conn, org_id, approval, payload, list(answers), resolved_by)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
     _append_gate_question_brief(
@@ -6097,7 +6209,8 @@ def _resolve_duplicate_questions(
     approval id. Resolves rows only — resume is the caller's job, once per distinct run
     (Review Note 3). Returns the distinct run ids of the resolved siblings other than
     the answered approval's own run (whose resume the caller already makes)."""
-    dossier_id = (json.loads(answered["patch_data"] or "{}") or {}).get("dossier_id")
+    answered_payload = json.loads(answered["patch_data"] or "{}") or {}
+    dossier_id = answered_payload.get("dossier_id")
     if not dossier_id:
         return []
     runs: List[str] = []
@@ -6109,6 +6222,11 @@ def _resolve_duplicate_questions(
             continue
         idx = payload.get("duplicates_question_index") or []
         payload["answers"] = [answers[i] if i < len(answers) else answers[0] for i in idx] or list(answers)
+        # spec phase-b/88 VD3 (Review Note 2): sources from the sibling's OWN questions;
+        # the substitute flag is copied from the answered row.
+        payload["answer_sources"] = answer_sources(payload.get("questions") or [], payload["answers"])
+        if answered_payload.get("answered_as_substitute"):
+            payload["answered_as_substitute"] = True
         payload["resolved_via"] = answered["id"]
         db.update_approval_patch_data(conn, row["id"], json.dumps(payload))
         db.resolve_approval(conn, row["id"], status=status, reason=reason, resolved_by=resolved_by)
@@ -6126,7 +6244,7 @@ def _reject_planning_question(
     enqueued (VD1 — the job boundary is the only pause/resume mechanism, so "abandoned"
     just means nothing picks it up)."""
     payload = json.loads(approval["patch_data"] or "{}")
-    payload["answers"] = [reason]
+    _record_answers(conn, org_id, approval, payload, [reason], resolved_by)
     db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     if approval["run_id"]:
@@ -6147,11 +6265,13 @@ def _reject_planning_question(
 def _append_answer_lines(lines: List[str], approval: dict, payload: dict) -> None:
     persona_label = approval.get("persona") or "unassigned"
     answers = payload.get("answers") or []
+    sources = payload.get("answer_sources") or []
     for i, q in enumerate(payload.get("questions") or []):
         answer = answers[i] if i < len(answers) else "(no answer recorded)"
+        source = sources[i] if i < len(sources) and i < len(answers) else None
         # unit U13: the approval id rides the label so a re-draft can cite this answer.
         lines.append(f"[{persona_label} · {approval['id']}] Q: {q.get('question')}")
-        lines.append(f"A: {answer}")
+        lines.append(_answer_line(answer, source, approval.get("resolved_by")))
         lines.append("")
 
 

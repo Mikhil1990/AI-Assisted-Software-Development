@@ -575,13 +575,19 @@ def create_level_1_decision_approval(
     dispatch: dict,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    brief_repos: Optional[List[str]] = None,
+    brief_repos_unmatched: Optional[List[str]] = None,
 ) -> str:
     """Open a `level_1_decision` gate — see `db_sqlite.create_level_1_decision_approval`
     for the contract (unit D8, ADR 0094 §2). `run_id` NULL, `tenant_id` = org directly;
     the computed dispatch rides in `patch_data` under `dispatch`. Always opened —
-    no auto-approve (ADR 0094 §2, spec Review Note 8)."""
+    no auto-approve (ADR 0094 §2, spec Review Note 8). `brief_repos` /
+    `brief_repos_unmatched` (spec phase-b/90 VD10): `None` ⇒ neither key is written."""
     approval_id = str(uuid.uuid4())
     payload_obj = {"dossier_id": dossier_id, "dispatch": dispatch}
+    if brief_repos is not None:
+        payload_obj["brief_repos"] = list(brief_repos)
+        payload_obj["brief_repos_unmatched"] = list(brief_repos_unmatched or [])
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -623,6 +629,27 @@ approval is never rewritten. Returns True when a row was updated."""
     payload = json.loads(gates[0]["patch_data"])
     prior = (payload.get("dispatch") or {}).get("required_personas") or {}
     payload.setdefault("dispatch", {})["required_personas"] = {**prior, **required_personas}
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET patch_data = %s WHERE id = %s AND tenant_id = %s AND status = 'pending'",
+            (json.dumps(payload), gates[0]["id"], org_id),
+        )
+    conn.commit()
+    return True
+
+
+def refresh_level_1_brief_repos(
+    conn, org_id: str, dossier_id: str, brief_repos: List[str], brief_repos_unmatched: List[str]
+) -> bool:
+    """Write the brief's repos onto the dossier's newest pending `level_1_decision` — see
+    `db_sqlite.refresh_level_1_brief_repos` (spec phase-b/90 VD3, ADR 0241). A resolved or
+    superseded approval is never rewritten. Returns True when a row was updated."""
+    gates = find_level_1_decisions(conn, org_id, dossier_id)
+    if not gates or gates[0]["status"] != "pending":
+        return False
+    payload = json.loads(gates[0]["patch_data"])
+    payload["brief_repos"] = list(brief_repos)
+    payload["brief_repos_unmatched"] = list(brief_repos_unmatched)
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE approvals SET patch_data = %s WHERE id = %s AND tenant_id = %s AND status = 'pending'",

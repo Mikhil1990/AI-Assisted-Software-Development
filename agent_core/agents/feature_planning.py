@@ -68,9 +68,9 @@ Rules:
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
-  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
-  a small set of plausible answers; leave an open-ended question with none; never offer
-  an option you would not accept as the answer.
+  recommendation by appending ` (recommended)`. An open-ended question gets exactly one
+  option line: your proposed answer, marked ` (recommended)`; never offer an option you
+  would not accept as the answer.
 
   Format B — ready to plan. Include, in this order, the two headings below BEFORE
   `## Spec Plan`, then the Spec Plan and Task File exactly as before:
@@ -147,9 +147,9 @@ Rules:
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
-  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
-  a small set of plausible answers; leave an open-ended question with none; never offer
-  an option you would not accept as the answer.
+  recommendation by appending ` (recommended)`. An open-ended question gets exactly one
+  option line: your proposed answer, marked ` (recommended)`; never offer an option you
+  would not accept as the answer.
 
   Format B — ready for sign-off. Include, in this order, exactly these headings:
   ## Plain-language summary
@@ -165,9 +165,9 @@ Rules:
   none — do not invent one to fill it.>
   ## Risks
   <zero or more risks this feature carries, one per line as "- <risk> — why: <why> —
-  source: <source>", where <source> names the incident, touched block, or spec section
-  that grounds it. Omit this heading entirely when nothing grounds a risk — do not
-  invent one to fill it.>
+  source: <source> — criterion: <N>", where <source> names the incident, touched block,
+  or spec section that grounds it. Every risk you name must be checked by one of your acceptance criteria: <N> is that criterion's number under `## Acceptance Criteria` (1 = the first). If none checks it yet, add one there. Omit this heading entirely when
+  nothing grounds a risk — do not invent one to fill it.>
   ## Terms
   <zero or more terms a signer needs defined to understand what this feature decides, one
   per line as "- <term> — meaning: <meaning> — source: <source>", where <source> names the
@@ -224,9 +224,9 @@ Rules:
 
   A question may be followed by a small set of plausible answers (two to four), one per
   line, indented beneath it as `  * <option text>`, with at most one marked as your
-  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
-  a small set of plausible answers; leave an open-ended question with none; never offer
-  an option you would not accept as the answer.
+  recommendation by appending ` (recommended)`. An open-ended question gets exactly one
+  option line: your proposed answer, marked ` (recommended)`; never offer an option you
+  would not accept as the answer.
 
   Format B — ready to build. Include exactly these two headings, in this order:
   ## Spec Plan
@@ -320,7 +320,12 @@ _UX_INTENT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORE
 # regex both requires and captures it, so a malformed or source-less line simply fails
 # the match and is logged, never raised.
 RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
-_RISK_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORECASE)
+# unit U46 (ADR 0240, spec phase-b/89 VD3): an optional trailing criterion number — the
+# `source` group is lazy and stops before it, so a line without the suffix matches exactly as before.
+_RISK_LINE_RE = re.compile(
+    r"^-\s*(.+?)\s*—\s*why:\s*(.+?)\s*—\s*source:\s*(.+?)(?:\s*—\s*criterion:\s*(\d+))?\s*$",
+    re.IGNORECASE,
+)
 
 # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Analysis-phase-only required heading —
 # a plain bullet list, one criterion per line, no em-dash-delimited fields (unlike every
@@ -396,11 +401,14 @@ def _parse_risks(block: str) -> List[dict]:
                 line,
             )
             continue
-        risks.append({
+        risk = {
             "risk": match.group(1).strip(),
             "why": match.group(2).strip(),
             "source": match.group(3).strip(),
-        })
+        }
+        if match.group(4):
+            risk["criterion"] = int(match.group(4))
+        risks.append(risk)
     return risks
 
 
@@ -610,17 +618,29 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
         ux_intent_match = UX_INTENT_RE.search(text)
         head = text[: spec_match.start()] if spec_match else text
         required, claims = _parse_decisions(head)
+        acceptance_criteria = _parse_acceptance_criteria(accept_match.group(1)) if accept_match else []
+        risks = _parse_risks(risks_match.group(1)) if risks_match else []
+        # unit U46 (ADR 0240, VD3): a risk's `criterion` must name a criterion that exists;
+        # out of range, only the number is dropped — the risk is kept (Review Note 2).
+        for risk in risks:
+            if "criterion" in risk and not 1 <= risk["criterion"] <= len(acceptance_criteria):
+                logger.warning(
+                    "feature_planning._parse_plan_output: risk %r names criterion %d, outside "
+                    "1..%d — the number is dropped, the risk is kept",
+                    risk["risk"], risk["criterion"], len(acceptance_criteria),
+                )
+                del risk["criterion"]
         return FeaturePlanResult(
             status="planned",
             spec_plan=spec_match.group(1).strip() if spec_match else "",
             task_file=task_match.group(1).strip() if task_match else "",
             plain_summary=summary_match.group(1).strip() if summary_match else "",
             alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
-            risks=_parse_risks(risks_match.group(1)) if risks_match else [],
+            risks=risks,
             terms=_parse_terms(terms_match.group(1)) if terms_match else [],
             constraints=_parse_constraints(constraints_match.group(1)) if constraints_match else [],
             ux_intent=_parse_ux_intent(ux_intent_match.group(1)) if ux_intent_match else [],
-            acceptance_criteria=_parse_acceptance_criteria(accept_match.group(1)) if accept_match else [],
+            acceptance_criteria=acceptance_criteria,
             decisions_required=required,
             decisions_closed_claims=claims,
             raw_output=text,

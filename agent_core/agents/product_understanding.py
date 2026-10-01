@@ -65,7 +65,7 @@ Return a single JSON object, nothing else:
       "touches": {
         "block_keys": ["<architecture block keys this feature likely touches>"],
         "seam_keys": ["<seam keys this feature likely touches>"],
-        "repos": ["<repos this feature likely touches>"],
+        "repos": ["<owner/name of each connected repo this feature likely touches — chosen ONLY from the \"Connected repos\" list, copied exactly>"],
         "note": "<one line: why these — never a duplicate of the reasons above>"
       },
       "decisions_needed": [
@@ -74,7 +74,7 @@ Return a single JSON object, nothing else:
          "kind": "<the matching question kind — see the register below>",
          "target_stage": "<which of the seven stage_path stages the answer actually belongs to \
 — omit when you are not sure, it defaults sensibly>",
-         "options": ["<only when genuinely choosing between named options>"]}
+         "options": [{"text": "<an answer>", "recommended": <true for exactly one>}]}
       ],
       "sources": [
         {"arc42_section": "<section number you read>", "version_read": <its version, if given>}
@@ -117,10 +117,13 @@ need nobody — return "required_personas": [] with "over_inclusive": false.
 - "ux_designer" and "product_manager" are DISTINCT personas held by distinct people. A \
 feature that changes a user-facing flow needs ux_designer; do not fold them together.
 - Ground every "reason" in the documents you were given.
+- "touches.repos" may contain ONLY names from the "Connected repos" list, copied exactly. \
+Never invent, shorten or reformat a name; when none of the listed repos is touched, or the \
+list is empty, return [].
 - The brief's "touches" names keys and one line of why — it is never a substitute for the \
 computed dispatch a human will see beside it; do not restate what a computed join already \
-says. "decisions_needed" carries "options" only where you are genuinely offering a choice \
-— never pad it with a false-choice list. Ground "meaning" and every "sources" entry in the \
+says. "decisions_needed" carries "options" per the question rules above — never pad a \
+choice question with a false-choice list. Ground "meaning" and every "sources" entry in the \
 documents you were given, never invent a section or a version.
 - Each "decisions_needed" item names the "persona" who should answer it and the matching \
 "kind", from the same admissible persona|kind pairs used elsewhere in this pipeline: \
@@ -173,6 +176,10 @@ _REQUIRED_PERSONAS_USER_TEMPLATE = """## Org product profile
 ## Repo profile
 
 {repo_profile}
+
+## Connected repos
+
+{repo_names}
 
 ## Feature description
 
@@ -245,8 +252,30 @@ def _clean_decision_needed(d: dict) -> Dict[str, Any]:
     if kind:
         cleaned["kind"] = kind
     cleaned["target_stage"] = target_stage or default_target_stage("intake")
-    if (d or {}).get("options"):
-        cleaned["options"] = [str(o) for o in d["options"]]
+    # spec phase-b/88 VD2 (ADR 0239 §1): the planning option shape `{text, recommended}`.
+    # A bare string is an unmarked option, an empty entry is dropped, and more than one
+    # mark keeps the first — the same repair `feature_planning._parse_plan_output` makes.
+    options: List[Dict[str, Any]] = []
+    for o in (d or {}).get("options") or []:
+        if isinstance(o, dict):
+            text = str(o.get("text") or "").strip()
+            if text:
+                options.append({"text": text, "recommended": bool(o.get("recommended"))})
+        else:
+            text = str(o or "").strip()
+            if text:
+                options.append({"text": text, "recommended": False})
+    marked = [o for o in options if o["recommended"]]
+    if len(marked) > 1:
+        for o in marked[1:]:
+            o["recommended"] = False
+        logger.warning(
+            "product_understanding._clean_decision_needed: multiple options marked "
+            "recommended for question %r — keeping the first, unmarking the rest.",
+            cleaned["question"],
+        )
+    if options:
+        cleaned["options"] = options
     return cleaned
 
 
@@ -521,6 +550,7 @@ class ProductUnderstandingAgent(BaseAgent):
         repo_profile: Optional[Any] = None,
         work_kind: Optional[str] = None,
         request_text: Optional[str] = None,
+        repo_names: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """Unit D10 (ADR 0100 §1/§2, spec phase-d/19 `tasks/05`): compute WHICH PERSONAS
         a proposed feature requires as reviewers — **over-inclusively** and from
@@ -557,6 +587,10 @@ class ProductUnderstandingAgent(BaseAgent):
         "brief_error": Optional[str]}``. ``required_personas`` is always an explicit list — an
         empty one is a legal answer (a dependency bump may need nobody) and is returned with
         ``over_inclusive=False``, never as ``None``.
+
+        Spec phase-b/90 (ADR 0241): ``repo_names`` is the product's connected repos as
+        ``owner/name``; the brief's ``touches.repos`` is told to choose only from it. The parser
+        is unchanged — matching a name to a connection is code (`match_brief_repos`), not this pass.
 
         Unit U15 (ADR 0194 §2): the same call also drafts the FEATURE BRIEF — ``brief`` is the
         draft (``meaning``, ``touches``, ``decisions_needed``, ``sources``) or ``None`` on any
@@ -601,6 +635,7 @@ class ProductUnderstandingAgent(BaseAgent):
             product_profile=_render_document(product_profile),
             mirrored_docs=_render_document(mirrored_docs),
             repo_profile=_render_document(repo_profile),
+            repo_names="\n".join(f"- {n}" for n in repo_names) if repo_names else "(none connected)",
         )
         raw = self.llm_client.call(_REQUIRED_PERSONAS_SYSTEM_PROMPT, user_content)
 

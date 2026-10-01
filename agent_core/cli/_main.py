@@ -19,7 +19,7 @@ from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_status, cmd
 from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
 from agent_core.cli.native import (
     cmd_context, cmd_plan_context, cmd_apply_patch, cmd_admit_packet,
-    cmd_submit_plan, cmd_ready_work,
+    cmd_submit_plan, cmd_ready_work, cmd_ask,
 )
 from agent_core.cli.reporting import cmd_report_run, cmd_report_baseline, cmd_report_docs_mirror
 from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_index_docs, cmd_materialize_session_digests, cmd_write_session_digest
@@ -896,6 +896,22 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     ready_work_parser.set_defaults(func=cmd_ready_work)
+
+    ask_parser = subparsers.add_parser(
+        "ask",
+        help=(
+            "Ask a product or business question mid-build (unit U19, ADR 0204 §3). "
+            "The question blocks that piece of work until a person answers; the answer "
+            "shows up in 'ready-work' under answered_questions. Requires AGENT_PLATFORM_PAT."
+        ),
+    )
+    ask_parser.add_argument("--dossier-id", required=True, help="The feature dossier the question is about")
+    ask_parser.add_argument("--stage", default="build", help="The asking stage (default: build)")
+    ask_parser.add_argument(
+        "--question", action="append", required=True,
+        help='"[persona|kind] question text" — repeat for several questions',
+    )
+    ask_parser.set_defaults(func=cmd_ask)
 
     report_run_parser = subparsers.add_parser(
         "report-run",

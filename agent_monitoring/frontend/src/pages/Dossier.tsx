@@ -54,6 +54,7 @@ import {
   FEATURE_BRIEF,
   FEATURE_RISKS,
   FEATURE_TERMS,
+  LEVEL_1_REPOS,
   PR_GOAL_REVIEW,
   productSectionHeading,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
@@ -67,6 +68,7 @@ import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
+import TestPlanByCriterion from "../components/TestPlanByCriterion";
 import { stripFrontmatter } from "./Sessions";
 import Markdown from "../components/Markdown";
 import { requestPath } from "../requestLinks";
@@ -96,6 +98,7 @@ import type {
   FeatureTerm,
   FeatureScore,
   Level1Dispatch,
+  Level1GatePayload,
   LearningEvent,
   OrgMember,
   ContextManifest,
@@ -262,6 +265,16 @@ function latestFeatureSpecPacket(packets: Packet[]): Packet | undefined {
   return candidates.reduce((best, p) => (p.version > best.version ? p : best));
 }
 
+// unit U46 (ADR 0240, spec phase-b/89 VD6): the criteria the test plan is read against — those
+// of the newest SIGNED `feature_spec` on the request. [] when none is signed or it lists none.
+function signedSpecCriteria(packets: Packet[]): string[] {
+  const signed = packets.filter((p) => p.type === "feature_spec" && p.status === "signed");
+  if (signed.length === 0) return [];
+  const best = signed.reduce((b, p) => (p.version > b.version ? p : b));
+  const list = best.payload_json?.acceptance_criteria;
+  return Array.isArray(list) ? list.filter((c): c is string => typeof c === "string") : [];
+}
+
 // spec phase-b/87 (VD10): "What this run read" — the context manifest of the newest planning
 // packet of THIS phase (not the latest packet: Design's would otherwise show on Analysis).
 // Words only, never colour alone (ADR 0162).
@@ -408,7 +421,16 @@ function BaselineArtifact({
 
 // unit U21 (ADR 0208 §1): one of §11's two feature-risk layers — a heading and its list,
 // or "None found yet." when this layer alone is empty (the other layer has content).
-function FeatureRiskLayer({ heading, risks }: { heading: string; risks: FeatureRisk[] }) {
+function FeatureRiskLayer({
+  heading,
+  risks,
+  criteria,
+}: {
+  heading: string;
+  risks: FeatureRisk[];
+  // unit U46 (ADR 0240, VD7): passed for the spec-writing layer only — never the after-build one.
+  criteria?: string[];
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
       <p className="m-0 text-xs font-medium text-muted">{heading}</p>
@@ -421,6 +443,13 @@ function FeatureRiskLayer({ heading, risks }: { heading: string; risks: FeatureR
               <span className="text-sm text-fg">{r.risk}</span>
               <span className="text-sm text-muted">{r.why}</span>
               <span className="text-xs text-muted">{r.source}</span>
+              {criteria && (
+                <span className="text-xs text-muted">
+                  {Number.isInteger(r.criterion) && r.criterion! >= 1 && r.criterion! <= criteria.length
+                    ? FEATURE_RISKS.checkedBy(r.criterion!)
+                    : FEATURE_RISKS.noCriterion}
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -486,11 +515,17 @@ function FeatureBriefLead({
   briefError,
   sectionArtifacts,
   dispatch,
+  approvals,
+  persona,
+  viewHref,
 }: {
   brief: FeatureBrief | null | undefined;
   briefError: string | null | undefined;
   sectionArtifacts: Dossier["section_artifacts"];
   dispatch: Level1Dispatch | null;
+  approvals?: Approval[];
+  persona?: string;
+  viewHref?: string | null;
 }) {
   if (!brief) {
     return briefError ? <ArtifactEmpty>{`${FEATURE_BRIEF.briefFailed} ${briefError}`}</ArtifactEmpty> : null;
@@ -501,6 +536,20 @@ function FeatureBriefLead({
     ...brief.touches.seam_keys.map(humaniseKey),
     ...brief.touches.repos,
   ];
+  // spec phase-b/69 VD11: once the brief's decisions carry a `persona` they are routed
+  // questions — show how many are open and answered for this section's accountable persona
+  // (an old `for:` brief keeps its stored list below).
+  const routed = brief.decisions_needed.some((d) => d.persona);
+  let openCount = 0;
+  let answeredCount = 0;
+  if (routed) {
+    for (const a of approvals ?? []) {
+      if (a.type !== "planning_question" || a.persona !== persona) continue;
+      const n = safeParse<{ questions?: unknown[] }>(a.patch_data)?.questions?.length ?? 1;
+      if (a.status === "pending") openCount += n;
+      else if (a.status === "approved") answeredCount += n;
+    }
+  }
   return (
     <div className="flex flex-col gap-2 rounded-md border border-border bg-surface-sunken px-4 py-3">
       <p className="m-0 flex flex-wrap items-center gap-x-2 text-xs text-muted">
@@ -515,12 +564,22 @@ function FeatureBriefLead({
       <p className="m-0 text-xs font-medium text-muted">{FEATURE_BRIEF.decisionsHeading}</p>
       {brief.decisions_needed.length === 0 ? (
         <p className="m-0 text-sm text-muted">{FEATURE_BRIEF.decisionsNone}</p>
+      ) : routed ? (
+        <p className="m-0 text-sm text-fg">
+          {FEATURE_BRIEF.questionCounts(openCount, answeredCount)}
+          {viewHref && (
+            <>
+              {" — "}
+              <a href={viewHref}>{FEATURE_BRIEF.questionsView}</a>
+            </>
+          )}
+        </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
           {brief.decisions_needed.map((d, i) => (
             <li key={i} className="text-sm text-fg">
               {d.question}
-              {d.options && d.options.length > 0 && <span className="text-muted"> ({d.options.join(" / ")})</span>}
+              {d.options && d.options.length > 0 && <span className="text-muted"> ({d.options.map((o) => (typeof o === "string" ? o : o.text)).join(" / ")})</span>}
             </li>
           ))}
         </ul>
@@ -792,6 +851,9 @@ function SectionCardBody({
           briefError={dossier.feature_brief_error}
           sectionArtifacts={dossier.section_artifacts}
           dispatch={briefDispatch}
+          approvals={dossier.approvals}
+          persona={section.persona}
+          viewHref="#waiting-on-you"
         />
       )}
       <FeatureBriefLogView
@@ -853,7 +915,15 @@ function SectionCardBody({
             <ArtifactEmpty>{FEATURE_RISKS.bothEmpty}</ArtifactEmpty>
           ) : (
             <>
-              <FeatureRiskLayer heading={FEATURE_RISKS.specHeading} risks={specRisks} />
+              <FeatureRiskLayer
+                heading={FEATURE_RISKS.specHeading}
+                risks={specRisks}
+                criteria={
+                  Array.isArray(specPacket?.payload_json?.acceptance_criteria)
+                    ? (specPacket!.payload_json.acceptance_criteria as string[])
+                    : []
+                }
+              />
               <FeatureRiskLayer heading={FEATURE_RISKS.buildHeading} risks={buildRisks} />
             </>
           )}
@@ -957,20 +1027,7 @@ function SectionCardBody({
             </p>
           )}
           {testPlan.cases && testPlan.cases.length > 0 && (
-            <ul className="m-0 list-disc pl-5 text-sm">
-              {testPlan.cases.map((c, i) => (
-                <li key={i}>
-                  <strong>{c.name}</strong>
-                  {c.description ? ` — ${c.description}` : ""}
-                  {c.source ? (
-                    <span className="text-muted">
-                      {" "}
-                      ({TEST_PLAN.caseSourceLabel}: {c.source})
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <TestPlanByCriterion criteria={signedSpecCriteria(packets)} cases={testPlan.cases} />
           )}
         </div>
       )}
@@ -1474,6 +1531,7 @@ function RequestActionDock({
               key={active.id}
               approval={active.approval}
               dossier={dossier}
+              packets={packets}
               isAdmin={isAdmin}
               members={members}
               membersById={membersById}
@@ -1896,9 +1954,8 @@ function ScopePanel({
   onAction: () => void;
 }) {
   const gate = dossier.level_1 ?? null;
-  const dispatch = gate
-    ? safeParse<{ dispatch: Level1Dispatch }>(gate.patch_data)?.dispatch ?? null
-    : null;
+  const gatePayload = gate ? safeParse<Level1GatePayload>(gate.patch_data) : null;
+  const dispatch = gatePayload?.dispatch ?? null;
   const handoffs = dossier.handoffs ?? [];
   // Level-1 is the Product Manager's, plus the org admin as substitute (ADR 0151 §1). The
   // requester-cannot-self-resolve rule (VD8) is enforced server-side
@@ -1941,23 +1998,44 @@ function ScopePanel({
   const proposed = dispatch?.required_personas?.proposed ?? [];
   const [ratified, setRatified] = useState<Set<string>>(new Set());
   const seededFor = useRef<string | null>(null);
-  // ADR 0177 §1: the editable repo set (sent as `ratified_repos` only when changed), seeded checked from `dispatch.repos`.
+  // ADR 0177 §1 / ADR 0241: the editable repo set. A repo is seeded ticked iff the join proposed it
+  // (`dispatch.repos`) AND the brief names it (`brief_repos`); when no proposed repo is in the brief,
+  // every proposed repo is ticked. The ticked set is always sent as `ratified_repos` on approve.
   const dispatchRepos = dispatch?.repos ?? [];
+  const briefRepos = gatePayload?.brief_repos;
+  const usableRepos = dispatchRepos.filter((r) => briefRepos?.includes(r));
   const [repoSet, setRepoSet] = useState<Set<string>>(new Set());
+  // The brief lands after the card first renders (the page polls every 3 s): re-seed once when
+  // `brief_repos` first appears, and never over a PM's own edit.
+  const repoSeededWithBrief = useRef(false);
+  const repoEdited = useRef(false);
   useEffect(() => {
-    if (gate && gate.status === "pending" && seededFor.current !== gate.id) {
+    if (!gate || gate.status !== "pending") return;
+    const seedRepos = () => setRepoSet(new Set(usableRepos.length > 0 ? usableRepos : dispatchRepos));
+    if (seededFor.current !== gate.id) {
       seededFor.current = gate.id;
+      repoEdited.current = false;
+      repoSeededWithBrief.current = briefRepos !== undefined;
       setRatified(new Set(proposed.map((p) => p.persona)));
-      setRepoSet(new Set(dispatchRepos));
+      seedRepos();
+    } else if (!repoSeededWithBrief.current && briefRepos !== undefined) {
+      repoSeededWithBrief.current = true;
+      if (!repoEdited.current) seedRepos();
     }
-  }, [gate, proposed, dispatchRepos]);
-  const toggleRepo = (r: string) =>
+  }, [gate, proposed, dispatchRepos, briefRepos, usableRepos]);
+  const toggleRepo = (r: string) => {
+    repoEdited.current = true;
     setRepoSet((cur) => {
       const next = new Set(cur);
       next.has(r) ? next.delete(r) : next.add(r);
       return next;
     });
-  const repoChanged = repoSet.size !== dispatchRepos.length || dispatchRepos.some((r) => !repoSet.has(r));
+  };
+  const briefNamedNone = usableRepos.length === 0;
+  const blockNamesForRepo = (repo: string) => {
+    const keys = new Set((dispatch?.realizations ?? []).filter((x) => x.repo_connection_id === repo).map((x) => x.block_key));
+    return (dispatch?.blocks ?? []).filter((b) => keys.has(b.block_key)).map((b) => b.name ?? humaniseKey(b.block_key));
+  };
   const noMatch = /matched no block/.test(dispatch?.note ?? "");
   const toggle = (p: string) =>
     setRatified((cur) => {
@@ -2038,6 +2116,13 @@ function ScopePanel({
                         <label className="flex cursor-pointer items-center gap-2 text-sm">
                           <input type="checkbox" checked={repoSet.has(r)} disabled={busy} onChange={() => toggleRepo(r)} />
                           <span className="text-fg">{r}</span>
+                          {!briefNamedNone && !usableRepos.includes(r) && (
+                            <span className="text-muted">
+                              {noMatch || blockNamesForRepo(r).length === 0
+                                ? LEVEL_1_REPOS.notInBriefShort
+                                : LEVEL_1_REPOS.notInBrief(blockNamesForRepo(r).join(", "))}
+                            </span>
+                          )}
                         </label>
                       </li>
                     ))}
@@ -2045,6 +2130,23 @@ function ScopePanel({
                 ) : (
                   <Chips items={dispatch.repos} />
                 )}
+                {pending && briefNamedNone && !stillComputing && (
+                  <span className="text-xs text-muted">{LEVEL_1_REPOS.briefNamedNone}</span>
+                )}
+                {pending &&
+                  (briefRepos ?? [])
+                    .filter((r) => !dispatchRepos.includes(r))
+                    .map((r) => (
+                      <span key={`other-${r}`} className="text-xs text-muted">
+                        {LEVEL_1_REPOS.briefOtherRepo(r)}
+                      </span>
+                    ))}
+                {pending &&
+                  (gatePayload?.brief_repos_unmatched ?? []).map((n) => (
+                    <span key={`unmatched-${n}`} className="text-xs text-muted">
+                      {LEVEL_1_REPOS.briefUnmatched(n)}
+                    </span>
+                  ))}
               </dd>
               <dt className="text-muted">Write-up sections</dt>
               <dd className="m-0">
@@ -2261,7 +2363,7 @@ function ScopePanel({
                       gate.id,
                       [...ratified],
                       (workKind || undefined) as WorkKind | undefined,
-                      repoChanged ? [...repoSet] : undefined,
+                      [...repoSet],
                     ),
                   )
                 }
@@ -2548,6 +2650,7 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
 function RequestDecisionCard({
   approval,
   dossier,
+  packets,
   isAdmin,
   members,
   membersById,
@@ -2557,6 +2660,7 @@ function RequestDecisionCard({
 }: {
   approval: Approval;
   dossier: Dossier;
+  packets: Packet[];
   isAdmin: boolean;
   members: OrgMember[];
   membersById: Map<string, OrgMember>;
@@ -2622,6 +2726,7 @@ function RequestDecisionCard({
         members={membersById}
         productId={null}
         productIdFailed={false}
+        acceptanceCriteria={signedSpecCriteria(packets)}
       />
       {!canAct && !approval.resolved_at && (
         <NotYoursNote persona={approval.persona ?? ""} reason={waitingReason} />

@@ -9,6 +9,7 @@ never two copies (ADR 0149 §3).
 import json
 import logging
 import re
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException
@@ -106,7 +107,7 @@ def _open_planning_question_gates(
     replay_argv: Optional[List[str]],
     stage: str,
     asked_by: Optional[str] = None,
-) -> None:
+) -> List[str]:
     """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9), widened by unit U16 (ADR 0197) — moved
     here from `plan_build.py` (unit R19 tasks/07, VD13), not copied: this is the only
     place a `planning_question` (in prose, "gate question") gate opens. One approval per
@@ -132,7 +133,7 @@ def _open_planning_question_gates(
 
     unit U19 (ADR 0204 §4, VD9): `asked_by` is the run's or the dossier's `initiated_by`
     when known, else `None` — approvals carry no asker column, so it rides `patch_data`
-    beside `dossier_id` rather than a migration."""
+    beside `dossier_id` rather than a migration. Returns the opened approval ids."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     persona_claims = dossier_persona_claims(dossier)
     ratified = set(dossier_required_personas(dossier)["ratified"] or [])
@@ -168,6 +169,7 @@ def _open_planning_question_gates(
         and not (json.loads(a["patch_data"] or "{}") or {}).get("duplicates_approval_id")
     ]
 
+    opened: List[str] = []
     groups: Dict[Optional[str], List[dict]] = {}
     for q in questions:
         groups.setdefault(q.get("persona"), []).append(q)
@@ -213,6 +215,8 @@ def _open_planning_question_gates(
         notify_approval_created(
             "planning_question", run_id, conn=conn, org_id=org_id, approval_id=approval_id,
         )
+        opened.append(approval_id)
+    return opened
 
 
 def _ledger_rows(rows, keys: tuple) -> list:
@@ -519,6 +523,10 @@ def submit_plan(
     }
 
 
+# unit U19 (VD9): how far back `answered_questions` looks — a module constant, not a setting.
+ANSWERED_QUESTIONS_WINDOW_DAYS = 14
+
+
 def ready_work(conn, org_id: str, identity: Identity) -> dict:
     """`GET /api/runtime/ready-work` (VD14, ADR 0152 §5) — for the calling person,
     scoped to the slots they hold (dossier assignment or org-scoped slot, ADR 0151 §2; an
@@ -533,6 +541,9 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
       ADR 0153 §4) waiting to be applied.
     - **waiting_on_questions** — the caller's own submissions with open `planning_question`
       gates.
+    - **answered_questions** — (unit U19, VD9) one entry per question the caller asked
+      (`patch_data.asked_by`) that was answered in the last `ANSWERED_QUESTIONS_WINDOW_DAYS`
+      days. Not widened for an admin — `_mine()` is not used.
     """
     is_admin = db.get_org_role(conn, org_id, identity.user_id) == "admin"
 
@@ -545,6 +556,8 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
     sent_back: List[dict] = []
     fix_ready: List[dict] = []
     waiting_on_questions: List[dict] = []
+    answered_questions: List[dict] = []
+    answered_since = datetime.now(timezone.utc) - timedelta(days=ANSWERED_QUESTIONS_WINDOW_DAYS)
 
     # The packet ids a succeeded `feature-build` run has already been recorded against —
     # read ONCE (2026-09-18). This used to be a full `list_runs` scan per approval, so a
@@ -614,9 +627,30 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
                 "repo_connection_id": None,
             })
 
+        elif approval["type"] == "planning_question" and approval["status"] == "approved":
+            try:
+                data = json.loads(approval.get("patch_data") or "{}")
+                resolved_at = datetime.fromisoformat(approval["resolved_at"])
+            except (TypeError, ValueError):
+                continue
+            if resolved_at.tzinfo is None:
+                resolved_at = resolved_at.replace(tzinfo=timezone.utc)
+            if data.get("asked_by") != identity.user_id or resolved_at < answered_since:
+                continue
+            answers = data.get("answers") or []
+            for i, q in enumerate(data.get("questions") or []):
+                answered_questions.append({
+                    "approval_id": approval["id"],
+                    "dossier_id": data.get("dossier_id"),
+                    "stage": data.get("stage"),
+                    "question": q.get("text") or q.get("question"),
+                    "answer": answers[i] if i < len(answers) else None,
+                })
+
     return {
         "ready": ready,
         "sent_back": sent_back,
         "fix_ready": fix_ready,
         "waiting_on_questions": waiting_on_questions,
+        "answered_questions": answered_questions,
     }

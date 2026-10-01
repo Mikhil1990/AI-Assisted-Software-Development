@@ -9,8 +9,7 @@
 `SECTION_ARTIFACT_MISSING_REASON`, the §11/§12 direct-flip ratify route this spec extends) and the
 existing `supersedes_packet_id` / recycle plumbing in `_run_feature_planning` and `submit_plan`
 (unit D12, R19 tasks/07).
-**Status:** `decisions-closed` · 2026-09-27 · unit U34 · decisions closed 2026-09-27; ready to
-schedule · one session, `tasks/01` → `tasks/02`, no migration.
+**Status:** `partial` · 2026-10-01 · unit U34 · code landed in `d57ca0a`; close-out verified 2026-10-01 against the code as it is now — all criteria met except `tasks/01` criterion 2's literal "no `spec_markdown` key" (the Analysis packet carries `spec_markdown: ""`, `plan_submissions.py:356`); the full `uv run pytest` and a CLI-level stub-LLM run of the `full`/`analysis` paths are not recorded. No migration.
 
 ---
 

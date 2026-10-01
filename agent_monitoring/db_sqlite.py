@@ -569,6 +569,8 @@ def create_level_1_decision_approval(
     dispatch: dict,
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    brief_repos: Optional[List[str]] = None,
+    brief_repos_unmatched: Optional[List[str]] = None,
 ) -> str:
     """Open a `level_1_decision` gate (unit D8, ADR 0094 §2 — the first of the two
     mandatory human touchpoints). Follows `create_section_ratification_approval`'s shape:
@@ -580,9 +582,16 @@ def create_level_1_decision_approval(
 
     **It is always opened** — there is no confidence branch, no auto-approve, no
     "simple feature" shortcut (ADR 0094 §2, spec Review Note 8). A human sits in every
-    one."""
+    one.
+
+    `brief_repos` / `brief_repos_unmatched` (spec phase-b/90 VD10) are the dossier's stored
+    brief's repos matched to connection ids; both ride at the top level of `patch_data`
+    beside `dispatch`. `None` ⇒ neither key is written (a gate with no brief is unchanged)."""
     approval_id = str(uuid.uuid4())
     payload_obj = {"dossier_id": dossier_id, "dispatch": dispatch}
+    if brief_repos is not None:
+        payload_obj["brief_repos"] = list(brief_repos)
+        payload_obj["brief_repos_unmatched"] = list(brief_repos_unmatched or [])
     conn.execute(
         """
         INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
@@ -622,6 +631,32 @@ approval is never rewritten. Returns True when a row was updated."""
     payload = json.loads(gates[0]["patch_data"])
     prior = (payload.get("dispatch") or {}).get("required_personas") or {}
     payload.setdefault("dispatch", {})["required_personas"] = {**prior, **required_personas}
+    conn.execute(
+        "UPDATE approvals SET patch_data = ? WHERE id = ? AND tenant_id = ? AND status = 'pending'",
+        (json.dumps(payload), gates[0]["id"], org_id),
+    )
+    conn.commit()
+    return True
+
+
+def refresh_level_1_brief_repos(
+    conn: sqlite3.Connection,
+    org_id: str,
+    dossier_id: str,
+    brief_repos: List[str],
+    brief_repos_unmatched: List[str],
+) -> bool:
+    """Write the brief's repos (matched connection ids + names that matched none) onto the
+dossier's **newest** `level_1_decision` approval, at the top level of `patch_data`, and
+only while it is still `pending` (spec phase-b/90 VD3, ADR 0241). Called by the
+`open-dossier` job once it has a brief. A resolved or superseded approval is never
+rewritten. Returns True when a row was updated."""
+    gates = find_level_1_decisions(conn, org_id, dossier_id)
+    if not gates or gates[0]["status"] != "pending":
+        return False
+    payload = json.loads(gates[0]["patch_data"])
+    payload["brief_repos"] = list(brief_repos)
+    payload["brief_repos_unmatched"] = list(brief_repos_unmatched)
     conn.execute(
         "UPDATE approvals SET patch_data = ? WHERE id = ? AND tenant_id = ? AND status = 'pending'",
         (json.dumps(payload), gates[0]["id"], org_id),

@@ -260,6 +260,9 @@ def build_runtime_context(
                 "stage": payload.get("stage"),
                 "questions": payload.get("questions") or [],
                 "answers": payload["answers"],
+                # spec phase-b/88 VD5: the source line needs both.
+                "answer_sources": payload.get("answer_sources"),
+                "resolved_by": a.get("resolved_by"),
                 "resolved_at": a.get("resolved_at"),
             })
 

@@ -491,13 +491,17 @@ def cmd_submit_plan(args: argparse.Namespace) -> int:
         return 1
 
     from agent_core.hosted_client import HostedClientError, post_plan_submission
+    from agent_core.agents.feature_planning import ACCEPTANCE_CRITERIA_RE, _parse_acceptance_criteria
 
+    # unit U46 (spec phase-b/89 VD1): the spec's own `## Acceptance Criteria` list, `[]` without it.
+    spec_text = Path(args.spec_file).read_text(encoding="utf-8")
+    criteria_match = ACCEPTANCE_CRITERIA_RE.search(spec_text)
     body = {
         "submission_key": args.submission_key,
         "feature_spec": {
             "summary": args.summary,
-            "spec_markdown": Path(args.spec_file).read_text(encoding="utf-8"),
-            "acceptance_criteria": [],
+            "spec_markdown": spec_text,
+            "acceptance_criteria": _parse_acceptance_criteria(criteria_match.group(1)) if criteria_match else [],
         },
         "task_file": Path(args.task_file).read_text(encoding="utf-8"),
     }
@@ -535,6 +539,45 @@ def cmd_ready_work(args: argparse.Namespace) -> int:
         result = get_ready_work(api_url=resolve_api_url(), pat=pat)
     except HostedClientError as exc:
         print(f"Error: could not read ready work: {exc}", file=sys.stderr)
+        return 1
+
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """`POST /api/runtime/questions` (unit U19, ADR 0204 §3, VD8) — a Claude Code session
+    asks questions mid-build. Each `--question` is `"[persona|kind] text"`; persona and
+    kind are checked against the same vocabulary the planning parser uses. Every question
+    blocks (ADR 0218 §6); the answer arrives through `ready-work`'s `answered_questions`."""
+    import re
+
+    from agent_monitoring.personas import GATE_QUESTION_PERSONAS, QUESTION_KIND_OWNERS
+
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    if not pat:
+        print("Error: AGENT_PLATFORM_PAT is not set.", file=sys.stderr)
+        return 1
+
+    questions = []
+    for raw in args.question:
+        match = re.match(r"^\s*\[([^\]|]+)\|([^\]]+)\]\s*(.+)$", raw, re.DOTALL)
+        if not match:
+            print(f"Error: --question must read \"[persona|kind] text\", got: {raw!r}", file=sys.stderr)
+            return 1
+        persona, kind, text = match.group(1).strip().lower(), match.group(2).strip().lower(), match.group(3).strip()
+        if persona not in GATE_QUESTION_PERSONAS or kind not in QUESTION_KIND_OWNERS:
+            print(f"Error: unknown persona or kind in {raw!r}", file=sys.stderr)
+            return 1
+        questions.append({"text": text, "persona": persona, "kind": kind})
+
+    from agent_core.hosted_client import HostedClientError, post_questions
+
+    body = {"dossier_id": args.dossier_id, "stage": args.stage, "questions": questions}
+    try:
+        result = post_questions(body, api_url=resolve_api_url(), pat=pat)
+    except HostedClientError as exc:
+        print(f"Error: could not ask: {exc}", file=sys.stderr)
         return 1
 
     print(json.dumps(result, indent=2))

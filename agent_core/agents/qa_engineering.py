@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 # renders this today (the QE agent runs only inside the hosted `qe-draft` job, never as a
 # coding-tool step) — kept as a module constant so a future render target has one
 # place to point at, matching feature_build.py's SHARED_RULES convention.
-SHARED_RULES = """- Every case you draft must name the spec section or acceptance criterion it tests — a case that cannot name what it tests is not a test plan, it is a guess.
+SHARED_RULES = """- Every case you draft must name the spec section or acceptance criterion it tests — a case that cannot name what it tests is not a test plan, it is a guess. A case that tests an acceptance criterion begins its `source` with `Acceptance criterion <N>`, N being that criterion's number in the spec's list (1 = the first).
 - You draft; you never execute anything and never propose an executable test command. Test-run evidence comes from the build's own sandbox run, not from you.
 - The tests this pull request adds or changes are given to you separately: review those — say which cases they already cover and which the plan still needs — before drafting anything new.
 - Read the existing test layout before drafting: prefer cases that extend or parallel how this repository already tests, in its own language and framework — do not invent a foreign test style.

@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 314 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 334 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 329–331 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 289–328 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 277–288 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 116–276 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 349–351 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 309–348 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 297–308 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 129–296 |
 
 <!-- END GENERATED: log-index -->
 
@@ -37,6 +37,19 @@ and appends its outcome to that stream's ledger.
       2026-09-25 live-data review). Done when a `_ActivityStreamLoop`/subscriber whose auth
       session has expired stops receiving rows rather than continuing to poll on a stale
       identity. Code lane, `agent_monitoring/api/_app.py`.
+
+- [ ] (agent-context) **phase-b/87 N4: test-plan draft on the demo request** (queued 2026-10-01, request 06
+      handover). Done when a `qe-draft` run on a request with a signed spec shows its draft on the request
+      page with a real GitHub App credential. Code lane, `agent_core/cli/qe_draft.py`.
+
+- [ ] (agent-context) **phase-b/87: Postgres + real-model run of the context bundle** (queued 2026-10-01,
+      request 06 handover). Done when one Design run on Postgres with a real model shows the seven
+      "What this run read" rows. Code lane, `agent_core/cli/run_inputs.py`.
+
+- [ ] (agent-context) **Request 06 contract row N7 never rewritten** (queued 2026-10-01). NME-1 is answered
+      (`docs/constitution/requests/06-design-gets-full-context/evidence.md:127`) but row N7 still reads
+      "row written once answered". Done when the row states its proof. Docs lane,
+      `docs/constitution/requests/06-design-gets-full-context/contract.md:75`.
 
 - [x] (frontend-ux) **`next_action` picks the newest pending stage question, not the sign-off order** (queued
       2026-09-27, diagnosis in [frontend-ux.md](frontend-ux.md) 2026-09-27; done 2026-09-28, see
@@ -259,6 +272,13 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
       `npx tsc --noEmit` and `npm run build` exit 0. `npx vitest run` is owed by the user with the
       rest of that session's suite.
 
+- [ ] (agent-context) **How often the brief and the level-1 dispatch disagree on repos, in production**
+  (queued 2026-10-01 from request 09's contract, hand-over row U3 — not needed to decide spec
+  [phase-b/90](../constitution/specs/phase-b/90-level-1-follows-the-briefs-repo-list/spec-plan.md)).
+  Run `uv run agent-cli proddb`, then for each dossier compare its brief's `touches.repos`
+  (`dossiers.feature_brief_json`) with its level-1 gate's `patch_data.dispatch.repos`, and count how
+  often the dispatch proposes a repo the brief does not name, split by keyword match vs the no-match
+  full-roster fallback. Read-only; diagnose and report, never write to the remote DB.
 - [ ] (agent-context) **Argparse-level validators for hand-written CLI preconditions** (queued
   2026-09-28, the residual of [ADR 0224](../decisions/0224-a-job-is-refused-at-enqueue-when-its-argv-does-not-parse-against-the-cli.md)).
   Enqueue now refuses any argv argparse rejects, but a precondition a command checks in its own body —

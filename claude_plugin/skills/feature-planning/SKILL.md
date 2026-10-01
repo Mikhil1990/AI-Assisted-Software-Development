@@ -169,6 +169,10 @@ Product rules / constitution" is `product_rules_full`; "Past incidents" is `past
   asked in technical terms.
   `security_compliance`: access control, data handling and regulatory exposure — may be
   asked in technical terms.
+- Give every question your one recommended answer. For a question with a small set of plausible
+  answers, offer two to four and mark exactly one as recommended. For an open-ended question,
+  offer exactly one: the answer you would give, marked as recommended. Never offer an answer you
+  would not accept. A person still answers; your recommendation is never chosen for them.
 
 <!-- END GENERATED: agent-rules -->
 

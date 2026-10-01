@@ -885,6 +885,8 @@ export interface FeatureRisk {
   risk: string;
   why: string;
   source: string;
+  // unit U46 (ADR 0240): the 1-based number of the spec's acceptance criterion that checks it.
+  criterion?: number;
 }
 
 // unit U24 (ADR 0212 §4, spec phase-b/73 VD1/VD2): a term named by Product Understanding's
@@ -911,7 +913,8 @@ export interface FeatureBrief {
     repos: string[];
     note: string;
   };
-  decisions_needed: { question: string; options?: string[]; for: "requester" | "product_manager" }[];
+  // spec phase-b/88 VD2: intake options are `{text, recommended}`; a legacy row holds strings.
+  decisions_needed: { question: string; options?: (string | { text: string; recommended: boolean })[]; for?: "requester" | "product_manager"; persona?: string }[];
   sources: { arc42_section: string; version_read: number | null }[];
   // unit U21 (ADR 0208 §2 VD5): the hosted QE call's `test_coverage` append may carry
   // `risks` alongside its `text` — informational, never signed (ADR 0196).
@@ -1010,6 +1013,9 @@ export interface Level1Dispatch {
     consumers_message: string | null;
   }>;
   sections: Array<{ arc42_section: string; accountable_persona: string | null }>;
+  // already in the payload (`level_1.py::_realization_public`); the card names which touched blocks a
+  // repo realizes (spec phase-b/90 VD6). Absent on an older gate.
+  realizations?: Array<{ repo_connection_id: string; block_key: string }>;
   repos: string[];
   unknown_consumer_seams: string[];
   // unit D10 (ADR 0100 §3): the computed required-persona set the architect ratifies at
@@ -1028,6 +1034,15 @@ export interface Level1Dispatch {
   request_text?: string | null;
   work_kind?: WorkKind | null;
   requested_by?: string | null;
+}
+
+// spec phase-b/90 (ADR 0241): the level-1 gate's `patch_data` — the join's `dispatch` plus, once the
+// `open-dossier` job has a brief, the brief's repos matched to connection ids and the names that matched
+// none. Both keys are absent on an older gate or while the brief is still being computed.
+export interface Level1GatePayload {
+  dispatch: Level1Dispatch;
+  brief_repos?: string[];
+  brief_repos_unmatched?: string[];
 }
 
 // unit D10 (ADR 0100 §3): one proposed persona with its one-line reason.

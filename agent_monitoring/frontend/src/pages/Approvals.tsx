@@ -36,6 +36,7 @@ import DecisionActions from "../components/DecisionActions";
 import Markdown from "../components/Markdown";
 import UnifiedDiff from "../components/UnifiedDiff";
 import SectionDelta from "../components/SectionDelta";
+import TestPlanByCriterion from "../components/TestPlanByCriterion";
 import RecommendationsBlock from "../components/RecommendationsBlock";
 import { CopyBlock } from "../components/ConnectCloud/CopyBlock";
 import { Clamped, RawJson, Reveal, SubHeading, SummaryTiles } from "../components/card-parts";
@@ -61,6 +62,7 @@ import {
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
   FEATURE_BRIEF,
+  ANSWER_SOURCE,
   ARTIFACT_CHANGED,
   FEATURE_BUILD_PR,
   humaniseKey,
@@ -313,6 +315,7 @@ export function ApprovalCard({
   productIdFailed,
   mode = "inbox",
   canDecide = true,
+  acceptanceCriteria = [],
 }: {
   approval: Approval;
   onResolved: () => void;
@@ -323,6 +326,9 @@ export function ApprovalCard({
   // request-bound gate as a card. "page": the request page's own decision list.
   mode?: "inbox" | "page";
   canDecide?: boolean;
+  // unit U46 (ADR 0240 VD6): the signed spec's criteria, passed by the request page only; the
+  // Inbox passes none and the test-coverage card lists its cases flat, as before.
+  acceptanceCriteria?: string[];
 }) {
   const toast = useToast();
 
@@ -672,17 +678,35 @@ export function ApprovalCard({
   }[] = [];
   let pqRound = 1;
   let pqAnswers: string[] = [];
+  // spec phase-b/88 VD4: absent on rows answered before answer sources existed (VD6).
+  let pqAnswerSources: string[] = [];
+  let pqAsSubstitute = false;
   if (approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       pqQuestions = Array.isArray(data.questions) ? data.questions : [];
       pqRound = typeof data.round === "number" ? data.round : 1;
       pqAnswers = Array.isArray(data.answers) ? data.answers : [];
+      pqAnswerSources = Array.isArray(data.answer_sources) ? data.answer_sources : [];
+      pqAsSubstitute = data.answered_as_substitute === true;
     } catch {
       // patch_data wasn't valid JSON — leave the thread empty rather than crash
     }
   }
   const hasQuestionThread = pqQuestions.length > 0;
+  const answerSourceLine = (source: string): string | null => {
+    const name = approval.resolved_by ? memberName(members.get(approval.resolved_by), approval.resolved_by) : "unknown";
+    const when = approval.resolved_at ? relativeTime(approval.resolved_at) : "";
+    const line =
+      source === "recommendation"
+        ? ANSWER_SOURCE.recommendation(name, when)
+        : source === "other_option"
+          ? ANSWER_SOURCE.other_option(name, when)
+          : source === "own_words"
+            ? ANSWER_SOURCE.own_words()
+            : null;
+    return line && pqAsSubstitute ? line + ANSWER_SOURCE.substituteSuffix : line;
+  };
   const [answerDraft, setAnswerDraft] = useState<string[]>(() => pqQuestions.map(() => ""));
 
   let uiReviewPaths: string[] = [];
@@ -946,20 +970,7 @@ export function ApprovalCard({
           {testPlan.cases && testPlan.cases.length > 0 && (
             <div className="text-sm">
               <strong>{TEST_PLAN.casesLabel}</strong>
-              <ul className="m-0 mt-1 list-disc pl-5">
-                {testPlan.cases.map((c, i) => (
-                  <li key={i}>
-                    <strong>{c.name}</strong>
-                    {c.description ? ` — ${c.description}` : ""}
-                    {c.source ? (
-                      <span className="text-muted">
-                        {" "}
-                        ({TEST_PLAN.caseSourceLabel}: {c.source})
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <TestPlanByCriterion criteria={acceptanceCriteria} cases={testPlan.cases} />
             </div>
           )}
         </Reveal>
@@ -1275,7 +1286,12 @@ export function ApprovalCard({
                   {q.question}
                 </label>
                 {approval.resolved_at ? (
-                  <p className="m-0 text-sm text-fg">{pqAnswers[i] ?? <span className="text-faint">No answer recorded</span>}</p>
+                  <>
+                    <p className="m-0 text-sm text-fg">{pqAnswers[i] ?? <span className="text-faint">No answer recorded</span>}</p>
+                    {pqAnswers[i] !== undefined && pqAnswerSources[i] && (
+                      <p className="m-0 text-xs text-muted">{answerSourceLine(pqAnswerSources[i])}</p>
+                    )}
+                  </>
                 ) : (
                   <>
                     {/* unit A7 (ADR 0114 §4, VD9, Review Note 8): options only FILL the

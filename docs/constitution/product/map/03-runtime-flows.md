@@ -157,6 +157,8 @@ supersedes the old packet and withdraws its approval — `pending` or `rejected`
 already-`approved` one). Neither skill reads or branches on the dossier's work kind
 (ADR 0107 §4). **Unit U15 (2026-09-23, spec phase-b/65 `tasks/03`, [ADR 0195](../../../decisions/0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md) §1):** `plan_submissions.submit_plan`, inside the branch that creates the `feature_spec` packet, appends one best-effort, same-call entry to the dossier's feature brief (`db.append_dossier_feature_brief` — prose from the packet's own `summary`/open `decisions_required` rows, plus `repo_connection_id` for a level-2 submission); a repeat with the same `submission_key` returns via `_existing_submission` before this branch runs, so it never appends twice. No new model call.
 
+**Asking mid-build (unit U19, [ADR 0204](../../../decisions/0204-questions-are-asked-when-the-work-needs-them-from-any-stage-to-any-stakeholder-and-only-a-blocking-question-pauses-its-work.md) §3).** When a product or business answer changes what `feature-build` writes next, it runs `agent-cli ask` → `POST /api/runtime/questions` → `_open_planning_question_gates` (stage `build`; routing check, dedup, assignment chain, `asked_by` on `patch_data`). Every question blocks (ADR 0218 §6). The answer returns through `ready-work`'s `answered_questions` at the next session — nothing polls.
+
 **Contract:** the JSON shape of `context` / `plan-context` / `apply-patch` is public API for every
 installed plugin copy. Change it and old installs break silently.
 
@@ -874,6 +876,12 @@ POST /api/dossiers/{id}/level-1   (empty body; 409 while a level_1_decision is p
     is resolved (a superseding gate); refused with 409 while one is pending.  At submission
     required_personas.proposed is empty; the open-dossier job refreshes it on the still-pending
     gate (db.refresh_level_1_dispatch_personas) and records suggestion_error on failure.
+    Spec phase-b/90 (ADR 0241): the same job, right after it stores the brief, writes the brief's
+    repos onto that pending gate at the TOP level of patch_data — `brief_repos` (connection ids,
+    matched by `_helpers.match_brief_repos` on `owner/name`) and `brief_repos_unmatched` (names that
+    matched none) — via db.refresh_level_1_brief_repos (newest gate, `status = 'pending'` in the SQL;
+    a failed brief writes nothing). A re-opened gate gets the same two keys from the dossier's stored
+    brief inside open_level_1_for_dossier. The join above is unchanged and never reads either key.
 
 POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [optional body
     {ratified_personas: [...]} — unit D10, ADR 0100 §3; optional {ratified_repos: [...]} — ADR 0177 §1,

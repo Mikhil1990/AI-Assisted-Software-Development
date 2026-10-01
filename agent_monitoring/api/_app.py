@@ -1805,6 +1805,36 @@ def create_app(
         finally:
             conn.close()
 
+    @app.post("/api/runtime/questions")
+    def api_ask_questions(
+        body: AskQuestionsRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """A Claude Code session asks a question mid-build (unit U19, ADR 0204 §3, VD7).
+        PAT or cookie — a coding-tool token may ask, never answer (ADR 0151); answering
+        stays the existing approval routes. Opens through `_open_planning_question_gates`
+        (routing check, dedup, assignment chain) — no second opening path. `404` for a
+        dossier in another org, `422` for a `stage` outside `GATE_QUESTION_ROUTING` or a
+        question the routing row refuses."""
+        from agent_monitoring.personas import GATE_QUESTION_ROUTING
+        from agent_monitoring.plan_submissions import _open_planning_question_gates
+
+        if body.stage not in GATE_QUESTION_ROUTING:
+            raise HTTPException(status_code=422, detail=f"unknown stage {body.stage!r}")
+        if not body.questions:
+            raise HTTPException(status_code=422, detail="no questions given")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if db.get_dossier(conn, identity.org_id, body.dossier_id) is None:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            opened = _open_planning_question_gates(
+                conn, identity.org_id, None, body.dossier_id, body.questions,
+                replay_action=None, replay_argv=None, stage=body.stage, asked_by=identity.user_id,
+            )
+            return {"opened": opened}
+        finally:
+            conn.close()
+
     @app.get("/api/runtime/ready-work")
     def api_ready_work(identity: Identity = Depends(require_org_identity)):
         """The work that is ready for the calling person to act on (unit R19, ADR 0152

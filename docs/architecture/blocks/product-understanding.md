@@ -11,7 +11,7 @@ else depends on it, what rules govern it, and how connected is it?" — **withou
 One method on the same agent, **not** on that pipeline path, is the exception: `compute_required_personas`
 (unit D10, [ADR 0100](../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
 §1) makes a single class-A LLM call to propose *which personas a proposed feature needs as reviewers*
-— from **documents only** (feature description + product profile + mirrored docs + repo profile, plus,
+— from **documents only** (feature description + product profile + mirrored docs + repo profile + the product's connected repos as `owner/name` — the brief's `touches.repos` may only name one of those, spec phase-b/90 — plus,
 since unit D15 ([ADR 0104](../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
 §2/§3, spec [phase-d/23](../../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)
 `tasks/03`), the requester's own `work_kind`/`request_text` — both optional, a **seed** for the

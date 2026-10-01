@@ -390,6 +390,10 @@ export const TEST_PLAN = {
   casesLabel: "Cases",
   caseSourceLabel: "Tests",
   errorPrefix: "Test plan NOT drafted:",
+  // unit U46 (ADR 0240): the cases grouped under the spec's acceptance criteria.
+  criterionLabel: (n: number) => `Criterion ${n}`,
+  noCaseYet: "no test case yet",
+  otherCases: "Other cases",
   // F7 / ADR 0201: the QE draft needs a signed spec — said in plain words, never as an error code.
   unsignedSpec:
     "No test plan was drafted because this request's spec isn't signed yet. QA can still review the build below and sign off.",
@@ -497,6 +501,10 @@ export const FEATURE_BRIEF = {
   briefDraftedBy: "drafted by the product understanding pass",
   decisionsHeading: "Decisions this feature needs",
   decisionsNone: "No open decisions.",
+  // spec phase-b/69 VD11: the §01/§03 card counts the questions instead of listing them.
+  questionCounts: (open: number, answered: number) =>
+    `${open} ${open === 1 ? "question" : "questions"} open · ${answered} answered`,
+  questionsView: "view",
   briefAbsent: "The brief appears once the intake pass finishes.",
   briefFailed: "The brief could not be drafted:",
   dispatchHeading: "What this touches",
@@ -524,6 +532,9 @@ export const FEATURE_RISKS = {
   layerEmpty: "None found yet.",
   specHeading: "Risks found while writing the spec",
   buildHeading: "Risks found after the build",
+  // unit U46 (ADR 0240): which acceptance criterion checks a spec-writing risk.
+  checkedBy: (n: number) => `checked by criterion ${n}`,
+  noCriterion: "no criterion",
 } as const;
 
 // unit U21 (ADR 0208 §1), reworded unit U30 (ADR 0187 §3, spec phase-b/73 `tasks/08`):
@@ -619,6 +630,25 @@ export const ARTIFACT_CHANGED = {
     ui_review_evidence: "the UX diff",
   } as Record<string, string>,
   lead: "Changed since this sign-off was asked:",
+} as const;
+
+// spec phase-b/88 VD4 (ADR 0239 §2): the line under an answered question naming its source,
+// which the server sets (`patch_data.answer_sources`). A row with no sources shows no line.
+export const ANSWER_SOURCE = {
+  recommendation: (name: string, when: string) => `Recommendation accepted — ${name}, ${when}`,
+  other_option: (name: string, when: string) => `Picked an option — ${name}, ${when}`,
+  own_words: () => "Own words",
+  substituteSuffix: " (as substitute)",
+} as const;
+
+// spec phase-b/90 (ADR 0241): the level-1 card's repo list says why each repo is ticked or not, and
+// shows what the brief named that the card cannot tick (a note, never a checkbox).
+export const LEVEL_1_REPOS = {
+  notInBrief: (blocks: string) => `not in the brief — proposed because the request text matched ${blocks}`,
+  notInBriefShort: "not in the brief",
+  briefNamedNone: "the brief named no repos",
+  briefOtherRepo: (repo: string) => `the brief also names ${repo} — not proposed, not added`,
+  briefUnmatched: (name: string) => `the brief names "${name}" — no connected repo has that name`,
 } as const;
 
 // unit U40 (ADR 0222): plain words for why the request's one live item isn't this tab yet —

@@ -52,9 +52,11 @@ Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-
   blocks, or the spec itself; a row without a `source` is dropped at parse time with a warning.
   Empty when the model named none. Carried onto `feature_spec_payload["risks"]` (omitted when
   empty) and signed with the spec.
-- On a `questions[i]` entry: an **optional** `options: List[{text, recommended}]` — present only when
-  the model offered a small set of plausible answers, absent (never `[]`) otherwise. At most one
-  option carries `recommended: true`; it is never preselected as the answer.
+- On a `questions[i]` entry: `options: List[{text, recommended}]` — since [ADR 0239](../../decisions/0239-every-question-carries-one-recommendation-and-an-answer-records-whether-it-was-the-recommendation-a-human-still-answers.md) §1 every
+  question carries one recommendation (two to four options on a choice question, exactly one — the
+  proposed answer — on an open-ended one). A reply that offers none still parses: the key is absent
+  (never `[]`) and the question opens. At most one option carries `recommended: true`; it is never
+  preselected as the answer.
 
 ## Algorithm
 
@@ -79,9 +81,10 @@ Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-
      that aren't in the Product Understanding context.
    - **The plain-language summary and alternatives are additive, never a substitute** for the Spec
      Plan and Task File (unit A7, [ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)). Added 2026-09-12.
-   - **Options are offered only when a question has a small set of plausible answers** — never on an
-     open-ended question, and never an option the model would not itself accept as the answer (unit
-     A7). Added 2026-09-12.
+   - **Every question carries one recommended answer** — two to four options on a choice question, one
+     proposed answer on an open-ended one, and never an option the model would not itself accept as
+     the answer (unit A7, amended by [ADR 0239](../../decisions/0239-every-question-carries-one-recommendation-and-an-answer-records-whether-it-was-the-recommendation-a-human-still-answers.md) §1 on 2026-10-01; the rule lives in
+     `GATE_QUESTION_RULES_TEXT`).
 3. `_parse_plan_output()` splits the response into either questions or spec + task file. Format B's
    two new headings (`## Plain-language summary`, `## Alternatives considered`) are placed before
    `## Spec Plan` and parsed by their own regexes, bounded by the next `##` heading — so

@@ -840,12 +840,35 @@ def post_plan_submission(body: dict, *, api_url: str, pat: str, timeout: float =
     return parsed
 
 
+def post_questions(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """POST `body` as JSON to `{api_url}/api/runtime/questions` with a bearer PAT (unit U19,
+    ADR 0204 §3, VD8) — a Claude Code session asking mid-build. Returns `{"opened": [ids]}`
+    on `200`; raises `HostedClientError` on anything else, with the server's `detail`."""
+    url = api_url.rstrip("/") + "/api/runtime/questions"
+    request = urllib.request.Request(
+        url, data=json.dumps(body).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+
 def get_ready_work(*, api_url: str, pat: str, timeout: float = 10.0) -> dict:
     """GET `{api_url}/api/runtime/ready-work` with a bearer PAT (unit R19, ADR 0152 §5,
     VD14) — the work ready for the calling person to act on, scoped to the dossier
     assignments or org-scoped slots they hold.
 
-    Returns the server's `{ready, sent_back, fix_ready, waiting_on_questions}` dict on
+    Returns the server's `{ready, sent_back, fix_ready, waiting_on_questions, answered_questions}` dict on
     `200`. Raises `HostedClientError` on anything else, with the server's `detail`.
     """
     url = api_url.rstrip("/") + "/api/runtime/ready-work"
