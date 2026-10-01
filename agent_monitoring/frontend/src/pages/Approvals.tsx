@@ -761,14 +761,18 @@ export function ApprovalCard({
 
   // Small parts reused by several bodies below.
   const blockBox = "rounded-md border border-border bg-surface-sunken px-4 py-3";
+  // In the request pop-up the card already sits inside the pop-up's own frame, so it drops
+  // its border and side padding there rather than drawing a box inside a box.
+  const flat = mode === "page";
+  const edgePad = flat ? "px-0" : "px-5";
   const plainList = "m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg";
 
   return (
     <article
       id={`run-${approval.run_id}`}
-      className="approval-card mb-4 rounded-lg border border-border bg-surface shadow-1"
+      className={flat ? "approval-card" : "approval-card mb-4 rounded-lg border border-border bg-surface shadow-1"}
     >
-      <header className="flex flex-wrap items-start gap-3 px-5 pb-3 pt-4">
+      <header className={`flex flex-wrap items-start gap-3 ${edgePad} pb-3 ${flat ? "pt-0" : "pt-4"}`}>
         <span className="hidden size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent-fg sm:grid" aria-hidden>
           {icon}
         </span>
@@ -853,7 +857,7 @@ export function ApprovalCard({
         </div>
       </header>
 
-      <div className="flex flex-col gap-4 px-5 pb-4">
+      <div className={`flex flex-col gap-4 ${edgePad} pb-4`}>
       {mode === "inbox" && (
         <RequestLine approval={approval} members={members} orgId={identity.org_id} unreadable={payloadUnreadable} />
       )}
@@ -1258,7 +1262,14 @@ export function ApprovalCard({
             <p className="m-0 text-sm text-muted">This request carries no question text. The run log has the detail.</p>
           ) : (
             pqQuestions.map((q, i) => (
-              <section key={i} className={`${blockBox} flex flex-col gap-2`}>
+              <section
+                key={i}
+                className={
+                  flat
+                    ? `flex flex-col gap-2 ${i > 0 ? "border-t border-border pt-3" : ""}`
+                    : `${blockBox} flex flex-col gap-2`
+                }
+              >
                 <label htmlFor={`pq-${approval.id}-${i}`} className="text-sm font-medium text-fg">
                   {pqQuestions.length > 1 && <span className="mr-1 text-muted">{i + 1}.</span>}
                   {q.question}
@@ -1278,8 +1289,9 @@ export function ApprovalCard({
                             size="sm"
                             variant="secondary"
                             // Long option texts ("Each person's own timezone") must wrap at
-                            // 320px, where the Button primitive's nowrap would overflow.
-                            className="whitespace-normal"
+                            // 320px, where the Button primitive's nowrap would overflow;
+                            // h-auto lets the wrapped text grow the button past `sm`'s fixed h-7.
+                            className="h-auto whitespace-normal py-1 text-left leading-snug"
                             disabled={!canDecide}
                             onClick={() => {
                               const next = [...answerDraft];
@@ -1549,7 +1561,7 @@ export function ApprovalCard({
           so a long plan or diff never pushes the verbs out of reach. */}
 
       {!approval.resolved_at && canDecide && approval.type !== "level_1_decision" && (
-        <footer className="sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface px-5 py-3">
+        <footer className={`sticky bottom-0 z-10 rounded-b-lg border-t border-border bg-surface ${edgePad} py-3`}>
           <DecisionActions
             approval={approval}
             onResolved={onResolved}

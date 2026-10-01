@@ -5,15 +5,16 @@
 
 ### Entry index — newest first
 
-5 entries, 181 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+6 entries, 198 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 173–199 |
-| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 153–172 |
-| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 120–152 |
-| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 90–119 |
-| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 25–89 |
+| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 202–217 |
+| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 174–201 |
+| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 154–173 |
+| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 121–153 |
+| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 91–120 |
+| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 26–90 |
 
 <!-- END GENERATED: log-index -->
 
@@ -197,3 +198,20 @@ shared evidence session.
 - B4 (#12) is out of request 06 (C9).
 - **Not verified:** no code was run. These were writer and decider sessions.
 - **Next:** "build spec 87 session A" (`tasks/01` → `tasks/02`).
+
+## 2026-10-01 — Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, docs lane, stream `agent-context`)
+
+- #13 is covered by [request 07](../constitution/requests/07-trust-your-recommendation/request.md),
+  [ADR 0239](../decisions/0239-every-question-carries-one-recommendation-and-an-answer-records-whether-it-was-the-recommendation-a-human-still-answers.md)
+  and spec [phase-b/88](../constitution/specs/phase-b/88-trust-your-recommendation/spec-plan.md) (one
+  Mode B session, no migration).
+- **Corrections to this ledger's earlier entries** (request 07 contract C7; the earlier entries are not
+  rewritten):
+  - Finding #13's "Questions carry no options" holds for **intake** questions only. Planning-stage
+    questions already carry options with one marked recommended: 31 of 37 in production, snapshot
+    2026-10-01. All 8 "trust" answers were on intake questions, and 0 of 50 of those carried a
+    recommendation.
+  - The 2026-10-01 Section B entry says #11 → U19 is "decided, not built". U19 session A (`tasks/01` +
+    `tasks/02`) was built on 2026-09-24 (phase-b implementation log). Its later sessions are still
+    waiting.
+  - ADR 0206 §1's `blocking` key is superseded by ADR 0218 §6 (built, spec phase-b/79). No amendment.

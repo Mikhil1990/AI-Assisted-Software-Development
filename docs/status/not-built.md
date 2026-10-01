@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-11 of 153 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+12 of 154 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -22,6 +22,7 @@
 | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | U37 | 🟡 Partial | `tasks/01` code-complete, uncommitted, `uv run pytest` pending; not deployed — do not ship ahead of S8. |
 | [phase-b/86](../constitution/specs/phase-b/86-a-shipped-feature-updates-only-what-it-changed/spec-plan.md) | — | 🟡 Partial | units U43 + D19 · all seven task files built; session D's `tasks/07` criteria 1–4 verified (test `1 passed`, help `--check` 0, rollup `--check` 0, map greps). **Not verified:** the live demo (criterion 5: the shipped close on app.vyomgrid.com after the owner's deploy of `abbfd20`; the close-without-shipping half has no second request to watch), the full `uv run pytest` (criterion 6, owner, baseline 691), `tasks/05` criterion 5 (waived, statement #59), `tasks/06` criterion 7's browser screenshots, Postgres, a real model's verdicts. Flips to `built` when the demo and the full run are recorded · no migration · one owner-approved test |
 | [phase-b/87](../constitution/specs/phase-b/87-design-gets-full-context/spec-plan.md) | U44 | 🟡 Partial | session A built `tasks/01`–`02`; session B built `tasks/03` (the "What this run read" panel, verified in a browser on a local stack) and `tasks/04` (`plan-context`/`context` print `repo_docs` and the other run inputs; both SKILL.md files, plugin 0.6.16, map rows 02–05 and the help paragraph) — and contract C2a (code facts scoped by the brief's blocks, A8 verified on an object-shaped `touches`). **Not verified:** the owner's live demo (A13, waits for the owner's deploy); the full `uv run pytest` (N8 — owner said not to run tests this session; no count claimed against 691); the `qe-draft` draft appearing (N4 — needs a real GitHub App credential; the diff to `qe_draft.py`/`pr_goal_review.py` is empty); Postgres; a real model. No migration, no new test. |
+| [phase-b/88](../constitution/specs/phase-b/88-trust-your-recommendation/spec-plan.md) | U45 | 🟡 Decisions closed | decisions closed 2026-10-01 (read-back #1–#9 ✓); ready to schedule · one session, `tasks/01` → `tasks/02`, no migration |
 
 <!-- END GENERATED: spec-status -->
 
