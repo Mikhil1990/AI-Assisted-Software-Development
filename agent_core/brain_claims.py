@@ -696,6 +696,15 @@ def check_brain_claims(
     return out
 
 
+@contextlib.contextmanager
+def code_search(conn, org_id: str, product_id: str, clone: Optional[Callable] = None):
+    """`(docs, search)` for a caller of `check_text` outside the button (the shipped-close pass):
+    the same VD8 code search, clones closed on exit. Pass both to `check_text`."""
+    docs = _Docs(conn, org_id, product_id)
+    with contextlib.ExitStack() as stack:
+        yield docs, _CodeSearch(docs, org_id, clone, stack)
+
+
 def _check_sections(conn, org_id, product_id, docs, fingerprint, model, search, out, failures) -> None:
     for section in SECTIONS + ("09",):
         row = monitoring_db.get_baseline_section(conn, org_id, product_id, section)

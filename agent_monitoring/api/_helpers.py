@@ -837,6 +837,9 @@ class SeamConsumerUpsertRequest(BaseModel):
     evidence: str
 
 
+UNDERSTAND_TIMEOUT_SECONDS = 7200  # understand-product: a full read of every repo outlasts the 1800 s job default
+
+
 class ProductUnderstandRequest(BaseModel):
     """POST /api/products/{product_id}/understand optional body (spec phase-b/91 VD9). No body, or
     neither field, is the plain Re-run. `fresh` without `confirm` enqueues nothing and returns the

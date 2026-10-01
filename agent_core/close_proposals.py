@@ -109,9 +109,13 @@ def propose_close_amendments(
             }
             if section in _CHECKED_SECTIONS:
                 try:
-                    proposal["claim_checks"] = brain_claims.check_text(
-                        conn, org_id, product_id, section, text, llm
-                    )
+                    # spec 91 VD8: the same code search as the button, so a name living only in code is
+                    # not shown as "not found" on the card
+                    with brain_claims.code_search(conn, org_id, product_id) as (docs, search):
+                        proposal["claim_checks"] = brain_claims.check_text(
+                            conn, org_id, product_id, section, text, llm, docs=docs, search=search
+                        )
+                    proposal["claim_checks"].pop("search_errors", None)  # already in each mark's reason
                 except Exception as exc:  # noqa: BLE001 - the card still opens, saying it could not check
                     proposal["claim_checks"] = {"error": str(exc)}
             out["proposals"][section] = proposal

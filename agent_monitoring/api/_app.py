@@ -3454,6 +3454,9 @@ def create_app(
             job_id = db.create_job(
                 conn, identity.org_id, action="understand-product",
                 args_json=json.dumps({"argv": argv}),
+                # spec phase-b/91 review: a full ticked-folder read of every repo is dozens of
+                # high-effort calls — the 1800 s default would kill the first hosted run.
+                timeout_seconds=UNDERSTAND_TIMEOUT_SECONDS,
                 initiated_by=identity.email or "unknown",
             )
             return db.get_job(conn, identity.org_id, job_id)
