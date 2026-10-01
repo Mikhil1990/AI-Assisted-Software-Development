@@ -363,8 +363,12 @@ class ProseShape(SectionShape):
 # derived** (`BaselineDeriver.derive` raises). §10 is authored only (ADR 0136 §2) and has none.
 SECTION_SHAPES: dict[str, SectionShape] = {
     "01": ProseShape(("Introduction", "Requirements Overview", "Quality Goals", "Stakeholders")),
+    "02": ProseShape(("Technical Constraints", "Organizational Constraints", "Conventions")),
     "03": ProseShape(("Business Context", "Technical Context", "External Interfaces")),
+    "04": ProseShape(("Technology Decisions", "Top-level Decomposition", "Approaches to Quality Goals", "Organizational Decisions")),
     "05": ProseShape(("Whitebox Overall System", "Building Blocks", "Seams and Contracts")),
+    "06": ProseShape(("Runtime Scenarios",)),
+    "08": ProseShape(("Domain Concepts", "Design Patterns", "Operational Concepts")),
     "11": ProseShape(("Risks", "Technical Debt", "Mitigations in Progress")),
     "12": GlossaryShape(),
 }

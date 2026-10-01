@@ -40,15 +40,17 @@ function Flagged({
   claim,
   choice,
   onChoice,
+  decisions,
 }: {
   claim: BrainClaim;
   choice?: ClaimChoice;
   onChoice?: (c: ClaimChoice) => void;
+  decisions?: boolean;
 }) {
   return (
     <li className="flex flex-col gap-1 border-l-2 border-warning-border pl-2" data-testid="claim-flagged">
       <span className="text-sm text-fg">&ldquo;{claim.quote}&rdquo;</span>
-      <span className="text-xs font-semibold text-warning">{CLAIM_CHECKS.notFound}</span>
+      {!decisions && <span className="text-xs font-semibold text-warning">{CLAIM_CHECKS.notFound}</span>}
       {(claim.cited_lines.length > 0 || claim.links.length > 0) && (
         <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
           {CLAIM_CHECKS.whatDocsSay}
@@ -91,12 +93,16 @@ function Other({ claim }: { claim: BrainClaim }) {
 }
 
 // `onApply` is given only while the card is a pending, version-current sign-off (VD10); it posts every
-// choice at once. Approve and Reject are never tied to it (ADR 0039).
+// choice at once. Approve and Reject are never tied to it (ADR 0039). `decisions` is the §09 card
+// (phase-b/86 VD3): a record is what was decided, so its contradictions are listed under their own
+// heading with no keep/remove choice and no Apply.
 export default function ClaimChecksPanel({
   checks,
   onApply,
+  decisions,
 }: {
   checks: ClaimChecks | null | undefined;
+  decisions?: boolean;
   onApply?: (actions: { claim_id: string; action: "keep_as_plan" | "remove" }[]) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -136,17 +142,19 @@ export default function ClaimChecksPanel({
           <p className="m-0 text-sm text-muted">{CLAIM_CHECKS.nothingFlagged}</p>
         ) : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {decisions && <li className="list-none text-sm font-semibold text-fg">{CLAIM_CHECKS.decisionsHeading}</li>}
             {flagged.map((c) => (
               <Flagged
                 key={c.claim_id}
                 claim={c}
+                decisions={decisions}
                 choice={choices[c.claim_id]}
-                onChoice={onApply ? (v) => setChoices({ ...choices, [c.claim_id]: v }) : undefined}
+                onChoice={onApply && !decisions ? (v) => setChoices({ ...choices, [c.claim_id]: v }) : undefined}
               />
             ))}
           </ul>
         )}
-        {onApply && flagged.some((c) => !c.action) && (
+        {onApply && !decisions && flagged.some((c) => !c.action) && (
           <div className="flex flex-col gap-1">
             <Button type="button" size="sm" variant="secondary" className="w-fit" disabled={actions.length === 0 || busy} onClick={apply}>
               {busy ? CLAIM_CHECKS.applying : CLAIM_CHECKS.apply}

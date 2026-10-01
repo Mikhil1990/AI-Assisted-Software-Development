@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-9 of 151 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+10 of 152 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -20,6 +20,7 @@
 | [phase-b/70](../constitution/specs/phase-b/70-the-qa-sign-off-check-on-the-pr/spec-plan.md) | U20 | 🟡 Partial | tests 683 → 683 (6 pre-existing failures unrelated to this spec, unchanged before/after) · decisions closed 2026-09-24 ([ADR 0207](../decisions/0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md)). **Session A `tasks/01`+`tasks/02` built** — the check calls (`create_check_run`/`update_check_run`/`GitHubPermissionMissing`/`QA_CHECK_NAME` in `github_api.py`), the `qe-draft` opener (`qe_draft._open_qa_check`), the `qa-check` closer (`agent_core/cli/qa_check.py`, new), the two close points (`api_sign_packet`, `resolve_approval_decision`), §10's `qa_check_error` surface, and the permission/help docs — all evaluation criteria verified against a stubbed GitHub client and a real `TestClient`; no new tests (K7); no migration. **`tasks/03` is the only step left** — live deploy + accepting `Checks: write` on installation `161611809` + a signed-check `200` verification against a real PR, a separate session; it flips this line to `built`. |
 | [phase-b/77](../constitution/specs/phase-b/77-split-planning-analysis-then-design/spec-plan.md) | U34 | 🟡 Decisions closed | decisions closed 2026-09-27; ready to schedule · one session, `tasks/01` → `tasks/02`, no migration. |
 | [phase-b/80](../constitution/specs/phase-b/80-request-page-sequence/spec-plan.md) | U37 | 🟡 Partial | `tasks/01` code-complete, uncommitted, `uv run pytest` pending; not deployed — do not ship ahead of S8. |
+| [phase-b/86](../constitution/specs/phase-b/86-a-shipped-feature-updates-only-what-it-changed/spec-plan.md) | — | 🟡 Decisions closed | units U43 + D19 · decisions closed 2026-09-30; ready to schedule · four sessions (A: `tasks/01` → `tasks/02`; B: `tasks/03` → `tasks/04`; C: `tasks/05` → `tasks/06`; D: `tasks/07`), no migration · one owner-approved test |
 
 <!-- END GENERATED: spec-status -->
 

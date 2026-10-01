@@ -185,6 +185,93 @@ def _folder_of(path: str, depth: int = FOLDER_PAGE_MAX_DEPTH) -> str:
     return "/".join(parts[:depth]) if parts else ""
 
 
+REQUEST_DECISION_PREFIX = "decisions/request-"  # our page per shipped request (U43, VD8)
+
+
+def request_decision_page_key(dossier_id: str) -> str:
+    return REQUEST_DECISION_PREFIX + dossier_id[:8]
+
+
+def _page_link(connection_id: str, page_key: str, stored_keys) -> dict:
+    """A link to a page of this repo's own docs — the cross-repo kind (`repo-docs:<connection>/<key>`),
+    which the link check skips and which is `verified` when the page exists or is written with it."""
+    return {
+        "target_kind": "name", "target_path": f"{CROSS_REPO_PREFIX}{connection_id}/{page_key}",
+        "target_name": None, "blob_sha": None,  # no name: U42 matches a claim by target_name
+        "status": "verified" if page_key in stored_keys else "unverified",
+    }
+
+
+def _request_index_line(page_key: str, title: str) -> str:
+    return f"- `{page_key}` — {title}"
+
+
+def render_request_decision_page(
+    connection_id: str, stored_keys, *, dossier_id: str, request_title: str, serves_url: str,
+    decisions: List[dict], alternatives: List[dict], rewritten: List[str],
+) -> Dict[str, Any]:
+    """The repo-ADR page for one shipped request (U43, ADR 0231 §4, VD8), written by code from
+    the signed `feature_spec`'s rows — no model, nothing read from the repo. `{page, links}`."""
+    key = request_decision_page_key(dossier_id)
+    title = f'Decisions for request "{request_title}"'
+    page = _Page(key, "decisions", title)
+    page.origin = "close"
+    page.add(f"# {title}")
+    page.add(f"Serves: {serves_url}")
+    page.add()
+    page.add("## Alternatives considered for this request")
+    for a in alternatives:
+        page.add(f"- {a.get('alternative')} — why not: {a.get('why_not')}")
+    if not alternatives:
+        page.add("- none recorded")
+    for d in decisions:
+        page.add()
+        page.add(f"## {d.get('question')}")
+        page.add(f"- Decided: {d.get('answer')}")
+        page.add(f"- Decided by: {d.get('closed_by_persona') or 'unassigned'}")
+        changed = sorted(rewritten)
+        page.add(
+            "- Changes: " + (", ".join(f"`{k}`" for k in changed) if changed else "none"),
+            [_page_link(connection_id, k, stored_keys) for k in changed],
+        )
+    body = "\n".join(page.lines).rstrip() + "\n"
+    assert_storable(body, {})
+    return {
+        "page": {"page_key": key, "kind": "decisions", "title": title, "folder_path": None, "summary": None,
+                 "body_md": body, "origin": "close", "commit_sha": None},
+        "links": [{**l, "page_key": key} for l in page.links],
+    }
+
+
+def decisions_index_with_request_pages(
+    conn, org_id: str, connection_id: str, request_pages: List[Tuple[str, str]], stored_keys,
+) -> Dict[str, Any]:
+    """The `decisions` index with one line per request page after whatever else it lists: the
+    stored index minus our old lines plus the current ones, or a new index when none exists.
+    Its existing links are kept. `{page, links}`."""
+    stored = monitoring_db.get_repo_docs_page(conn, org_id, connection_id, "decisions")
+    lines = (stored["body_md"].rstrip("\n").split("\n") if stored else ["# Decisions"])
+    keep = [ln for ln in lines if not ln.startswith(f"- `{REQUEST_DECISION_PREFIX}")]
+    links = [
+        {k: v for k, v in l.items() if k not in ("id", "tenant_id", "repo_connection_id", "checked_at")}
+        for l in (stored["links"] if stored else [])
+        if not str(l["target_path"]).startswith(f"{CROSS_REPO_PREFIX}{connection_id}/{REQUEST_DECISION_PREFIX}")
+    ]
+    if not stored:
+        keep.append("")
+    for key, title in sorted(request_pages):
+        keep.append(_request_index_line(key, title))
+        links.append({**_page_link(connection_id, key, stored_keys), "page_key": "decisions", "line_no": len(keep)})
+    body = "\n".join(keep).rstrip() + "\n"
+    assert_storable(body, {})
+    return {
+        "page": {"page_key": "decisions", "kind": "decisions", "title": "Decisions", "folder_path": None,
+                 "summary": stored.get("summary") if stored else None, "body_md": body,
+                 "origin": stored["origin"] if stored else "close", "commit_sha": stored.get("commit_sha") if stored else None},
+        "links": links,
+    }
+
+
 def _decision_records(mirror_paths: List[str]) -> List[str]:
     """VD16: mirrored paths with an adr/adrs/decisions/decision-records segment, or a
     `NNNN-*.md` / `NNN-*.md` name under `docs/`."""
@@ -407,7 +494,12 @@ def build_code_pages(
                 page.add(f"- `{t}`", [_file_link(t)])
         built.append(page)
 
-    if records:
+    request_pages = [
+        (p["page_key"], p["title"])
+        for p in monitoring_db.list_repo_docs_pages(conn, org_id, connection["id"])
+        if p["page_key"].startswith(REQUEST_DECISION_PREFIX)
+    ]
+    if records or request_pages:
         dec = _Page("decisions", "decisions", "Decisions")
         dec.add("# Decisions")
         dec.add()
@@ -418,6 +510,9 @@ def build_code_pages(
                 _add_ai_lines(dec, f"- `{r}` — Changes: {said[r]['changes']}", ctx, sources=[r] + said[r]["sources"])
             else:
                 dec.add(f"- `{r}`", [_file_link(r)])
+        keys = {k for k, _ in request_pages}
+        for key, title in sorted(request_pages):  # U43: our pages after the customer's records
+            dec.add(_request_index_line(key, title), [_page_link(connection["id"], key, keys)])
         built.append(dec)
 
     extra = ai.get("extra_pages") or []
@@ -444,7 +539,7 @@ def build_code_pages(
         overview.add("- Contracts — the events, schemas and allowed values its parts agree on.")
     if any(e["kind"] == "workflow" for e in extra):
         overview.add("- Workflows — how a request moves across folders.")
-    if records:
+    if records or request_pages:
         overview.add("- Decisions — where this repository records its decisions.")
     overview.add()
     overview.add(f"Last read at commit `{sha}`.")
@@ -727,6 +822,19 @@ def write_repo_docs_pages(
     want = (lambda key: True) if only is None else (lambda key: key in only)
     ai, usages = _run_ai_calls(conn, org_id, connection, map_data, ctx, want)
     pages, links = build_code_pages(conn, org_id, connection, clone_dir, map_data, ai=ai, ctx=ctx)
+    if only is None:
+        # U43 (VD8): a full write deletes every page it did not produce, so the request
+        # decision pages are carried through unchanged (equal content_hash -> untouched).
+        built_keys = {p["page_key"] for p in pages}
+        for row in monitoring_db.list_repo_docs_pages(conn, org_id, connection["id"]):
+            if row["page_key"].startswith(REQUEST_DECISION_PREFIX) and row["page_key"] not in built_keys:
+                stored = monitoring_db.get_repo_docs_page(conn, org_id, connection["id"], row["page_key"])
+                pages.append({k: stored[k] for k in (
+                    "page_key", "kind", "title", "folder_path", "summary", "body_md", "origin", "commit_sha")})
+                links.extend(
+                    {k: v for k, v in l.items() if k not in ("id", "tenant_id", "repo_connection_id", "checked_at")}
+                    for l in stored["links"]
+                )
     monitoring_db.replace_repo_docs_pages(
         conn, org_id, connection["id"], pages, links,
         only_page_keys=None if only is None else sorted(only | {"overview"}),
@@ -753,7 +861,7 @@ def part_summary(conn, org_id: str, repo_connection_id: str, path: str) -> Optio
 
 def run_repo_docs_step(
     org_id: str, connection_id: str, clone_dir: Path, map_data: dict, notify: Callable, *,
-    write_pages: bool, rewrite_stale: bool = False,
+    write_pages: bool, rewrite_stale: bool = False, also_pages: tuple = (),
 ) -> None:
     """Every read runs the link check; a first read or a new repo also writes the code pages
     (the AI pass, all of it in one transaction). The click's re-read (`rewrite_stale`, VD12)
@@ -766,12 +874,15 @@ def run_repo_docs_step(
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
             detail.update(write_repo_docs_pages(conn, org_id, connection, clone_dir, map_data))
         detail.update(check_repo_docs_links(conn, org_id, connection_id, clone_dir))
-        if rewrite_stale and not write_pages and detail["pages_stale"]:
+        if rewrite_stale and not write_pages and (detail["pages_stale"] or also_pages):
+            # `also_pages` (U43, VD6): folder pages a merged request added files under — not
+            # stale by the link check, but out of date all the same. () = the click as before.
+            to_rewrite = sorted(set(detail["pages_stale"]) | set(also_pages))
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
             rewrite = write_repo_docs_pages(
-                conn, org_id, connection, clone_dir, map_data, only_pages=detail["pages_stale"]
+                conn, org_id, connection, clone_dir, map_data, only_pages=to_rewrite
             )
-            detail["pages_rewritten"] = sorted(set(detail["pages_stale"]) | {"overview"})
+            detail["pages_rewritten"] = sorted(set(to_rewrite) | {"overview"})
             detail["calls"] = rewrite["calls"]
             detail.update(check_repo_docs_links(conn, org_id, connection_id, clone_dir))
         detail["commit_sha"] = head_sha(clone_dir)

@@ -27,7 +27,8 @@ import {
   fetchProductProfile,
   raiseUrgency,
 } from "../api";
-import type { BaselineSectionDetail } from "../api";
+import { ApiError } from "../api";
+import type { BaselineSectionDetail, ClaimChecks, CloseProposal } from "../api";
 import { gateAssigneeIsSubstitute } from "./product/sections";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
@@ -56,6 +57,7 @@ import {
   APPROVAL_TITLE,
   APPROVAL_TITLE_DEFAULT,
   CLOUD_CHANGE,
+  CLOSE_PROPOSAL,
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
   FEATURE_BRIEF,
@@ -256,6 +258,52 @@ export function approvalTitle(approval: Approval): string {
     ? PLANNING_QUESTION_TITLE_BY_STAGE[stage] ?? PLANNING_QUESTION_TITLE_BY_STAGE.plan
     : APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
 }
+
+
+// spec phase-b/86 VD13: what a shipped request proposes for a section — its record lines, the change as
+// before → after, the whole text, and (01/03/12) the marks, with no keep/remove choices. Advice only.
+function proposalChecks(c: CloseProposal["claim_checks"]): ClaimChecks | null {
+  if (!c) return null;
+  const base = { section_version: 0, checked_at: "" };
+  if ("error" in c) return { ...base, status: "error", error: c.error, claims_json: [], limits_json: {} };
+  return { ...base, status: "done", error: null, claims_json: JSON.parse(c.claims_json), limits_json: JSON.parse(c.limits_json) };
+}
+
+function CloseProposalBlock({ proposal, section, sectionName, orgId }: { proposal: CloseProposal; section: string; sectionName: string; orgId: string }) {
+  return (
+    <section className="flex flex-col gap-3" data-testid="close-proposal">
+      <h4 className="m-0 text-sm font-semibold text-fg">
+        {CLOSE_PROPOSAL.proposedAfter} <Link to={requestPath(orgId, proposal.dossier_id)}>{proposal.request_title}</Link> {CLOSE_PROPOSAL.shipped} · {sectionName}
+      </h4>
+      <p className="m-0 text-xs text-faint">{CLOSE_PROPOSAL.hint}</p>
+      {proposal.evidence.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.evidence}</span>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {proposal.evidence.map((line, i) => (
+              <li key={i} className="border-l-2 border-border pl-2 text-sm text-fg">&ldquo;{line}&rdquo;</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.change}</span>
+        {proposal.before_text.trim() === "" && <p className="m-0 text-sm text-muted">{CLOSE_PROPOSAL.noTextYet}</p>}
+        {proposal.diff.trim() !== "" && <UnifiedDiff diff={proposal.diff} />}
+      </div>
+      {["01", "03", "12"].includes(section) && <ClaimChecksPanel checks={proposalChecks(proposal.claim_checks)} />}
+      <div className="flex flex-col gap-1">
+        <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.proposedText}</span>
+        <div className="rounded-md border border-border bg-surface-sunken px-4 py-3">
+          <Clamped>
+            <Markdown>{proposal.proposed_text}</Markdown>
+          </Clamped>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 
 export function ApprovalCard({
   approval,
@@ -506,9 +554,12 @@ export function ApprovalCard({
   // hid the text behind a "technical detail" disclosure, and no longer changes the card.)
   let ratificationArc42Section = "";
   let ratificationTargetVersion: number | null = null;
+  // spec phase-b/86 VD13: a card that holds a proposal from a shipped request, not a drafted section.
+  let closeProposal: CloseProposal | null = null;
   if (isSectionRatification && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
+      closeProposal = data.close_proposal ?? null;
       attachedReliabilityNarrative = data.audit_report_narrative ?? "";
       ratificationArc42Section = data.arc42_section ?? "";
       ratificationTargetVersion = typeof data.target_version === "number" ? data.target_version : null;
@@ -518,17 +569,22 @@ export function ApprovalCard({
   }
   const [sectionDetail, setSectionDetail] = useState<BaselineSectionDetail | null>(null);
   const [sectionTextError, setSectionTextError] = useState(false);
+  // A proposal for a section with no row yet: the 404 is "no text yet" (version 0), not a failure.
+  const [sectionMissing, setSectionMissing] = useState(false);
   useEffect(() => {
     if (!isSectionRatification || !productId || !ratificationArc42Section) return;
     let cancelled = false;
     setSectionDetail(null);
     setSectionTextError(false);
+    setSectionMissing(false);
     fetchProductBaselineSection(productId, ratificationArc42Section)
       .then((detail) => {
         if (!cancelled) setSectionDetail(detail);
       })
-      .catch(() => {
-        if (!cancelled) setSectionTextError(true);
+      .catch((e) => {
+        if (cancelled) return;
+        if (closeProposal && e instanceof ApiError && e.status === 404) setSectionMissing(true);
+        else setSectionTextError(true);
       });
     return () => {
       cancelled = true;
@@ -546,12 +602,14 @@ export function ApprovalCard({
     ratificationTargetVersion != null &&
     !!ratificationArc42Section &&
     sectionDetail == null &&
+    !sectionMissing &&
     !sectionLoadFailed;
+  const currentSectionVersion = sectionDetail ? sectionDetail.version : sectionMissing ? 0 : null;
   const ratificationVersionMismatch =
     isSectionRatification &&
-    sectionDetail != null &&
+    currentSectionVersion != null &&
     ratificationTargetVersion != null &&
-    sectionDetail.version !== ratificationTargetVersion;
+    currentSectionVersion !== ratificationTargetVersion;
 
   let patch = "";
   let explanation = "";
@@ -910,12 +968,16 @@ export function ApprovalCard({
           first. It is rendered even when the section has moved on since the request was
           opened — the reader still sees what the section says now; only the approve verbs
           are withdrawn (below), because the server would refuse them. */}
-      {isSectionRatification && sectionLoadFailed && (
+      {isSectionRatification && closeProposal && (
+        <CloseProposalBlock proposal={closeProposal} section={ratificationArc42Section} sectionName={sectionName} orgId={identity.org_id} />
+      )}
+      {isSectionRatification && !closeProposal && sectionLoadFailed && (
         <p className="m-0 text-sm text-muted">{SECTION_RATIFICATION.loadFailed}</p>
       )}
-      {isSectionRatification && !sectionLoadFailed && sectionDetail && (
+      {isSectionRatification && !closeProposal && !sectionLoadFailed && sectionDetail && (
         <ClaimChecksPanel
           checks={sectionDetail.claim_checks}
+          decisions={ratificationArc42Section === "09"}
           onApply={
             !approval.resolved_at && !ratificationVersionMismatch
               ? async (actions) => {
@@ -926,7 +988,7 @@ export function ApprovalCard({
           }
         />
       )}
-      {isSectionRatification && !sectionLoadFailed && sectionDetail && (
+      {isSectionRatification && !closeProposal && !sectionLoadFailed && sectionDetail && (
         <section className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h4 className="m-0 text-sm font-semibold text-fg">{sectionName}</h4>
@@ -940,7 +1002,7 @@ export function ApprovalCard({
         </section>
       )}
 
-      {isSectionRatification && <SectionDelta approvalId={approval.id} />}
+      {isSectionRatification && !closeProposal && <SectionDelta approvalId={approval.id} />}
 
       {isSectionRatification && attachedReliabilityNarrative && (
         // unit D4 (ADR 0073): evidence attaches, it never merges into the section text.

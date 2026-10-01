@@ -5,7 +5,7 @@ The 2026-09-30 discovery session recorded the product-shape decisions as ADRs
 and split the work into units U41 → U42 → U43. Each unit's own Mode A session writes its steps and
 acceptance rows here, one unit at a time, following [the template](../_template/contract.md). U41's
 rows were recorded in its spec ([phase-b/84](../../specs/phase-b/84-repo-docs-from-the-code/spec-plan.md))
-before this file carried unit rows. U43's rows come with its own Mode A session.
+before this file carried unit rows. U43 + D19 rows are the last section below.
 
 ## U42 — the brain checked against the code
 
@@ -45,3 +45,56 @@ before this file carried unit rows. U43's rows come with its own Mode A session.
 - Which later steps read the marks — Section B (ADR 0231 §5).
 - Checking a close-time update — U43 with D19 decides whether its close pass calls the check.
 - A Postgres run of `0069` — the owner's own harness (as U41 VD21).
+
+## U43 + D19 — a shipped feature updates only what it changed
+
+**Date:** 2026-09-30 · **Statements covered:** #44–#48 (dispositioned at read-back) ·
+**Spec:** [phase-b/86](../../specs/phase-b/86-a-shipped-feature-updates-only-what-it-changed/spec-plan.md)
+(ADR 0154 §4's four items and ADR 0235's open items; ADR 0154 §1–§3 and ADR 0235 §1–§5 are not re-decided)
+
+### Decisions
+
+| # | Decision | Why | Rejected alternative | Weight |
+|---|---|---|---|---|
+| C1 | "Shipped" = the closing `feature_scope` go/no-go approved. Kill, the admin's close-without-shipping, and recycle update nothing | ADR 0235 §1; only that branch writes `closed` (`agent_monitoring/api/_helpers.py:4879-4898`), labelled "shipped" in the decision record (`:7491`); the hand-close route is "Close a request by hand without shipping it" (`api/_app.py:5344`) | Any terminal close — a hand-close is by definition not shipped | VD |
+| C2 | The close enqueues one `agent-cli close-update --org-id <org> --dossier-id <id>` job from `_approve_dossier_gate`, right after the `closed` experience entry, in its own try/except. `_record_experience_entry` is not edited | `_helpers.py:4895-4898`; `_record_experience_entry` (`:4805-4852`) also serves kill/recycle and its payload feeds skill compile; the hosted API never executes (ADR 0015) | Enqueue inside `_record_experience_entry` (fires on kill too); run inline in the API | VD |
+| C3 | "What was merged" = the request's PR links, each read from GitHub read-only through the App: `merged`, `merge_commit_sha`, and the PR's changed files. An unmerged PR is skipped and named in the job output | `_helpers.request_pr_links` (`_helpers.py:4385`); `github_api.get_pull_request` (`agent_core/integrations/github_api.py:55`) and the `/files` read in `fetch_pr_diff_via_api` (`:66`); precedents ADR 0173 (Check deployment), ADR 0230 (PR review); ADR 0153 (read only) | Store merge state at close (a migration; nothing merges in our app); diff the default branch since the last read (updates what the request did not change) | VD |
+| C4 | No merged PR → the repo-docs half writes nothing and the job says "nothing merged for this request yet — Re-run understanding after merging". The brain half still runs | The brain half reads the signed record, not code (ADR 0154 §2) | Wait or poll for the merge (no poller; never on a push, ADR 0141 §3) | VD |
+| C5 | Repo-docs half = the Re-run click's re-read, per repo with a merged PR: `cmd_onboard_repo(trigger="reread", reindex=True, rewrite_stale_repo_docs=True)`, plus the folder page of each added file. Only pages linking to a changed or deleted file, those folder pages, and the Overview are rewritten | `agent_core/cli/onboard.py:984-1001`; link check marks exactly those pages stale (`agent_core/repo_docs.py:114-144`); scoped write (`repo_docs.py:718-735`, `agent_monitoring/db_sqlite.py:3794-3859`) | A second rewrite path (N10); rewrite every page | VD |
+| C6 | Repo ADRs are rendered by code, no model, from the signed `feature_spec`'s `decisions_verified` and `alternatives_considered`: one page `decisions/request-<first 8 of dossier id>` per repo with a merged PR. Each entry links to the request and carries a **Changes:** line of the pages this close rewrote. It passes `assert_storable`, is listed on the `decisions` index, and is carried unchanged through a full rewrite | ADR 0231 §4 and its amendment (Decisions page, Changes line); `agent_monitoring/packet_types.py:86-107`; `repo_docs.py:56`; a full write deletes unlisted pages (`db_sqlite.py:3859`) | AI-written repo ADRs (ADR 0231 §4 forbids reconstruction); keep them in `wiki_pages` (the unscoped wiki GET returns every page, `api/_wiki.py:42-62`) | VD |
+| C7 | Brain half = one class-D pass on the existing key `baseline_deriver`, proposing anchored change lists (ADR 0170) for 01, 03, 12, 02, 04, 06, 08 from the request's signed record. An op whose evidence is not a verbatim line of that record is dropped. No op → no card | ADR 0154 §2, ADR 0235 §4; ADR 0116 class D "document drafting for human ratification"; `agent_core/baseline_ops.py:150` | Proposals into 05/07/09/10/11 (each has its own source); a new model key (a K6 ask for nothing) | VD |
+| C8 | 02/04/06/08 get `ProseShape` entries in `SECTION_SHAPES` with fixed headings — 02: Technical Constraints, Organizational Constraints, Conventions · 04: Technology Decisions, Top-level Decomposition, Approaches to Quality Goals, Organizational Decisions · 06: Runtime Scenarios · 08: Domain Concepts, Design Patterns, Operational Concepts. §06 links to repo-docs workflow pages and never restates them | `ProseShape` is section-agnostic (`baseline_ops.py:290-300`); `SECTION_SHAPES` `:364-370`; ADR 0231 amendment "One home" (§06 row) | A new shape class | VD |
+| C9 | A close proposal waits on its sign-off card. Approve writes the text as the next version and ratifies it. Reject writes nothing | #44 | Write it now as an unsigned version — a rejected text stays live, and 02/04/06/08 never get replaced | ADR 0237 §1 |
+| C10 | Approve runs existing code in this order: (1) refuse if the section's version (0 when no row) is not the one proposed against; (2) point the card at the next version (`update_approval_patch_data`); (3) `upsert_baseline_section` with the proposed text; (4) `recompute_section_staleness`, which finds this card open and opens no duplicate; (5) `_approve_section_ratification`. Reject resolves the card only, with no note withdrawal | `_helpers.py:4960-4995`; ADR 0168 withdraw skips a card at `target_version >= new` (`db_sqlite.py:2991`, `:3009-3041`); `staleness.py:79-111`; `db_sqlite.py:956`; reject branch `_helpers.py:6647-6680` | A second writer of `ratified` (ADR 0047 §5) | VD |
+| C11 | The pass opens one card per proposed section for its accountable persona (the org slot, else the earliest admin as substitute). The card carries `close_proposal.dossier_id`; a section that already has a card with that id is skipped, so a second run or a second close adds nothing | `SECTION_ACCOUNTABLE_PERSONA` (`_helpers.py:2466`); `_resolve_org_persona_assignee` (`:4599`); `close_dossier` has no double-close guard (`db_sqlite.py:2069-2075`) | A migration for a close-run ledger | VD |
+| C12 | The claim check runs on proposed 01/03/12 text before the card opens, and the marks show on the card. On approve they are stored as the new version's claim-check row, so the fresh signature is not returned | ADR 0235 Consequences; `agent_core/brain_claims.py:33`, `:369` | Check only on the next understanding run — the signer would sign without the flags (ADR 0234) | VD |
+| C13 | §09 lists both kinds of record: the mirror's, by U41's one rule `repo_docs._decision_records`, and our repo-ADR pages. It is drafted by code (title, status, date, one-line decision, link) at the same moments as 01/03/12/11. No record → no row. The mirror is not widened to a top-level `adr/` | #45; `repo_docs.py:188-199`; ADR 0135 trigger; widening changes the 01/03/12 corpus and re-stales signatures (ADR 0154 Consequences: "not a default") | Customer records only; widen the mirror | ADR 0237 §2 |
+| C14 | A §09 contradiction is found by the brain-claim `where` check on each entry's one-line decision, shown on the §09 card as "the code docs say otherwise"; no keep/remove on §09 | #46; ADR 0236 §2 | No contradiction check in this unit | ADR 0237 §3 |
+| C15 | Every failure is loud and leaves the close alone. The job exits 1 with the reason; a repo's rewrite is one write or none; a failed section opens no card while the others proceed; nothing is half-written | ADR 0039, ADR 0122/0132; `db_sqlite.py:3794` (one transaction) | Retry silently; mark the close failed | VD |
+| C16 | No migration | Proposals ride on the card's `patch_data`; §09 marks use `section_claim_checks`; repo ADRs are `repo_docs_pages` rows | A proposals table | VD |
+| C17 | One test: `tests/test_close_update_leaves_other_closes_alone.py` | #47 (K7) | No test | VD |
+| C18 | The demo shows a shipped close and a killed close on personalAgent | #48 | Shipped only | VD |
+
+### Steps and acceptance criteria
+
+| Step (spec/task) | Moves the scenario how | # | Acceptance — what must be true | Proven by (command / demo) |
+|---|---|---|---|---|
+| phase-b/86 `tasks/01` | §09 from real records | 1 | A product whose mirror holds decision records gets an `observed` §09 row listing exactly those records (title, status, date, link); a product with none gets no §09 row; a second run with unchanged records writes nothing | `tasks/01` criteria (row count and version before/after) |
+| phase-b/86 `tasks/02` | §09 contradictions surfaced | 2 | A §09 entry contradicted by cited repo-docs lines is marked "the code docs say otherwise" on the §09 card; the record text is byte-identical; no keep/remove control appears | `tasks/02` criteria |
+| phase-b/86 `tasks/03` | "when a feature closes" | 3 | Approving the closing go/no-go enqueues exactly one `close-update` job; kill, hand-close and recycle enqueue none; the close returns as today even when the enqueue fails | `tasks/03` criteria (jobs row counts per ending) |
+| | "only what it changed" (repo docs) | 4 | After a shipped close with a merged PR, only the pages linking to the PR's changed files, the folder pages of its added files and the Overview have a new version; every other page's `content_hash` and `version` are identical | `tasks/03` criteria (per-page hash/version before/after) |
+| | | 5 | A request with no merged PR changes no repo-docs page and the job prints the "nothing merged" line | `tasks/03` criteria |
+| phase-b/86 `tasks/04` | repo ADRs | 6 | A `decisions/request-<id8>` page exists per merged repo, one entry per `decisions_verified` row, each linking to the request with a checked Changes line; it survives a full first-read rewrite unchanged | `tasks/04` criteria |
+| phase-b/86 `tasks/05` | "only what it changed" (brain) | 7 | A shipped request whose signed record states a change opens one card per changed section to that section's accountable person; one stating none opens no card; no section row changes at close | `tasks/05` criteria (approvals and `baseline_sections` before/after) |
+| | | 8 | Running the job twice on the same close opens no second card and rewrites no page | `tasks/05` criteria |
+| phase-b/86 `tasks/06` | the signer decides | 9 | The card shows before → after, the signed-record lines, and (01/03/12) claim marks; Approve writes one new version and ratifies it; Reject leaves the section, its version and signatures identical | `tasks/06` criteria |
+| phase-b/86 `tasks/07` | other workflows untouched | 10 | Kill, hand-close and recycle leave sections, sign-off cards and repo-docs pages byte-identical; a no-change shipped close writes nothing | `uv run pytest tests/test_close_update_leaves_other_closes_alone.py -q` → `1 passed` |
+| demo | the scenario | 11 | On app.vyomgrid.com after a deploy the owner asks for: the owner closes one personalAgent request whose PR is merged; Repo docs shows new versions only on the pages linking to the changed files and a Decisions page for that request; the Inbox shows one sign-off card per changed brain section with before → after. An admin then closes a second request without shipping and nothing changes | owner demo (Walk: admin, one closed request) |
+
+### Out of scope
+
+- Widening the doc mirror to a top-level `adr/` folder — a customer with ADRs only there gets no §09 until a later unit decides it (C13).
+- Pushes outside a request (A7) — out of scope for request 05 (#20–#21).
+- Close proposals into §05, §07, §09, §10, §11 — each has its own source (C7).
+- A Postgres run of the changed store paths — the owner's own harness (as U41 VD21).
+- Which later steps read the repo ADRs — Section B (ADR 0231 §5).

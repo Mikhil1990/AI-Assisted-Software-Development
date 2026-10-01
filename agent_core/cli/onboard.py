@@ -388,6 +388,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 org_id, connection_id, clone_dir, codebase_map, notify,
                 write_pages=trigger in ("first_read", "new_repo"),
                 rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
+                also_pages=tuple(getattr(args, "extra_repo_docs_pages", ()) or ()),
             )
 
     # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
@@ -1002,21 +1003,28 @@ def _reread_stale_repos(org_id: str) -> List[str]:
         ))
         if exit_code == 0:
             continue
-        conn = monitoring_db.get_connection()
-        try:
-            row = monitoring_db.get_repo_connection(conn, org_id, c["id"]) or {}
-            try:
-                state = json.loads(row.get("onboarding_state") or "{}")
-            except ValueError:
-                state = {}
-            step = (state.get("steps") or {}).get("repo_docs") or {}
-            reason = (state.get("error") or step.get("error") or f"exit {exit_code}").split("\n\n")[0]
-            state.setdefault("steps", {})["repo_docs"] = {"status": "error", "error": f"couldn't re-read: {reason}"}
-            monitoring_db.update_repo_connection_onboarding_state(conn, org_id, c["id"], json.dumps(state))
-        finally:
-            conn.close()
+        reason = record_reread_failure(org_id, c["id"], exit_code)
         failures.append(f"{c['remote_url']} ({reason})")
     return failures
+
+
+def record_reread_failure(org_id: str, connection_id: str, exit_code: int) -> str:
+    """Mark a connection's `repo_docs` step `error` after a re-read that exited non-zero and
+    return the reason. Its pages stay as they were. Shared by the click and `close-update`."""
+    conn = monitoring_db.get_connection()
+    try:
+        row = monitoring_db.get_repo_connection(conn, org_id, connection_id) or {}
+        try:
+            state = json.loads(row.get("onboarding_state") or "{}")
+        except ValueError:
+            state = {}
+        step = (state.get("steps") or {}).get("repo_docs") or {}
+        reason = (state.get("error") or step.get("error") or f"exit {exit_code}").split("\n\n")[0]
+        state.setdefault("steps", {})["repo_docs"] = {"status": "error", "error": f"couldn't re-read: {reason}"}
+        monitoring_db.update_repo_connection_onboarding_state(conn, org_id, connection_id, json.dumps(state))
+        return reason
+    finally:
+        conn.close()
 
 
 def cmd_understand_product(args: argparse.Namespace) -> int:

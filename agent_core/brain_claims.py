@@ -295,27 +295,51 @@ def _words(text: str) -> set:
     return words
 
 
-def candidate_lines(claim: dict, docs: _Docs, limit: int = MAX_LINES_PER_CLAIM) -> List[str]:
-    """Repo-docs lines sharing at least one content word with the claim, best-shared first (VD4)."""
+def _candidates(claim: dict, docs: _Docs, widen: bool) -> List[str]:
+    """Every candidate line, best-shared first. `widen` (§09 only, phase-b/86 VD3 note): a shared
+    4-letter word stem counts as shared, then every line of the `contracts*` and `entry-points`
+    pages follows in page order."""
     want = _words(claim["quote"])
+    stems = {w[:4] for w in want}
     scored = []
     for line_id, (_c, _k, _n, text) in docs.lines.items():
-        shared = len(want & _words(text))
+        words = _words(text)
+        shared = len(want & words)
+        if widen:
+            shared = max(shared, len(stems & {w[:4] for w in words}))
         if shared:
             scored.append((-shared, line_id))
     scored.sort()
-    return [line_id for _s, line_id in scored[:limit]]
+    out = [line_id for _s, line_id in scored]
+    if widen:
+        seen = set(out)
+        out += [i for i, (_c, key, _n, _t) in docs.lines.items()
+                if (key.startswith("contracts") or key == "entry-points") and i not in seen]
+    return out
 
 
-def mark_where_claims(claims: List[dict], docs: _Docs, model: _Model, section: str) -> Dict[str, dict]:
+def candidate_lines(claim: dict, docs: _Docs, limit: int = MAX_LINES_PER_CLAIM, widen: bool = False) -> List[str]:
+    """Repo-docs lines sharing at least one content word with the claim, best-shared first (VD4)."""
+    return _candidates(claim, docs, widen)[:limit]
+
+
+def mark_where_claims(
+    claims: List[dict], docs: _Docs, model: _Model, section: str,
+    widen: bool = False, stats: Optional[dict] = None,
+) -> Dict[str, dict]:
     """Marks for the `where` claims of one section, keyed by claim id. One model call; the
     model returns verdicts and citations only. `found` / `not_found` need at least one cited
-    line that exists and carries a verified link; anything else is `not_checked` (VD4)."""
+    line that exists and carries a verified link; anything else is `not_checked` (VD4).
+    `stats["candidates_cut"]` gets the lines a cap kept out of the call."""
     where = [c for c in claims if c["kind"] == "where"]
     if not where or docs.without_docs:
         return {}
     per_claim = max(1, min(MAX_LINES_PER_CLAIM, MAX_LINES_PER_CALL // len(where)))
-    cands = {c["claim_id"]: candidate_lines(c, docs, per_claim) for c in where}
+    full = {c["claim_id"]: _candidates(c, docs, widen) for c in where}
+    cands = {cid: ids[:per_claim] for cid, ids in full.items()}
+    if stats is not None:
+        stats["candidates_cut"] = stats.get("candidates_cut", 0) + sum(
+            max(0, len(full[cid]) - per_claim) for cid in full)
     shown = list(dict.fromkeys(l for ids in cands.values() for l in ids))
     marks: Dict[str, dict] = {}
     if not shown:
@@ -350,9 +374,12 @@ def mark_where_claims(claims: List[dict], docs: _Docs, model: _Model, section: s
 # --- the step ---------------------------------------------------------------------------------
 
 
-def _mark_all(claims: List[dict], docs: _Docs, model: _Model, section: str) -> List[dict]:
+def _mark_all(
+    claims: List[dict], docs: _Docs, model: _Model, section: str,
+    widen: bool = False, stats: Optional[dict] = None,
+) -> List[dict]:
     marks = mark_code_claims(claims, docs)
-    where = mark_where_claims(claims, docs, model, section)
+    where = mark_where_claims(claims, docs, model, section, widen, stats)
     return [m if m is not None else where[c["claim_id"]] for c, m in zip(claims, marks)]
 
 
@@ -490,6 +517,48 @@ def plan_claim_actions(
     return new_text, out
 
 
+def section_09_claims(text: str) -> List[dict]:
+    """§09's claims, built by code (ADR 0237 §3, spec phase-b/86 VD3): one `where` claim per entry,
+    `unit_key` the entry's heading, `quote` its `Decision:` line. `not stated` → no claim."""
+    claims: List[dict] = []
+    seen: set = set()
+    for block in re.split(r"(?m)^## ", text or "")[1:]:
+        heading, _, rest = block.partition("\n")
+        heading = heading.strip()
+        m = re.search(r"(?m)^- Decision: (.+)$", rest)
+        quote = m.group(1).strip() if m else ""
+        if not heading or not quote or quote == "not stated":
+            continue
+        cid = _claim_id("09", heading, "where", quote)
+        if cid not in seen:
+            seen.add(cid)
+            claims.append({"claim_id": cid, "kind": "where", "unit_key": heading, "quote": quote, "target": ""})
+    return claims
+
+
+def check_text(
+    conn, org_id: str, product_id: str, arc42_section: str, text: str, client: Any = None,
+    *, claims: Optional[List[dict]] = None, dropped: int = 0,
+    docs: Optional[_Docs] = None, model: Optional[_Model] = None,
+) -> Dict[str, str]:
+    """Extract (unless `claims` are given: a reused or code-built set), then mark one section's
+    text against the repo docs. Writes nothing; returns `{claims_json, limits_json,
+    docs_fingerprint}` (spec phase-b/86 VD14). `docs` / `model` let a caller share one load and read
+    the model's usages."""
+    docs = docs or _Docs(conn, org_id)
+    model = model or _Model(client)
+    if claims is None:
+        claims, dropped = extract_claims({"arc42_section": arc42_section, "text": text}, model)
+    stats: dict = {}
+    marked = _mark_all(claims, docs, model, arc42_section, widen=arc42_section == "09", stats=stats)
+    limits = {"dropped": dropped, "not_checked": sum(1 for m in marked if m["mark"] == "not_checked"),
+              "repos_without_docs": docs.without_docs}
+    if arc42_section == "09":
+        limits["candidates_cut"] = stats.get("candidates_cut", 0)  # 01/03/12 limits stay as they were
+    return {"claims_json": json.dumps(marked), "limits_json": json.dumps(limits),
+            "docs_fingerprint": docs.fingerprint()}
+
+
 def check_brain_claims(
     conn, org_id: str, product_id: str, client: Any = None
 ) -> Dict[str, dict]:
@@ -500,14 +569,19 @@ def check_brain_claims(
     writes no row for that section; the function raises `BrainClaimsError` after the loop,
     naming each failed section, and sections already written stay written (VD7).
 
+    §09, when it has a row, is checked after them with claims built by code (`section_09_claims`,
+    phase-b/86 VD3): it is not in `SECTIONS`, so the claim-actions route still refuses it.
+
     Returns `{section: {"outcome", "claims", "calls"}}` for the sections that ran."""
     docs = _Docs(conn, org_id)
     fingerprint = docs.fingerprint()
     model = _Model(client)
     out: Dict[str, dict] = {}
     failures: List[str] = []
-    for section in SECTIONS:
+    for section in SECTIONS + ("09",):
         row = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
+        if section == "09" and row is None:
+            continue  # no record, no row, nothing to check (ADR 0237 §2)
         if row is None or not (row.get("text") or "").strip():
             out[section] = {"outcome": "no section text"}
             continue
@@ -518,22 +592,25 @@ def check_brain_claims(
                 continue
             calls_before = len(model.usages)
             prior = monitoring_db.get_latest_section_claim_check(conn, org_id, row["id"], version)
-            if prior:
+            claims, dropped = None, 0
+            if section == "09":
+                claims, outcome = section_09_claims(row["text"]), "built"
+            elif prior:
                 claims = [{**{k: c.get(k, "") for k in ("claim_id", "kind", "unit_key", "quote", "target")},
                            **{k: c.get(k) for k in ("action", "acted_by", "acted_at")}}
                           for c in json.loads(prior["claims_json"])]
                 dropped = int(json.loads(prior["limits_json"]).get("dropped", 0))
                 outcome = "reused"
             else:
-                claims, dropped = extract_claims(row, model)
                 outcome = "extracted"
-            marked = _mark_all(claims, docs, model, section)
-            limits = {"dropped": dropped, "not_checked": sum(1 for m in marked if m["mark"] == "not_checked"),
-                      "repos_without_docs": docs.without_docs}
+            checked = check_text(conn, org_id, product_id, section, row["text"], claims=claims,
+                                 dropped=dropped, docs=docs, model=model)
+            marked = json.loads(checked["claims_json"])
+            limits = json.loads(checked["limits_json"])
             check_row = {
                 "product_id": product_id, "baseline_section_id": row["id"], "arc42_section": section,
-                "section_version": version, "docs_fingerprint": fingerprint,
-                "claims_json": json.dumps(marked), "limits_json": json.dumps(limits),
+                "section_version": version, "docs_fingerprint": checked["docs_fingerprint"],
+                "claims_json": checked["claims_json"], "limits_json": checked["limits_json"],
                 "status": "done", "error": None,
                 "checked_at": datetime.now(timezone.utc).isoformat(),
             }

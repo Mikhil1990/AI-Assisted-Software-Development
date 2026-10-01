@@ -7,6 +7,7 @@ from typing import List, Optional
 
 from agent_core.cli.review import cmd_review
 from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product, cmd_understand_product
+from agent_core.cli.close_update import cmd_close_update
 from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision, cmd_resign_pick
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
@@ -170,6 +171,15 @@ def build_parser() -> argparse.ArgumentParser:
     understand_product_parser.add_argument("--product-id", required=True, help="product_profiles.id to re-understand")
     understand_product_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
     understand_product_parser.set_defaults(func=cmd_understand_product)
+
+    close_update_parser = subparsers.add_parser(
+        "close-update",
+        help="After a shipped close, re-read the repos whose PRs merged and rewrite only the repo-docs pages they changed (unit U43, ADR 0235)",
+    )
+    close_update_parser.add_argument("--org-id", required=True, help="Org owning the request (org ≡ tenant, ADR 0067)")
+    close_update_parser.add_argument("--dossier-id", required=True, help="The closed request's dossier id")
+    close_update_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
+    close_update_parser.set_defaults(func=cmd_close_update)
 
     # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
     # `_run_materialize_sandboxed` as the command run inside `agent_core/sandbox.py` for a

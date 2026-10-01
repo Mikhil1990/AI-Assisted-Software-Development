@@ -783,6 +783,21 @@ export interface ClaimChecks {
   limits_json: { dropped?: number; not_checked?: number; repos_without_docs?: string[] };
 }
 
+// spec phase-b/86 VD11/VD13: a sign-off card that holds a proposal from a shipped request. The section
+// is written only when someone signs; `claim_checks` is null except for 01/03/12 (`{error}` when the
+// check failed, else the marks as the server stores them, JSON-encoded).
+export interface CloseProposal {
+  dossier_id: string;
+  request_title: string;
+  product_id: string;
+  proposed_text: string;
+  before_text: string;
+  diff: string;
+  evidence: string[];
+  dropped_ops: number;
+  claim_checks: { error: string } | { claims_json: string; limits_json: string; docs_fingerprint: string } | null;
+}
+
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {
   return request<BaselineSectionRow[]>(`/orgs/${orgId}/repos/${repoId}/baseline`);
 }

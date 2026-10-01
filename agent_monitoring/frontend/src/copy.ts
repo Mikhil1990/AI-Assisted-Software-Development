@@ -442,11 +442,22 @@ export const SECTION_RATIFICATION = {
 
 // unit U42 (ADR 0236, spec phase-b/85 VD10): the "Checked against the code" panel on a section
 // sign-off card. Flags inform; they never disable Approve or Reject (ADR 0039).
+export const CLOSE_PROPOSAL = {
+  proposedAfter: "Proposed after",
+  shipped: "shipped",
+  evidence: "What the request's record says",
+  change: "Before → after",
+  noTextYet: "No text yet",
+  proposedText: "The text you would sign",
+  hint: "Nothing changes until you sign. Rejecting leaves the section as it is.",
+};
+
 export const CLAIM_CHECKS = {
   heading: "Checked against the code",
   notCheckedYet: "Claims not checked yet",
   couldNotCheck: "Couldn't check:",
   notFound: "from your docs, not found in code",
+  decisionsHeading: "The code docs say otherwise",
   whatDocsSay: "What your code docs say:",
   nothingFlagged: "Nothing flagged.",
   found: "found",

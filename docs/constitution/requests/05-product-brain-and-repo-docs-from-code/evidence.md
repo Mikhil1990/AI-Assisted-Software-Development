@@ -4,7 +4,7 @@ Facts only, never decisions. Established in the 2026-09-30 review of request `42
 (read-only production snapshot, the code, personalAgent's git history), re-checked in the code during
 the 2026-09-30 discovery session, and extended for unit U41's structure session (the code sweep below).
 
-**Gathered:** 2026-09-30 · **By:** Claude Code · claude-sonnet-5-5 (U41 sweep appended to the earlier claude-opus-5-5 rows)
+**Gathered:** 2026-09-30 · **By:** Claude Code · claude-sonnet-5-5 (U41 sweep appended to the earlier claude-opus-5-5 rows; U41-as-built + D19/U43 blast-radius sweep appended last)
 
 ## SCENARIO TODAY
 
@@ -223,3 +223,101 @@ collector and exclusions in the mapper, and that EventSink exists and persists. 
 
 - The live §12 text in production. `agent-cli proddb` was not run; it needs the owner's `az login`.
 - How many signed sections the first Re-run would return.
+
+
+---
+
+## U41 as built + D19/U43 blast-radius sweep (appended 2026-09-30, Claude Code · claude-sonnet-5-5, read-only)
+
+Scope: what U41 left in the code (what U43 writes into and what must not move), and every place D19/U43's
+close-time pass would touch. Facts only; no decision.
+
+### A. U41 as built — the touch set
+
+- Spec `phase-b/84` Status is `built`, sessions A–C, `uv run pytest` not run, Postgres run of `0068` and prod repo sizes not verified — `docs/constitution/specs/phase-b/84-repo-docs-from-the-code/spec-plan.md:11`
+- Migration `0068_repo_docs` adds two tables only, no existing table altered: `repo_docs_pages` (unique `repo_connection_id + page_key`, `content_hash`, `version`, `prior_summary`, `status`, `commit_sha`) and `repo_docs_links` (`page_key`, `line_no`, `target_kind/path/name`, `blob_sha`, `status`) — `agent_monitoring/migrations/versions/0068_repo_docs.py:24-62`
+- `0069_section_claim_checks` (U42) is the latest migration — `agent_monitoring/migrations/versions/0069_section_claim_checks.py`
+- Store functions on `db.py`: `get_repo_docs_page`, `list_repo_docs_links`, `list_repo_docs_pages`, `replace_repo_docs_pages`, `set_repo_docs_link_statuses`, `set_repo_docs_step_error` — `agent_monitoring/db.py:206-215`, `:468-477`; bodies `agent_monitoring/db_sqlite.py:3794` (`replace_repo_docs_pages`), Postgres twin in `agent_monitoring/db_postgres.py`
+- `replace_repo_docs_pages` writes one transaction or none; per page: insert, update only when `content_hash` differs (`version + 1`, `prior_summary` = old summary), untouched when equal; `only_page_keys=None` also deletes pages absent from the pass, a list touches only those keys — `agent_monitoring/db_sqlite.py:3803-3810`
+- `write_repo_docs_pages(..., only_pages=[...])` already exists, its docstring names "U43's close pass, the click"; the Overview is always refreshed; any failure raises with nothing written — `agent_core/repo_docs.py:718-735`
+- `write_repo_docs_pages` needs a `clone_dir` and `map_data` in hand (builds a `_LinkContext(clone_dir, map_data, ...)`) — `agent_core/repo_docs.py:724-726`
+- `run_repo_docs_step` is the only caller shape: write on `first_read`/`new_repo`; link check on every read; `rewrite_stale` rewrites only `pages_stale` — `agent_core/repo_docs.py:754-785`
+- The link check marks a page `stale` when a stored link's blob moved or the file is gone — `agent_core/repo_docs.py:114`, `docs/constitution/product/map/03-runtime-flows.md:1559-1563`
+- Decision-record rule for the Decisions index (VD16): mirrored paths with an `adr`/`adrs`/`decisions`/`decision-records` segment, or `NNN(N)-*.md` directly named under top-level `docs/` — `agent_core/repo_docs.py:188-199`
+- Part summaries come from folder pages (`part_summary`: folder page, else nearest parent with a summary; whole-repo part returns None) — `agent_core/repo_docs.py:738-751`; consumed by `propose_part_block(..., summary)` — `agent_core/agents/product_import.py:113`
+- Model key `repo_docs` and `brain_claims` exist in config, class B — `config/local.json:38`, `:57`, `:63`
+- Delete-with-the-connection cascade and the storable guard (`assert_storable`, `UnstorableText`) — `agent_core/repo_docs.py:52-74`; the single U41 test is `tests/test_repo_docs_storable.py`
+- Routes: `GET /api/orgs/{org_id}/repos/{repo_id}/repo-docs` and `.../repo-docs/pages/{page_key:path}` — `agent_monitoring/api/_app.py:2277`, `:2313`; SPA reader `agent_monitoring/frontend/src/pages/product/onboarding.tsx`
+- The click (`cmd_understand_product`) re-reads every repo with a stale page one at a time via `cmd_onboard_repo(trigger="reread", reindex=True, rewrite_stale_repo_docs=True)`, then the cross-repo pass — `agent_core/cli/onboard.py:986-1014`; map row `docs/constitution/product/map/03-runtime-flows.md:1559-1570`
+- Map rows U41 owns: F23 `01-feature-map.md:392-401`; flows `03-runtime-flows.md:1559`; tables `04-data-contracts.md:1596-1604`; routes `05-surface-map.md:200-201`
+
+### B. U42 as built — the other thing the close pass sits beside
+
+- `check_brain_claims` runs after `run_understanding` on `first_read`/`new_repo` and in `cmd_understand_product`; `reread` and `webhook` never call it — `agent_core/cli/onboard.py:503-514`, `:1042-1046`; `docs/constitution/product/map/03-runtime-flows.md:1575-1579`
+- Sections checked are 01/03/12 (`SECTIONS` in `agent_core/brain_claims.py`); a claim result is keyed by section version and repo-docs fingerprint — `agent_core/brain_claims.py:105` (`docs_fingerprint`), `:493` (`check_brain_claims`)
+- `return_flagged_signatures` returns an earlier signature only if the flags were not already on the card it saw — `agent_core/brain_claims.py:369`
+- `POST …/claim-actions` applies keep/remove through `plan_claim_actions` → `baseline_ops.apply_ops` in one new version — `agent_monitoring/api/_app.py:2929-2931`, `agent_core/brain_claims.py:418`
+- Card renders `claim_checks` — `agent_monitoring/frontend/src/pages/Approvals.tsx:918`
+- No test for D19/U43 paths; tests naming these areas: `tests/test_repo_docs_storable.py`, `tests/test_brain_claims_leave_sections_alone.py`, `tests/agent_monitoring/test_baseline_sections.py`, `tests/agent_monitoring/test_staleness_propagation.py`, `tests/agent_core/test_onboard_repo_local_reporting.py`
+
+### C. The close path D19/U43 hooks into — every place a dossier ends
+
+| Ending | Where | Experience entry `event` | What else fires |
+|---|---|---|---|
+| Closing go/no-go approved (the only "shipped" close) | `_approve_dossier_gate` → `db.close_dossier` — `agent_monitoring/api/_helpers.py:4879` | `closed` (`:4895`) | benchmark `write_actual_touches` + `open_drift_checks` (`:4883-4891`), then `compile-skills` job (`:4847-4853`) |
+| Gate rejected with decision `kill` on a dossier | `reject_approval` tail — `agent_monitoring/api/_helpers.py:7063-7081` | `killed` (`:7077`) | `compile-skills` job |
+| Admin "close for good" (hand-close) | `api_close_dossier` — `agent_monitoring/api/_app.py:5339-5385` | `killed` (`:5376`) with `reason` (and `owed_evidence` extras) | rejects every pending gate with decision `kill` (`:5369-5372`), then `_close_bound_session_for_dossier` (`:5389`) |
+| Recycle | `reject_approval` — `agent_monitoring/api/_helpers.py:7085-7110` | `recycled` | nothing enqueued; entry written before `_regenerate_recycled_packet` (`:7085-7088`, `:7110`) |
+
+- `_record_experience_entry` is wrapped in a bare try/except: a failure never fails a close, kill or recycle — `agent_monitoring/api/_helpers.py:4805-4857`
+- `compile-skills` is enqueued only for `closed`/`killed` events, never `recycled` — `agent_monitoring/api/_helpers.py:4845-4853`
+- The entry payload is built from rows only: `work_kind`, `request_text`, ratified sections, gates with verbs, runs, drift checks — no LLM — `agent_monitoring/api/_helpers.py:4749-4802`
+- The session digest: Stage 1 is deterministic and written inline, `_assemble_decision_record` adds the decision record (ADR 0188) — `agent_monitoring/api/_helpers.py:7510-7537`; `_close_bound_session_for_dossier` closes the session, writes Stage 1, materialises, then enqueues `write-session-digest` (`:7540-7590`). On the approve route it is called from `api_approve` **after** `approve_approval` returns (so after `_record_experience_entry`), only when the dossier is `closed`, and never fails the approval — `agent_monitoring/api/_app.py:4662-4668`; on the hand-close route after the `killed` entry — `_app.py:5376-5389`.
+- `write-session-digest` and `compile-skills` are job actions dispatched through `agent-cli` — `agent_core/cli/_main.py:1053`, `:1127`; `compile-skills` failure handling is per-scope "previous page stands" — `agent_core/cli/skills.py:107`, `:142`, `:169`
+- A hosted job runs as `agent-cli`, never the hosted API process (ADR 0015) — `agent_monitoring/api/_helpers.py:4839-4841` (comment)
+
+### D. The brain side D19 writes into
+
+- `BASELINE_SECTIONS = ("01","03","12","11","10","05")`; `PRODUCED_BY` has no entry for 02/04/06/08/09 — `agent_core/baseline_deriver.py:49-63`
+- `SECTION_SHAPES` (the change-list applier's shapes) cover `01,03,05,11,12` only — `agent_core/baseline_ops.py:364-370`; `repair_prompt` set derived from it (`:372`)
+- `SECTION_ACCOUNTABLE_PERSONA` already maps 02/04/05/06/08/09 to `architect` — `agent_monitoring/api/_helpers.py:2466-2475`
+- Assignee for an org-scoped persona gate: `_resolve_org_persona_assignee` = the org's slot, else the earliest admin as substitute, else `(None, False)` — `agent_monitoring/api/_helpers.py:4599-4612`. `ALLOWED_ORG_PERSONAS` includes `architect` — `:2545`. R19 `tasks/01` (the org-scoped Architect slot) built 2026-09-17 — `docs/status/phase-d-implementation-log.md:7497`; spec phase-d/30 Status `built`.
+- SPA already lists 02/04/06/08/09 under Architect — `agent_monitoring/frontend/src/pages/product/sectionOwnership.ts:10-17`; titles `agent_monitoring/frontend/src/copy.ts:76-83`
+- Opening a sign-off card is done in three places: `recompute_section_staleness` (`agent_monitoring/staleness.py:66-118`), `api_open_section_ratification` (`agent_monitoring/api/_app.py:2779-2845`), and the claim-actions route (`_app.py:2986-2987`), all through `db.create_section_ratification_approval` — `agent_monitoring/db_sqlite.py:519`
+- `upsert_baseline_section` bumps the version on a content change and withdraws pending gates below it in the same write — `agent_monitoring/db_sqlite.py:2991`, `:3009-3041`; only `_approve_section_ratification` flips a row to `ratified` — `agent_monitoring/api/_helpers.py:4960-4990`, `db_sqlite.py:2947-2952`
+- `_approve_section_ratification` refuses when the section's version moved since the gate opened — `agent_monitoring/api/_helpers.py:4973-4979`
+- `_require_section_ratification_approver` restricts only `sre_ops`; every other persona is self-service — `agent_monitoring/api/_helpers.py:4919-4931`
+- Doc-mirror scope for ADRs: mirrored if under `docs/**` (minus `archive`) or `constitution/`/`incidents/`, plus top-level `.md/.mdx/.txt/.rst`; a top-level `adr/` folder is a directory, so not mirrored — `agent_core/agents/onboarding.py:80-160` (as recorded earlier in KNOWN); U41's decision index reads the same mirror paths — `agent_core/repo_docs.py:188-199`
+
+### E. UNKNOWN (new)
+
+- Whether the repo clone exists at close time anywhere: `write_repo_docs_pages` requires `clone_dir`/`map_data` (`agent_core/repo_docs.py:724`); no close-time code path clones a repo. Looked: `_helpers.py` close paths, `agent_core/cli/skills.py`.
+- What marks a close as "shipped" versus not for ADR 0235 §1: the only close writing `event="closed"` is the closing go/no-go; hand-close writes `event="killed"`. No field named shipped/merged was found in `_experience_snapshot`. Looked: `_helpers.py:4749-4802`.
+- Whether "what was merged" (ADR 0235 §2) is stored anywhere hosted-side. Looked: `_experience_snapshot` (no PR/merge field).
+- The workload class for a close-time pass: ADR 0116 names classes A, A′, B, C, D, E; `config/local.json:38` says class B covers `repo_docs` and `brain_claims`; none is named for a pass that proposes brain text. Looked: `docs/decisions/0116-*.md`, `config/local.json:38-68`.
+- Real sizes: personalAgent page count / how many brain sections would be affected by one close — no snapshot in the repo.
+
+### F. CONFLICTING (new)
+
+- Unit U41's status: catalog line 123 lists phase-b/84 "✅ Built" and the spec Status says `built`, vs catalog line 155 "Decisions closed 2026-09-30; Mode B next (session A)" and request.md's Steps table "decisions closed 2026-09-30 (VD1–VD21); ready to schedule, session A first" — `docs/roadmap/unit-catalog.md:123` vs `:155`; `docs/constitution/specs/phase-b/84-repo-docs-from-the-code/spec-plan.md:11` vs `docs/constitution/requests/05-product-brain-and-repo-docs-from-code/request.md:41`
+- U41 spec Status says "built, uncommitted" vs `git log` showing `84ca93e U41 implmentation and code chnages` and a clean tree at session start — `spec-plan.md:11` vs `git log -- agent_core/repo_docs.py`
+- ADR 0154 §2 says the close pass runs "the same moment ADR 0112 writes its experience entry" (terminal close), ADR 0235 §1 says "only a request closed as shipped updates anything; killed changes nothing". The code writes `closed` only for the closing go/no-go and `killed` for kill and hand-close (table C) — `docs/decisions/0154-…md` §2, `docs/decisions/0235-…md` §1 vs `agent_monitoring/api/_helpers.py:4895`, `_app.py:5376`
+- ADR 0154 §2 "proposes an amendment to 02/04/06/08" vs ADR 0235 §4 "a change to any affected section" (widened); unit-catalog D19 done-condition (2) is written for the narrower §02/04/06/08 case — `docs/roadmap/unit-catalog.md:154`
+- ADR 0235 Consequences "Depends on U42 (the claim check runs on the proposed brain text too)" vs U42's contract out-of-scope line "Checking a close-time update — U43 with D19 decides whether its close pass calls the check" and `check_brain_claims` covering only 01/03/12 — `docs/decisions/0235-…md` vs `contract.md` U42 Out of scope; `agent_core/brain_claims.py` `SECTIONS`
+
+### G. Breakage watch-list for targeted change (where an edit reaches other workflows)
+
+Facts about shared code D19/U43 would have to go through; each row = what else reads it.
+
+| If D19/U43 touches… | Also read/run by | `path:line` |
+|---|---|---|
+| `_record_experience_entry` / the close branch | skill compile, benchmark drift check, every kill/recycle | `_helpers.py:4805`, `:4879-4895`, `:7077`, `:7093` |
+| `baseline_ops.SECTION_SHAPES` / `REPAIR_PROMPTS` | every drafted section's applier, the claim-actions route | `baseline_ops.py:364-372`, `_app.py:2929` |
+| `upsert_baseline_section` (new 02/04/06/08/09 rows) | staleness, sign-off card, Product sections page, benchmark signer read | `db_sqlite.py:2914-3041`, `staleness.py:66`, `benchmark.py:94-104`, `_helpers.py:2591-2612` |
+| `BASELINE_SECTIONS` / `PRODUCED_BY` | `product_import` drafting loop, `reporting.py` | `baseline_deriver.py:49`, `product_import.py:1023-1070`, `reporting.py:409-471` |
+| `write_repo_docs_pages(only_pages=…)` / `replace_repo_docs_pages` | first read, new repo, the click's re-read, part descriptions | `repo_docs.py:718`, `db_sqlite.py:3794`, `onboard.py:986-1014` |
+| `check_brain_claims` | end of setup, Re-run understanding, sign-off card flags, signature return | `onboard.py:503-514`, `:1042`, `brain_claims.py:369` |
+| Doc-mirror scope (top-level `adr/`) | doc corpus for §01/03/12/11, doc ranker, U41 Decisions index, audit | `onboarding.py:80-160`, `product_import.py:552-575`, `repo_docs.py:188` |
+| Sign-off card rendering (proposal diff) | every `section_ratification` card, `/approvals/{id}/delta` | `Approvals.tsx:524`, `:918`, `_app.py:4563` |
+| Approver rules | every persona's gates; only `sre_ops` restricted today | `_helpers.py:4919`, `:4599` |
+| `GET /api/wiki/pages` (if wiki cache used for marks) | returns every page of the tenant when no `scope` | `_wiki.py:42-62` |

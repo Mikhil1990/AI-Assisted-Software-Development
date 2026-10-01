@@ -4896,6 +4896,17 @@ def _approve_dossier_gate(
                 conn, org_id, db.get_dossier(conn, org_id, dossier["id"]) or dossier,
                 event="closed", decision=decision,
             )
+            # unit U43 (ADR 0235 §1, spec phase-b/86 VD4): only this closing go/no-go — a
+            # shipped close — enqueues the update job; the worker runs it (ADR 0015). Kill,
+            # recycle and the admin hand-close never reach here. It may never block the close.
+            try:
+                db.create_job(
+                    conn, org_id, action="close-update",
+                    args_json=json.dumps({"argv": ["--org-id", org_id, "--dossier-id", dossier["id"]]}),
+                    initiated_by=resolved_by,
+                )
+            except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close
+                logger.exception("failed to enqueue close-update job for dossier %s", dossier["id"])
         else:
             sections["01"] = "ratified"
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
@@ -4993,6 +5004,57 @@ def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by
         conn, approval["id"], text=section["text"], version=section["version"]
     )
     return db.get_approval(conn, org_id, approval["id"])
+
+
+def _approve_close_proposal(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Approve a sign-off card that holds a proposal (ADR 0237 §1, spec phase-b/86 VD12): the
+    section is written here, at the signature, never at close. Order matters (Review Notes 7–9):
+    refuse if moved → point this card at the next version (so the ADR 0168 withdraw inside the upsert
+    skips it) → upsert → stale older signatures (before the card resolves, so no duplicate gate) →
+    copy the marks the card showed → `_approve_section_ratification`, the only writer of `ratified`.
+    A failure after the upsert leaves the section at the new version and this card pending at it, so
+    pressing Approve again completes it. Every function called here is unchanged."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    proposal = payload["close_proposal"]
+    section_key, product_id = payload["arc42_section"], proposal["product_id"]
+    section = db.get_baseline_section(conn, org_id, product_id, section_key)
+    version = section["version"] if section else 0
+    if version != payload.get("target_version"):
+        raise ValueError(
+            f"section {section_key} is now v{version}, but this ratification gate was opened "
+            f"against v{payload.get('target_version')} — open a fresh gate against the current version"
+        )
+    produced_by = f"close:{proposal['dossier_id']}"
+    if section and section["text"] == proposal["proposed_text"] and section.get("produced_by") == produced_by:
+        new = section  # an earlier Approve wrote the section and stopped: resume after the upsert
+    else:
+        payload["target_version"] = version + 1
+        db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+        approval = dict(approval, patch_data=json.dumps(payload))
+        new = db.upsert_baseline_section(
+            conn, org_id, id=payload["baseline_section_id"], product_id=product_id, arc42_section=section_key,
+            text=proposal["proposed_text"], produced_by=produced_by, input_digest=None,
+        )
+        if new["version"] != version + 1:
+            # The proposed text equals the stored text: nothing to sign. Put the card back as it was.
+            payload["target_version"] = version
+            db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+            raise ValueError(f"section {section_key} already reads as this proposal — nothing to sign; reject the card")
+    recompute_section_staleness(
+        conn, org_id, repo_connection_id=product_id, arc42_section=section_key, current_version=new["version"]
+    )
+    checks = proposal.get("claim_checks")
+    if (
+        isinstance(checks, dict) and checks.get("claims_json")
+        and db.get_latest_section_claim_check(conn, org_id, new["id"], new["version"]) is None
+    ):
+        db.insert_section_claim_check(conn, org_id, {
+            "product_id": product_id, "baseline_section_id": new["id"], "arc42_section": section_key,
+            "section_version": new["version"], "docs_fingerprint": checks["docs_fingerprint"],
+            "claims_json": checks["claims_json"], "limits_json": checks["limits_json"],
+            "status": "done", "error": None, "checked_at": datetime.now(timezone.utc).isoformat(),
+        })
+    return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
 
 def _approve_profile_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
@@ -6560,6 +6622,8 @@ def approve_approval(
         return _approve_cloud_change_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == SECTION_RATIFICATION_GATE:
         _require_section_ratification_approver(conn, approval, identity)
+        if "close_proposal" in json.loads(approval["patch_data"] or "{}"):
+            return _approve_close_proposal(conn, approval, org_id, resolved_by)
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
     if approval["type"] == PROFILE_RATIFICATION_GATE:
         return _approve_profile_ratification(conn, approval, org_id, resolved_by)
@@ -6662,6 +6726,10 @@ def reject_approval(
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+        if approval["type"] == SECTION_RATIFICATION_GATE and "close_proposal" in json.loads(approval["patch_data"] or "{}"):
+            # spec phase-b/86 VD12: a proposal sent nothing back — the section, its signatures and
+            # its notes are unchanged, so the note withdrawal below does not run.
+            return db.get_approval(conn, org_id, approval_id)
         if approval["type"] == SECTION_RATIFICATION_GATE:
             # unit U5, ADR 0145 §3, VD10 (Review Note 4): send-back withdraws every
             # active note on this section, on the server, so it holds from the Inbox

@@ -956,6 +956,81 @@ def _baseline_ops_repair_client():
         return None
 
 
+_FIELD_LINE = r"^\s*(?:\*\*)?%s(?:\*\*)?\s*:(?:\*\*)?\s*(.*\S)\s*$"
+_DECISION_CAP = 300
+
+
+def _decision_entry(title_fallback: str, text: str, record: str) -> str:
+    """One §09 entry (spec phase-b/86 VD1): the record's title, status, date, one-line
+    decision and a link to where it lives. Read from the text by rule — nothing is inferred."""
+    lines = (text or "").splitlines()
+    title = next((l[2:].strip() for l in lines if l.startswith("# ") and l[2:].strip()), "") or title_fallback
+
+    def field(name: str) -> str:
+        for l in lines:
+            m = re.match(_FIELD_LINE % name, l, re.I)
+            if m:
+                return m.group(1).strip()
+        return "not stated"
+
+    decision = "not stated"
+    for i, l in enumerate(lines):
+        if l.lstrip().startswith("#") and "decision" in l.lower():
+            for nxt in lines[i + 1:]:
+                if nxt.strip() and not nxt.lstrip().startswith("#"):
+                    decision = " ".join(nxt.split())[:_DECISION_CAP]
+                    break
+            break
+    return (f"## {title}\n- Status: {field('status')}\n- Date: {field('date')}\n"
+            f"- Decision: {decision}\n- Record: {record}")
+
+
+def derive_section_09(conn, org_id: str, product_id: str) -> dict:
+    """Write §09 from the records that exist, by code — no model, no prompt (ADR 0154 §1,
+    ADR 0237 §2, spec phase-b/86 VD1). Two sources: the customer's own decision records in the
+    doc mirror (`repo_docs._decision_records`, imported, one rule) and our repo-ADR pages
+    (`repo_docs_pages` keys `decisions/request-*`). No record anywhere → no row is written and
+    none is deleted. The input digest is the rendered text's, so an unchanged list costs no version."""
+    import hashlib
+
+    from agent_core.repo_docs import _decision_records
+
+    ordered = sorted(
+        monitoring_db.list_repo_connections(conn, org_id),
+        key=lambda c: (c.get("remote_url") or "", c.get("scan_root") or "", c["id"]),
+    )
+    customer, ours = [], []
+    for c in ordered:
+        files = {f["file_path"]: f for f in monitoring_db.get_doc_mirror_files(conn, org_id, c["id"])}
+        for path in _decision_records(list(files)):
+            customer.append(_decision_entry(path.rsplit("/", 1)[-1], files[path].get("text") or "", path))
+        for page in monitoring_db.list_repo_docs_pages(conn, org_id, c["id"]):
+            if page["page_key"].startswith("decisions/request-"):
+                body = monitoring_db.get_repo_docs_page(conn, org_id, c["id"], page["page_key"])["body_md"]
+                ours.append(_decision_entry(page["page_key"], body or "", page["page_key"]))
+    entries = customer + ours
+    if not entries:
+        return {"arc42_section": "09", "written": False, "reason": "no decision records"}
+    text = "\n\n".join(entries) + "\n"
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    prior = monitoring_db.get_baseline_section(conn, org_id, product_id, "09")
+    row = monitoring_db.upsert_baseline_section(
+        conn, org_id, id=str(uuid.uuid4()), product_id=product_id, arc42_section="09",
+        text=text, produced_by="decision_records", input_digest=digest,
+    )
+    if row["version"] > (prior["version"] if prior else 0):
+        try:
+            from agent_monitoring.staleness import recompute_section_staleness
+
+            recompute_section_staleness(
+                conn, org_id, repo_connection_id=product_id, arc42_section="09",
+                current_version=row["version"],
+            )
+        except Exception as exc:  # noqa: BLE001 - surfaced-not-enforced, never fatal (as `_derive_one`)
+            logger.warning("§09 staleness recompute skipped for product %s: %s", product_id, exc)
+    return {"arc42_section": "09", "written": True, "version": row["version"], "records": len(entries)}
+
+
 def derive_product_sections_from_inputs(
     conn,
     org_id: str,
@@ -1135,4 +1210,5 @@ def derive_product_sections_from_inputs(
             _derive_one("11", assemble_input_document("11", incident_connections=incident_connections))
         )
 
-    return {"product_id": product_id, "sections": sections}
+    # §09 — by code, from the records that exist (spec phase-b/86 VD2); after §11 so 01/03/12/11 are as before.
+    return {"product_id": product_id, "sections": sections, "09": derive_section_09(conn, org_id, product_id)}

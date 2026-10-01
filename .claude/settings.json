@@ -52,5 +52,15 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(az account show:*)",
+      "Bash(az keyvault secret list --vault-name vyomgriddashboardkv:*)",
+      "Bash(az keyvault secret show --vault-name vyomgriddashboardkv:*)",
+      "Bash(gh auth status:*)",
+      "Bash(gh api repos/Mikhil1990/personalAgent/*:*)",
+      "Bash(gh pr view:*)"
+    ]
   }
 }

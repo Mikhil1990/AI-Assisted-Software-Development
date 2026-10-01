@@ -10,3 +10,11 @@
 | 2026-09-16 | d000b86 | agent_core/orchestrator.py | never reviewed | ok | — | 2026-09-16-full |
 | 2026-09-16 | d000b86 | cloud_deployment/agent_serverless/adapters/ | never reviewed | ok | — | 2026-09-16-full |
 | 2026-09-16 | d000b86 | claude_plugin/ | never reviewed | ok | — | 2026-09-16-full |
+| 2026-09-30 | 63bb389 | phase-b/86 (U43+D19 split) | never reviewed | ok | 4 sessions, 0 migrations | 2026-09-30-phase-b-86-spec |
+| 2026-09-30 | 63bb389 | agent_core/close_proposals.py (planned) | never reviewed | act | #1 layer-leak, fixed in spec same session | 2026-09-30-phase-b-86-spec |
+| 2026-09-30 | 63bb389 | section sign-off resolve path (ADR 0237 §1) | never reviewed | ok | — | 2026-09-30-phase-b-86-spec |
+| 2026-09-30 | 63bb389 | repo-docs write path | never reviewed | watch | full-write survival relies on one caller | 2026-09-30-phase-b-86-spec |
+| 2026-10-01 | 63bb389 | agent_core/close_proposals.py | 2026-09-30 act | watch | #1 unbounded signed-record input | 2026-10-01-phase-b-86-session-c |
+| 2026-10-01 | 63bb389 | agent_core/cli/close_update.py (brain half) | never reviewed | watch | #2 empty record reads as no change | 2026-10-01-phase-b-86-session-c |
+| 2026-10-01 | 63bb389 | section sign-off resolve path (ADR 0237 §1) | 2026-09-30 ok | ok | — | 2026-10-01-phase-b-86-session-c |
+| 2026-10-01 | 63bb389 | agent_monitoring/frontend/src/pages/Approvals.tsx (proposal card) | never reviewed | ok | — | 2026-10-01-phase-b-86-session-c |
