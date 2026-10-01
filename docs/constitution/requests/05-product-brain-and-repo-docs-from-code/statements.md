@@ -98,3 +98,6 @@ earlier session that reviewed request `422e003c`.
 | 89 | 2026-10-02 | "Confirm, tick all (Recommended)" — reply to the read-back of rows #70–#88 | landed statements.md (rows #70–#88 ticked); spec phase-b/91 Status → decisions closed | ✓ 2026-10-02 |
 | 90 | 2026-10-02 | "Create prompt for build a session don't miss any details make sure it reviews it's own work and also doesn't break any other work flow" | landed as process: `.audit-reports/build-prompt-phase-b-91-session-A-2026-10-02.md` (spec 91 session A; §3 workflow traces, §5 self-review) | ✓ 2026-10-02 |
 | 91 | 2026-10-02 | "Confirm, tick it (Recommended)" — reply to the read-back of row #90 | landed statements.md (row #90 ticked) | ✓ 2026-10-02 |
+| 92 | 2026-10-02 | "in git all is ee is docs no code so you can proceed" — reply to "do you want the hosted check (needs a deploy only you can ask for) this session?" | landed as process: session A proceeds locally; VD13 stays open (read-back asks what was meant) | ✓ 2026-10-02 |
+| 93 | 2026-10-02 | "hosted app is already deployed on gcp" | landed as process: noted; this session's new code is not deployed anywhere yet, so VD13 stays "waiting on the owner's deploy" (read-back asks) | ✓ 2026-10-02 |
+| 94 | 2026-10-02 | "yes all correct" — reply to the read-back of rows #92–#93 | landed statements.md (rows #92–#93 ticked) | ✓ 2026-10-02 |

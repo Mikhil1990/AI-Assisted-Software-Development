@@ -7,7 +7,7 @@
 builds on [0231](../../../../decisions/0231-repo-docs-are-a-hosted-per-repo-document-set-about-the-code-separate-from-the-product-brain.md)–[0236](../../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md),
 [0093](../../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md) §1/§5,
 [0159](../../../../decisions/0159-a-block-is-a-ticked-part-at-folder-grain-and-understand-product-writes-the-roster.md), [0122](../../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md).
-**Status:** `decisions-closed` · 2026-10-02 · unit U48 · decisions closed 2026-10-02 (read-back of request 05 #70–#88 ✓, #89); ready to schedule · four sessions A–D, session A first (`tasks/01` → `tasks/02`) · no migration, no new test
+**Status:** `decisions-closed` · 2026-10-02 · unit U48 · decisions closed 2026-10-02 (read-back of request 05 #70–#88 ✓, #89); ready to schedule · four sessions A–D, session A first (`tasks/01` → `tasks/02`) · no migration, no new test · **session A built 2026-10-02, uncommitted** (`tasks/01` + `tasks/02`; scratch-verified on personalAgent/agentWhatsAppInterface checkouts). **Not verified:** VD13 (the hosted `map_built.endpoints`, waits for the owner's deploy of this code), the full `uv run pytest` (owner runs it, baseline 691), a real model's marks, Postgres. Sessions B–D not started
 **Request:** [05-product-brain-and-repo-docs-from-code](../../../requests/05-product-brain-and-repo-docs-from-code/request.md)
 
 This spec moves request 05's scenario where the 2026-10-01 personalAgent run showed it falling short:

@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from agent_core.context.codebase_map_project import CODE_SUFFIXES
+from agent_core.context.codebase_map_project import CODE_SUFFIXES, is_test_path as _is_test_path
 from agent_core.git_credentials import repo_full_name_from_url
 from agent_monitoring import db as monitoring_db
 
@@ -47,7 +47,6 @@ _SECRET_ASSIGNMENT = re.compile(
     r"(?i)[A-Za-z0-9_.-]*(secret|token|passw|api[_-]?key|private[_-]?key|dsn|conn(ection)?[_-]?string)"
     r"\w*\s*[=:]\s*\S+"
 )
-_TEST_SEGMENTS = {"test", "tests", "__tests__", "spec"}
 
 
 class UnstorableText(ValueError):
@@ -74,12 +73,18 @@ def assert_storable(text: str, read_files: Dict[str, str]) -> None:
             raise UnstorableText("a secret-shaped assignment cannot be stored")
 
 
+def is_never_open(path: str) -> bool:
+    """True for a file nothing here ever opens (VD4): `.env*`, `*secret*`, keys, keystores, `.properties`."""
+    name = PurePosixPath(path).name.lower()
+    return name.startswith(".env") or "secret" in name or name.endswith(_NEVER_OPEN_SUFFIXES)
+
+
 def is_readable_path(path: str) -> bool:
     """True when the pass may open `path` (size is checked by the reader): a code suffix or a
     build file by name, and not on the never-open list."""
-    name = PurePosixPath(path).name.lower()
-    if name.startswith(".env") or "secret" in name or name.endswith(_NEVER_OPEN_SUFFIXES):
+    if is_never_open(path):
         return False
+    name = PurePosixPath(path).name.lower()
     if name in BUILD_FILE_NAMES or name.startswith(BUILD_FILE_PREFIXES):
         return True
     return PurePosixPath(path).suffix.lower() in READ_SUFFIXES
@@ -168,17 +173,6 @@ class _Page:
 
 def _file_link(path: str) -> dict:
     return {"target_kind": "file", "target_path": path, "target_name": None}
-
-
-def _is_test_path(path: str) -> bool:
-    p = PurePosixPath(path)
-    name = p.name
-    return (
-        bool(_TEST_SEGMENTS & set(p.parts[:-1]))
-        or name.startswith("test_")
-        or re.search(r"_test\.[^.]+$", name) is not None
-        or re.search(r"Test\.[^.]+$", name) is not None
-    )
 
 
 def _folder_of(path: str, depth: int = FOLDER_PAGE_MAX_DEPTH) -> str:
@@ -412,7 +406,7 @@ def build_code_pages(
             handler = ep.get("handler_file") or ""
             cell = f"`{handler}`" if handler else "—"
             folder = f"`{_folder_of(handler)}/`" if _folder_of(handler) else "—"
-            route_link = {"target_kind": "route", "target_path": handler, "target_name": ep["route"]}
+            route_link = {"target_kind": "route", "target_path": handler, "target_name": f"{ep['method']} {ep['route']}"}
             links = [route_link] + ([_file_link(handler)] if handler else [])
             said = (ai.get("routes") or {}).get(f"{ep['method']} {ep['route']}")
             what = ""

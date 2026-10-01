@@ -35,8 +35,8 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Any, Dict, List, Optional
+from pathlib import Path, PurePosixPath
+from typing import Any, Dict, List, Optional, Tuple
 
 _VERSION_RE = re.compile(r"(\d+\.\d+\.\d+)")
 
@@ -68,6 +68,20 @@ def is_mappable(path: str) -> bool:
     if path.startswith(".") or "/." in path:
         return False
     return not any(part in path for part in EXCLUDED_DIRS)
+
+
+_TEST_SEGMENTS = {"test", "tests", "__tests__", "spec"}
+
+
+def is_test_path(path: str) -> bool:
+    p = PurePosixPath(path)
+    name = p.name
+    return (
+        bool(_TEST_SEGMENTS & set(p.parts[:-1]))
+        or name.startswith("test_")
+        or re.search(r"_test\.[^.]+$", name) is not None
+        or re.search(r"Test\.[^.]+$", name) is not None
+    )
 
 
 class GeneratorError(RuntimeError):
@@ -293,6 +307,17 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
         for path in (src, dst):
             files.setdefault(path, {"path": path, "kind": "code", "exports": [], "imports": []})
 
+    # cbm 0.10.8 leaves a Route's own file empty and links the registering function to it
+    # (CALLS); that function's file is the handler file (spec phase-b/91 VD1).
+    handlers: Dict[Tuple[str, str], List[str]] = {}
+    for route, method, file_path in rows(
+        binary, project,
+        "MATCH (f)-[e]->(r:Route) WHERE (f:Function OR f:Method) AND f.file_path IS NOT NULL "
+        "RETURN r.name AS route, r.method AS method, f.file_path AS file",
+    ):
+        if is_mappable(file_path) and not is_test_path(file_path):
+            handlers.setdefault((route, (method or "GET").upper()), []).append(file_path)
+
     endpoints = []
     for route, method, file_path in rows(
         binary, project,
@@ -300,9 +325,12 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
     ):
         if not route or (file_path and not is_mappable(file_path)):
             continue
+        method = (method or "GET").upper()
+        if not file_path and handlers.get((route, method)):
+            file_path = min(handlers[(route, method)], key=lambda f: (len(f), f))
         endpoints.append({
             "route": route,
-            "method": (method or "GET").upper(),
+            "method": method,
             "handler_file": file_path or "",
             "handler_symbol": route,
         })

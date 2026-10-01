@@ -18,8 +18,10 @@ for a section with a `not_found` claim. The marks never block a sign-off (ADR 02
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +29,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from agent_core.audit import _route_key
 from agent_core.baseline_ops import SECTION_SHAPES
+from agent_core.repo_docs import is_never_open
 from agent_monitoring import db as monitoring_db
 from agent_monitoring import staleness
 
@@ -36,9 +39,10 @@ MAX_LINES_PER_CALL = 200
 _PROMPT_ROOT = Path(__file__).resolve().parent / "prompts" / "brain_claims"
 _KINDS = ("name", "route", "where", "table")
 _STOP = frozenset({"that", "this", "with", "from", "them", "then", "than", "into", "have", "been", "will", "when"})
-_ROUTE_TOKEN = re.compile(r"/[A-Za-z0-9_\-./{}:<>]*")
 _CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
 NOT_CHECKED_TABLE = "repo docs don't link tables"
+MAX_SEARCH_FILE_BYTES = 1 << 20
+_DOC_SUFFIXES = (".md", ".mdx", ".txt", ".rst")
 
 
 class BrainClaimsError(RuntimeError):
@@ -52,7 +56,9 @@ class _Docs:
     """Every repo-docs page and link of the org's connections, loaded once per run (one product
     per org today, ADR 0077, so that is the product's set)."""
 
-    def __init__(self, conn, org_id: str):
+    def __init__(self, conn, org_id: str, product_id: Optional[str] = None):
+        self.labels: Dict[str, str] = {}  # connection -> repo name
+        self.block_keys: Dict[str, List[str]] = {}  # connection -> the part block keys it realizes
         self.lines: Dict[str, Tuple[str, str, int, str]] = {}  # line id -> (connection, page_key, line_no, text)
         self.links: Dict[Tuple[str, str, int], List[dict]] = {}  # (connection, page_key, line_no) -> verified links
         self.verified: List[dict] = []
@@ -64,6 +70,7 @@ class _Docs:
         for c in connections:
             pages = monitoring_db.list_repo_docs_pages(conn, org_id, c["id"])
             label = _repo_label(c)
+            self.labels[c["id"]] = label
             try:
                 state = json.loads(c.get("onboarding_state") or "{}")
             except ValueError:
@@ -75,6 +82,11 @@ class _Docs:
                 self.fingerprint_parts.append((c["id"], p["page_key"], p["content_hash"], p["status"]))
             if pages:
                 with_pages.append((c, label, pages))
+        if product_id:
+            for r in monitoring_db.list_block_realizations(conn, org_id, product_id):
+                keys = self.block_keys.setdefault(r["repo_connection_id"], [])
+                if r["block_key"] not in keys:
+                    keys.append(r["block_key"])
         many = len(with_pages) > 1
         for c, label, pages in with_pages:
             for link in monitoring_db.list_repo_docs_links(conn, org_id, c["id"]):
@@ -223,19 +235,26 @@ def _name_links(name: str, docs: _Docs) -> List[dict]:
     return out
 
 
-def _route_links(target: str, docs: _Docs) -> List[dict]:
-    parts = target.split(None, 1)
-    path = parts[1] if len(parts) == 2 and parts[0].isalpha() else target
-    want = _route_key(path)
-    out = [l for l in docs.verified if l["target_kind"] == "route" and _route_key(l.get("target_name") or "") == want]
-    if out:
-        return out
-    # entry-points lines that name the path and carry a verified file link (Review Note 8)
-    for line_id, (conn_id, key, n, text) in docs.lines.items():
-        if key != "entry-points" or not any(_route_key(t) == want for t in _ROUTE_TOKEN.findall(text)):
-            continue
-        out += [l for l in docs.links.get((conn_id, key, n), []) if l["target_kind"] == "file"]
-    return out
+def _names(text: str, word: str) -> bool:
+    return re.search(r"(?<![A-Za-z0-9_])" + re.escape(word) + r"(?![A-Za-z0-9_])", text, re.I) is not None
+
+
+def _route_links(claim: dict, docs: _Docs) -> List[dict]:
+    """Verified `route` links only (spec phase-b/91 VD2). The path part of a link's `target_name`
+    is compared (`"POST /v1/ask"`; a legacy link has just the path). The connections the claim names
+    (its repo name or one of its part block keys in the quote or unit key) are tried first."""
+    parts = claim["target"].split(None, 1)
+    want = _route_key(parts[1] if len(parts) == 2 and parts[0].isalpha() else claim["target"])
+    said = f"{claim.get('quote', '')}\n{claim.get('unit_key', '')}"
+
+    def path_of(link: dict) -> str:
+        tn = (link.get("target_name") or "").split(None, 1)
+        return tn[1] if len(tn) == 2 and tn[0].isalpha() else (link.get("target_name") or "")
+
+    routes = [l for l in docs.verified if l["target_kind"] == "route" and _route_key(path_of(l)) == want]
+    named = {c for c, label in docs.labels.items()
+             if _names(said, label) or any(_names(said, k) for k in docs.block_keys.get(c, []))}
+    return [l for l in routes if l["connection"] in named] or routes
 
 
 def mark_code_claims(claims: List[dict], docs: _Docs) -> List[Optional[dict]]:
@@ -251,7 +270,7 @@ def mark_code_claims(claims: List[dict], docs: _Docs) -> List[Optional[dict]]:
         elif c["kind"] == "table":
             out.append(_mark(c, "not_checked", reason=NOT_CHECKED_TABLE))
         else:
-            hits = _name_links(c["target"], docs) if c["kind"] == "name" else _route_links(c["target"], docs)
+            hits = _name_links(c["target"], docs) if c["kind"] == "name" else _route_links(c, docs)
             if hits:
                 seen, shown = set(), []
                 for h in hits:
@@ -259,7 +278,10 @@ def mark_code_claims(claims: List[dict], docs: _Docs) -> List[Optional[dict]]:
                     if key not in seen:
                         seen.add(key)
                         shown.append(_link_view(h))
-                out.append(_mark(c, "found", links=shown[:5]))
+                reason = ""
+                if c["kind"] == "route":
+                    reason = "route link in " + ", ".join(sorted({docs.labels[h["connection"]] for h in hits}))
+                out.append(_mark(c, "found", links=shown[:5], reason=reason))
             elif c["kind"] == "name" and _mentioned(c["target"], docs) and not _name_links(c["target"], _Only(docs.stale)):
                 # owner ruling 2026-09-30 (VD3 note): named in a repo-docs line but never linked
                 # to its own code is unknown, not absent. A *stale* link stays not_found.
@@ -372,6 +394,86 @@ def mark_where_claims(
 
 
 # --- the step ---------------------------------------------------------------------------------
+
+
+class _CodeSearch:
+    """Spec phase-b/91 VD8: a `name` claim no repo-docs link backs is searched for, whole-word and
+    case-sensitive, in the code of each connection's repo. One `clone` (default `per_run_checkout`)
+    per connection per run, opened on first need and closed with `stack`; written docs never count;
+    nothing from a clone is kept but the mark's `<repo>/<path>:<line>` reason."""
+
+    def __init__(self, docs: _Docs, org_id: str, clone: Optional[Callable], stack: contextlib.ExitStack):
+        self.docs, self.org_id, self.stack = docs, org_id, stack
+        self.clone = clone
+        self.roots: Dict[str, Any] = {}  # connection -> clone path, or the error it failed with
+        self.found: Dict[str, str] = {}  # name -> "<repo>/<path>:<line>"
+        self.misses: Dict[str, set] = {}  # connection -> names already searched there without a hit
+
+    def _root(self, conn_id: str):
+        if conn_id not in self.roots:
+            if self.clone is None:
+                from agent_core.cli._clone import per_run_checkout as default_clone
+                self.clone = default_clone
+            try:
+                self.roots[conn_id] = Path(self.stack.enter_context(self.clone(self.org_id, conn_id)))
+            except Exception as exc:  # noqa: BLE001 - becomes the claim's not_checked reason
+                self.roots[conn_id] = exc
+        return self.roots[conn_id]
+
+    def _scan(self, root: Path, label: str, names: List[str]) -> Dict[str, str]:
+        pats = {n: re.compile(r"\b" + re.escape(n) + r"\b") for n in names}
+        hits: Dict[str, str] = {}
+        paths = []
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            paths += [(Path(dirpath, f).relative_to(root).as_posix(), Path(dirpath, f)) for f in files]
+        for rel, full in sorted(paths):
+            if len(hits) == len(pats):
+                break
+            if (rel.lower().endswith(_DOC_SUFFIXES) or is_never_open(rel) or full.is_symlink()
+                    or not full.is_file() or full.stat().st_size > MAX_SEARCH_FILE_BYTES):
+                continue
+            data = full.read_bytes()
+            if b"\0" in data[:8192]:
+                continue
+            todo = [n for n in pats if n not in hits]
+            for line_no, line in enumerate(data.decode("utf-8", errors="ignore").splitlines(), start=1):
+                for n in list(todo):
+                    if pats[n].search(line):
+                        hits[n] = f"{label}/{rel}:{line_no}"
+                        todo.remove(n)
+                if not todo:
+                    break
+        return hits
+
+    def apply(self, marked: List[dict]) -> Tuple[List[dict], List[str]]:
+        """`(marks, errors)`: each `not_found` name claim becomes `found` on a hit, `not_checked` when
+        a connection could not be cloned and no other connection has a hit; `errors` names each failure."""
+        names = sorted({m["target"] for m in marked if m["kind"] == "name" and m["mark"] == "not_found"})
+        if not names:
+            return marked, []
+        failed: Dict[str, str] = {}
+        for conn_id, label in self.docs.labels.items():
+            todo = [n for n in names if n not in self.found and n not in self.misses.setdefault(conn_id, set())]
+            if not todo:
+                continue
+            root = self._root(conn_id)
+            if isinstance(root, Exception):
+                failed[label] = f"{type(root).__name__}: {root}"
+                continue
+            hits = self._scan(root, label, todo)
+            self.found.update({n: v for n, v in hits.items() if n not in self.found})
+            self.misses[conn_id] |= set(todo) - set(hits)
+        out = []
+        for m in marked:
+            if m["kind"] == "name" and m["mark"] == "not_found":
+                if m["target"] in self.found:
+                    m = {**m, "mark": "found", "reason": f"text match in {self.found[m['target']]}"}
+                elif failed:
+                    repo, err = next(iter(failed.items()))
+                    m = {**m, "mark": "not_checked", "reason": f"code search failed for {repo}: {err}"}
+            out.append(m)
+        return out, [f"code search failed for {r}: {e}" for r, e in failed.items()]
 
 
 def _mark_all(
@@ -539,28 +641,34 @@ def section_09_claims(text: str) -> List[dict]:
 def check_text(
     conn, org_id: str, product_id: str, arc42_section: str, text: str, client: Any = None,
     *, claims: Optional[List[dict]] = None, dropped: int = 0,
-    docs: Optional[_Docs] = None, model: Optional[_Model] = None,
-) -> Dict[str, str]:
+    docs: Optional[_Docs] = None, model: Optional[_Model] = None, search: Optional[_CodeSearch] = None,
+) -> Dict[str, Any]:
     """Extract (unless `claims` are given: a reused or code-built set), then mark one section's
     text against the repo docs. Writes nothing; returns `{claims_json, limits_json,
     docs_fingerprint}` (spec phase-b/86 VD14). `docs` / `model` let a caller share one load and read
     the model's usages."""
-    docs = docs or _Docs(conn, org_id)
+    docs = docs or _Docs(conn, org_id, product_id)
     model = model or _Model(client)
     if claims is None:
         claims, dropped = extract_claims({"arc42_section": arc42_section, "text": text}, model)
     stats: dict = {}
     marked = _mark_all(claims, docs, model, arc42_section, widen=arc42_section == "09", stats=stats)
+    search_errors: List[str] = []
+    if search is not None:
+        marked, search_errors = search.apply(marked)
     limits = {"dropped": dropped, "not_checked": sum(1 for m in marked if m["mark"] == "not_checked"),
               "repos_without_docs": docs.without_docs}
     if arc42_section == "09":
         limits["candidates_cut"] = stats.get("candidates_cut", 0)  # 01/03/12 limits stay as they were
-    return {"claims_json": json.dumps(marked), "limits_json": json.dumps(limits),
-            "docs_fingerprint": docs.fingerprint()}
+    out = {"claims_json": json.dumps(marked), "limits_json": json.dumps(limits),
+           "docs_fingerprint": docs.fingerprint()}
+    if search is not None:
+        out["search_errors"] = search_errors
+    return out
 
 
 def check_brain_claims(
-    conn, org_id: str, product_id: str, client: Any = None
+    conn, org_id: str, product_id: str, client: Any = None, clone: Optional[Callable] = None
 ) -> Dict[str, dict]:
     """Mark the code claims of sections 01, 03 and 12 at their current versions and write one
     `section_claim_checks` row each (VD6). Per section: a row for the current docs fingerprint
@@ -573,11 +681,20 @@ def check_brain_claims(
     phase-b/86 VD3): it is not in `SECTIONS`, so the claim-actions route still refuses it.
 
     Returns `{section: {"outcome", "claims", "calls"}}` for the sections that ran."""
-    docs = _Docs(conn, org_id)
+    docs = _Docs(conn, org_id, product_id)
     fingerprint = docs.fingerprint()
     model = _Model(client)
     out: Dict[str, dict] = {}
     failures: List[str] = []
+    with contextlib.ExitStack() as stack:  # clones opened for the code search close here (VD8)
+        search = _CodeSearch(docs, org_id, clone, stack)
+        _check_sections(conn, org_id, product_id, docs, fingerprint, model, search, out, failures)
+    if failures:
+        raise BrainClaimsError("; ".join(failures))
+    return out
+
+
+def _check_sections(conn, org_id, product_id, docs, fingerprint, model, search, out, failures) -> None:
     for section in SECTIONS + ("09",):
         row = monitoring_db.get_baseline_section(conn, org_id, product_id, section)
         if section == "09" and row is None:
@@ -604,7 +721,12 @@ def check_brain_claims(
             else:
                 outcome = "extracted"
             checked = check_text(conn, org_id, product_id, section, row["text"], claims=claims,
-                                 dropped=dropped, docs=docs, model=model)
+                                 dropped=dropped, docs=docs, model=model, search=search)
+            if checked["search_errors"]:
+                # No row: rows are insert-only per (section, version, fingerprint), so a stored
+                # not_checked row would stop the next run from searching again (VD8, VD7).
+                failures.append(f"{section}: {'; '.join(checked['search_errors'])}")
+                continue
             marked = json.loads(checked["claims_json"])
             limits = json.loads(checked["limits_json"])
             check_row = {
@@ -621,6 +743,3 @@ def check_brain_claims(
                 out[section]["returned_signatures"] = return_flagged_signatures(conn, org_id, row, check_row)
         except Exception as exc:  # noqa: BLE001 - collected, raised after the loop (VD7)
             failures.append(f"{section}: {exc}")
-    if failures:
-        raise BrainClaimsError("; ".join(failures))
-    return out

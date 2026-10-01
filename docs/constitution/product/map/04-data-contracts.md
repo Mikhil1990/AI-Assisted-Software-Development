@@ -1618,7 +1618,7 @@ assignments before any write). `repo_docs_pages`: `id` · `tenant_id` · `repo_c
 `prior_summary` · `body_md` · `origin` (`code｜ai｜flow`) · `content_hash` · `version` (+1 only when the
 hash changes) · `commit_sha` · `status` (`current｜stale｜failed`) · `error` · timestamps.
 `repo_docs_links`: `page_key` · `line_no` · `target_kind` (`file｜route｜class｜name`) · `target_path` ·
-`target_name` · `blob_sha` · `status` (`verified｜unverified｜stale`) · `checked_at`. Written through
+`target_name` (a `route` link's is `"<METHOD> <path>"`; links written before spec phase-b/91 carry the path alone and still match) · `blob_sha` · `status` (`verified｜unverified｜stale`) · `checked_at`. Written through
 `db.replace_repo_docs_pages` (one transaction) and `set_repo_docs_link_statuses`; read through
 `list_repo_docs_pages` / `get_repo_docs_page` / `list_repo_docs_links`. `db.delete_repo_connection`
 **cascades** to both tables in the same transaction, beside `doc_mirror_files`.
@@ -2260,7 +2260,7 @@ cbm's 30 s accept limit (2026-09-16). That is why the hosted path fails at `map_
 developer machine does not.
 
 `CodebaseMapData` = `files` + `edges` (`Edge`) + `endpoints` (`Endpoint`, with a `_coerce_route`
-validator) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,
+validator; `handler_file` is the Route node's own file, else — cbm 0.10.8 leaves it empty — the non-test file of a Function/Method with an edge into the Route, shortest path then alphabetical, `""` if none: `codebase_map_project.build_map`, spec phase-b/91 VD1) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,
 `get_relevant_{endpoints,entities}`, `get_relevant_edges(files, nearest=None, limit=None)`,
 `compute_degrees`, `get_keystones(min_degree=8, limit=10)`. **`nearest`/`limit` bound what a prompt
 carries without changing which files are related** ([ADR 0121](../../../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)):

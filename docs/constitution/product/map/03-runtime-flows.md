@@ -1593,7 +1593,7 @@ chaining; the route and its args are unchanged. Nothing waits on a stale page (A
 own `run_understanding` (`cross_repo`/`new_repo`) succeeds, recording the `brain_claims` step on
 `onboarding_state` — so it checks the draft this run made (moved out of `_finish` 2026-09-30, VD6
 note); a `first_read` that does not yet make `all_read` true drafts nothing and checks nothing.
-`cmd_understand_product` calls it after `run_understanding`; `reread` and `webhook` never do. Per section 01/03/12 at its current version: a row for the current repo-docs
+`cmd_understand_product` calls it after `run_understanding`; `reread` and `webhook` never do. A `route` claim is backed only by a verified `route` link (path part of `target_name`; the repo the claim names first, else any; no entry-points-line fallback — spec phase-b/91 VD2). A `name` claim still `not_found` is then searched for whole-word, case-sensitive, in the code of each connection (one `per_run_checkout` per connection per run, only when a claim needs it; never-open files, `.md/.mdx/.txt/.rst`, files over 1 MiB and binaries skipped): a hit is `found` (`text match in <repo>/<path>:<line>`, no link row); a clone failure makes the claim `not_checked` and writes **no row** for that section — the command exits 1 (VD8). Per section 01/03/12 at its current version: a row for the current repo-docs
 fingerprint is skipped (no call); otherwise claims are extracted (or reused from an earlier row) and
 code marks them against verified links, with one model call that only cites repo-docs lines for
 "where" claims. A failure writes no row for that section; the command prints its success result
