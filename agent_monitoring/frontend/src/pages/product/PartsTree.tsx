@@ -213,6 +213,19 @@ export function hasLabelledDescendant(node: PartsTreeNode, byNode: Map<string, P
   );
 }
 
+// Spec phase-b/91 VD5 (ADR 0244 §4): the same walk the other way. A labelled folder with a labelled
+// ancestor in the same repository folds into the outermost one — it gets no block of its own. The
+// repository root ("") counts as an ancestor of everything, as it does on the server.
+export function foldsInto(node: PartsTreeNode, byNode: Map<string, PartItem>): string | null {
+  if (node.kind !== "folder" || !byNode.get(nodeKey(node.repoUrl, node.path))?.role) return null;
+  const segments = node.path.split("/").filter(Boolean);
+  for (let i = 0; i < segments.length; i += 1) {
+    const prefix = segments.slice(0, i).join("/");
+    if (byNode.get(nodeKey(node.repoUrl, prefix))?.role) return prefix === "" ? repoLabel(node.repoUrl) : prefix;
+  }
+  return null;
+}
+
 // One row: the chevron (internal nodes only), the name, the per-repo "N folders · D
 // levels" header and truncation note (repo nodes only), and the label + per-node
 // Confirm (repo and folder nodes — a message leaf carries neither).
@@ -256,6 +269,7 @@ export function PartsTreeRow({
   const item = byNode.get(key);
   const busy = savingKey === key;
   const nodeName = data.kind === "repo" ? data.name : `${repoLabel(data.repoUrl)}/${data.path}`;
+  const foldedInto = foldsInto(data, byNode);
 
   return (
     <div style={style} className={ROW}>
@@ -279,6 +293,11 @@ export function PartsTreeRow({
           {data.folderCount} {data.folderCount === 1 ? "folder" : "folders"} · {data.levelCount}{" "}
           {data.levelCount === 1 ? "level" : "levels"}
           {data.truncated ? ` · showing the first ${data.folderCount} of ${data.totalFolders} folders` : ""}
+        </span>
+      )}
+      {foldedInto && (
+        <span className={`${HINT} shrink-0 max-[480px]:hidden`}>
+          folds into <span className="font-mono">{foldedInto}</span> — remove that label to make two parts
         </span>
       )}
       {!!item?.role && hasLabelledDescendant(data, byNode) && (
@@ -514,7 +533,7 @@ export function ProductPartsTree({
   return (
     <section className="flex flex-col gap-2">
       <SubHeading>Your product&apos;s parts</SubHeading>
-      <p className={LINE}>Label what each folder is: labels shape how we describe your product, never what we read.</p>
+      <p className={LINE}>Label what each folder is: labels shape how we describe your product. Labels also decide which folders are read in full; the rest of the repository is still read.</p>
       {/* D8: the save's own outcome, in the block the save was made in. */}
       {saveError ? <ErrorState error={saveError} /> : null}
       {reposError ? (

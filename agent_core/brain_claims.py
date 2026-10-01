@@ -232,6 +232,8 @@ def _name_links(name: str, docs: _Docs) -> List[dict]:
             out.append(link)
         elif link["target_kind"] == "file" and Path(link["target_path"]).stem == name:
             out.append(link)
+        elif link["target_kind"] == "file" and ("/" in name or Path(name).suffix) and link["target_path"] == name:
+            out.append(link)  # spec 91 VD3: a path or file name is found by the file link to exactly it
     return out
 
 

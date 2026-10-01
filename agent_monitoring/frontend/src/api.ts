@@ -637,6 +637,38 @@ export function startUnderstanding(productId: string): Promise<{ job_id: string;
   return request(`/products/${productId}/understand`, { method: "POST" });
 }
 
+// Spec phase-b/91 VD9: "Start fresh". Without `confirm` the server enqueues nothing and answers with
+// what would be discarded; with it, the job (`understand-product --fresh`) is enqueued.
+export interface StartFreshCounts {
+  needs_confirm: true;
+  edited_descriptions: number;
+  declared_callers: number;
+  parts: number;
+}
+export function startFreshAsk(productId: string): Promise<StartFreshCounts> {
+  return request(`/products/${productId}/understand`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fresh: true }),
+  });
+}
+export function startFreshConfirmed(productId: string): Promise<{ job_id: string; status: string }> {
+  return request(`/products/${productId}/understand`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fresh: true, confirm: true }),
+  });
+}
+
+// Spec phase-b/91 VD7: an admin confirms a caller of a seam; the server drops the seam's `unknown` row.
+export function addSeamCaller(productId: string, seamKey: string, consumerBlockKey: string): Promise<ProductSeamConsumer> {
+  return request(`/products/${productId}/seams/${encodeURIComponent(seamKey)}/consumers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ consumer_block_key: consumerBlockKey, evidence: "declared" }),
+  });
+}
+
 export function fetchProductBenchmark(productId: string): Promise<ProductBenchmark> {
   return request<ProductBenchmark>(`/products/${productId}/benchmark`);
 }

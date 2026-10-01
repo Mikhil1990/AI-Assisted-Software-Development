@@ -1,6 +1,6 @@
 Document the folder `{{FOLDER}}/`.
 
-Files (path, then the start of its text):
+Files (path, then its text; a long file arrives in numbered parts):
 {{FILES}}
 
 Reply with:

@@ -155,10 +155,17 @@ def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
     path, and `repo_connections` gives the connection to realize it against. Nothing here
     clones, indexes or drafts.
 
-    **No seams** (ADR 0159). A seam is one HTTP endpoint from that repository's codebase
-    map, and no map is stored hosted-side (ADR 0015) — so seams stay the ordered import's
-    job until that gap closes. Writing an empty seam set is the honest outcome; inventing
-    one from folder names would not be.
+    **Nested labels fold** (spec phase-b/91 VD5, ADR 0244 §4): within one repository a
+    part whose path has a labelled proper ancestor writes no block and no realization —
+    the outer part's block covers it; it is reported as `folded: [{path, into}]`.
+
+    **Routes become seams** (spec phase-b/91 VD6, ADR 0244 §3, superseding ADR 0159 §3):
+    after the blocks, each connection's *verified* `route` links in its repo docs
+    (`"<METHOD> <path>"` + the handler file) become one seam each, provided by the block
+    of the longest ticked path holding the handler file, with one `unknown` consumer row
+    (ADR 0093 §5 — never zero rows). Nothing is ever deleted here; a seam already stored
+    with a different provider is left and reported. Reported as `seams_written`,
+    `seams_skipped`, `seam_conflicts`.
 
     **A human's edit wins.** A stored block whose identity (`kind`/`name`/`owner_persona`)
     differs from the proposal is left exactly as it is rather than overwritten or raised
@@ -172,8 +179,14 @@ def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
         (c.get("remote_url") or ""): c
         for c in monitoring_db.list_repo_connections(conn, org_id)
     }
+    answer = _repositories_answer(conn, org_id, product_id)
+    labelled: Dict[str, List[str]] = {}
+    for item in answer:
+        labelled.setdefault(item.get("url") or "", []).append(_part_root(item.get("path")))
+    folded: List[dict] = []
+    outer_parts: List[tuple] = []  # (connection, path, block_key) of every part that wrote a block
 
-    for item in _repositories_answer(conn, org_id, product_id):
+    for item in answer:
         url = item.get("url") or ""
         connection = by_url.get(url)
         if connection is None:
@@ -183,9 +196,14 @@ def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
             # platform has looked at.
             continue
         part_path, part_role = item.get("path") or "", item.get("role") or "other"
+        outer = _outermost_ancestor(_part_root(part_path), labelled[url])
+        if outer is not None:  # VD5: the outer part's block covers it
+            folded.append({"path": _part_root(part_path) or ".", "into": outer or "."})
+            continue
         described = part_summary(conn, org_id, connection["id"], part_path)
         proposed = propose_part_block(url, part_path, part_role, described[0] if described else None)
         key = proposed["block_key"]
+        outer_parts.append((connection, _part_root(part_path), key))
         existing = monitoring_db.get_product_block(conn, org_id, product_id, key)
         if existing is None:
             monitoring_db.upsert_product_block(conn, org_id, product_id, **proposed)
@@ -216,7 +234,98 @@ def sync_roster_from_parts(conn, org_id: str, product_id: str) -> dict:
             )
             realizations_written += 1
 
-    return {"blocks_written": blocks_written, "realizations_written": realizations_written}
+    seams = _sync_route_seams(conn, org_id, product_id, outer_parts)
+    return {"blocks_written": blocks_written, "realizations_written": realizations_written,
+            "folded": folded, **seams}
+
+
+def roster_discard_counts(conn, org_id: str, product_id: str) -> dict:
+    """What "Start fresh" would throw away (spec phase-b/91 VD9): `edited_descriptions` — stored blocks
+    whose `purpose` is not one of ours (the template sentence or a folder page's summary, VD14) —
+    `declared_callers` — `seam_consumers` rows a person confirmed — and `parts` in the parts answer.
+    No model, no write."""
+    by_url = {(c.get("remote_url") or ""): c for c in monitoring_db.list_repo_connections(conn, org_id)}
+    answer = _repositories_answer(conn, org_id, product_id)
+    ours: Dict[str, set] = {}
+    for item in answer:
+        url, part_path, role = item.get("url") or "", item.get("path") or "", item.get("role") or "other"
+        proposed = propose_part_block(url, part_path, role)
+        keep = ours.setdefault(proposed["block_key"], {proposed["purpose"]})
+        connection = by_url.get(url)
+        described = part_summary(conn, org_id, connection["id"], part_path) if connection else None
+        keep.update(described or ())
+    edited = sum(
+        1 for b in monitoring_db.list_product_blocks(conn, org_id, product_id)
+        if b.get("purpose") and b["purpose"] not in ours.get(b["block_key"], ())
+    )
+    declared = sum(
+        1 for seam in monitoring_db.list_seams_with_consumers(conn, org_id, product_id)
+        for c in seam["consumers"] if c["evidence"] == "declared"
+    )
+    return {"edited_descriptions": edited, "declared_callers": declared, "parts": len(answer)}
+
+
+def _part_root(path: Optional[str]) -> str:
+    """A part's path as a segment string; the whole repository is `""`."""
+    p = (path or "").strip().strip("/")
+    return "" if p == "." else p
+
+
+def _outermost_ancestor(path: str, labelled: List[str]) -> Optional[str]:
+    """The shortest labelled path that is a proper ancestor of `path` (segment-wise; the repository
+    root `""` is an ancestor of everything), else None."""
+    ancestors = [q for q in set(labelled) if q != path and (q == "" or path.startswith(q + "/"))]
+    return min(ancestors, key=lambda q: (q.count("/") + 1 if q else 0, q)) if ancestors else None
+
+
+def _sync_route_seams(conn, org_id: str, product_id: str, outer_parts: List[tuple]) -> dict:
+    """VD6: one seam per verified `route` link of each connection, provided by the block of the longest
+    ticked path holding the link's handler file, each with an `unknown` consumer unless a `declared` or
+    `derived` one exists. Upserts only what is new or changed; deletes nothing."""
+    written, consumers_written = 0, 0
+    skipped: List[str] = []
+    conflicts: List[dict] = []
+    by_connection: Dict[str, List[tuple]] = {}
+    for connection, path, key in outer_parts:
+        by_connection.setdefault(connection["id"], []).append((path, key))
+    seen = set()
+    for connection_id, parts in by_connection.items():
+        for link in monitoring_db.list_repo_docs_links(conn, org_id, connection_id):
+            if link["target_kind"] != "route" or link["status"] != "verified":
+                continue
+            name = (link.get("target_name") or "").split(None, 1)
+            if len(name) != 2 or not name[0].isalpha():
+                skipped.append(f"{link.get('target_name') or link['target_path']} — no method (an older link)")
+                continue
+            method, route = name[0].upper(), name[1]
+            handler = link.get("target_path") or ""
+            matching = [(p, k) for p, k in parts if p == "" or handler == p or handler.startswith(p + "/")]
+            if not handler or not matching:
+                skipped.append(f"{method} {route} — no ticked part holds {handler or 'its handler file'}")
+                continue
+            provider = max(matching, key=lambda pk: (pk[0].count("/") + 1 if pk[0] else 0))[1]
+            seam_key = f"{provider}:{method}:{route}"
+            if seam_key in seen:
+                continue
+            seen.add(seam_key)
+            existing = monitoring_db.get_product_seam(conn, org_id, product_id, seam_key)
+            if existing is not None and existing["provider_block_key"] != provider:
+                conflicts.append({"seam_key": seam_key, "stored_provider": existing["provider_block_key"],
+                                  "proposed_provider": provider})
+                continue
+            if existing is None:
+                monitoring_db.upsert_product_seam(
+                    conn, org_id, product_id, seam_key=seam_key, provider_block_key=provider,
+                    contract_kind="http", identifier=f"{method} {route}", describing_section="05")
+                written += 1
+            rows = monitoring_db.list_seam_consumers(conn, org_id, product_id, seam_key)
+            if not any(r["evidence"] in ("declared", "derived") or r["consumer_block_key"] == UNKNOWN_CONSUMER_KEY for r in rows):
+                monitoring_db.upsert_seam_consumer(
+                    conn, org_id, product_id, seam_key=seam_key,
+                    consumer_block_key=UNKNOWN_CONSUMER_KEY, evidence="unknown")
+                consumers_written += 1
+    return {"seams_written": written, "seam_consumers_written": consumers_written,
+            "seams_skipped": skipped, "seam_conflicts": conflicts}
 
 
 def _block_conflict(existing: dict, proposed: dict) -> bool:

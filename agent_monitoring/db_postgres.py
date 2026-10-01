@@ -3098,6 +3098,22 @@ def delete_product_seam(conn, org_id: str, product_id: str, seam_key: str) -> bo
     return deleted
 
 
+def clear_product_roster(conn, org_id: str, product_id: str) -> dict:
+    """See `db_sqlite.clear_product_roster` — one transaction, tenant-scoped, the four roster
+    tables only (spec phase-b/91 VD10)."""
+    counts = {}
+    try:
+        with conn.cursor() as cur:
+            for table in ("seam_consumers", "product_seams", "block_realizations", "product_blocks"):
+                cur.execute(f"DELETE FROM {table} WHERE tenant_id = %s AND product_id = %s", (org_id, product_id))
+                counts[table] = cur.rowcount
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return counts
+
+
 def list_seam_consumers(conn, org_id: str, product_id: str, seam_key: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
@@ -3120,9 +3136,10 @@ def upsert_seam_consumer(
     seam_key: str,
     consumer_block_key: str,
     evidence: str,
+    replace_unknown: bool = False,
 ) -> dict:
     """See `db_sqlite.upsert_seam_consumer` — `evidence` must be `derived`, `declared`,
-    or `unknown` (ADR 0093 §5)."""
+    or `unknown` (ADR 0093 §5); `replace_unknown` is spec phase-b/91 VD7."""
     if evidence not in _SEAM_EVIDENCE_VALUES:
         raise ValueError(f"seam_consumers.evidence must be one of {_SEAM_EVIDENCE_VALUES}, got {evidence!r}")
     now = _now()
@@ -3149,6 +3166,15 @@ def upsert_seam_consumer(
             cur.execute(
                 "UPDATE seam_consumers SET evidence = %s, updated_at = %s WHERE id = %s",
                 (evidence, now, existing["id"]),
+            )
+        if replace_unknown and evidence == "declared":
+            cur.execute(
+                """
+                DELETE FROM seam_consumers
+                 WHERE tenant_id = %s AND product_id = %s AND seam_key = %s AND evidence = 'unknown'
+                   AND consumer_block_key != %s
+                """,
+                (org_id, product_id, seam_key, consumer_block_key),
             )
         cur.execute(
             """

@@ -837,6 +837,15 @@ class SeamConsumerUpsertRequest(BaseModel):
     evidence: str
 
 
+class ProductUnderstandRequest(BaseModel):
+    """POST /api/products/{product_id}/understand optional body (spec phase-b/91 VD9). No body, or
+    neither field, is the plain Re-run. `fresh` without `confirm` enqueues nothing and returns the
+    counts the person is asked to confirm; `fresh` with `confirm` enqueues `--fresh`."""
+
+    fresh: bool = False
+    confirm: bool = False
+
+
 class BlockRealizationUpsertRequest(BaseModel):
     """POST /api/products/{product_id}/realizations body (unit D8, ADR 0093 §4) — the
     replacement for unit D2's dropped per-connection edge table, a block in the middle

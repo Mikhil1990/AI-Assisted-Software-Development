@@ -25,6 +25,7 @@ import {
   fetchProductBaseline,
   fetchProductProfile,
   fetchProductQuestions,
+  fetchProductBlocks,
   fetchProductSeams,
   fetchProfileCompleteness,
   fetchRepoConnections,
@@ -37,6 +38,7 @@ import {
   startOnboarding,
   startUnderstanding,
   type BaselineSectionRow,
+  type ProductBlock,
   type ProductSeam,
 } from "../api";
 import { useIdentity } from "../identity";
@@ -62,7 +64,7 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import { BenchmarkPanel } from "./product/BenchmarkPanel";
 import { LogsPanel } from "./product/LogsPanel";
-import { ConnectionsBetweenParts } from "./product/connections";
+import { ConnectionsBetweenParts, StartFresh } from "./product/connections";
 import { Overview, type ProductTab } from "./product/Overview";
 import { parseAnswerValue, ProductPartsTree } from "./product/PartsTree";
 import { MOMENT_RANK, ProductQuestions } from "./product/questions";
@@ -132,6 +134,8 @@ export default function Product() {
   const [onboardingErrors, setOnboardingErrors] = useState<Record<string, unknown>>({});
   const [members, setMembers] = useState<Map<string, OrgMember>>(new Map());
   const [seams, setSeams] = useState<ProductSeam[] | null>(null);
+  // Spec phase-b/91 VD7: the parts a caller can be picked from (admins only use them).
+  const [blocks, setBlocks] = useState<ProductBlock[]>([]);
   // unit U3 (VD9): the open-question queue. `null` = not read yet.
   const [questions, setQuestions] = useState<ProductQuestion[] | null>(null);
   // unit U5 (VD6/VD9): every question row, any status — the note boxes need answered
@@ -195,6 +199,9 @@ export default function Product() {
             setApprovalsError(null);
           })
           .catch(setApprovalsError),
+        fetchProductBlocks(pid)
+          .then(setBlocks)
+          .catch(() => setBlocks([])),
         fetchProductSeams(pid)
           .then((rows) => {
             setSeams(rows);
@@ -235,6 +242,7 @@ export default function Product() {
     setQuestions(null);
     setAllQuestions(null);
     setSeams(null);
+    setBlocks([]);
     setProfileError(null);
     setReposError(null);
     setReposLoaded(false);
@@ -905,7 +913,22 @@ export default function Product() {
           </TabsContent>
 
           <TabsContent value="connections" className="flex flex-col gap-4">
-            <ConnectionsBetweenParts seams={seams} error={seamsError} />
+            <StartFresh
+              isAdmin={isAdmin}
+              productId={productId}
+              jobStatus={understandingJob?.status ?? null}
+              onStarted={(job) => setUnderstandingJob({ jobId: job.job_id, status: job.status })}
+            />
+            <ConnectionsBetweenParts
+              seams={seams}
+              error={seamsError}
+              isAdmin={isAdmin}
+              productId={productId}
+              blocks={blocks}
+              onChanged={() => {
+                reloadNow().catch(() => undefined);
+              }}
+            />
             {productId && <LogsPanel productId={productId} />}
           </TabsContent>
         </Tabs>

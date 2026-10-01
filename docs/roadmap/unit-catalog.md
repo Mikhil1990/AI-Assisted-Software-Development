@@ -126,7 +126,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U45** | [phase-b/88](../constitution/specs/phase-b/88-trust-your-recommendation/spec-plan.md) | 🟡 Partial |
 | **U46** | [phase-b/89](../constitution/specs/phase-b/89-the-spec-carries-a-checkable-list/spec-plan.md) | 🟡 Partial |
 | **U47** | [phase-b/90](../constitution/specs/phase-b/90-level-1-follows-the-briefs-repo-list/spec-plan.md) | 🟡 Partial |
-| **U48** | [phase-b/91](../constitution/specs/phase-b/91-understanding-reads-every-ticked-folder/spec-plan.md) | 🟡 Decisions closed |
+| **U48** | [phase-b/91](../constitution/specs/phase-b/91-understanding-reads-every-ticked-folder/spec-plan.md) | 🟡 Partial |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 

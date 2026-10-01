@@ -37,6 +37,9 @@ CONTRACT_SPLIT_LINES = 300
 READ_SUFFIXES = set(CODE_SUFFIXES) | {
     ".kt", ".kts", ".swift", ".rb", ".php", ".scala", ".c", ".h", ".cpp", ".m", ".sql", ".sh",
 }
+# VD3: written-docs files — read whole when a folder holds nothing else the pass reads.
+DOC_SUFFIXES = {".md", ".mdx", ".txt", ".rst"}
+MAX_CALL_CHARS = 60_000  # VD4.5: no call carries more file text than this
 BUILD_FILE_NAMES = {"pyproject.toml", "package.json", "dockerfile", "makefile", "go.mod", "cargo.toml"}
 BUILD_FILE_PREFIXES = ("build.gradle", "settings.gradle")
 
@@ -88,6 +91,11 @@ def is_readable_path(path: str) -> bool:
     if name in BUILD_FILE_NAMES or name.startswith(BUILD_FILE_PREFIXES):
         return True
     return PurePosixPath(path).suffix.lower() in READ_SUFFIXES
+
+
+def is_doc_path(path: str) -> bool:
+    """True for a written-docs file (`.md .mdx .txt .rst`) the pass may open (VD3)."""
+    return not is_never_open(path) and PurePosixPath(path).suffix.lower() in DOC_SUFFIXES
 
 
 # --- the link check (VD6) ------------------------------------------------------------
@@ -178,6 +186,11 @@ def _file_link(path: str) -> dict:
 def _folder_of(path: str, depth: int = FOLDER_PAGE_MAX_DEPTH) -> str:
     parts = PurePosixPath(path).parts[:-1]
     return "/".join(parts[:depth]) if parts else ""
+
+
+def _is_direct(path: str, folder: str) -> bool:
+    """True when `path` is a file directly inside `folder`."""
+    return path.startswith(folder + "/") and "/" not in path[len(folder) + 1:]
 
 
 REQUEST_DECISION_PREFIX = "decisions/request-"  # our page per shipped request (U43, VD8)
@@ -302,13 +315,28 @@ class _LinkContext:
         self.blobs = blob_index(clone_dir)
         self.entities = {(e.get("file"), e.get("name")) for e in map_data.get("entities", [])}
         self._text: Dict[str, str] = {}
+        self._full: Dict[str, str] = {}
         self.assert_storable_runs = 0
+
+    def full_text(self, path: str) -> str:
+        """A file of a ticked folder, whole (<= 1 MiB; spec 91 VD4.5). Never a never-open file."""
+        if path not in self._full:
+            text = ""
+            if path in self.blobs and not is_never_open(path):
+                try:
+                    f = self.clone_dir / path
+                    if f.stat().st_size <= MAX_READ_BYTES:
+                        text = f.read_bytes().decode("utf-8", errors="ignore").replace("\0", "")
+                except OSError:
+                    pass
+            self._full[path] = text
+        return self._full[path]
 
     def text(self, path: str) -> str:
         """A readable blob's text (<= 1 MiB), else empty. Never opens a never-open file."""
         if path not in self._text:
             text = ""
-            if path in self.blobs and is_readable_path(path):
+            if path in self.blobs and (is_readable_path(path) or is_doc_path(path)):
                 f = self.clone_dir / path
                 try:
                     if f.stat().st_size <= MAX_READ_BYTES:
@@ -385,6 +413,12 @@ def build_code_pages(
     edges = [e for e in map_data.get("edges", []) if e["from"] in blobs and e["to"] in blobs]
     endpoints = map_data.get("endpoints", [])
     folders = [f["path"] for f in _folder_report(conn, org_id, connection) if f.get("depth", 99) <= FOLDER_PAGE_MAX_DEPTH]
+    tick = ai.get("ticked") or {}
+    tfolders: Dict[str, Dict[str, int]] = tick.get("folders") or {}
+    if tfolders:  # spec 91 VD4.1: a page for every folder under a ticked path that holds a file, at any depth
+        roots = tick.get("paths") or []
+        folders = sorted(
+            {f for f in folders if f not in tfolders and (not _under(f, roots) or f in roots)} | set(tfolders))
     records = _decision_records(
         [r["file_path"] for r in monitoring_db.get_doc_mirror_files(conn, org_id, connection["id"])]
     )
@@ -445,13 +479,27 @@ def build_code_pages(
             _add_ai_lines(page, f"What it does: {said['summary']}", ctx, sources=said["summary_sources"])
         elif folder in (ai.get("over_limit") or ()):
             page.add("What it does: not described (limit reached)")
+        elif folder in (tick.get("nothing_read") or ()):
+            page.add("What it does: not described (every file here was skipped or over 1 MiB)")
         else:
             page.add("What it does: not described yet")
         page.add()
         page.add("## Files")
-        direct = [f for f in files if f.startswith(prefix) and "/" not in f[len(prefix):]]
-        for f in direct:
-            page.add(f"- `{f}`", [_file_link(f)])
+        if folder in tfolders:  # VD4: every file, read or skipped or too big — nothing silent
+            skipped = (tick.get("skipped") or {}).get(folder) or {}
+            for f in sorted(tfolders[folder]):
+                if f in skipped:
+                    page.add(f"{SKIPPED_PREFIX}{f} — {skipped[f]}", [_file_link(f)])
+                elif tfolders[folder][f] > MAX_READ_BYTES:
+                    page.add(f"- `{f}` — {OVER_NOTE}", [_file_link(f)])
+                else:
+                    page.add(f"- `{f}`", [_file_link(f)])
+        else:
+            direct = sorted(f for f in files if _is_direct(f, folder))
+            if not any(_is_direct(f, folder) and is_readable_path(f) for f in blobs):  # VD3: a folder of written docs lists them
+                direct = sorted(set(direct) | {f for f in blobs if _is_direct(f, folder) and is_doc_path(f)})
+            for f in direct:
+                page.add(f"- `{f}`", [_file_link(f)])
         subfolders = [s for s in folders if s.startswith(prefix) and "/" not in s[len(prefix):]]
         if subfolders:
             page.add()
@@ -610,20 +658,26 @@ def _ranked(paths, deg: Dict[str, int], hint: Optional["re.Pattern"] = None) -> 
     return sorted(paths, key=key)
 
 
-def select_files(paths, ctx: _LinkContext, budget: List[int], deg: Dict[str, int], hint=None) -> List[Tuple[str, str]]:
+def select_files(paths, ctx: _LinkContext, budget: List[int], deg: Dict[str, int], hint=None, *, docs: bool = False) -> List[Tuple[str, str]]:
     """<= 12 readable files, each cut to 8,000 characters, drawn from `budget[0]` characters
-    left for the whole repo (VD9). Records what it read in `ctx.read_files`."""
+    left for the whole repo (VD9). Records what it read in `ctx.read_files`. `docs=True`
+    (VD3): the files are written docs, each read whole — never cut — up to `MAX_CALL_CHARS`
+    of text in all."""
     out: List[Tuple[str, str]] = []
-    for path in _ranked([p for p in paths if p in ctx.blobs and is_readable_path(p)], deg, hint):
+    used = 0
+    for path in _ranked([p for p in paths if p in ctx.blobs and (is_doc_path(p) if docs else is_readable_path(p))], deg, hint):
         if len(out) >= MAX_FILES_PER_PAGE or budget[0] <= 0:
             break
         chunk = ctx.read_files.get(path)  # already read this pass: reused, not charged again
         if chunk is None:
-            chunk = ctx.text(path)[:MAX_CHARS_PER_FILE][: budget[0]]
-            if not chunk:
+            chunk = ctx.text(path) if docs else ctx.text(path)[:MAX_CHARS_PER_FILE][: budget[0]]
+            if not chunk or (docs and used + len(chunk) > MAX_CALL_CHARS):
                 continue
             budget[0] -= len(chunk)
             ctx.read_files[path] = chunk
+        if not docs:
+            chunk = chunk[:MAX_CHARS_PER_FILE]  # a file a ticked folder read whole is still cut here
+        used += len(chunk)
         out.append((path, chunk))
     return out
 
@@ -651,8 +705,318 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-") or "page"
 
 
+# --- ticked folders: read in full after the skip check (spec phase-b/91 VD4) ---------------------
+
+READ_RULES = 2  # `onboarding_state.steps.repo_docs.read_rules` once a full write used these rules (VD4.8)
+SKIP_BATCH = 400  # files per skip-check call, at most
+SKIP_REASON_MAX = 120
+SKIPPED_PREFIX = "- Skipped: "
+OVER_NOTE = "not read: over 1 MiB"
+_GENERATED_HEADINGS = ("## Depends on", "## Used by", "## Tests")
+
+
+def ticked_paths(conn, org_id: str, remote_url: Optional[str]) -> List[str]:
+    """The labelled paths of this connection in the parts answer, sorted (`""` = the whole repo)."""
+    from agent_core.agents.product_import import _repositories_answer
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+
+    product = monitoring_db.get_or_create_org_product_profile(
+        conn, org_id, name="Product", ontology_version=CURRENT_ONTOLOGY_VERSION)
+    found = set()
+    for item in _repositories_answer(conn, org_id, product["id"]):
+        if (item.get("url") or "") == (remote_url or ""):
+            p = (item.get("path") or "").strip().strip("/")
+            found.add("" if p == "." else p)
+    return sorted(found)
+
+
+def _under(path: str, roots) -> bool:
+    return any(r == "" or path == r or path.startswith(r + "/") for r in roots)
+
+
+def _ticked_listing(ctx: "_LinkContext", ticked: List[str]) -> Dict[str, Dict[str, int]]:
+    """`{folder: {path: size}}` — every file under a ticked path minus the never-open list, grouped by
+    the folder that directly holds it (VD4.1/VD4.2). Files at the repo root have no page (no root page
+    exists in this scheme)."""
+    out: Dict[str, Dict[str, int]] = {}
+    if not ticked:
+        return out
+    for path in sorted(ctx.blobs):
+        if is_never_open(path) or not _under(path, ticked):
+            continue
+        folder = PurePosixPath(path).parent.as_posix()
+        if folder == ".":
+            continue
+        try:
+            size = (ctx.clone_dir / path).stat().st_size
+        except OSError:
+            continue
+        out.setdefault(folder, {})[path] = size
+    return out
+
+
+def _head(ctx: "_LinkContext", path: str) -> str:
+    """The first 20 lines (each cut to 200 characters) the skip check sees; a file with a NUL byte up
+    front is shown as binary."""
+    try:
+        with open(ctx.clone_dir / path, "rb") as fh:
+            raw = fh.read(16384)
+    except OSError:
+        return "(unreadable)"
+    if b"\0" in raw[:8192]:
+        return "(binary: contains NUL bytes)"
+    lines = raw.decode("utf-8", errors="ignore").splitlines()[:20]
+    return "\n".join(line[:200] for line in lines)
+
+
+def _stored_marks(conn, org_id: str, connection_id: str, prior: dict) -> Dict[str, Any]:
+    """What the last full write under these rules recorded (VD4.4): `{"skipped": {path: (blob, reason)},
+    "read": {path: blob}, "over": {path: blob}, "pages": {folder: {path, ...}}, "said": {folder: {...}}}`.
+    Empty unless that write used `READ_RULES`, and only for paths it had ticked."""
+    empty: Dict[str, Any] = {"skipped": {}, "read": {}, "over": {}, "pages": {}, "said": {}}
+    if prior.get("read_rules") != READ_RULES:
+        return empty
+    was_ticked = prior.get("ticked_paths") or []
+    bodies: Dict[str, dict] = {}
+    for p in monitoring_db.list_repo_docs_pages(conn, org_id, connection_id):
+        if p["kind"] == "folder" and p.get("folder_path") and _under(p["folder_path"], was_ticked):
+            bodies[p["page_key"]] = monitoring_db.get_repo_docs_page(conn, org_id, connection_id, p["page_key"]) or {}
+    by_line: Dict[Tuple[str, int], List[dict]] = {}
+    for link in monitoring_db.list_repo_docs_links(conn, org_id, connection_id):
+        if link["page_key"] in bodies and link["target_kind"] == "file" and link.get("blob_sha"):
+            by_line.setdefault((link["page_key"], link["line_no"]), []).append(link)
+    out = empty
+    for key, page in bodies.items():
+        lines = (page.get("body_md") or "").splitlines()
+        folder = page["folder_path"]
+        marked = set()
+        for (k, no), links in by_line.items():
+            if k != key or not 0 < no <= len(lines):
+                continue
+            line = lines[no - 1]
+            for link in links:
+                path, sha = link["target_path"], link["blob_sha"]
+                if line.startswith(f"{SKIPPED_PREFIX}{path} — "):
+                    out["skipped"][path] = (sha, line[len(f"{SKIPPED_PREFIX}{path} — "):])
+                elif line == f"- `{path}`":
+                    out["read"][path] = sha
+                elif line == f"- `{path}` — {OVER_NOTE}":
+                    out["over"][path] = sha
+                else:
+                    continue
+                if _is_direct(path, folder):
+                    marked.add(path)
+        out["pages"][folder] = marked
+        said = _stored_said(page, lines)
+        if said:
+            out["said"][folder] = said
+    return out
+
+
+def _stored_said(page: dict, lines: List[str]) -> Optional[dict]:
+    """The model's part of a stored folder page — its summary and body — read back out of the layout
+    `build_code_pages` writes (header, "What it does", `## Files`, optional `## Subfolders`, the model's
+    body, then the generated `## Depends on` / `## Used by` / `## Tests`). None when it cannot be read."""
+    if not page.get("summary") or "## Files" not in lines:
+        return None
+    i = lines.index("## Files") + 1
+    while i < len(lines) and lines[i]:
+        i += 1
+    if i + 1 < len(lines) and lines[i + 1] == "## Subfolders":
+        i += 2
+        while i < len(lines) and lines[i]:
+            i += 1
+    start = i + 1
+    end = next((k for k in range(start, len(lines)) if lines[k] in _GENERATED_HEADINGS and (k == start or not lines[k - 1])), len(lines))
+    body = "\n".join(lines[start:end]).strip()
+    if not body:
+        return None
+    sources = [l["target_path"] for l in page.get("links", []) if l.get("line_no") == 3 and l["target_kind"] == "file"]
+    return {"summary": page["summary"], "summary_sources": list(dict.fromkeys(sources)), "body_md": body}
+
+
+def _clean_reason(reason: Any, ctx: "_LinkContext") -> str:
+    text = " ".join(str(reason).split())[:SKIP_REASON_MAX]
+    try:
+        assert_storable(f"{SKIPPED_PREFIX}x — {text}", ctx.read_files)
+    except UnstorableText:
+        return "judged not useful to read"
+    return text
+
+
+def _skip_check(call: Callable, ctx: "_LinkContext", offered: List[str], repo: str, room: int) -> Tuple[Dict[str, str], List[str]]:
+    """VD4.3: `({path: reason}, failures)`. A skip counts only for a path that was offered, with a
+    non-empty reason; any failure of a batch (a raised call, a cut-off, an empty or unparseable reply,
+    no `skip` list) skips nothing from it — every file in it is read."""
+    skips: Dict[str, str] = {}
+    failures: List[str] = []
+    batch: List[str] = []
+    block = ""
+
+    def run() -> None:
+        nonlocal batch, block
+        if not batch:
+            return
+        try:
+            reply = call("skip-check", "skip_check", {"REPO": repo, "FILES": block})
+            items = reply.get("skip")
+            if not isinstance(items, list):
+                raise RuntimeError("the reply had no 'skip' list")
+        except Exception as exc:  # noqa: BLE001 - default is READ (VD4.3)
+            failures.append(f"{type(exc).__name__}: {exc}"[:200])
+            batch, block = [], ""
+            return
+        offered_now = set(batch)
+        for item in items:
+            if isinstance(item, dict) and item.get("path") in offered_now and str(item.get("reason") or "").strip():
+                skips.setdefault(item["path"], _clean_reason(item["reason"], ctx))
+        batch, block = [], ""
+
+    for path in offered:
+        entry = f"=== {path} ({(ctx.clone_dir / path).stat().st_size} bytes) ===\n{_head(ctx, path)}"[:1500]
+        if batch and (len(batch) >= SKIP_BATCH or len(block) + len(entry) + 2 > room):
+            run()
+        batch.append(path)
+        block = f"{block}\n\n{entry}" if block else entry
+    run()
+    return skips, failures
+
+
+def _chunks(text: str, room: int) -> List[str]:
+    """`text` cut into pieces of at most `room` characters, at a line end when one is near the limit;
+    the pieces joined are exactly `text` (VD4.5 — nothing dropped)."""
+    out = []
+    while len(text) > room:
+        cut = text.rfind("\n", room // 2, room)
+        cut = cut + 1 if cut > 0 else room
+        out.append(text[:cut])
+        text = text[cut:]
+    out.append(text)
+    return out
+
+
+def _pack(files: List[Tuple[str, str]], room: int) -> List[str]:
+    """The FILES block of each call for one folder: files in path order, packed into calls of at most
+    `room` characters; a file that cannot fit one call is sent as consecutive "part i of n" slices (VD4.5)."""
+    blocks: List[str] = []
+    cur = ""
+    for path, text in files:
+        unit = f"=== FILE: {path} ===\n{text}"
+        if len(unit) <= room:
+            if cur and len(cur) + 2 + len(unit) > room:
+                blocks.append(cur)
+                cur = ""
+            cur = f"{cur}\n\n{unit}" if cur else unit
+            continue
+        if cur:
+            blocks.append(cur)
+            cur = ""
+        head_room = room - len(f"=== FILE: {path} (part 9999 of 9999) ===\n")
+        pieces = _chunks(text, head_room)
+        for n, piece in enumerate(pieces, 1):
+            blocks.append(f"=== FILE: {path} (part {n} of {len(pieces)}) ===\n{piece}")
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _merge_bodies(bodies: List[str]) -> str:
+    """The model's per-call bodies as one: sections of the same heading joined in order."""
+    order: List[str] = []
+    sections: Dict[str, List[str]] = {}
+    for body in bodies:
+        heading = ""
+        for line in body.splitlines():
+            if line.startswith("## "):
+                heading = line
+                if heading not in sections:
+                    order.append(heading)
+                    sections[heading] = []
+            elif line.strip() and heading:
+                sections[heading].append(line)
+    out: List[str] = []
+    for heading in order:
+        lines = [l for l in sections[heading] if l.strip().lower() != "not found in code"] or ["not found in code"]
+        out += [heading, *dict.fromkeys(lines), ""]
+    return "\n".join(out).strip()
+
+
+def _read_ticked_folders(conn, org_id, connection, ctx, ai, call, system, want, offer_all, prior) -> None:
+    """VD4: every file of a wanted ticked folder is read whole after a skip check on the new or changed
+    ones. Fills `ai["folders"]` (the model's part of each page) and `ai["ticked"]["skipped"]`."""
+    tick = ai["ticked"]
+    listing: Dict[str, Dict[str, int]] = tick["folders"]
+    stored = _stored_marks(conn, org_id, connection["id"], {} if offer_all else prior)
+    wanted = [f for f in sorted(listing) if want(f"folders/{f}")]
+    marks = stored["read"] | {p: v for p, (v, _r) in stored["skipped"].items()} | stored["over"]
+
+    def current(path: str) -> bool:  # unchanged since the last full write under these rules
+        return path in marks and marks[path] == ctx.blobs.get(path)
+
+    keep_skipped = {f: {p: stored["skipped"][p][1] for p in listing[f] if p in stored["skipped"] and current(p)} for f in wanted}
+    offered = [p for f in wanted for p in listing[f]
+               if listing[f][p] <= MAX_READ_BYTES and not current(p)]
+    template_overhead = len(system) + len(_prompt("skip_check"))
+    skips, failures = ({}, [])
+    if offered:
+        skips, failures = _skip_check(
+            call, ctx, offered, repo_full_name_from_url(connection.get("remote_url")) or connection["id"],
+            MAX_CALL_CHARS - template_overhead - len(connection.get("remote_url") or "") - 200)
+    tick["failures"] = failures
+    for f in wanted:
+        tick["skipped"][f] = {**keep_skipped[f], **{p: r for p, r in skips.items() if p in listing[f]}}
+
+    for folder in wanted:
+        files = listing[folder]
+        unchanged = (
+            not any(not current(p) for p in files)
+            and stored["pages"].get(folder) == set(files)
+            and folder in stored["said"]
+        )
+        if unchanged:  # nothing in it changed: the page keeps what it said (RN4)
+            ai["folders"][folder] = stored["said"][folder]
+            continue
+        readable = [p for p in files if files[p] <= MAX_READ_BYTES and p not in tick["skipped"][folder]]
+        if not readable:  # every file skipped or over 1 MiB: nothing to send
+            tick.setdefault("nothing_read", set()).add(folder)
+            continue
+        texts = []
+        for p in readable:
+            text = ctx.full_text(p)
+            ctx.read_files[p] = text
+            texts.append((p, text))
+        room = MAX_CALL_CHARS - len(system) - len(_prompt("folder")) - len(folder) - 100
+        blocks = _pack(texts, room)
+        replies = []
+        for n, block in enumerate(blocks, 1):
+            label = f"folder:{folder}" if len(blocks) == 1 else f"folder:{folder}:part {n} of {len(blocks)}"
+            replies.append(call(label, "folder", {"FOLDER": folder, "FILES": block}))
+        for r in replies:
+            if not " ".join(str(r.get("summary") or "").split()):
+                raise RuntimeError(f"the model returned no summary for folder '{folder}'")
+        if len(replies) == 1:
+            r = replies[0]
+            said = {"summary": " ".join(str(r["summary"]).split()),
+                    "summary_sources": [x for x in r.get("summary_sources") or [] if isinstance(x, str)],
+                    "body_md": str(r.get("body_md") or "").strip()}
+        else:
+            notes = "\n".join(
+                f"- {' '.join(str(r['summary']).split())} " + " ".join(f"[{x}]" for x in r.get("summary_sources") or [] if isinstance(x, str))
+                for r in replies)
+            top = call(f"folder-summary:{folder}", "folder_summary", {"FOLDER": folder, "NOTES": notes})
+            summary = " ".join(str(top.get("summary") or "").split())
+            if not summary:
+                raise RuntimeError(f"the model returned no summary for folder '{folder}'")
+            said = {"summary": summary,
+                    "summary_sources": [x for x in top.get("summary_sources") or [] if isinstance(x, str)],
+                    "body_md": _merge_bodies([str(r.get("body_md") or "") for r in replies])}
+        ai["folders"][folder] = said
+        tick["folders_read"] += 1
+
+
 def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _LinkContext,
-                  want: Callable[[str], bool]) -> Tuple[dict, List[dict]]:
+                  want: Callable[[str], bool], *, offer_all: bool = False,
+                  prior: Optional[dict] = None) -> Tuple[dict, List[dict]]:
     """The model calls of one pass; returns `(ai, usages)` for `build_code_pages`. Raises on any
     failure — nothing has been written yet (VD11)."""
     from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
@@ -678,6 +1042,10 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
     budget = [MAX_CHARS_PER_REPO]
     paths = sorted(ctx.blobs)
     ai: dict = {"folders": {}, "over_limit": set(), "routes": {}, "others": [], "extra_pages": [], "decisions": {}}
+    # spec 91 VD4: the folders under this connection's ticked paths are read in full (below)
+    ticked = ticked_paths(conn, org_id, connection.get("remote_url"))
+    listing = _ticked_listing(ctx, ticked)
+    ai["ticked"] = {"paths": ticked, "folders": listing, "skipped": {}, "failures": [], "folders_read": 0}
 
     # entry points
     endpoints = map_data.get("endpoints", [])
@@ -739,11 +1107,14 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
 
     # folder pages: top level first, then most code files; past the cap keep the skeleton
     report = [f for f in _folder_report(conn, org_id, connection) if f.get("depth", 99) <= FOLDER_PAGE_MAX_DEPTH]
+    # a folder under a ticked path is read in full (VD4); a ticked path with no file of its own keeps
+    # the old description from its descendants, so a part never loses its summary
+    plain = [f for f in report if f["path"] not in listing and (not _under(f["path"], ticked) or f["path"] in ticked)]
 
     def code_count(folder: str) -> int:
         return sum(1 for p in paths if p.startswith(folder + "/") and PurePosixPath(p).suffix.lower() in READ_SUFFIXES)
 
-    ordered = sorted((f["path"] for f in report), key=lambda f: (f.count("/"), -code_count(f), f))
+    ordered = sorted((f["path"] for f in plain), key=lambda f: (f.count("/"), -code_count(f), f))
     for n, folder in enumerate(ordered):
         if not want(f"folders/{folder}"):
             continue
@@ -751,6 +1122,8 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
             ai["over_limit"].add(folder)
             continue
         files = select_files([p for p in paths if p.startswith(folder + "/")], ctx, budget, deg)
+        if not files:  # VD3: a folder of written docs is described from them, not skipped
+            files = select_files([p for p in paths if _is_direct(p, folder)], ctx, budget, deg, docs=True)
         if not files:
             continue
         reply = call(f"folder:{folder}", "folder", {"FOLDER": folder, "FILES": _files_block(files)})
@@ -762,6 +1135,9 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
             "summary_sources": [x for x in reply.get("summary_sources") or [] if isinstance(x, str)],
             "body_md": str(reply.get("body_md") or "").strip(),
         }
+
+    if listing:
+        _read_ticked_folders(conn, org_id, connection, ctx, ai, call, system, want, offer_all, prior or {})
 
     # workflows
     folder_paths = [f["path"] for f in report]
@@ -821,7 +1197,8 @@ def _run_ai_calls(conn, org_id: str, connection: dict, map_data: dict, ctx: _Lin
 
 
 def write_repo_docs_pages(
-    conn, org_id: str, connection: dict, clone_dir: Path, map_data: dict, *, only_pages: Optional[List[str]] = None
+    conn, org_id: str, connection: dict, clone_dir: Path, map_data: dict, *, only_pages: Optional[List[str]] = None,
+    offer_all: bool = False, prior: Optional[dict] = None,
 ) -> Dict[str, Any]:
     """The whole AI pass (VD10): code pages, then the model's calls, then every link resolved
     and every body checked, then one transaction. `only_pages` (U43's close pass, the click)
@@ -835,7 +1212,7 @@ def write_repo_docs_pages(
         only.add("contracts")
     want = (lambda key: True) if only is None else (
         lambda key: key in only or (key == "workflows" and any(k.startswith("workflows/") for k in only)))
-    ai, usages = _run_ai_calls(conn, org_id, connection, map_data, ctx, want)
+    ai, usages = _run_ai_calls(conn, org_id, connection, map_data, ctx, want, offer_all=offer_all, prior=prior)
     if only is not None and "contracts" in only:
         only |= {e["key"] for e in ai["extra_pages"] if e["kind"] == "contracts"}
     pages, links = build_code_pages(conn, org_id, connection, clone_dir, map_data, ai=ai, ctx=ctx, only_pages=only)
@@ -856,8 +1233,15 @@ def write_repo_docs_pages(
         conn, org_id, connection["id"], pages, links,
         only_page_keys=None if only is None else sorted(only | {"overview"}),
     )
-    return {"pages_written": [p["page_key"] for p in pages], "calls": usages,
-            "assert_storable_runs": ctx.assert_storable_runs}
+    tick = ai["ticked"]
+    result = {"pages_written": [p["page_key"] for p in pages], "calls": usages,
+              "assert_storable_runs": ctx.assert_storable_runs, "ticked_paths": tick["paths"],
+              "files_skipped": sum(len(v) for v in tick["skipped"].values())}
+    if tick["failures"]:  # VD4.3: said in the job output, never silent
+        result["skip_check_failed"] = (
+            f"skip check failed for {repo_full_name_from_url(connection.get('remote_url')) or connection['id']}: "
+            f"{'; '.join(dict.fromkeys(tick['failures']))} — every file read")
+    return result
 
 
 def part_summary(conn, org_id: str, repo_connection_id: str, path: str) -> Optional[Tuple[str, Optional[str]]]:
@@ -879,6 +1263,7 @@ def part_summary(conn, org_id: str, repo_connection_id: str, path: str) -> Optio
 def run_repo_docs_step(
     org_id: str, connection_id: str, clone_dir: Path, map_data: dict, notify: Callable, *,
     write_pages: bool, rewrite_stale: bool = False, also_pages: tuple = (),
+    prior: Optional[dict] = None, offer_all: bool = False,
 ) -> None:
     """Every read runs the link check; a first read or a new repo also writes the code pages
     (the AI pass, all of it in one transaction). The click's re-read (`rewrite_stale`, VD12)
@@ -889,7 +1274,12 @@ def run_repo_docs_step(
         detail: Dict[str, Any] = {}
         if write_pages:
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
-            detail.update(write_repo_docs_pages(conn, org_id, connection, clone_dir, map_data))
+            detail.update(write_repo_docs_pages(
+                conn, org_id, connection, clone_dir, map_data, offer_all=offer_all, prior=prior))
+            detail["read_rules"] = READ_RULES  # VD4.8: only a full write that finished says so
+        elif prior and prior.get("read_rules"):
+            # a link check or a partial rewrite keeps what the last full write recorded
+            detail["read_rules"], detail["ticked_paths"] = prior["read_rules"], prior.get("ticked_paths") or []
         detail.update(check_repo_docs_links(conn, org_id, connection_id, clone_dir))
         if rewrite_stale and not write_pages and (detail["pages_stale"] or also_pages):
             # `also_pages` (U43, VD6): folder pages a merged request added files under — not
@@ -897,10 +1287,12 @@ def run_repo_docs_step(
             to_rewrite = sorted(set(detail["pages_stale"]) | set(also_pages))
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
             rewrite = write_repo_docs_pages(
-                conn, org_id, connection, clone_dir, map_data, only_pages=to_rewrite
+                conn, org_id, connection, clone_dir, map_data, only_pages=to_rewrite, prior=prior
             )
             detail["pages_rewritten"] = sorted(set(to_rewrite) | {"overview"})
             detail["calls"] = rewrite["calls"]
+            if rewrite.get("skip_check_failed"):
+                detail["skip_check_failed"] = rewrite["skip_check_failed"]
             detail.update(check_repo_docs_links(conn, org_id, connection_id, clone_dir))
         detail["commit_sha"] = head_sha(clone_dir)
         notify("repo_docs", "done", detail)

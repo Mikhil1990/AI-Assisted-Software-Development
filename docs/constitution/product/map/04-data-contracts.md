@@ -1348,9 +1348,10 @@ a roster row stales §05 through the **unmodified** D3 path once `tasks/05` land
 - **`product_seams`** — a **node**, not an edge: `id` PK · `tenant_id` · `product_id` · `seam_key` ·
   `provider_block_key` (`NOT NULL` — **exactly one** provider) · `contract_kind` · `identifier` ·
   `owner_persona` · `stability` · `relationship` · `describing_section` · `created_at`/`updated_at`.
-  `UNIQUE(product_id, seam_key)`. The platform stores identity, ownership and the consumer list —
+  `UNIQUE(product_id, seam_key)`. Two writers: `import-product` (repo grain, `{repo_block_key}:{METHOD}:{route}`) and, since spec phase-b/91
+  (ADR 0244 §3), `understand-product`'s `sync_roster_from_parts` (part grain, `{part_block_key}:{METHOD}:{path}`, one `unknown` consumer row, never a delete) — the two key shapes do not collide. Only Start fresh deletes (spec phase-b/91 VD10): `clear_product_roster(conn, org_id, product_id)` (db.py, db_sqlite.py, db_postgres.py) empties `seam_consumers`, `product_seams`, `block_realizations`, `product_blocks` of one product and tenant in one transaction, nothing else. The platform stores identity, ownership and the consumer list —
   **never the contract schema** (ADR 0093 §1).
-- **`seam_consumers`** — `id` PK · `tenant_id` · `product_id` · `seam_key` · `consumer_block_key` ·
+- **`seam_consumers`** — (spec phase-b/91 VD7: `upsert_seam_consumer(replace_unknown=True)` — a `declared` row deletes the seam's `unknown` row in the same commit) `id` PK · `tenant_id` · `product_id` · `seam_key` · `consumer_block_key` ·
   `evidence` (`derived｜declared｜unknown`, `NOT NULL`) · `created_at`/`updated_at`.
   `UNIQUE(product_id, seam_key, consumer_block_key)`. **The unknown rule (ADR 0093 §5), implemented
   once** in `db.list_seams_with_consumers`: a seam with any `evidence == 'unknown'` consumer row
@@ -1620,7 +1621,9 @@ hash changes) · `commit_sha` · `status` (`current｜stale｜failed`) · `error
 `repo_docs_links`: `page_key` · `line_no` · `target_kind` (`file｜route｜class｜name`) · `target_path` ·
 `target_name` (a `route` link's is `"<METHOD> <path>"`; links written before spec phase-b/91 carry the path alone and still match) · `blob_sha` · `status` (`verified｜unverified｜stale`) · `checked_at`. Written through
 `db.replace_repo_docs_pages` (one transaction) and `set_repo_docs_link_statuses`; read through
-`list_repo_docs_pages` / `get_repo_docs_page` / `list_repo_docs_links`. `db.delete_repo_connection`
+`list_repo_docs_pages` / `get_repo_docs_page` / `list_repo_docs_links`. Spec phase-b/91 (ADR 0244 §1): a folder page under a ticked path
+lists every file, one `file` link per line (carrying `blob_sha`) — `` - `path` `` (read), `- Skipped: <path> — <reason>`, `` - `path` — not read: over 1 MiB `` — and those marks, not a column, are what the next write compares blobs with.
+`repo_connections.onboarding_state.steps.repo_docs` gains `read_rules` (`2` once a full write used these rules), `ticked_paths` (sorted) and, when the skip check failed, `skip_check_failed` (text). `db.delete_repo_connection`
 **cascades** to both tables in the same transaction, beside `doc_mirror_files`.
 
 **`section_claim_checks`** (revision `0069`, unit U42 / [ADR 0236](../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §2–§3,

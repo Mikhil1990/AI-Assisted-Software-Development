@@ -4101,6 +4101,24 @@ def delete_product_block(conn: sqlite3.Connection, org_id: str, product_id: str,
     return cur.rowcount > 0
 
 
+def clear_product_roster(conn: sqlite3.Connection, org_id: str, product_id: str) -> dict:
+    """Delete the product's roster — `seam_consumers`, `product_seams`, `block_realizations`,
+    `product_blocks` — in one transaction (spec phase-b/91 VD10, "Start fresh"). Nothing else:
+    never sections, approvals, claim checks, the parts answer or the doc mirror. Returns the
+    deleted row counts."""
+    counts = {}
+    try:
+        for table in ("seam_consumers", "product_seams", "block_realizations", "product_blocks"):
+            counts[table] = conn.execute(
+                f"DELETE FROM {table} WHERE tenant_id = ? AND product_id = ?", (org_id, product_id)
+            ).rowcount
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    return counts
+
+
 def list_product_seams(conn: sqlite3.Connection, org_id: str, product_id: str) -> List[dict]:
     rows = conn.execute(
         "SELECT * FROM product_seams WHERE tenant_id = ? AND product_id = ? ORDER BY seam_key",
@@ -4195,11 +4213,14 @@ def upsert_seam_consumer(
     seam_key: str,
     consumer_block_key: str,
     evidence: str,
+    replace_unknown: bool = False,
 ) -> dict:
     """Insert or overwrite one `seam_consumers` row by `(product_id, seam_key,
     consumer_block_key)`. `evidence` must be `derived`, `declared`, or `unknown`
     (ADR 0093 §5) — never omitted, and an unrecorded consumer is `unknown`, never a
-    dropped row (which would silently read as "no consumers")."""
+    dropped row (which would silently read as "no consumers"). `replace_unknown` (spec
+    phase-b/91 VD7): a `declared` row removes the seam's `unknown` row in the same
+    commit, so the seam is never left with zero rows."""
     if evidence not in _SEAM_EVIDENCE_VALUES:
         raise ValueError(f"seam_consumers.evidence must be one of {_SEAM_EVIDENCE_VALUES}, got {evidence!r}")
     now = _now()
@@ -4224,6 +4245,15 @@ def upsert_seam_consumer(
         conn.execute(
             "UPDATE seam_consumers SET evidence = ?, updated_at = ? WHERE id = ?",
             (evidence, now, existing["id"]),
+        )
+    if replace_unknown and evidence == "declared":
+        conn.execute(
+            """
+            DELETE FROM seam_consumers
+             WHERE tenant_id = ? AND product_id = ? AND seam_key = ? AND evidence = 'unknown'
+               AND consumer_block_key != ?
+            """,
+            (org_id, product_id, seam_key, consumer_block_key),
         )
     conn.commit()
     row = conn.execute(

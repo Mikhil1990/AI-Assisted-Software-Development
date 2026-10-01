@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple
 
 from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError, build_folder_report_with_totals, discover_doc_mirror_files
 from agent_core import git_credentials
-from agent_core.repo_docs import run_repo_docs_step
+from agent_core.repo_docs import READ_RULES, run_repo_docs_step, ticked_paths
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config
 from agent_core.hosted_client import resolve_api_url
@@ -391,6 +391,8 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 or bool(getattr(args, "write_all_repo_docs", False)),
                 rewrite_stale=bool(getattr(args, "rewrite_stale_repo_docs", False)),
                 also_pages=tuple(getattr(args, "extra_repo_docs_pages", ()) or ()),
+                prior=(prior_onboarding_state.get("steps") or {}).get("repo_docs") or {},  # spec 91 VD4.4/VD4.8
+                offer_all=bool(getattr(args, "offer_all_repo_docs", False)),  # spec 91 VD10: Start fresh re-offers every mark
             )
 
     # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
@@ -525,6 +527,8 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     repo_docs_error = repo_docs_step.get("error", "") if repo_docs_step.get("status") == "error" else ""
     if repo_docs_error:
         print(f"error: repo docs not written: {repo_docs_error}", file=sys.stderr)
+    if repo_docs_step.get("skip_check_failed"):  # spec 91 VD4.3: not an error — every file was read
+        print(f"warning: {repo_docs_step['skip_check_failed']}", file=sys.stderr)
     brain_claims_step = overall["steps"].get("brain_claims") or {}
     brain_claims_error = brain_claims_step.get("error", "") if brain_claims_step.get("status") == "error" else ""
     if brain_claims_error:
@@ -937,7 +941,7 @@ def run_understanding(
             # drafted (ADR 0159), so §05 and 01/03/12 read the roster this same run rather
             # than the next one. No model call, no migration — everything it needs is the
             # parts answer and the connections (`sync_roster_from_parts`).
-            sync_roster_from_parts(conn, org_id, product_id)
+            roster = sync_roster_from_parts(conn, org_id, product_id)
             # §05 is drafted from the roster, and 01/03/12 embed §05's projection — so it
             # goes first. Best-effort exactly as on the import path (`_maybe_derive_section_05`
             # swallows a credential or transport failure); 01/03/12's own failure is the
@@ -947,7 +951,7 @@ def run_understanding(
             _maybe_derive_section_05(conn, org_id, product_id)
             derive_product_sections_from_inputs(conn, org_id, product_id, llm_client=llm_client)
             monitoring_db.set_product_last_understood_at(conn, org_id, product_id)
-            return result.stats
+            return {**result.stats, "roster": roster}
 
         # moment == "new_repo": the repo pass already ran (mid-onboarding, via
         # `run_interview`); this is the fit pass alone, on top of it. `clone_dir` is gone
@@ -984,13 +988,15 @@ def run_understanding(
         conn.close()
 
 
-def _reread_repos_needing_docs(org_id: str) -> List[str]:
+def _reread_repos_needing_docs(org_id: str, fresh: bool = False) -> List[str]:
     """The click's first half (ADR 0233 §4, VD12): re-read every connection with a `stale`
     repo-docs page through the ordinary read, rewriting only those pages; and (VD12 amendment
     2026-10-01) every connection read once but holding no pages at all — a repo connected before
     repo docs existed — writing all its pages, as a first read does. A repo whose pages are all
     current is not read (Review Note 8). Returns one line per repo that could not be read;
-    its pages stay as they were and its `repo_docs` step says why."""
+    its pages stay as they were and its `repo_docs` step says why. `fresh` (spec phase-b/91 VD10,
+    Start fresh): every connection that has been read is full-written again with every skip mark
+    re-offered, whatever its pages say."""
     from agent_core.git_credentials import repo_full_name_from_url
 
     conn = monitoring_db.get_connection()
@@ -998,10 +1004,20 @@ def _reread_repos_needing_docs(org_id: str) -> List[str]:
         to_read = []
         for c in monitoring_db.list_repo_connections(conn, org_id):
             pages = monitoring_db.list_repo_docs_pages(conn, org_id, c["id"])
-            if any(p["status"] == "stale" for p in pages):
-                to_read.append((c, False))
-            elif not pages and c.get("last_reindexed_at"):
+            try:
+                step = (json.loads(c.get("onboarding_state") or "{}").get("steps") or {}).get("repo_docs") or {}
+            except (TypeError, ValueError):
+                step = {}
+            # spec 91 VD4.8: pages written before the full read, or under other ticked paths, are written again
+            outdated = bool(c.get("last_reindexed_at")) and (
+                (step.get("read_rules") or 0) < READ_RULES
+                or sorted(step.get("ticked_paths") or []) != ticked_paths(conn, org_id, c.get("remote_url")))
+            if fresh and c.get("last_reindexed_at"):
                 to_read.append((c, True))
+            elif outdated or (not pages and c.get("last_reindexed_at")):
+                to_read.append((c, True))
+            elif any(p["status"] == "stale" for p in pages):
+                to_read.append((c, False))
     finally:
         conn.close()
     failures: List[str] = []
@@ -1009,7 +1025,7 @@ def _reread_repos_needing_docs(org_id: str) -> List[str]:
         exit_code = cmd_onboard_repo(argparse.Namespace(
             repo_url=c["remote_url"], scan_root=c.get("scan_root") or "src", org_id=org_id,
             connection_id=c["id"], trigger="reread", reindex=True, rewrite_stale_repo_docs=True,
-            write_all_repo_docs=write_all,
+            write_all_repo_docs=write_all, offer_all_repo_docs=fresh,
         ))
         if exit_code == 0:
             continue
@@ -1047,13 +1063,26 @@ def cmd_understand_product(args: argparse.Namespace) -> int:
     that has none yet (VD12 amendment 2026-10-01);
     a repo that cannot be read never stops the others or the cross-repo pass, and the
     command exits 1 naming it."""
-    unread = _reread_repos_needing_docs(args.org_id)
+    if getattr(args, "fresh", False):
+        # spec phase-b/91 VD10: Start fresh — empty the roster first (sections, sign-offs, claim
+        # checks, the parts answer, the doc mirror and close pages are not touched), then read again.
+        conn = monitoring_db.get_connection()
+        try:
+            cleared = monitoring_db.clear_product_roster(conn, args.org_id, args.product_id)
+        finally:
+            conn.close()
+        print(json.dumps({"start_fresh": {"cleared": cleared}}))
+    unread = _reread_repos_needing_docs(args.org_id, fresh=bool(getattr(args, "fresh", False)))
     try:
-        run_understanding(args.org_id, args.product_id, "cross_repo")
+        stats = run_understanding(args.org_id, args.product_id, "cross_repo")
     except Exception as exc:
         print(f"error: product understanding not derived: {exc}", file=sys.stderr)
         return 1
-    print(json.dumps({"product_id": args.product_id, "moment": "cross_repo"}, indent=2))
+    # spec phase-b/91 VD5/VD6: what the roster did — folded parts and the seams written from routes
+    roster = (stats or {}).get("roster") or {}
+    print(json.dumps({"product_id": args.product_id, "moment": "cross_repo", "roster": {
+        k: roster[k] for k in ("blocks_written", "realizations_written", "folded", "seams_written",
+                               "seam_consumers_written", "seams_skipped", "seam_conflicts") if k in roster}}, indent=2))
     # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6/VD7): mark the redrafted brain's code claims.
     # After the success line above, so a check failure never hides a good redraft.
     claims_error = ""

@@ -1540,10 +1540,22 @@ first_read | new_repo → `run_interview` callback IS set → mid-onboarding, af
   (ADR 0159). One product_blocks row per *ticked part* (repo_url + path, folder grain — not
   one per repository, which is import_repo_proposal's grain and stays its own) plus one
   block_realizations row each, resolved by matching repo_connections.remote_url to the part's
-  repo_url. Writes NO seams: a seam is an endpoint off that repo's codebase map and no map is
-  stored hosted-side (ADR 0015), so import-product stays the only seam writer. A stored block
+  repo_url. Spec phase-b/91 (ADR 0244 §3–§4): a part with a labelled proper ancestor in the same
+  repo (segment-wise; the repo root is everyone's ancestor) writes NO block and NO realization —
+  reported as `folded: [{path, into}]`, an already-stored block for it is left in place. After the
+  blocks it writes SEAMS (supersedes ADR 0159 §3): each connection's `verified` `route` links in its
+  repo docs (`"<METHOD> <path>"`, handler file in `target_path`) → seam `{provider_block_key}:{METHOD}:{path}`
+  (`contract_kind http`), provider = the block of the longest ticked path holding the handler file,
+  plus one `unknown`/`unknown` consumer row unless a `declared`/`derived` one exists; a stored seam
+  with another provider is left (`seam_conflicts`), a link with no method or no ticked part holding
+  its handler lands in `seams_skipped`; nothing is deleted. `run_understanding("cross_repo")` returns
+  it as `roster`, and `understand-product` prints it. A stored block
   whose identity a human changed is left alone — this runs unattended, so it never halts on a
   conflict the way import_repo_proposal does. Idempotent: an unchanged parts tree writes nothing.
+  `understand-product --fresh` (spec phase-b/91 VD10, Start fresh) first calls `db.clear_product_roster`
+  (seam_consumers, product_seams, block_realizations, product_blocks — one transaction), then
+  `_reread_repos_needing_docs(fresh=True)` (every read connection full-written, `offer_all` so every skip
+  mark is re-offered), then this flow; the plain click never deletes a roster row.
   It runs BEFORE the derivation so §05 and 01/03/12 read the roster in the same run.
   Closes the gap where onboarding through the Product tab wrote no roster row at all.
   Unit U41 (phase-b/84 VD14): each block's `purpose` is the part's folder page `summary` from the
@@ -1587,6 +1599,24 @@ Overview, and (VD12 amendment 2026-10-01, `_reread_repos_needing_docs`) every re
 **no** pages, with `write_all_repo_docs=True` so the AI pass writes all its pages as a first read would; a repo that cannot be read keeps its pages `stale`, its `repo_docs` step reads "couldn't
 re-read: <reason>", the cross-repo pass still runs, and the command exits 1 naming it. One job, no
 chaining; the route and its args are unchanged. Nothing waits on a stale page (ADR 0039).
+
+**Spec phase-b/91 (U48, ADR 0244 §1) — a ticked folder is read in full, after a skip check.** In a full
+write the labelled paths of the connection in the parts answer (`repo_docs.ticked_paths`) are *ticked*; every
+folder under one that directly holds a non-never-open file gets a `folders/<path>` page at any depth, and its
+files are read whole. One skip-check call per ≤ 400 new or changed files (prompt `skip_check.md`, key
+`repo_docs`; input path + size + first 20 lines; a skip counts only for an offered path with a reason; any
+failure → no skip, `skip_check_failed` in the step detail and a `warning:` line in the job output) precedes the
+reads. A folder's files are packed in path order into calls of ≤ 60,000 characters (system + user), a larger
+file is sent as consecutive "part i of n" slices, a folder of more than one call gets one more call
+(`folder_summary.md`) for its "what it does" line; a failed call fails the repo's write (nothing half-written).
+The page lists every file: read `` - `path` ``, `- Skipped: <path> — <reason>`, `` - `path` — not read: over 1 MiB ``
+(each with a `file` link carrying `blob_sha`); a file whose blob equals a stored mark is neither re-offered nor
+re-read when its folder is unchanged — that page keeps its summary and body, so a second run with no file
+change writes identical pages. A folder of written docs (`.md .mdx .txt .rst`, no code) is read whole and
+described (VD3). Folders outside the ticked set keep spec phase-b/84 VD9 exactly. The step records
+`read_rules: 2` and `ticked_paths` (sorted) on a finished full write; a link check or partial rewrite carries
+them forward from the connection's prior `onboarding_state`; `_reread_repos_needing_docs` full-writes a
+connection read once whose `read_rules` is absent or < 2 or whose `ticked_paths` differ from the current ones.
 
 **Unit U42 (phase-b/85, ADR 0234/0236) — the `brain_claims` step after the redraft.** On a hosted
 `first_read`/`new_repo`, `cmd_onboard_repo` calls `brain_claims.check_brain_claims` right after its

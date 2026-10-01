@@ -170,6 +170,9 @@ def build_parser() -> argparse.ArgumentParser:
     understand_product_parser.add_argument("--org-id", required=True, help="Org owning the product (org ≡ tenant, ADR 0067)")
     understand_product_parser.add_argument("--product-id", required=True, help="product_profiles.id to re-understand")
     understand_product_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
+    understand_product_parser.add_argument(
+        "--fresh", action="store_true",
+        help="Start fresh (spec phase-b/91 VD10): empty the roster (blocks, seams, callers), full-write every repo's docs, then understand")
     understand_product_parser.set_defaults(func=cmd_understand_product)
 
     close_update_parser = subparsers.add_parser(

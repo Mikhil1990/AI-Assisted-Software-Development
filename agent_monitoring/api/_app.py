@@ -3174,7 +3174,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.get("/api/products/{product_id}/seams/{seam_key}/consumers")
+    @app.get("/api/products/{product_id}/seams/{seam_key:path}/consumers")
     def api_list_seam_consumers(
         product_id: str, seam_key: str, identity: Identity = Depends(get_identity)
     ):
@@ -3185,7 +3185,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/products/{product_id}/seams/{seam_key}/consumers", status_code=201)
+    @app.post("/api/products/{product_id}/seams/{seam_key:path}/consumers", status_code=201)
     def api_upsert_seam_consumer(
         product_id: str,
         seam_key: str,
@@ -3207,6 +3207,7 @@ def create_app(
                 seam_key=seam_key,
                 consumer_block_key=body.consumer_block_key,
                 evidence=body.evidence,
+                replace_unknown=True,  # spec phase-b/91 VD7: a declared caller replaces the `unknown` row
             )
         finally:
             conn.close()
@@ -3246,7 +3247,7 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/seams/{seam_key}/changes", status_code=201)
+    @app.post("/api/seams/{seam_key:path}/changes", status_code=201)
     def api_open_seam_change(
         seam_key: str,
         body: SeamChangeRequest,
@@ -3428,21 +3429,31 @@ def create_app(
 
     @app.post("/api/products/{product_id}/understand")
     def api_understand_product(
-        product_id: str, identity: Identity = Depends(require_org_csrf_header),
+        product_id: str,
+        body: Optional[ProductUnderstandRequest] = None,
+        identity: Identity = Depends(require_org_csrf_header),
     ):
         """Re-run the cross-repo pass + product derivation on demand (unit U3, ADR 0140
         §2, ADR 0141 §3, VD9/VD12) — admin-only, the same gate `POST .../import` uses.
         Enqueues `agent-cli understand-product` (`tasks/04`) — no read, never the fit
         pass (that only ever runs for a genuinely new repository, from `onboard-repo`
-        itself)."""
+        itself). Spec phase-b/91 VD9: body `{"fresh": true}` is "Start fresh" — without
+        `"confirm": true` it enqueues nothing and returns the counts to confirm."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_product(conn, identity.org_id, product_id)
             if db.get_org_role(conn, identity.org_id, identity.user_id) != "admin":
                 raise HTTPException(status_code=403, detail="Admin role required")
+            argv = ["--org-id", identity.org_id, "--product-id", product_id]
+            if body and body.fresh:
+                if not body.confirm:
+                    from agent_core.agents.product_import import roster_discard_counts
+
+                    return {"needs_confirm": True, **roster_discard_counts(conn, identity.org_id, product_id)}
+                argv.append("--fresh")
             job_id = db.create_job(
                 conn, identity.org_id, action="understand-product",
-                args_json=json.dumps({"argv": ["--org-id", identity.org_id, "--product-id", product_id]}),
+                args_json=json.dumps({"argv": argv}),
                 initiated_by=identity.email or "unknown",
             )
             return db.get_job(conn, identity.org_id, job_id)

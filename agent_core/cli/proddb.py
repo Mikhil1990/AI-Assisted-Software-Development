@@ -41,8 +41,8 @@ _TABLE_PRODUCERS = {
     "runs": "an agent run",
     "product_blocks": "`understand-product` (writes the roster per ADR 0159; the ordered "
     "`import-product` is the per-repo-grain alternative)",
-    "product_seams": "`import-product` only — ADR 0159 §3: the understand-product path writes no "
-    "seams by design (no codebase map is stored hosted-side, ADR 0015)",
+    "product_seams": "`import-product` and `understand-product` (ADR 0244 §3): understand-product "
+    "writes one seam per verified route link of the repo docs, with an `unknown` consumer",
     "baseline_sections": "onboarding / understand-product's deriver",
     "doc_mirror_files": "onboarding",
     "product_profiles": "onboarding / understand-product",

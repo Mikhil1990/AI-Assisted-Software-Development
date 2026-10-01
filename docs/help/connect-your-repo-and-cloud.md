@@ -204,8 +204,18 @@ The tree appears for every repository that has been read, even before you've con
 a repository shows no folders yet, its **Re-read this repository** link fixes it at no extra cost.
 
 Labels tell us which part of your product each folder is — they scope how your architecture
-description and product understanding are written. They never change what we read: the whole
-repository is always read.
+description and product understanding are written. Labels also decide which folders are read in
+full; the rest of the repository is still read. If you label a folder inside a folder that already has
+a label, the row says it *folds into* the outer one — the two stay one part; remove the inner label
+to make them two.
+
+Product → **Connections** lists how the parts of your product connect. Where we found a route but
+couldn't tell who calls it, it says some users may be missing; an admin can pick the calling part
+and click **Add caller**. An admin can also click **Start fresh** there: it forgets the parts and
+connections found so far, reads every repository again and rebuilds them (it first tells you how many
+parts, edited descriptions and confirmed callers it would forget, and waits for your yes). Your write-up,
+sign-offs and answers are kept. The first **Re-run understanding** after this change redrafts some
+sections once, so a few signed sections ask for re-signing one time.
 
 ### How do I answer the questions?
 
