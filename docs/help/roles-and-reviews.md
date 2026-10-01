@@ -268,6 +268,12 @@ A flag is advice, never a block — you can sign with flagged lines still in. Or
 
 A section signed before its lines were ever checked can come back once as **Needs re-signing**, so you can look at the flags. It won't keep coming back: a section you sign after seeing its flags stays signed.
 
+### Why did a sign-off card appear after a request shipped?
+
+When a request ships, we read what it decided and can propose a change to a product write-up. The proposal waits on its own sign-off card, showing the text before and after. **The write-up changes only when you sign.** Rejecting it changes nothing. A request closed without shipping proposes nothing.
+
+The repo docs update by themselves: only the pages for the files the request's merged pull requests changed are rewritten, and the request gets a Decisions page listing what it decided.
+
 ### Can I see what a decision depends on?
 
 Yes — **What depends on it** shows what's downstream of the item in front of you, and you can expand

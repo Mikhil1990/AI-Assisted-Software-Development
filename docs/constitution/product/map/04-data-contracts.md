@@ -1617,6 +1617,15 @@ brain section version: `id` · `tenant_id` · `product_id` · `baseline_section_
 the `claim-actions` route copies the row to the new version); read through `get_latest_section_claim_check` (optional `before=` — the newest row checked before a
 signature, VD9 note 2026-09-30) / `get_section_claim_check`. A failed check writes **no** row. Never read by staleness or the Product list.
 
+**Unit U43 + D19 additions (no migration; phase-b/86, ADR 0235/0237).** `approvals.patch_data.close_proposal`
+on a `section_ratification` card (written by the `close-update` job: `cmd_close_update` → `create_section_ratification_approval`): `dossier_id` ·
+`request_title` · `product_id` · `proposed_text` · `before_text` · `diff` (`prose_diff`) · `evidence[]` · `dropped_ops` ·
+`claim_checks` (null except 01/03/12; `{"error": …}` when the check failed); the proposal lives only here until approve
+(`_approve_close_proposal` then writes `baseline_sections` with `produced_by="close:<dossier>"`). `repo_docs_pages` gains rows with
+`origin="close"` and keys `decisions/request-<dossier_id>` (plus the `decisions` index line); they are written with
+`only_page_keys` so a partial write never removes them. `section_claim_checks.arc42_section` also holds `09`
+(the contradictions marked on §09, ADR 0237 §3).
+
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a
 doc extension ([ADR 0158](../../../decisions/0158-the-product-description-reads-the-whole-mirrored-corpus-under-a-budget-not-the-readme-alone.md)

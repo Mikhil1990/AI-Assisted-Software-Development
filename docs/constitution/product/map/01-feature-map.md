@@ -411,6 +411,19 @@ Unit U42 · spec [phase-b/85](../../specs/phase-b/85-the-brain-checked-against-t
 | **The panel** | Inbox `section_ratification` card → `frontend/src/components/ClaimChecksPanel.tsx` (rendered by `pages/Approvals.tsx` above the section text) ← `claim_checks` on `GET /api/products/{id}/baseline/{section}`; advice only, Approve/Reject never disabled |
 | **Keep as a plan / remove** | panel *Apply changes* → `api.ts::applyClaimActions` → `POST /api/products/{id}/baseline/{section}/claim-actions` (`api/_app.py::api_apply_claim_actions`) → `brain_claims.plan_claim_actions` → `baseline_ops.apply_ops` via `SECTION_SHAPES` → `db.upsert_baseline_section` (ADR 0168 withdraws the open card) → one fresh gate at once, only if none open → digest restore → `recompute_section_staleness` → a copied marks row for the new version (VD12 note 2026-09-30: a later failure is a `500` with the card open); no model call |
 
+## F25 — A shipped feature updates only what it changed: repo docs and brain proposals ✅ — [ADR 0154](../../../decisions/0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md) + [ADR 0235](../../../decisions/0235-a-shipped-feature-updates-only-what-it-changed-in-the-repo-docs-and-the-product-brain.md) + [ADR 0237](../../../decisions/0237-a-close-proposal-waits-on-its-sign-off-card-section-09-lists-both-kinds-of-record-and-its-contradictions-use-the-claim-check.md)
+
+Units U43 + D19 · spec [phase-b/86](../../specs/phase-b/86-a-shipped-feature-updates-only-what-it-changed/spec-plan.md) · stream `agent-context`.
+
+| Feature | Invoked by · core |
+|---|---|
+| **§09 from real records** | the product understanding run → `agent_core/agents/product_import.py` / `baseline_ops.py` drafts §09 from the records that exist; its contradictions are marked by the U42 claim check (`brain_claims`, `section_claim_checks.arc42_section=09`) |
+| **The close job** | the closing go/no-go only (`api/_helpers.py::_approve_dossier_gate`, after the `closed` experience entry) → one `jobs` row `close-update` → worker → `agent_core/cli/close_update.py::cmd_close_update`; a kill, recycle or admin hand-close never enqueues it (VD4) |
+| **The repo-docs half** | per connection with a merged PR (read-only GitHub, `merged` flag) → `cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True, extra_repo_docs_pages=<folder pages for added files>)` — the Re-run click's own re-read; `repo_docs.py` writes a `decisions/request-<id>` page (`origin=close`) and the `decisions` index line |
+| **The brain half** | `agent_core/close_proposals.py::propose_close_amendments` (agent key `baseline_deriver`, prompts `agent_core/prompts/close_proposals/`; sections 01/03/12/02/04/06/08, `SECTION_SHAPES` in `baseline_ops.py`) → one pending `section_ratification` card per proposal carrying `patch_data.close_proposal`; nothing is written to `baseline_sections` until approve |
+| **The card** | Inbox card → `pages/Approvals.tsx` `CloseProposalBlock` (Before → After, evidence, `ClaimChecksPanel` for 01/03/12) · approve → `_helpers._approve_close_proposal` (version + 1, `produced_by=close:<dossier>`, staleness, marks copy, ratify) · reject writes nothing |
+| **Help** | `docs/help/roles-and-reviews.md` — "Why did a sign-off card appear after a request shipped?" |
+
 ---
 
 Files reached by more than one feature are where a change ripples. Sorted by reach.

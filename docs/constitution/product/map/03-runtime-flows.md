@@ -1302,6 +1302,7 @@ compiled skills land in the working tree, never committed).
 ```
 LEG 1 — compile (at terminal close ONLY; a recycle enqueues NOTHING — VD6/VD8)
   closing-gate approve  -> _approve_dossier_gate -> _record_experience_entry(event="closed")
+                        -> `close-update` job (shipped only; kill, recycle and the admin hand-close never enqueue it)
   kill (dossier subject)-> resolve_approval_decision -> _record_experience_entry(event="killed")
     _record_experience_entry:
       db.write_experience_entry(...)                    [outcome half, ADR 0112 §2]
@@ -1585,6 +1586,26 @@ changes* posts every keep-as-a-plan / remove choice to `POST …/claim-actions` 
 open card withdrawn by ADR 0168, the fresh card opened **immediately** after the bump, then digest
 restore, staleness and the marks copy (no model call); a later failure is a `500` with the card
 still open (VD12 note).
+
+**Unit U43 + D19 (phase-b/86, ADR 0235/0237) — the `close-update` job.** Enqueued by `_approve_dossier_gate`
+right after the closing go/no-go writes its `closed` experience entry (best-effort; it can never undo or
+block the close) and run by the worker as `cmd_close_update`. It refuses a dossier that is not closed. It
+reads each PR link's `merged` flag from GitHub read-only; a PR that is not merged, has no connection or no
+token is named in `skipped`. Per connection with a merged PR it makes the Re-run click's re-read
+(`cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True, extra_repo_docs_pages=…)`), where the extra
+pages are the stored `folders/<p>` pages that the PR's *added* files fall under, minus any already written
+from a commit that contains the merge (`compare_commits`). It then writes the request's `decisions/request-<id>`
+page and the `decisions` index line, then opens the brain proposal cards, and prints one JSON line
+(`repos_updated`, `pages_rewritten`, `repo_adr_pages`, `cards_opened`, `skipped`, `failures`). A failed half
+does not stop the other; any failure exits 1. A close with nothing merged prints "nothing merged for this
+request yet — Re-run understanding after merging" and still proposes from the signed record. Approving a
+proposal card writes and ratifies one new section version; rejecting writes nothing.
+Two couplings the code will not show (spec Review Note 16): (1) the repo-ADR page's `Changes:` line reads
+`pages_rewritten` from U41's `repo_docs` step detail on `onboarding_state` (`repo_docs.py`, set at the
+`detail["pages_rewritten"]` line), so renaming or reshaping that key silently empties the line; (2) the
+`decisions/request-*` pages survive a full repo-docs write only because `write_repo_docs_pages` is the sole
+caller of `replace_repo_docs_pages(only_page_keys=None)` (`agent_core/repo_docs.py`, `only_page_keys=None if only
+is None …`) — a second full-replace caller would delete them.
 ---
 
 ## R23 — The hosted critical-promise audit (view-only) ✅ — [ADR 0171](../../../decisions/0171-the-whole-repo-audit-reports-only-documented-promises-the-code-does-not-keep.md) §7–§9
