@@ -47,19 +47,26 @@ BUILD_FILE_PREFIXES = ("build.gradle", "settings.gradle")
 _NEVER_OPEN_SUFFIXES = (".pem", ".key", ".p12", ".jks", ".keystore", ".properties")
 
 _SECRET_ASSIGNMENT = re.compile(
-    r"(?i)[A-Za-z0-9_.-]*(secret|token|passw|api[_-]?key|private[_-]?key|dsn|conn(ection)?[_-]?string)"
-    r"\w*\s*[=:]\s*\S+"
+    r"(?i)([A-Za-z0-9_.-]*(secret|token|passw|api[_-]?key|private[_-]?key|dsn|conn(ection)?[_-]?string)"
+    r"\w*\s*[=:]\s*)\S+"
 )
+SECRET_MASK = "**•••**"
 
 
 class UnstorableText(ValueError):
     """A page body that may not be stored (ADR 0232 §2)."""
 
 
+def redact_secrets(text: str) -> str:
+    """Replace the value of a secret-shaped assignment with a bold mask, never refusing the page
+    (owner ruling 2026-10-02, spec 84 VD4 note). A prose false positive just shows a masked word.
+    Env var **names** are identifiers and pass; values never reach the store."""
+    return _SECRET_ASSIGNMENT.sub(lambda m: m.group(1) + SECRET_MASK, text)
+
+
 def assert_storable(text: str, read_files: Dict[str, str]) -> None:
-    """Raise `UnstorableText` on a fenced code block, a line of >= 60 characters that appears
-    verbatim in a file the pass read, or a secret-shaped assignment. Env var **names** are
-    identifiers and pass; values never do."""
+    """Raise `UnstorableText` on a fenced code block or a line of >= 60 characters that appears
+    verbatim in a file the pass read. Secret-shaped values are masked by `redact_secrets`, not refused."""
     copied_pool = set()
     for body in read_files.values():
         for line in body.splitlines():
@@ -72,8 +79,6 @@ def assert_storable(text: str, read_files: Dict[str, str]) -> None:
             raise UnstorableText("a fenced code block cannot be stored")
         if len(stripped) >= MIN_COPIED_LINE and stripped in copied_pool:
             raise UnstorableText(f"a line copied verbatim from a read file cannot be stored: {stripped[:40]}…")
-        if _SECRET_ASSIGNMENT.search(line):
-            raise UnstorableText("a secret-shaped assignment cannot be stored")
 
 
 def is_never_open(path: str) -> bool:
@@ -242,7 +247,7 @@ def render_request_decision_page(
             "- Changes: " + (", ".join(f"`{k}`" for k in changed) if changed else "none"),
             [_page_link(connection_id, k, stored_keys) for k in changed],
         )
-    body = "\n".join(page.lines).rstrip() + "\n"
+    body = redact_secrets("\n".join(page.lines).rstrip() + "\n")
     assert_storable(body, {})
     return {
         "page": {"page_key": key, "kind": "decisions", "title": title, "folder_path": None, "summary": None,
@@ -270,7 +275,7 @@ def decisions_index_with_request_pages(
     for key, title in sorted(request_pages):
         keep.append(_request_index_line(key, title))
         links.append({**_page_link(connection_id, key, stored_keys), "page_key": "decisions", "line_no": len(keep)})
-    body = "\n".join(keep).rstrip() + "\n"
+    body = redact_secrets("\n".join(keep).rstrip() + "\n")
     assert_storable(body, {})
     return {
         "page": {"page_key": "decisions", "kind": "decisions", "title": "Decisions", "folder_path": None,
@@ -618,7 +623,7 @@ def build_code_pages(
     pages: List[dict] = []
     links: List[dict] = []
     for p in built:
-        body = "\n".join(p.lines).rstrip() + "\n"
+        body = redact_secrets("\n".join(p.lines).rstrip() + "\n")
         assert_storable(body, ctx.read_files)
         ctx.assert_storable_runs += 1
         pages.append({
@@ -836,7 +841,7 @@ def _stored_said(page: dict, lines: List[str]) -> Optional[dict]:
 
 
 def _clean_reason(reason: Any, ctx: "_LinkContext") -> str:
-    text = " ".join(str(reason).split())[:SKIP_REASON_MAX]
+    text = redact_secrets(" ".join(str(reason).split())[:SKIP_REASON_MAX])
     try:
         assert_storable(f"{SKIPPED_PREFIX}x — {text}", ctx.read_files)
     except UnstorableText:

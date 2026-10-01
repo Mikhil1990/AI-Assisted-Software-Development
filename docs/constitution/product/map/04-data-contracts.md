@@ -1613,8 +1613,8 @@ named call site is the comment inside `delete_repo_connection` itself, no stub t
 **`repo_docs_pages` / `repo_docs_links`** (revision `0068`, unit U41 / [ADR 0232](../../../decisions/0232-repo-docs-are-a-named-exception-to-adr-0015-described-to-customers-as-a-read-only-mirror.md),
 spec [phase-b/84](../../specs/phase-b/84-repo-docs-from-the-code/spec-plan.md) VD3) — our own AI-written,
 code-checked documentation of a connected repo's code (never source, config values or secrets;
-`repo_docs.assert_storable` refuses fenced code, verbatim ≥60-char source lines and secret-shaped
-assignments before any write). `repo_docs_pages`: `id` · `tenant_id` · `repo_connection_id` ·
+`repo_docs.assert_storable` refuses fenced code and verbatim ≥60-char source lines, and
+`repo_docs.redact_secrets` masks secret-shaped values as `**•••**`, before any write). `repo_docs_pages`: `id` · `tenant_id` · `repo_connection_id` ·
 `page_key` (`UNIQUE` with the connection) · `kind` · `title` · `folder_path` · `summary` ·
 `prior_summary` · `body_md` · `origin` (`code｜ai｜flow`) · `content_hash` · `version` (+1 only when the
 hash changes) · `commit_sha` · `status` (`current｜stale｜failed`) · `error` · timestamps.

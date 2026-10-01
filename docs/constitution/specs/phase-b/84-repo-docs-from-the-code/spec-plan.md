@@ -112,6 +112,7 @@ All closed 2026-09-30. Each row names where it landed.
     `(repo_connection_id, target_path)`.
   Every store function is added to `db.py`, `db_sqlite.py` **and** `db_postgres.py` together (A7), and
   every query filters by `tenant_id`.
+- **VD4 note, 2026-10-02 (owner, request 05 #104):** a secret-shaped assignment is **masked, not refused** — `repo_docs.redact_secrets` replaces the value with `**•••**` before `assert_storable` runs; no error, the write continues. A prose false positive (`Auth token: JWT`) showing a masked word is accepted. Fenced code and verbatim-copied lines are still refused (VD11 unchanged for those). Cause: a refused line failed a whole Start fresh re-read of personalAgent (jobs `d93ed30b…`).
 - **VD4 — what may be stored, enforced in code** (ADR 0232 §2; test approved #27). One function,
   `agent_core/repo_docs.py::assert_storable(text, read_files)`, runs on every page body before any
   write and raises `UnstorableText` on: a fenced code block; any line of ≥ 60 characters that appears
