@@ -1,6 +1,6 @@
 # 0142. The parts tree is a real tree: breadth-first folders to depth 3, per-node confirmation, and an honest empty state
 
-**Status:** Accepted
+**Status:** Accepted — §5's copy amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: labels decide which folders are read in full)
 **Date:** 2026-09-16
 **Amends:** [ADR 0141](0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md) §1
 (the folder report's shape, and what the tree renders against), [ADR 0139](0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md) §4

@@ -96,6 +96,7 @@ All closed 2026-09-30. Each row names where it landed.
   `name` link always carries its file. Function-level map rows, table links and a change to
   `build_map` are **not** in U41. The second-copy flag on a workflow's ordering rule is the same text
   check across files. Every line carries at least one `file` link or is shown **unverified**.
+  *Amended 2026-10-02 (owner, request 05 #73; [ADR 0244](../../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §2, spec [phase-b/91](../91-understanding-reads-every-ticked-folder/spec-plan.md) VD3):* a `file` link to a non-code file (markdown in a docs folder, a skipped file) is resolved and link-checked against the clone's blob list, not the map's `files`; a doc-path name claim is found by such a link.
 - **VD3 — storage: one migration, two tables** (ADR 0232 §1). Migration **`0068_repo_docs`**
   (`down_revision = "0067_dossier_notes"`), both backends:
   - `repo_docs_pages` — `id`, `tenant_id`, `repo_connection_id`, `page_key`, `kind`
@@ -149,6 +150,7 @@ All closed 2026-09-30. Each row names where it landed.
   `.kt .kts .swift .rb .php .scala .c .h .cpp .m .sql .sh` and build files by name (`pyproject.toml`,
   `package.json`, `build.gradle*`, `settings.gradle*`, `Dockerfile`, `Makefile`, `go.mod`,
   `Cargo.toml`) — **`CODE_SUFFIXES` itself is not changed** (personalAgent is 24 `.kt` of 65 files).
+  *Amended 2026-10-02 (owner, request 05 #75–#77, #86–#88; [ADR 0244](../../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §1, §7, spec [phase-b/91](../91-understanding-reads-every-ticked-folder/spec-plan.md) VD4, VD12):* these limits now apply only to folders **outside** the owner's ticked parts. Inside a ticked part every subfolder holding a file gets a page at any depth, every file not marked skip by the new one-call-per-repo skip check is read whole (calls split at 60,000 characters, never cut), and every skip is shown with its reason. Markdown/text files in a folder with no code file are read (#73). The `repo_docs` key — which the skip check shares — and `brain_claims` move to `reasoning_effort high`, `max_tokens 32000`.
 - **VD10 — the four moments; the hook for U43** (ADR 0233 §4, ADR 0235). AI writes on `first_read` and
   `new_repo` (all pages) and on the click (stale pages only, VD12). `reread` and `webhook` run VD6 only.
   A push never runs the AI. The pass is one function,
@@ -200,6 +202,7 @@ All closed 2026-09-30. Each row names where it landed.
   **only** when it equals the template sentence for that part, the page's `summary`, or its
   `prior_summary` — anything else is a person's edit and stays. No column is added to
   `product_blocks`. Level 1 (`agent_monitoring/level_1.py`) is not changed.
+  *Note 2026-10-02 ([ADR 0244](../../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §4–§5, spec [phase-b/91](../91-understanding-reads-every-ticked-folder/spec-plan.md) VD5, VD9–VD10):* a part nested inside another labelled part of the same repo writes no block (it folds into the outer one); the comparison above still protects a person's edit on the normal button. Only the admin's confirmed **Start fresh** discards roster edits.
 - **VD15 — customer wording** (ADR 0232 §4). `docs/help/onboarding.md` §1 and the FAQ "Does VyomGrid
   store copies of our source code?" gain: "We keep a read-only mirror of your repository's docs and our
   own documentation of its code — text we write, with file paths and the names of routes, classes and
@@ -312,6 +315,7 @@ one migration, two read routes, one reader component.
 9. **Class B quality is unmeasured for workflow and contract pages.** Class B runs at low reasoning
    effort and was defined for narrating computed findings. The session-B demo on personalAgent is the
    evidence; raising the key's effort is a config change with its own ask (K6), not a code change.
+   *Note 2026-10-02:* the owner approved the effort raise for `repo_docs` and `brain_claims` (request 05 #88, [ADR 0244](../../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §7).
 
 ## Constitutional Alignment
 

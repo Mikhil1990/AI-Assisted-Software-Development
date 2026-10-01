@@ -1,6 +1,6 @@
 # 0236. A brain claim is checked by code for names and by AI citing repo-docs lines for where and how; flagged signatures return on the next understanding run; a signer's keep or remove is applied by code
 
-**Status:** Accepted — owner rulings 2026-09-30 (U42 Mode A session, docs lane, stream `agent-context`); nothing built — unit U42, spec [phase-b/85](../constitution/specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md)
+**Status:** Accepted — owner rulings 2026-09-30 (U42 Mode A session, docs lane, stream `agent-context`); nothing built — unit U42, spec [phase-b/85](../constitution/specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md); §2 amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: route claims need a route link; an unlinked name is searched for in code)
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md) (statements #30–#37)
 **Amends:** [ADR 0234](0234-a-brain-claim-about-the-code-is-checked-against-the-repo-docs-before-sign-off-and-signed-sections-are-re-checked-once.md)

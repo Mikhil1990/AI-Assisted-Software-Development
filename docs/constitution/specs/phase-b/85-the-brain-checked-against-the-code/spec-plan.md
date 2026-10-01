@@ -112,6 +112,7 @@ All closed 2026-09-30. Each row names where it landed.
     appears as a whole word in a repo-docs line is **not checked** ("named in your repo docs, not linked
     to code"), not **not found**. A name with no mention at all, or one whose only links are `stale`,
     stays **not found**. Reason: `Exclusions` is in personalAgent's docs but linked to another file.
+  - **Amended 2026-10-02 (owner #79, #71; [ADR 0244](../../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §6, spec [phase-b/91](../91-understanding-reads-every-ticked-folder/spec-plan.md) VD2, VD8).** `route` → found only through a verified `route` link (the entry-points-line fallback is removed); a connection the claim names is tried first. A `name` claim still `not_found` after the link rules is searched for as a whole word in the repo's code (per-run clone, markdown never counts); a hit → **found** "text match in <repo>/<path>:<line>", no hit → stays **not found**, a failed clone → **not checked**.
 - **VD4 — where-claims: the AI cites, code decides** (ADR 0236 §2).
   - **Candidates.** For each `where` claim, code picks candidate lines: every repo-docs line that shares
     at least one content word with the claim. Words are case-folded, at least 4 letters, and CamelCase

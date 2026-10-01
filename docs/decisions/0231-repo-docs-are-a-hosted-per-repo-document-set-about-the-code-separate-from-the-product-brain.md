@@ -1,6 +1,6 @@
 # 0231. Repo docs are a hosted, per-repo document set about the code, separate from the product brain
 
-**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); code built — unit U41 (spec phase-b/84; owner demo pending, see its Status line); §6 answered by the 2026-09-30 amendment (the structure of the set)
+**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); code built — unit U41 (spec phase-b/84; owner demo pending, see its Status line); §6 answered by the 2026-09-30 amendment (the structure of the set); folder-page grain amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: ticked parts get pages at every depth)
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md)
 **Amends:** [ADR 0096](0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)

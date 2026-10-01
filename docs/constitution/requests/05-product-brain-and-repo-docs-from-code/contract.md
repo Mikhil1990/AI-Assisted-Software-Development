@@ -98,3 +98,51 @@ before this file carried unit rows. U43 + D19 rows are the last section below.
 - Close proposals into §05, §07, §09, §10, §11 — each has its own source (C7).
 - A Postgres run of the changed store paths — the owner's own harness (as U41 VD21).
 - Which later steps read the repo ADRs — Section B (ADR 0231 §5).
+
+## U48 — understanding reads every ticked folder
+
+**Date:** 2026-10-02 · **Statements covered:** #70–#88 · **Spec:**
+[phase-b/91](../../specs/phase-b/91-understanding-reads-every-ticked-folder/spec-plan.md) ·
+**ADR:** [0244](../../../decisions/0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md)
+(ADRs 0231–0237 are not re-decided; 0159 §3 is superseded)
+
+### Decisions
+
+| # | Decision | Why | Rejected alternative | Weight |
+|---|---|---|---|---|
+| C1 | A route's handler file comes from the function with an edge into the Route when the node has none | F3: every route link stored `unverified` (`codebase_map_project.py:296-307`) | — (bug fix, #71) | VD1 |
+| C2 | A route claim is backed only by a verified route link, the named repo first | F3c: a caller's entry-points line backed it (`brain_claims.py:235`) | Keep the fallback | VD2 |
+| C3 | A docs-only folder is read, described and its `.md` files linked | #73; F2 | Leave docs to the brain only | ADR 0244 §2 |
+| C4 | A ticked folder is read in full at every depth after a one-call skip check; default read; skips shown; marks stable | #75–#77; F8 | Raise the caps; read everything with no skip check | ADR 0244 §1 |
+| C5 | A nested label folds into its outer part | D4 (#75) | Precedence to the inner label | ADR 0244 §4 |
+| C6 | Routes become seams with an `unknown` consumer row; never guessed | #74; F6 | Guess consumers from the other repo's docs | ADR 0244 §3 |
+| C7 | An admin confirms a caller with a dropdown on Product → Connections (`declared`) | #83 | No control | ADR 0244 §3 |
+| C8 | An unlinked name is searched for in code (markdown never counts) | #79; F3 config values | Mark not checked; keep not found | ADR 0244 §6 |
+| C9 | Two buttons: Re-run understanding keeps everything; Start fresh rebuilds the roster and repo docs, never sections, signatures or close pages | #84–#85 | Auto-delete a folded part | ADR 0244 §5 |
+| C10 | Role "other" stays kind `service` | #82 | New kind; `library` | VD11 |
+| C11 | Skip check shares `repo_docs`; `repo_docs` + `brain_claims` to high effort / 32000 | #86–#88 (K6) | A new key; stay on low effort | ADR 0244 §7 |
+| C12 | No migration, no new test, no new route | state rides on `onboarding_state` JSON and link rows | A skip-marks table | VD14 |
+
+### Steps and acceptance criteria
+
+| Step (spec/task) | Moves the scenario how | # | Acceptance — what must be true | Proven by (command / demo) |
+|---|---|---|---|---|
+| phase-b/91 `tasks/01` | routes are linked | A1 | personalAgent's map has ≥ 4 endpoints each with a backend handler file | `tasks/01` criterion 1 |
+| | no false route credit | A2 | a route claim is found only through a route link, naming the repo | `tasks/01` criteria 2–3 |
+| | | A3 | `repo_docs`/`brain_claims` on high effort, 32000 | `tasks/01` criterion 4 |
+| phase-b/91 `tasks/02` | "anything the code doesn't back is flagged" — and only that | A4 | `personal-agent-vyomgrid` found by code text; `GoogleWorkspaceProvider`, `canonical_key`, `whatsapp-cloud-api` stay not found | `tasks/02` criterion 1 |
+| phase-b/91 `tasks/03` | the docs folder described | A5 | `folders/docs` has a summary and ≥ 5 `.md` links; the docs part's purpose is real | `tasks/03` criteria 1–2 |
+| phase-b/91 `tasks/04` | every ticked file read or shown skipped | A6 | `missing: 0`; no call over 60,000 chars; no file cut | `tasks/04` criteria 1–2 |
+| | | A7 | a broken skip check skips nothing; a re-run keeps every mark | `tasks/04` criteria 3–4 |
+| phase-b/91 `tasks/05` | one android part | A8 | no `android/app` block on a fresh roster; an existing one is left | `tasks/05` criteria 1–2 |
+| | connections recorded | A9 | seams for POST /v1/ask, GET+POST /v1/events, each with one `unknown` row; a re-run adds nothing | `tasks/05` criteria 3–4 |
+| phase-b/91 `tasks/06` | the owner acts | A10 | fold hint; Add caller replaces `unknown` with `declared` | `tasks/06` criteria 1–2 |
+| | | A11 | Start fresh asks first, then rebuilds; sections, approvals, claim checks and close pages byte-identical | `tasks/06` criteria 3–5 |
+| demo | the scenario | A12 | On app.vyomgrid.com after a deploy the owner asks for: Re-run understanding on personalAgent → full docs pages, seams with "unknown consumers — human check", §03 without the false flags but still flagging `GoogleWorkspaceProvider`; a second Re-run opens no card | `tasks/07` criterion 3 (owner demo) |
+
+### Out of scope
+
+- Inferring consumers from any repo.
+- Deleting a repo connection's blocks and seams (an existing gap; Start fresh clears them).
+- A hosted cbm upgrade — `tasks/01` records the evidence (VD13) only.
+- A Postgres run of the store changes — the owner's own harness.

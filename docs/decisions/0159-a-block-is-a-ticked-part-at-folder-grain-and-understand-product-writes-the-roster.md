@@ -1,6 +1,6 @@
 # 0159. A block is a ticked part at folder grain, and `understand-product` writes the roster
 
-**Status:** Accepted — §1 extended by [ADR 0233](0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) §3 (a part's `purpose` comes from its repo-docs folder page); §4's person-edit rule covers `purpose` per spec phase-b/84 VD14
+**Status:** Accepted — §1 extended by [ADR 0233](0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) §3 (a part's `purpose` comes from its repo-docs folder page); §4's person-edit rule covers `purpose` per spec phase-b/84 VD14; §3 superseded and §1/§4 narrowed by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: understanding writes routes as seams with an `unknown` caller; a nested label folds into its outer part; Start fresh may discard roster edits)
 **Date:** 2026-09-18
 **Unit:** gap G1 (catalogued in [unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `agent-context`
 **Supersedes:** [ADR 0093](0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)
