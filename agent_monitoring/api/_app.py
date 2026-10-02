@@ -4611,6 +4611,7 @@ def create_app(
                     # unit U30 (ADR 0214 §3, spec phase-b/73 `tasks/08`): the "changed
                     # since" comparison target — {} for a gate with no `artifact_refs`.
                     "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, row),
+                    "linked_spec": _helpers.gate_linked_spec(conn, identity.org_id, row),
                     "your_turn": row["id"] in your_turn,
                 }
                 for row in rows
@@ -4631,6 +4632,7 @@ def create_app(
                 **row,
                 "age_days": _age_days(row["created_at"]),
                 "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, row),
+                "linked_spec": _helpers.gate_linked_spec(conn, identity.org_id, row),
             }
         finally:
             conn.close()
@@ -5087,7 +5089,8 @@ def create_app(
             # decide them all — not only the primary run's.
             org_approvals = db.list_approvals(conn, identity.org_id)
             gate_approvals = [
-                {**a, "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, a)}
+                {**a, "current_artifact_versions": _helpers.current_artifact_versions(conn, identity.org_id, a),
+                 "linked_spec": _helpers.gate_linked_spec(conn, identity.org_id, a)}
                 for a in _helpers.dossier_gate_approvals(conn, identity.org_id, dossier, org_approvals)
             ]
             # unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (newest, if re-opened)
@@ -6013,6 +6016,15 @@ def create_app(
             _helpers.merge_dossier_meta(conn, identity.org_id, dossier_id, {"section_signatures": signatures})
             _helpers._open_next_sequence_step(conn, identity.org_id, dossier_id)
             _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
+            if section == "11":
+                # ADR 0245 (D1): signing the design is the "mark ready to build" act too —
+                # best-effort like §12's block below; the sign above already landed.
+                try:
+                    _helpers.sign_build_gate_with_design(
+                        conn, identity.org_id, dossier_id, identity.email or identity.user_id,
+                    )
+                except Exception:
+                    logger.exception("sign-with-design failed for dossier %s section 11", dossier_id)
             if section == "12":
                 # unit U34 (ADR 0217 §3, spec phase-b/77 VD5): ratifying §12 signs the
                 # Analysis packet and enqueues the Design-phase run, in this same call,
@@ -6036,16 +6048,11 @@ def create_app(
                                 "connection — Design run not enqueued", dossier_id, packet["id"],
                             )
                         else:
-                            db.create_job(
-                                conn, identity.org_id, action="plan",
-                                args_json=json.dumps({"argv": [
-                                    "--phase", "design",
-                                    "--analysis-packet-id", packet["id"],
-                                    "--dossier-id", dossier_id,
-                                    "--org-id", identity.org_id,
-                                    "--repo-connection-id", repo_connection_id,
-                                ]}),
-                                priority=0, timeout_seconds=1800,
+                            # ADR 0246 (D2): queued now, or held until the last Design-stage
+                            # question is answered.
+                            _helpers.start_or_hold_design_run(
+                                conn, identity.org_id, dossier_id, packet["id"], repo_connection_id,
+                                identity.email or identity.user_id,
                             )
                 except Exception:
                     logger.exception(

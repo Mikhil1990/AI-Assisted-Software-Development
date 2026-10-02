@@ -1,6 +1,7 @@
 """agent-cli plan / build — Feature Planning and Feature Build."""
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -10,6 +11,7 @@ from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.feature_planning import (
     FeaturePlanningAgent,
+    attach_ai_choices,
     resolve_carried_decisions,
     resolve_decision_claims,
 )
@@ -532,6 +534,11 @@ def _run_feature_planning(
         # misleading. Skip the local artifact and console output for this phase only.
         is_analysis_phase = planning_phase == "analysis"
 
+        if planning_phase == "design":
+            result.spec_plan = _with_required_checks(
+                result.spec_plan, (context.metadata.get("run_inputs_slots") or {}).get("GATE_CONDITIONS_ROWS"),
+            )
+
         task_file_text = result.task_file
         if not is_analysis_phase:
             output_dir = Path(args.output_dir)
@@ -602,6 +609,9 @@ def _run_feature_planning(
         for key in ("plain_summary", "alternatives_considered", "risks", "terms", "constraints", "ux_intent"):
             if _optional_carry.get(key):
                 feature_spec_payload[key] = _optional_carry[key]
+        if planning_phase == "design" and result.design_risks:
+            # ADR 0247 (P5): Design's own risks, a separate field; the carried Analysis `risks` are untouched.
+            feature_spec_payload["design_risks"] = result.design_risks
         if planning_phase == "design":
             # unit U34 (ADR 0217 §3): the Design LLM is never asked to re-emit the ledger, so a
             # carried-forward row is resolved by matching its question text against the recorded
@@ -616,7 +626,7 @@ def _run_feature_planning(
                 feature_spec_payload["decisions_required"] = still_open_rows
             combined_verified = list(analysis_payload.get("decisions_verified") or []) + verified_rows
             if combined_verified:
-                feature_spec_payload["decisions_verified"] = combined_verified
+                feature_spec_payload["decisions_verified"] = attach_ai_choices(combined_verified, result.ai_choices)
         else:
             # unit U13 (ADR 0190 §1/§2): the decision ledger, omitted when empty. Closed rows are
             # resolved from the recorded answers the model cited — its own words never become an
@@ -630,7 +640,7 @@ def _run_feature_planning(
             if open_rows:
                 feature_spec_payload["decisions_required"] = open_rows
             if verified_rows:
-                feature_spec_payload["decisions_verified"] = verified_rows
+                feature_spec_payload["decisions_verified"] = attach_ai_choices(verified_rows, result.ai_choices)
 
         submission_body: Dict = {"feature_spec": feature_spec_payload}
         if not is_analysis_phase:
@@ -694,6 +704,21 @@ def _run_feature_planning(
         raise
     finish_run_record(run_record.run_id, status="succeeded", context=context)
     return 0
+
+
+def _with_required_checks(spec_plan: str, rows: Optional[dict]) -> str:
+    """ADR 0247 (D5): the security reviewer's constraints and the UX designer's intent are
+    required checks in the spec. The prompt asks the model for a `### Required checks` list;
+    when it left that heading out, the same lines are appended here verbatim, so the spec
+    never ships without them whatever the model wrote."""
+    constraints = (rows or {}).get("constraints") or []
+    ux_intent = (rows or {}).get("ux_intent") or []
+    if not (constraints or ux_intent) or re.search(r"(?im)^#{2,4}\s*required checks\b", spec_plan):
+        return spec_plan
+    lines = ["", "", "### Required checks"]
+    lines += [f"- [ ] Security: {c.get('constraint')} (source: {c.get('source')})" for c in constraints]
+    lines += [f"- [ ] UX: {u.get('intent')} (source: {u.get('source')})" for u in ux_intent]
+    return spec_plan.rstrip() + "\n".join(lines) + "\n"
 
 
 def _analysis_handover_text(packet: dict) -> str:

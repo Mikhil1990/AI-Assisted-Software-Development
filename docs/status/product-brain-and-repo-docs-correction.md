@@ -5,18 +5,23 @@
 
 ### Entry index — newest first
 
-8 entries, 225 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+13 entries, 340 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-01 | [B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)](#2026-10-01-b4-12-is-request-09-not-part-of-b1-writer-docs-lane-stream-agent-context) | 238–246 |
-| 2026-10-01 | [Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, s](#2026-10-01-request-08-b3-decided-and-specified-adr-0240-spec-phase-b89-unit-u46-writer-docs-lane-stream-agent-context) | 221–237 |
-| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 204–220 |
-| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 176–203 |
-| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 156–175 |
-| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 123–155 |
-| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 93–122 |
-| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 28–92 |
+| 2026-10-02 | [S4: gates show the spec (P9) + correction note (stream `agent-context`, plain /tech-change)](#2026-10-02-s4-gates-show-the-spec-p9-correction-note-stream-agent-context-plain-tech-change) | 353–366 |
+| 2026-10-02 | [S3: what Design reads and writes (stream `agent-context`, plain /tech-change, ADR 0247)](#2026-10-02-s3-what-design-reads-and-writes-stream-agent-context-plain-tech-change-adr-0247decisions0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-outmd) | 343–352 |
+| 2026-10-02 | [S2: question flow (stream `agent-context`, plain /tech-change, ADR 0246)](#2026-10-02-s2-question-flow-stream-agent-context-plain-tech-change-adr-0246decisions0246-the-design-run-waits-for-its-questions-a-decision-is-asked-once-and-ai-can-decide-is-a-recorded-delegationmd) | 319–342 |
+| 2026-10-02 | [S1: unstick the build step (stream `agent-context`, plain /tech-change, ADR 0245)](#2026-10-02-s1-unstick-the-build-step-stream-agent-context-plain-tech-change-adr-0245decisions0245-signing-the-design-also-marks-the-plan-ready-to-build-a-pending-build-gate-is-the-requests-next-actionmd) | 301–318 |
+| 2026-10-02 | [Live check of the SMS request after the B fixes (review, stream `agent-context`)](#2026-10-02-live-check-of-the-sms-request-after-the-b-fixes-review-stream-agent-context) | 253–300 |
+| 2026-10-01 | [B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)](#2026-10-01-b4-12-is-request-09-not-part-of-b1-writer-docs-lane-stream-agent-context) | 243–252 |
+| 2026-10-01 | [Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, s](#2026-10-01-request-08-b3-decided-and-specified-adr-0240-spec-phase-b89-unit-u46-writer-docs-lane-stream-agent-context) | 226–242 |
+| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 209–225 |
+| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 181–208 |
+| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 161–180 |
+| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 128–160 |
+| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 98–127 |
+| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 33–97 |
 
 <!-- END GENERATED: log-index -->
 
@@ -244,3 +249,118 @@ shared evidence session.
 - Decided by request 09's contract and written up as [ADR 0241](../decisions/0241-the-brief-pre-ticks-level-1s-repo-checkboxes-the-keyword-join-stays-the-ceiling.md)
   and spec [phase-b/90](../constitution/specs/phase-b/90-level-1-follows-the-briefs-repo-list/spec-plan.md),
   unit U47. Not built; the spec waits on the owner's read-back.
+
+## 2026-10-02 — Live check of the SMS request after the B fixes (review, stream `agent-context`)
+
+Read-only review of request `6467c069` ("Add SMS collector to Android app", opened 2026-10-01 23:09 UTC) from
+two production snapshots (00:04 UTC the latest). No code or decision changed here.
+
+- **Better than the 2026-09-28 run:**
+  - #12 — one repo hand-off (personalAgent only), not two.
+  - #8 — the spec's Tech Lead gate opened after the intake question gates were approved.
+  - #9 — the design run read the brief, six intake answers, repo docs and repo profile; the packet carries a
+    "what this run read" list.
+  - #14/#15 — eight acceptance criteria; the closed-app and revoked-permission risks are now criteria 2 and 4.
+  - #11 — all four brief decisions carry an answer in the spec before sign-off.
+- **Still wrong:**
+  - **#13** — "AI can decide based on its understanding of feature" is stored as plain text; no code reads it as
+    a delegation. The spec wrote "taking the recommended option" for two of four. The picks matched the
+    recommended options, but nothing records that the AI chose.
+  - **#10** — "code facts: none, the brief names no files"; file paths in the spec came from the repo docs.
+  - **Late answers are ignored.** The `plan` job started 23:34 and spec v2 was written 23:43. The ux and product
+    manager answers (round 3) were recorded at 23:44, so the spec never saw them and used the round 2
+    "AI can decide" instead. Same four questions were also asked three times (rounds 1, 2, 3).
+  - **Design's own structured fields are empty.** The plan run returned `acceptance_criteria`, `risks`,
+    `alternatives`, `plain_summary`, `decisions_required` all empty; the risks exist only as prose. Spec v2's
+    populated fields match analysis packet v1 exactly, so they were carried over, not produced by design.
+  - **Security review constraint not in the spec.** The `security_review` gate asks that users can delete any
+    event and raw content kept in the cloud be minimised; the spec has no deletion criterion (produced
+    concurrently, so the spec could not read it).
+  - **Brief and docs are cut.** Brief read 6,000 of 9,057 characters (version 9 against stored version 12 —
+    unexplained); repo docs 24,000 of 132,919.
+- **"Nothing to build" after design — bug found (request flow deadlock).** The design packet exists
+  (`feature_spec` v2, `draft`). Claude Code lists only signed plans, and the Tech Lead's "mark ready to build"
+  gate (`feature_spec_build`) was still pending, but the UI offers no button: its pop-up says "Waiting for an
+  earlier item on this request to be answered first" and Home says nothing waits on the owner.
+  - **Cause:** the Tech Lead has two separate items for one spec — the §11 sign-off (design step) and the
+    `feature_spec_build` gate. Signing §11 (23:44:47) flipped the request to its `implementation` stage, whose
+    only signer is a conditional UX review with no order. With no live step, `compute_request_action_state`
+    returns no next action (checked against the production snapshot: `next_action` null, `waiting` null), so
+    the "one clickable item" rule (ADR 0222) never offers the build gate. Signing §11 signs no packet and
+    resolves no gate (only §12 signs a packet, `api_sign_dossier_section`), so the plan stays `draft`.
+  - **Not a late-answer problem:** all question gates were approved by 23:44; the late answers are a separate
+    bug above.
+  - **Server side is not blocking:** `feature_spec_build` is not in `_TURN_CHECKED_GATE_TYPES`, so the approve
+    route would accept it; only the SPA hides the button. Not tried on production.
+- **Follow-ups to decide (no spec yet):** make the Tech Lead's "mark ready to build" gate a real step of the
+  sequence (or have the §11 sign-off sign the design packet and resolve the gate) so a request cannot reach a
+  state with no one's turn; record "go with the recommendation" as a delegation (#13); write the
+  spec only after the last open question is answered, or redraft when a late answer lands; make design's own
+  structured fields non-empty; carry security-review constraints into the spec.
+
+## 2026-10-02 — S1: unstick the build step (stream `agent-context`, plain /tech-change, [ADR 0245](../decisions/0245-signing-the-design-also-marks-the-plan-ready-to-build-a-pending-build-gate-is-the-requests-next-action.md))
+
+- **Verified on a copy of a fresh prod snapshot:** P1 (6467c069: no `next_action`, build gate a2e177dc pending), N3
+  (admin's your_turn had the gate, page greyed it), N4 (ready-work listed sent-back plan cf1c33ec of closed e9d3ed35),
+  P7 (Design/level-2 jobs had no `initiated_by`), P6 (`_touches_files` kept only files). All five CONFIRMED. 6467c069 is
+  the only open request stuck this way (15 dossiers since 09-25).
+- **Changed:** signing §11 signs the Design packet and resolves the build gate (`_helpers.sign_build_gate_with_design`,
+  called in `_app.py` ratify); a pending build gate is the request's next action and `feature_spec_build` is turn-checked
+  (`compute_request_action_state`, `_TURN_CHECKED_GATE_TYPES`); `ready_work` adds `waiting_on_tech_lead` and drops closed
+  requests' plans; `enqueue_job` takes `initiated_by`, Design and level-2 jobs pass it; folder parts yield git-tracked files
+  (`run_inputs._touches_files`), code-facts wording fixed; feature-build SKILL.md, plugin 0.6.18; map 03/05 rows.
+- **Verified:** replay — next_action = build gate, admin your_turn agrees, `_require_current_turn` accepts it; approving it on
+  a copy signs packet ab203ae9 and changes nothing else; ready-work then lists it as `ready`; folder `agent_core` → 195 files;
+  `npm run build` exit 0; `claude plugin validate --strict` passed.
+- **Not verified:** pytest (rule: none), Postgres, the §11 ratify route over HTTP, a browser click, live demo, regression replay
+  of UX/security/scope gates beyond the unchanged code paths.
+- **Next (S2):** P2 plus P3/N1/N2; P5, P8, P9, N5, N6 and the caps still go to the owner.
+
+## 2026-10-02 — S2: question flow (stream `agent-context`, plain /tech-change, [ADR 0246](../decisions/0246-the-design-run-waits-for-its-questions-a-decision-is-asked-once-and-ai-can-decide-is-a-recorded-delegation.md))
+
+- **Verified on a copy of a fresh prod snapshot:** S1's §11 sign over HTTP (TestClient, §11 reset to `pending_review`) → 200, packet
+  `ab203ae9` signed, build gate approved. Closed requests' action state unchanged (15 dossiers since 09-25; only 6467c069 open).
+  P2 CONFIRMED (§12 queued Design unconditionally, `_app.py`); P3 CONFIRMED and worse than reported — all four round-2 questions
+  were restatements of brief decisions; N6 CONFIRMED; N5 PARTLY (`product_manager` is unratified, but the two claims that exist
+  now were not in place at creation, so "all unassigned" is not provable from the snapshot). **Found:** brief decisions had no id;
+  the citation regexes never matched sourced answer lines (`A (own words, …):`) — likely why banking/drop never reached
+  `decisions_verified` (N1/N2).
+- **Changed:** Design run held while a Design question is open; Analysis also waits for Analysis questions; a decision already
+  answered/open is not asked again; "AI can decide" button + recorded delegation + AI's stated pick shown to the signer; N5 kind
+  routing for unratified personas; regex fix. Files: `_helpers.py`, `_app.py`, `plan_submissions.py`, `feature_planning.py`,
+  `plan_build.py`, `product_understanding.py`, `dossier.py`, `context_bus.py`, SPA `Approvals.tsx`, `PacketContents.tsx`, `copy.ts`;
+  map 03/04/05.
+- **Verified:** scratch replay of the SMS rounds — round 2's banking/drop reused round 1's answers, ux/pm asked once (round 3 twins
+  shared, not asked), answers recorded as `delegated_to_ai`; Design job held with 2 open design questions, 0 jobs after the first
+  answer, 1 after the last, none on re-release; queued analysis question held level-2 and the flush kept it held; `npm run build`
+  exit 0.
+- **Not verified:** pytest (rule: none), Postgres (no db signature changed), a browser click of the new button, a real model emitting
+  `## AI choices`, the owner's live demo, a fresh intake with real `decision_id`s end to end.
+- **N5 note for the owner:** `product_intent` is owned only by `product_manager`; when PM is not ratified there is still no other
+  owner, so those questions still reach the admin as substitute. Add PM when the brief asks for them, or leave.
+- **Next (S3):** P4, P5, P8, P9 and the caps (still with the owner).
+
+## 2026-10-02 — S3: what Design reads and writes (stream `agent-context`, plain /tech-change, [ADR 0247](../decisions/0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-out.md))
+
+- **Verified on a copy of a fresh prod snapshot, post-S2 loader:** P4 CONFIRMED — the request's stored halves hold both security constraints and the three UX intents, and the bundle's `dossier` carried none of them (rendered slots contain no GDPR/delete wording). P5 CONFIRMED in code (`plan_build.py` Design branch copies `analysis_payload`, which had no constraints). P8 CONFIRMED — `uv run pytest`/`ruff` are in the mirrored `CLAUDE.md`, the Gradle line in `docs/01-seed-app.md`; profile version null. Caps CONFIRMED — brief 6,019 chars cut; 8 of 30 repo-docs pages in the prompt, 110,756 characters over the cap. **Found:** `terms` is also stored on the request and never reaches Design (not fixed — they are definitions, not checks).
+- **Owner answers:** D5 closed; P5 approved; P8 read named mirror pages; caps split-never-cut with a reading pass ("cost is no concern"); P9 stays in S4; N5 left.
+- **Changed:** the bundle gains `build_commands` and `dossier.gate_conditions`; Design's prompt gets "Build and test commands", "Conditions from the security reviewer and the UX designer" and "Notes from a full read" sections and must end its Spec Plan with `### Required checks` (appended verbatim by `plan_build._with_required_checks` if the model omits it); QE prompt requires a case per Required-checks line; Design writes `## Design risks` → `feature_spec.payload.design_risks` (Analysis `risks` still carried); text past any cap is read by `_read_overflow` and the panel row says how much. Files: `runtime_context.py`, `run_inputs.py`, `feature_planning.py`, `plan_build.py`, `context_bus.py`, `packet_types.py`, `plan_submissions.py`, `qa_engineering.py`, SPA `PacketContents.tsx`, `Dossier.tsx`, `types.ts`; map 03/04, `blocks/feature-planning.md`.
+- **Verified (scratch, stub model, no pytest):** Design prompt on the SMS inputs contains GDPR/CCPA, "delete any event", "explanation screen", `cd backend && uv run pytest` and the Gradle command, plus 7 reading-pass notes; system prompt asks for Required checks; a reply without it gets all 6 lines appended; `design_risks` parsed, Analysis `risks` empty/unchanged; Analysis, Design and full phases run on three other requests (no dossier, two closed ones) without error; `plan-context` output keys unchanged; `npm run build` exit 0.
+- **Not verified:** pytest (rule), Postgres (no db signature changed), a real model's Design/reading-pass output and whether it states the Required checks, the `terms` gap, the QE draft with a real model, the browser panel text, the owner's live demo, a fresh SMS request. Intake-only / no-Design-spec / scope gates: exercised only through the bundle on closed requests, not a synthetic open one. Every planning run now makes about 7 extra calls on this repo (ADR 0247 consequence).
+- **Next (S4):** P9 (gates showing the spec) and one fresh SMS request after the owner deploys. N5 (add Product Manager to the ratified set) still open for the owner.
+- **2026-10-02 (S3 addendum, N5 closed by the owner):** a question tagged for `product_manager` now goes to the `business_stakeholder` when the product manager is not on the ratified set (`personas.QUESTION_STANDIN`, used in `plan_submissions` routing). No new sign-off step, no prompt change. Not verified: pytest (rule), a live question end to end.
+
+## 2026-10-02 — S4: gates show the spec (P9) + correction note (stream `agent-context`, plain /tech-change)
+
+- **Verified on a copy of a fresh prod snapshot:** P9 CONFIRMED — UX gate `ab6c00d9` and security gate `238dcb92` (opened 23:34:33) carry only `ux_intent` / `constraints`, no `artifact_refs`; since 2026-09-25 only `feature_spec_build` carries refs (4 of 5); `_require_current_gate_artifact` (`_helpers.py`) returns early for refs-less gates.
+- **Owner answers:** P9 option 1 (keep the order, link the spec read-only, nothing new blocks); about 7 extra calls per run acceptable.
+- **Changed:** `_helpers.py::gate_linked_spec`, attached as `linked_spec` on the approvals list, one approval and the dossier's gate list (`_app.py`); SPA `Approvals.tsx` shows "The spec as it stands now" for those two gate types, `types.ts`. Map 04 contract note. No ADR 0248: ADR 0218's order is unchanged, 0113 is the rule this meets.
+- **Verified:** on the copy, `ab6c00d9` and `238dcb92` now return spec v2 (5,478 characters); `ea9d94fa` / `17fb7683` return v3; gates before a spec existed and all other gate types return none; `npm run build` exit 0. Approve-time check untouched.
+- **Not verified:** pytest (rule), Postgres (no db signature changed), the card in a browser, the synthetic-request replay of intake-only / no-spec / scope / level-1 gates (not run; the change touches only the three GET routes and no action-state code), the live run (waits for the owner's deploy).
+- **Correction note to the 2026-10-02 "Live check of the SMS request" entry (restating, not rewriting):**
+  - "Same four questions were also asked three times (rounds 1, 2, 3)" → each asked twice; rounds 1 and 2 opened in the same second.
+  - "#8 — the spec's Tech Lead gate opened after the intake question gates were approved" → false for round 3: the build gate opened 23:43:23 while round 3 was pending.
+  - "version 9 against stored version 12 — unexplained" → explained: three appends after the read (the spec, two answers).
+  - "Home says nothing waits on the owner" → true for the requester account only; the admin's Home said "Waiting on you".
+  - "The spec used the round 2 'AI can decide' instead" → partly: banking/drop content came from round 1; only ux/pm used the brief's recommended options.
+  - Added: the answer-reading code could not read an answer once it carried its source label — found in S2.

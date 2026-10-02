@@ -63,6 +63,8 @@ import {
   DEPENDENCY_EVIDENCE_LABEL,
   FEATURE_BRIEF,
   ANSWER_SOURCE,
+  AI_DECISION,
+  decisionRowLine,
   ARTIFACT_CHANGED,
   FEATURE_BUILD_PR,
   humaniseKey,
@@ -704,7 +706,9 @@ export function ApprovalCard({
           ? ANSWER_SOURCE.other_option(name, when)
           : source === "own_words"
             ? ANSWER_SOURCE.own_words()
-            : null;
+            : source === "delegated_to_ai"
+              ? ANSWER_SOURCE.delegated_to_ai(name, when)
+              : null;
     return line && pqAsSubstitute ? line + ANSWER_SOURCE.substituteSuffix : line;
   };
   const [answerDraft, setAnswerDraft] = useState<string[]>(() => pqQuestions.map(() => ""));
@@ -1063,11 +1067,7 @@ export function ApprovalCard({
                 <SubHeading>{label as string}</SubHeading>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-fg">
                   {(rows as Record<string, string>[]).map((r, i) => (
-                    <li key={i}>
-                      {Object.entries(r)
-                        .map(([k, v]) => `${humaniseKey(k)}: ${v}`)
-                        .join(" · ")}
-                    </li>
+                    <li key={i}>{decisionRowLine(r)}</li>
                   ))}
                 </ul>
               </section>
@@ -1297,8 +1297,22 @@ export function ApprovalCard({
                     {/* unit A7 (ADR 0114 §4, VD9, Review Note 8): options only FILL the
                         answer box — they never preselect it, and `approveBlocked` below is
                         unaffected by a marked recommendation. */}
+                    <div className="flex flex-wrap gap-1.5">
+                    {/* ADR 0246 (D4): leaves the decision to the AI — recorded as a delegation. */}
+                    <UiButton
+                      size="sm"
+                      variant="secondary"
+                      disabled={!canDecide}
+                      onClick={() => {
+                        const next = [...answerDraft];
+                        next[i] = AI_DECISION.buttonAnswer;
+                        setAnswerDraft(next);
+                      }}
+                    >
+                      {AI_DECISION.button}
+                    </UiButton>
                     {q.options && q.options.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <>
                         {q.options.map((opt, j) => (
                           <UiButton
                             key={j}
@@ -1323,8 +1337,9 @@ export function ApprovalCard({
                             )}
                           </UiButton>
                         ))}
-                      </div>
+                      </>
                     )}
+                    </div>
                     {/* request 04 statement #72: the controller — not text content — is the
                         one gate. `approveBlocked` below only checks that text exists; without
                         this, a viewer on a card that isn't theirs could still type an answer
@@ -1385,6 +1400,14 @@ export function ApprovalCard({
         ) : (
           <p className="m-0 text-sm text-muted">{UX_INTENT.empty}</p>
         )
+      )}
+
+      {/* S4 P9 (ADR 0113): the spec these two signers are not otherwise shown — read-only,
+          never part of what blocks the sign. Absent until the spec exists. */}
+      {(isSecurityReview || isUxIntent) && approval.linked_spec && (
+        <Reveal label={`The spec as it stands now (version ${approval.linked_spec.version}, for reference)`}>
+          <Markdown>{approval.linked_spec.markdown}</Markdown>
+        </Reveal>
       )}
 
       {/* unit U25 (ADR 0212 §1, spec phase-b/73 VD6): the standing-rule proposal (F2b) —

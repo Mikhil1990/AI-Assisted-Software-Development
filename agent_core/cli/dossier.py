@@ -498,6 +498,7 @@ def _compute_and_store_required_personas(
                         "persona": d["persona"],
                         "kind": d["kind"],
                         "target_stage": d.get("target_stage") or "intake",
+                        **({"decision_id": d["decision_id"]} if d.get("decision_id") else {}),
                         **({"options": d["options"]} if d.get("options") else {}),
                     }
                     for d in (brief["decisions_needed"] or [])

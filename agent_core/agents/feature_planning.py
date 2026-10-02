@@ -111,6 +111,10 @@ Rules:
   answer label or an `origin_id:` line in that section. Cite only an id that appears
   there; never paraphrase the answer — it is quoted from the record. Omit this heading
   entirely when none apply.>
+  ## AI choices
+  <for every decision a recorded answer leaves to you ("AI can decide"), one line as
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  heading entirely when no answer left a decision to you.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope>
   ## Task File
@@ -192,7 +196,31 @@ Rules:
   answer label or an `origin_id:` line in that section. Cite only an id that appears
   there; never paraphrase the answer — it is quoted from the record. Omit this heading
   entirely when none apply.>
+  ## AI choices
+  <for every decision a recorded answer leaves to you ("AI can decide"), one line as
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  heading entirely when no answer left a decision to you.>
 """
+
+# ADR 0247: the reading pass for text that did not fit under a cap in the loader.
+READING_PASS_CHUNK_CHARS = 20_000
+READING_PASS_LABELS = {
+    "brief": "feature brief, the part past the cap",
+    "intake_answers": "intake answers, the part past the cap",
+    "learnings": "learnings, the part past the cap",
+    "session_digests": "session digests, the part past the cap",
+    "repo_docs": "repo docs pages not in the prompt",
+    "build_commands": "build and test command pages, the part past the cap",
+}
+READING_PASS_SYSTEM_PROMPT = """You are reading text that did not fit in a planning prompt, so a
+planner who writes a spec and task file for the feature request below can still use it.
+
+Write notes, not a summary: keep every concrete detail a planner could need — exact file
+names and paths, function and endpoint names, field names, shell commands, versions,
+decisions with their options and who owns them, sources, numbers, and every constraint. Quote
+a command or identifier exactly as written. Say which page or heading each note comes from.
+Skip only what is plainly unrelated to the feature request. Add nothing that is not in the
+text; if the text has nothing relevant, reply with a single line saying so."""
 
 # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Design-phase run — reads a signed
 # Analysis handover (given in the user message) as settled input and drafts only the Spec
@@ -228,13 +256,28 @@ Rules:
   option line: your proposed answer, marked ` (recommended)`; never offer an option you
   would not accept as the answer.
 
-  Format B — ready to build. Include exactly these two headings, in this order:
+  Format B — ready to build. Include exactly these headings, in this order:
+  ## Design risks
+  <zero or more risks of how you chose to BUILD this (not the requirements risks the
+  Analysis handover already lists), one per line as "- <risk> — why: <why> — source:
+  <source>", where <source> names the touched block, repo-docs page or incident that
+  grounds it. Omit this heading entirely when nothing grounds one — do not invent one.>
+  ## AI choices
+  <for every decision a recorded answer leaves to you ("AI can decide"), one line as
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  heading entirely when no answer left a decision to you.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope — grounded in the Analysis handover's
-  acceptance criteria, not a new list>
+  acceptance criteria, not a new list. When the "Conditions from the security reviewer and the UX designer" section is not
+  "(none)", end the Spec Plan with a `### Required checks` list that states EVERY signed
+  security condition and UX intent there as a checkable line, none left out, none
+  weakened.>
   ## Task File
   <ordered checklist of concrete implementation tasks, referencing real files/modules
-  from the Product Understanding context where possible>
+  from the Product Understanding context where possible. Give each security constraint and UX intent a task
+  or a named check, and a final "Verify" task whose commands are the real build/test
+  commands from the "Build and test commands" section, copied exactly — never "run the
+  commands from CLAUDE.md".>
 """
 
 # Ordered stable-to-volatile on purpose. Fireworks caches by exact longest matching
@@ -264,6 +307,14 @@ DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 
 {{PAST_INCIDENTS}}
 
+## Build and test commands (from the repo's own named docs)
+
+{{BUILD_COMMANDS}}
+
+## Conditions from the security reviewer and the UX designer (required checks)
+
+{{GATE_CONDITIONS}}
+
 ## Feature brief
 
 {{FEATURE_BRIEF}}
@@ -279,6 +330,10 @@ DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 ## Session digests
 
 {{SESSION_DIGESTS}}
+
+## Notes from a full read of what did not fit above (may be empty)
+
+{{READING_NOTES}}
 
 ## Analysis handover (present only for a Design-phase run; otherwise "(none)")
 
@@ -319,6 +374,8 @@ _UX_INTENT_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*source:\s*(.+)$", re.IGNORE
 # considered. A risk without a non-empty `source` is dropped, not shown (VD3) — the same
 # regex both requires and captures it, so a malformed or source-less line simply fails
 # the match and is logged, never raised.
+# ADR 0247: Design's own risks, a separate heading so `## Risks` (Analysis's) never matches it.
+DESIGN_RISKS_RE = re.compile(r"##\s*Design risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL | re.IGNORECASE)
 RISKS_RE = re.compile(r"##\s*Risks\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL | re.IGNORECASE)
 # unit U46 (ADR 0240, spec phase-b/89 VD3): an optional trailing criterion number — the
 # `source` group is lazy and stops before it, so a line without the suffix matches exactly as before.
@@ -341,16 +398,21 @@ _ACCEPTANCE_CRITERION_LINE_RE = re.compile(r"^(?:[-*]|\d+[.)])\s*(.+)$")
 DECISIONS_REQUIRED_RE = re.compile(r"##\s*Decisions required\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 DECISIONS_VERIFIED_RE = re.compile(r"##\s*Decisions verified\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _DECISION_REQUIRED_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+?)\s*—\s*blocks:\s*(.+)$", re.IGNORECASE)
+AI_CHOICES_RE = re.compile(r"##\s*AI choices\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_AI_CHOICE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*ai chose:\s*(.+)$", re.IGNORECASE)
 _DECISION_CLOSED_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*closed by:\s*(\S+)\s*$", re.IGNORECASE)
 # The recorded answers the model may cite, as `_append_answer_lines` (the approval id rides
 # the label) and `_compose_dossier_learnings_file` (front-matter `origin_id`) write them.
-_ANSWER_BLOCK_RE = re.compile(r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:.*?\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL)
+# ADR 0246: the answer line may carry its source — `A (own words, who): …` (phase-b/88 VD5) —
+# which the bare `A:` form of this regex never matched, so a recorded option or own-words answer
+# could not be cited and its decision stayed open.
+_ANSWER_BLOCK_RE = re.compile(r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:.*?\nA(?:\s*\([^)\n]*\))?:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL)
 # Same source text as `_ANSWER_BLOCK_RE`, additionally capturing the question line itself —
 # used only by `resolve_carried_decisions` (unit U34's Design-phase counterpart to
 # `resolve_decision_claims`), which has no model citation to key off and matches a carried
 # `decisions_required` row to its answer by question text instead of `origin_id`.
 _ANSWER_BLOCK_WITH_QUESTION_RE = re.compile(
-    r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:\s*(.*?)\nA:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL
+    r"^\[([^\]·]*?)\s*·\s*([^\]\s]+)\]\s*Q:\s*(.*?)\nA(?:\s*\([^)\n]*\))?:\s*(.*?)(?=\n\n\[|\n*\Z)", re.MULTILINE | re.DOTALL
 )
 _LEARNING_BLOCK_RE = re.compile(r"^---\n((?:[a-z_]+:.*\n)+)---\n(.*?)(?=^---\n[a-z_]+:|\Z)", re.MULTILINE | re.DOTALL)
 UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answers, so this stays open."
@@ -537,6 +599,30 @@ def _parse_decisions(head: str) -> tuple:
     return required, claims
 
 
+def _parse_ai_choices(text: str) -> List[dict]:
+    """ADR 0246 (D4): `## AI choices` lines — `- <question> — ai chose: <pick>`. A malformed line
+    is skipped; the choice only ever attaches to a row whose recorded answer is a delegation."""
+    block = AI_CHOICES_RE.search(text)
+    out: List[dict] = []
+    for line in (block.group(1).splitlines() if block else []):
+        m = _AI_CHOICE_LINE_RE.match(line.strip())
+        if m:
+            out.append({"question": m.group(1).strip(), "ai_choice": m.group(2).strip()})
+    return out
+
+
+def attach_ai_choices(rows: List[dict], choices: List[dict]) -> List[dict]:
+    """ADR 0246 (D4): a verified row whose recorded answer is "AI can decide" is marked
+    `delegated_to_ai`, with the model's stated pick as `ai_choice` ("" when it stated none) —
+    shown to the signer as the AI's choice, never as a person's answer."""
+    picks = {_normalize_ledger_question_text(c["question"]): c["ai_choice"] for c in choices}
+    for row in rows:
+        if _normalize_ledger_question_text(row.get("answer", "")).startswith("ai can decide"):
+            row["delegated_to_ai"] = True
+            row["ai_choice"] = picks.get(_normalize_ledger_question_text(row.get("question", "")), "")
+    return rows
+
+
 def resolve_decision_claims(claims: List[dict], answers_text: str, learnings_text: str) -> tuple:
     """Turn the model's closure claims into `decisions_verified` rows (unit U13, ADR 0190 §2,
     Review Note 3): the answer, its persona and the origin id come from the recorded answer
@@ -636,6 +722,7 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
         terms_match = TERMS_RE.search(text)
         constraints_match = CONSTRAINTS_RE.search(text)
         ux_intent_match = UX_INTENT_RE.search(text)
+        design_risks_match = DESIGN_RISKS_RE.search(text)
         head = text[: spec_match.start()] if spec_match else text
         required, claims = _parse_decisions(head)
         acceptance_criteria, risks = parse_criteria_and_risks(text)
@@ -646,12 +733,14 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
             plain_summary=summary_match.group(1).strip() if summary_match else "",
             alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
             risks=risks,
+            design_risks=_parse_risks(design_risks_match.group(1)) if design_risks_match else [],
             terms=_parse_terms(terms_match.group(1)) if terms_match else [],
             constraints=_parse_constraints(constraints_match.group(1)) if constraints_match else [],
             ux_intent=_parse_ux_intent(ux_intent_match.group(1)) if ux_intent_match else [],
             acceptance_criteria=acceptance_criteria,
             decisions_required=required,
             decisions_closed_claims=claims,
+            ai_choices=_parse_ai_choices(text),
             raw_output=text,
         )
 
@@ -825,6 +914,10 @@ class FeaturePlanningAgent(BaseAgent):
         def _slot(key: str) -> str:
             return slots.get(key) or "(none)"
 
+        # ADR 0247 (split, never cut — ADR 0244 §7): text past a cap is read whole in a
+        # separate pass and arrives as notes, so no ticked page or brief decision is lost.
+        reading_notes = self._read_overflow(context, slots)
+
         # Same rendering the Change Impact prompt uses for this field, so a planner and a
         # reviewer read an incident the same way (G1.1, ADR 0122 §5).
         past_incidents = (
@@ -840,6 +933,9 @@ class FeaturePlanningAgent(BaseAgent):
             .replace("{{REPO_DOCS}}", _slot("REPO_DOCS"))
             .replace("{{FEATURE_BRIEF}}", _slot("FEATURE_BRIEF"))
             .replace("{{SESSION_DIGESTS}}", _slot("SESSION_DIGESTS"))
+            .replace("{{BUILD_COMMANDS}}", _slot("BUILD_COMMANDS"))
+            .replace("{{GATE_CONDITIONS}}", _slot("GATE_CONDITIONS"))
+            .replace("{{READING_NOTES}}", reading_notes or "(none)")
             .replace("{{PU_CONTEXT}}", pu_context_json)
             .replace("{{PAST_INCIDENTS}}", past_incidents)
             .replace("{{PRODUCT_RULES}}", rules_text or "(none)")
@@ -851,6 +947,36 @@ class FeaturePlanningAgent(BaseAgent):
         output = self.llm_client.call(system_prompt, user_content)
         context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
         context.feature_plan = _parse_plan_output(output, phase=phase)
+
+    def _read_overflow(self, context: ContextBus, slots: dict) -> str:
+        """One model call per `READING_PASS_CHUNK_CHARS` of text the run's caps left out of the
+        prompt (ADR 0247). Returns the notes, labelled by what they came from, and records the
+        characters read on the matching manifest rows. A failed call raises — the run fails
+        loudly, there is no fallback to planning without them (ADR 0238 VD8)."""
+        overflow = slots.get("OVERFLOW") or []
+        if not overflow:
+            return ""
+        grouped: dict = {}
+        for item in overflow:
+            grouped.setdefault(item["key"], []).append(item["text"])
+        manifest_rows = {r["key"]: r for r in (context.metadata.get("context_manifest") or {}).get("inputs", [])}
+        notes: List[str] = []
+        for key, texts in grouped.items():
+            body = "\n\n".join(texts)
+            chunks = [body[i:i + READING_PASS_CHUNK_CHARS] for i in range(0, len(body), READING_PASS_CHUNK_CHARS)]
+            for n, chunk in enumerate(chunks, 1):
+                user = (
+                    f"## Feature request\n\n{context.feature_request}\n\n"
+                    f"## Text to read ({READING_PASS_LABELS.get(key, key)}, part {n} of {len(chunks)})\n\n{chunk}"
+                )
+                logger.info(f"Calling LLM ({self.llm_client.config.model}) for the reading pass: {key} {n}/{len(chunks)}")
+                reply = self.llm_client.call(READING_PASS_SYSTEM_PROMPT, user)
+                context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
+                if reply.strip():
+                    notes.append(f"### {READING_PASS_LABELS.get(key, key)} — part {n} of {len(chunks)}\n\n{reply.strip()}")
+            if key in manifest_rows:
+                manifest_rows[key]["pass_chars"] = len(body)
+        return "\n\n".join(notes)
 
     def _full_rules_fallback(self, context: ContextBus) -> str:
         """PU's scoped rule extraction is keyword-matched against modified files; a

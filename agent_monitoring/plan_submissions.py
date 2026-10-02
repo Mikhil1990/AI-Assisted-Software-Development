@@ -28,9 +28,10 @@ from agent_monitoring.api._helpers import (
     spec_decision_questions,
     split_questions_by_target_stage,
     SPEC_DECISION_ORIGIN,
+    _close_spec_decisions,
 )
 from agent_monitoring.notifications import notify_approval_created
-from agent_monitoring.personas import GATE_QUESTION_ROUTING, QUESTION_KIND_OWNERS
+from agent_monitoring.personas import GATE_QUESTION_ROUTING, QUESTION_KIND_OWNERS, QUESTION_STANDIN
 
 
 def _subject(body: dict):
@@ -69,33 +70,115 @@ def _normalize_question_text(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", (text or "").casefold()).split())
 
 
+# ADR 0246 (D3): two questions are the same decision when they carry the same `decision_id`
+# (minted on a brief decision), or — when either has none — their wording is equal, or they
+# are put to the same persona and share this much of their words. Deterministic, no model
+# call; on the SMS request's four repeats the same-persona overlap was 0.66–1.0.
+_SAME_DECISION_OVERLAP = 0.6
+
+
+def _same_decision(a: dict, b: dict) -> bool:
+    if a.get("decision_id") and b.get("decision_id"):
+        return a["decision_id"] == b["decision_id"]
+    wa, wb = _normalize_question_text(a.get("question")), _normalize_question_text(b.get("question"))
+    if not wa or not wb:
+        return False
+    if wa == wb:
+        return True
+    if not a.get("persona") or a.get("persona") != b.get("persona"):
+        return False
+    sa, sb = set(wa.split()), set(wb.split())
+    return len(sa & sb) / len(sa | sb) >= _SAME_DECISION_OVERLAP
+
+
+def _row_questions(row: dict) -> List[dict]:
+    """A stored question's dicts, each carrying its row's persona when it has none of its own."""
+    payload = json.loads(row["patch_data"] or "{}") or {}
+    return [{**q, "persona": q.get("persona") or row.get("persona")} for q in payload.get("questions") or []]
+
+
 def _link_duplicate_questions(
     open_rows: List[dict], persona_questions: List[dict], stage: str,
 ) -> Optional[dict]:
-    """The open `planning_question` approval on the same dossier whose questions equal
-    **every** question of this group (normalized), as `{duplicates_approval_id,
+    """The open `planning_question` approval on the same dossier whose questions are the same
+    decision as **every** question of this group, as `{duplicates_approval_id,
     duplicates_question_index}` — one source index per new question, so its answers can be
     copied across. Anything short of a full match links nothing (conservative: copying an
     answer to a question that was not asked would be worse than asking twice).
 
-    unit U16 (ADR 0197 §4): identity now joins `stage` — questions can exist at more than
-    one producing stage, and text+persona alone could cross-link two different stages'
-    questions. A stored row with no `stage` key (a legacy row) is read as `"plan"`."""
-    wanted = [_normalize_question_text(q.get("question")) for q in persona_questions]
+    ADR 0246 (D3) widens ADR 0197 §4: the link no longer requires the same producing `stage`
+    — the same decision asked at intake and again by Analysis or Design is one decision."""
     for row in open_rows:
-        row_payload = json.loads(row["patch_data"] or "{}")
-        if row_payload.get("stage", "plan") != stage:
-            continue
-        theirs = [
-            _normalize_question_text(q.get("question"))
-            for q in (row_payload.get("questions") or [])
-        ]
-        if wanted and all(w and w in theirs for w in wanted):
-            return {
-                "duplicates_approval_id": row["id"],
-                "duplicates_question_index": [theirs.index(w) for w in wanted],
-            }
+        theirs = _row_questions(row)
+        index = []
+        for q in persona_questions:
+            hit = next((i for i, t in enumerate(theirs) if _same_decision(q, t)), None)
+            if hit is None:
+                break
+            index.append(hit)
+        else:
+            if index:
+                return {"duplicates_approval_id": row["id"], "duplicates_question_index": index}
     return None
+
+
+def _answered_twin(existing: List[dict], question: dict) -> Optional[tuple]:
+    """ADR 0246 (D3): the first answered `planning_question` on this request that is the same
+    decision as `question`, as `(approval, answer, answer_source)` — the first answer counts."""
+    for row in sorted(existing, key=lambda r: r["created_at"]):
+        if row["status"] != "approved":
+            continue
+        payload = json.loads(row["patch_data"] or "{}") or {}
+        answers, sources = payload.get("answers") or [], payload.get("answer_sources") or []
+        for i, t in enumerate(_row_questions(row)):
+            if i < len(answers) and (answers[i] or "").strip() and _same_decision(question, t):
+                return row, answers[i], (sources[i] if i < len(sources) else None)
+    return None
+
+
+def _open_twin(open_rows: List[dict], question: dict) -> Optional[tuple]:
+    """ADR 0246 (D3): the open row already asking `question`'s decision, as `(row, index)`."""
+    for row in open_rows:
+        for i, t in enumerate(_row_questions(row)):
+            if _same_decision(question, t):
+                return row, i
+    return None
+
+
+def _share_open_question(conn, row: dict, index: int, question: dict) -> None:
+    """ADR 0246 (D3): `question` is the decision `row` already asks, so it is not asked a second
+    time. When it stands for a spec's open decision, the open row is told to close that spec row
+    with its own answer (`closes_spec_rows`, read by `_close_spec_decisions`)."""
+    if question.get("origin") != SPEC_DECISION_ORIGIN:
+        return
+    payload = json.loads(row["patch_data"] or "{}") or {}
+    payload["closes_spec_rows"] = list(payload.get("closes_spec_rows") or []) + [
+        {"question": question["question"], "index": index}
+    ]
+    db.update_approval_patch_data(conn, row["id"], json.dumps(payload))
+    row["patch_data"] = json.dumps(payload)
+
+
+def _reuse_answer(
+    conn, org_id: str, run_id: Optional[str], dossier_id: str, question: dict, twin: tuple,
+    *, stage: str, round_number: int, asked_by: Optional[str],
+) -> None:
+    """ADR 0246 (D3): a question whose decision was already answered on this request is not
+    asked again — a row is written already resolved with the earlier answer (`resolved_via` =
+    the answered row), so the spec row it stands for closes and the record shows it."""
+    source_row, answer, source = twin
+    payload = {
+        "dossier_id": dossier_id, "asked_by": asked_by, "round": round_number, "stage": stage,
+        "questions": [question], "planning_replay_action": None, "planning_replay_argv": [],
+        "answers": [answer], "answer_sources": [source] if source else [],
+        "resolved_via": source_row["id"], "reused_answer": True,
+    }
+    approval_id = db.create_planning_question_approval(
+        conn, run_id, json.dumps(payload), persona=question.get("persona"), assigned_to=None, tenant_id=org_id,
+    )
+    resolved_by = source_row.get("resolved_by")
+    db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
+    _close_spec_decisions(conn, org_id, db.get_approval(conn, org_id, approval_id), payload, [answer])
 
 
 def _open_planning_question_gates(
@@ -172,6 +255,22 @@ def _open_planning_question_gates(
     ]
 
     opened: List[str] = []
+    if replay_action is None:
+        # ADR 0246 (D3): no replay to feed, so a question already answered on this request is
+        # reused rather than asked again. A planning run's own questions (replay set) are
+        # always asked — its answers are what the re-run needs.
+        fresh = []
+        for q in questions:
+            twin = _answered_twin(existing, q)
+            open_twin = None if twin else _open_twin(open_rows, q)
+            if twin:
+                _reuse_answer(conn, org_id, run_id, dossier_id, q, twin, stage=stage,
+                              round_number=round_number, asked_by=asked_by)
+            elif open_twin:
+                _share_open_question(conn, open_twin[0], open_twin[1], q)
+            else:
+                fresh.append(q)
+        questions = fresh
     groups: Dict[Optional[str], List[dict]] = {}
     for q in questions:
         groups.setdefault(q.get("persona"), []).append(q)
@@ -180,11 +279,19 @@ def _open_planning_question_gates(
         assigned_to = None
         if persona and persona in ratified and persona_claims.get(persona):
             assigned_to = persona_claims[persona]
-        elif not persona:
+        elif not persona or persona not in ratified:
+            # ADR 0246 (N5): a persona outside the ratified set has no one to route to, so it
+            # narrows by kind exactly like an unset one — a ratified, claimed owner of the same
+            # kind, else the existing chain (and finally the admin as substitute).
             # unit U16 (ADR 0197 §3): a persona-unset group narrows by kind before the
             # existing chain — every question in the group shares the same (unset)
             # persona, but may carry different kinds; try each in the group's own order.
-            for q in persona_questions:
+            # The product manager has no sign-off step of its own (its level-1 approval is the
+            # scope sign-off), so a product-manager question goes to the business stakeholder.
+            standin = QUESTION_STANDIN.get(persona)
+            if standin in ratified and persona_claims.get(standin):
+                assigned_to = persona_claims[standin]
+            for q in ([] if assigned_to else persona_questions):
                 kind = q.get("kind")
                 if not kind:
                     continue
@@ -209,7 +316,7 @@ def _open_planning_question_gates(
             "planning_replay_action": replay_action,
             "planning_replay_argv": list(replay_argv or []),
         }
-        payload.update(_link_duplicate_questions(open_rows, persona_questions, stage) or {})
+        payload.update(_link_duplicate_questions(open_rows, [{**q, "persona": persona} for q in persona_questions], stage) or {})
         approval_id = db.create_planning_question_approval(
             conn, run_id, json.dumps(payload), persona=persona, assigned_to=assigned_to,
             tenant_id=org_id,
@@ -414,6 +521,9 @@ def submit_plan(
     # never [], when the caller sent none.
     if feature_spec.get("risks"):
         payload["risks"] = feature_spec["risks"]
+    # ADR 0247 (P5): the Design phase's own risks, a separate key from the carried `risks`.
+    if feature_spec.get("design_risks"):
+        payload["design_risks"] = feature_spec["design_risks"]
     # unit U13 (ADR 0190 §1/§2): the decision ledger, kept to its declared row shapes and
     # omitted, never []/null, when empty. An open row of the packet this one supersedes that
     # the re-draft neither lists nor closes is carried forward — a row only leaves the open
@@ -591,6 +701,9 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
       approval status alone).
     - **sent_back** — `feature_spec_build` approvals `rejected` and not yet superseded,
       with the reason.
+    - **waiting_on_tech_lead** — `feature_spec_build` still `pending` with its packet unsigned:
+      the plan is drafted and waits for the Tech Lead to mark it ready (ADR 0245). Plans of
+      a closed request appear in no list.
     - **fix_ready** — approved `code_correction_patch` items (`patch_data.ready_for_developer`,
       ADR 0153 §4) waiting to be applied.
     - **waiting_on_questions** — the caller's own submissions with open `planning_question`
@@ -609,6 +722,7 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
     ready: List[dict] = []
     sent_back: List[dict] = []
     fix_ready: List[dict] = []
+    waiting_on_tech_lead: List[dict] = []
     waiting_on_questions: List[dict] = []
     answered_questions: List[dict] = []
     answered_since = datetime.now(timezone.utc) - timedelta(days=ANSWERED_QUESTIONS_WINDOW_DAYS)
@@ -633,6 +747,21 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
                 continue
             packet = db.get_packet(conn, org_id, packet_id)
             if packet is None:
+                continue
+            # ADR 0245: a plan of a closed request is finished business, in no list.
+            if packet["subject_type"] == "dossier":
+                owner = db.get_dossier(conn, org_id, packet["subject_id"])
+                if owner and owner.get("status") == "closed":
+                    continue
+            if approval["status"] == "pending" and packet["status"] != "signed":
+                # Drafted and submitted, not yet marked ready by the Tech Lead (ADR 0245).
+                if _mine(approval.get("assigned_to")):
+                    waiting_on_tech_lead.append({
+                        "packet_id": packet_id,
+                        "approval_id": approval["id"],
+                        "dossier_id": packet["subject_id"] if packet["subject_type"] == "dossier" else None,
+                        "repo_connection_id": (packet.get("repo_connection_ids") or [None])[0],
+                    })
                 continue
             if approval["status"] == "rejected" and packet["status"] not in ("superseded", "withdrawn"):
                 if _mine(approval.get("assigned_to")):
@@ -705,6 +834,7 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
         "ready": ready,
         "sent_back": sent_back,
         "fix_ready": fix_ready,
+        "waiting_on_tech_lead": waiting_on_tech_lead,
         "waiting_on_questions": waiting_on_questions,
         "answered_questions": answered_questions,
     }

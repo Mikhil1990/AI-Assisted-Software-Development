@@ -322,6 +322,12 @@ function runInputsRowText(r: ContextManifestRow): string {
     case "repo_docs":
       text = `${r.label} — ${r.count} pages, ${chars}`;
       break;
+    case "build_commands":
+      text = `${r.label} — ${r.count} pages, ${chars}`;
+      break;
+    case "gate_conditions":
+      text = `${r.label} — ${r.count}`;
+      break;
     case "repo_profile":
       text = `${r.label} — ${chars}`;
       break;
@@ -331,7 +337,11 @@ function runInputsRowText(r: ContextManifestRow): string {
     default:
       text = `${r.label} — ${r.count}`;
   }
-  if (r.state === "trimmed") text += ` — trimmed: kept ${r.chars_kept} of ${r.chars_total}`;
+  if (r.state === "trimmed") {
+    text += ` — kept ${r.chars_kept} of ${r.chars_total} in the prompt`;
+    // ADR 0247: the rest is read in a separate pass and reaches the run as notes, never dropped.
+    if (r.pass_chars) text += `; the other ${r.pass_chars} read in a separate pass`;
+  }
   return text;
 }
 

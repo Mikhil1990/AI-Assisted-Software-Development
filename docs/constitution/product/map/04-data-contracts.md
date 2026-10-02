@@ -1018,6 +1018,15 @@ repo_connection_id}, ...]` (same meta blob, no migration). Written by `_approve_
 while an intake question is pending; cleared and enqueued by `_helpers._release_held_level_2`.
 Internal state, never served.
 
+**ADR 0246 (2026-10-02) — question flow:** `__dossier_meta__.held_design_run = {analysis_packet_id,
+dossier_id, repo_connection_id}` (cleared by `_release_held_design_run`; internal, never served). A brief
+`decisions_needed` item and the `planning_question` `questions[]` entry made from it carry
+`decision_id` (sha1[:10] of the normalized text, minted in `_clean_decision_needed`). A resolved row may
+carry `reused_answer: true` + `resolved_via`, and an open row `closes_spec_rows: [{question, index}]`
+(read by `_close_spec_decisions`). `answer_sources[i]` gains `delegated_to_ai` (answer text "AI can
+decide"); a `decisions_verified` row for such an answer gains `delegated_to_ai: true` and `ai_choice`
+(the model's `## AI choices` line, `""` if none). `FeaturePlanResult.ai_choices` is optional.
+
 **ADR 0243 (2026-10-01) — spec-decision questions:** a `planning_question`'s `questions[]` entry
 may carry `origin: "decisions_required"` — opened by `plan_submissions._ask_spec_decisions` from a
 `feature_spec` submission's open ledger rows (`target_stage` `analysis` | `design`, `persona` =
@@ -2055,6 +2064,7 @@ both re-read the artifact's **current** version through this pointer. `feature_s
 refs version off the packet's own monotonic `version` (the newest of the same `(subject_id, type)`
 family, since a re-cut spec/plan mints a new packet id, never bumping the old one in place);
 `build_evidence` has none, so its version is a sha256 of the report text. Absent on a gate opened
+`ux_intent`/`security_review` gates carry no ref (they open before the spec exists); `GET /api/approvals`, `/api/approvals/{id}` and the dossier's gate list instead attach `linked_spec` ({packet_id, version, markdown}, `_helpers.py::gate_linked_spec`, S4 P9) — read-only, null until the spec exists, never checked at approve time.
 before this shipped — never a false 409, never a false banner.
 
 **`type='feature_spec_build'` payload** (phase-2/04 task 01, 2026-08-24) — a second, unrelated
@@ -2292,6 +2302,8 @@ A postmortem with no `files` is reported as a **blind spot** rather than silentl
 ### Run inputs and the context manifest (unit U44, spec phase-b/87, [ADR 0238](../../../decisions/0238-every-planning-run-reads-the-runtime-context-bundle-which-gains-repo-docs-session-digests-answers-and-learnings.md))
 
 - **Bundle** (`GET /api/runtime/context`, `runtime_context.build_runtime_context`): gains top-level `repo_docs` (the connection's pages: `page_key`, `kind`, `title`, `version`, `body_md`) and, in the `dossier` half, `intake_answers`, `dossier_learnings`, `session_digests`; `context_version` gains one item per page, digest, answer and learning. Old keys unchanged; the docs mirror, compiled skills, the section digest and `work_kind` stay out.
+- **Bundle, ADR 0247** (additive): top-level `build_commands` (`[{file_path, version, content_hash, text}]` — the mirrored root `CLAUDE.md`/`AGENTS.md` and the mirrored pages they name that carry a run command; the only part of the docs mirror the bundle returns) and `dossier.gate_conditions` (`{constraints, ux_intent}` from the request's stored intake halves); `context_version` gains one `build_command_page` item per page.
+- **`feature_spec.payload.design_risks`** (ADR 0247, additive; `packet_types.feature_spec.optional_fields`, `plan_submissions.submit_plan`): `{risk, why, source}` rows from the Design run's `## Design risks`, omitted when empty; the carried Analysis `risks` are separate. `FeaturePlanResult.design_risks` is the in-run field. `context_manifest.inputs` gains rows `build_commands` and `gate_conditions` (9 rows now) and an optional `pass_chars` on a trimmed row (characters read in the separate reading pass).
 - **`feature_spec.payload.context_manifest`** (additive; `packet_types.feature_spec.optional_fields`): `{phase, source, context_version, inputs: [7 rows in order: brief, intake_answers, learnings, session_digests, repo_docs, repo_profile, code_facts]}`, each row `{key, label, state: included|trimmed|none, count, chars_kept, chars_total, version, reason}`. Built by `run_inputs.render_run_inputs` (loader: `agent_core/cli/run_inputs.py` — `run_inputs`); read by the request page's "What this run read" panel. A run that ends in clarifying questions stores no packet, so no manifest.
 - **`PlanSubmissionRequest.context_manifest`** (`Optional[dict]`): the same object on the `plan-submissions` body; `plan_submissions.submit_plan` copies it to the packet payload.
 - **Dossier meta `run_inputs_error`** (`{phase, reason, at}`, no migration): written by `plan_build._set_run_inputs_error` when a planning run cannot read its inputs (DB-direct path), cleared by the next successful load of the same phase; exposed on `GET /api/dossiers/{id}` as `run_inputs_error`.

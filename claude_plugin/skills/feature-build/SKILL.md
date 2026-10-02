@@ -47,6 +47,9 @@ uv run agent-cli ready-work
 - `sent_back` — a plan the Tech Lead rejected, with a reason. Tell the user the reason and
   offer to revise it via the `feature-planning` skill, passing
   `--supersedes-packet-id <packet_id>` on the resubmit — do not build a sent-back plan.
+- `waiting_on_tech_lead` — a plan you drafted that the Tech Lead has not yet marked ready
+  (signing the design does it). Tell the user it is waiting on the Tech Lead; do not build it.
+  Plans of a closed request are never listed.
 - `waiting_on_questions` — a submission still waiting on a clarifying-question answer;
   nothing to build yet.
 - `answered_questions` — answers to questions **you** asked in an earlier session, from the

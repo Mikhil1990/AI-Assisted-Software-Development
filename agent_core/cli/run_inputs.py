@@ -9,6 +9,7 @@ turns the bundle into the prompt slots, under the caps, and the context manifest
 stored on the `feature_spec` packet. The caps live here and only here (VD5).
 """
 import os
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -21,6 +22,7 @@ CAPS = {
     "intake_answers": 6_000,
     "learnings": 6_000,
     "session_digests": 8_000,
+    "build_commands": 12_000,
 }
 CUT_MARK = "… (cut at the cap)"
 
@@ -108,7 +110,8 @@ def _touches_files(bundle: dict, repo_root: Path) -> List[str]:
     """VD5 / contract C2a: the files the brief points at, kept where the path is a file in
     `repo_root`. Intake writes `touches` as `{block_keys, seam_keys, repos, note}`, so the
     files are the realization paths of the bundle's `blocks` named by `touches.block_keys`.
-    A list (or comma-separated string) of paths still works. Any other shape names no files."""
+    A realization that is a folder yields the files git tracks under it. A list (or
+    comma-separated string) of paths still works. Any other shape names no files."""
     brief = (bundle.get("dossier") or {}).get("feature_brief") or {}
     touches = brief.get("touches")
     if isinstance(touches, dict):
@@ -127,9 +130,23 @@ def _touches_files(bundle: dict, repo_root: Path) -> List[str]:
         return []
     out: List[str] = []
     for path in paths:
-        if isinstance(path, str) and path and path not in out and (repo_root / path).is_file():
-            out.append(path)
+        if not isinstance(path, str) or not path:
+            continue
+        # A realization is often a folder ("backend", "android") — the code to read is the
+        # files git tracks under it, so ignored/build output never counts (ADR 0245).
+        found = _tracked_files(repo_root, path) if (repo_root / path).is_dir() else [path] if (repo_root / path).is_file() else []
+        out.extend(f for f in found if f not in out)
     return out
+
+
+def _tracked_files(repo_root: Path, folder: str) -> List[str]:
+    try:
+        done = subprocess.run(
+            ["git", "ls-files", "-z", "--", folder], cwd=repo_root, capture_output=True, text=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return [f for f in done.stdout.split("\0") if f] if done.returncode == 0 else []
 
 
 def _capped_profile(bundle: Optional[dict]) -> Tuple[str, int]:
@@ -162,6 +179,26 @@ def _cap_items(items: List[str], cap: int, *, sizes: Optional[List[int]] = None)
         kept.append(item[:cut_at] + "\n" + CUT_MARK)
         used = cap
     return kept, used, left_out
+
+
+def _remainders(items: List[str], cap: int, key: str, *, sizes: Optional[List[int]] = None) -> List[dict]:
+    """What `_cap_items` leaves out, for the reading pass (ADR 0247, ADR 0244 §7 — split,
+    never cut): the tail of the item that crossed the cap and every later item, whole.
+    Same walk as `_cap_items`, so the two always agree on where the line falls."""
+    out: List[dict] = []
+    used = 0
+    for i, item in enumerate(items):
+        size = len(item) if sizes is None else sizes[i]
+        if used >= cap:
+            out.append({"key": key, "text": item})
+            continue
+        if used + size <= cap:
+            used += size
+            continue
+        cut_at = len(item) - size + (cap - used)
+        out.append({"key": key, "text": "(continues from the previous text)\n" + item[cut_at:]})
+        used = cap
+    return out
 
 
 def _row(key: str, label: str, *, count: int = 0, chars_kept: Optional[int] = None,
@@ -207,6 +244,7 @@ def render_run_inputs(
 
     slots: dict = {}
     rows: List[dict] = []
+    overflow: List[dict] = []  # ADR 0247: text past a cap, read in a separate pass — never dropped
     dossier = (bundle or {}).get("dossier")
     # VD1 / N1: the four request rows say "no request" whenever there is no dossier half
     # (no connection, or a connection without a request); the two repo rows say
@@ -222,6 +260,7 @@ def render_run_inputs(
     else:
         text = _render_brief(brief)
         kept, chars, _ = _cap_items([text], CAPS["brief"])
+        overflow += _remainders([text], CAPS["brief"], "brief")
         slots["FEATURE_BRIEF"] = "".join(kept)
         rows.append(_row("brief", "brief", count=1, chars_kept=chars, chars_total=len(text),
                          version=brief.get("version")))
@@ -230,6 +269,7 @@ def render_run_inputs(
     if answers_file_text is not None:
         items = [b for b in answers_file_text.split("\n\n") if b.strip()]
         kept, chars, _ = _cap_items(items, CAPS["intake_answers"])
+        overflow += _remainders(items, CAPS["intake_answers"], "intake_answers")
         slots["CLARIFYING_ANSWERS"] = "\n\n".join(kept)
         rows.append(_row("intake_answers", "intake answers", count=_count_answer_lines(answers_file_text),
                          chars_kept=chars, chars_total=sum(len(i) for i in items), source="replay file"))
@@ -247,6 +287,7 @@ def render_run_inputs(
                                   "answer_sources": a.get("answer_sources")})
             items.append("\n".join(lines).strip())
         kept, chars, _ = _cap_items(items, CAPS["intake_answers"])
+        overflow += _remainders(items, CAPS["intake_answers"], "intake_answers")
         slots["CLARIFYING_ANSWERS"] = "\n\n".join(kept)
         rows.append(_row("intake_answers", "intake answers",
                          count=sum(len(a["questions"]) for a in dossier["intake_answers"]),
@@ -258,6 +299,7 @@ def render_run_inputs(
 
         items = [b for b in re.split(r"(?m)^(?=---\nevent: )", learnings_file_text) if b.strip()]
         kept, chars, _ = _cap_items(items, CAPS["learnings"])
+        overflow += _remainders(items, CAPS["learnings"], "learnings")
         slots["DOSSIER_LEARNINGS"] = "\n".join(kept)
         rows.append(_row("learnings", "learnings", count=_count_learning_blocks(learnings_file_text),
                          chars_kept=chars, chars_total=sum(len(i) for i in items), source="replay file"))
@@ -268,6 +310,7 @@ def render_run_inputs(
     else:
         items = [dossier_learning_block(e) for e in dossier["dossier_learnings"]]
         kept, chars, _ = _cap_items(items, CAPS["learnings"])
+        overflow += _remainders(items, CAPS["learnings"], "learnings")
         slots["DOSSIER_LEARNINGS"] = "\n".join(kept)
         rows.append(_row("learnings", "learnings", count=len(items),
                          chars_kept=chars, chars_total=sum(len(i) for i in items)))
@@ -283,6 +326,7 @@ def render_run_inputs(
     else:
         items = [f"### Session {d['session_id']}\n\n{d['digest_markdown']}" for d in live_digests]
         kept, chars, _ = _cap_items(items, CAPS["session_digests"])
+        overflow += _remainders(items, CAPS["session_digests"], "session_digests")
         slots["SESSION_DIGESTS"] = "\n\n".join(kept)
         rows.append(_row("session_digests", "session digests", count=len(items),
                          chars_kept=chars, chars_total=sum(len(i) for i in items)))
@@ -297,15 +341,53 @@ def render_run_inputs(
         items = [f"### {p['title']} (`{p['page_key']}`, v{p['version']})\n\n{p['body_md']}" for p in pages]
         sizes = [len(p["body_md"]) for p in pages]
         kept, chars, left_out = _cap_items(items, CAPS["repo_docs"], sizes=sizes)
+        overflow += _remainders(items, CAPS["repo_docs"], "repo_docs", sizes=sizes)
         text = "\n\n".join(kept)
         if left_out:
-            text += "\n\nOther pages (not included — over the cap):\n" + "\n".join(
+            text += "\n\nOther pages (not in the text above; read in a separate pass, notes follow in the prompt):\n" + "\n".join(
                 f"- {pages[i]['title']} (`{pages[i]['page_key']}`)" for i in left_out
             )
         slots["REPO_DOCS"] = text
         slots["REPO_DOCS_PAGES"] = [p["page_key"] for i, p in enumerate(pages) if i not in left_out]
         rows.append(_row("repo_docs", "repo docs", count=len(pages) - len(left_out),
                          chars_kept=chars, chars_total=sum(sizes)))
+
+    # --- build and test commands (ADR 0247): the repo's own named docs, verbatim
+    commands = (bundle or {}).get("build_commands")
+    if bundle is None:
+        rows.append(_row("build_commands", "build and test commands", reason=NOT_LOADED_NO_CONNECTION))
+    elif not commands:
+        rows.append(_row("build_commands", "build and test commands", reason="none: no CLAUDE.md or AGENTS.md mirrored"))
+    else:
+        items = [f"### `{c['file_path']}`\n\n{c['text']}" for c in commands]
+        kept, chars, _ = _cap_items(items, CAPS["build_commands"])
+        overflow += _remainders(items, CAPS["build_commands"], "build_commands")
+        slots["BUILD_COMMANDS"] = "\n\n".join(kept)
+        rows.append(_row("build_commands", "build and test commands", count=len(commands),
+                         chars_kept=chars, chars_total=sum(len(i) for i in items)))
+
+    # --- the security reviewer's constraints and the UX designer's intent (ADR 0247, D5)
+    conditions = (dossier or {}).get("gate_conditions") or {}
+    constraints = conditions.get("constraints") or []
+    ux_intent = conditions.get("ux_intent") or []
+    if dossier is None:
+        rows.append(_row("gate_conditions", "security and UX conditions", reason=no_dossier_reason))
+    elif not constraints and not ux_intent:
+        rows.append(_row("gate_conditions", "security and UX conditions", reason="none: none drafted on this request"))
+    else:
+        lines: List[str] = []
+        if constraints:
+            lines += ["### Security constraints (the security reviewer signs these)"] + [
+                f"- {c.get('constraint')} — source: {c.get('source')}" for c in constraints
+            ]
+        if ux_intent:
+            lines += ["", "### UX intent (the UX designer signs this)"] + [
+                f"- {u.get('intent')} — source: {u.get('source')}" for u in ux_intent
+            ]
+        slots["GATE_CONDITIONS"] = "\n".join(lines).strip()
+        slots["GATE_CONDITIONS_ROWS"] = {"constraints": constraints, "ux_intent": ux_intent}
+        rows.append(_row("gate_conditions", "security and UX conditions", count=len(constraints) + len(ux_intent),
+                         chars_kept=len(slots["GATE_CONDITIONS"]), chars_total=len(slots["GATE_CONDITIONS"])))
 
     # --- repo profile (written into the tree by the loader, capped the same way)
     if bundle is None:
@@ -325,8 +407,9 @@ def render_run_inputs(
     if code_files:
         rows.append(_row("code_facts", "code facts", count=len(code_files)))
     else:
-        rows.append(_row("code_facts", "code facts", reason="none: the brief names no files"))
+        rows.append(_row("code_facts", "code facts", reason="none: the brief names no part with tracked files in this repo"))
 
+    slots["OVERFLOW"] = overflow
     manifest = {
         "phase": phase,
         "source": source,

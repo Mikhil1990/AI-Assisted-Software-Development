@@ -425,6 +425,7 @@ def enqueue_job(
     priority: int = 0,
     timeout_seconds: int = 1800,
     db_path: Optional[Path] = None,
+    initiated_by: Optional[str] = None,
 ) -> str:
     """Submit a job to the queue — doesn't require `agent-cli serve` (or any worker) to
     be running to *submit*; the job just sits `queued` until a JobWorkerPool picks it up.
@@ -446,6 +447,7 @@ def enqueue_job(
             args_json=json.dumps({"argv": argv}),
             priority=priority,
             timeout_seconds=timeout_seconds,
+            initiated_by=initiated_by,
         )
     finally:
         conn.close()

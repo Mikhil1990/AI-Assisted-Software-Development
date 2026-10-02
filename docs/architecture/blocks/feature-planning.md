@@ -29,6 +29,12 @@ the run read (or why an input was left out) is stored as `context_manifest` on t
 packet. If the bundle cannot be read, the run fails before any model call and records
 `run_inputs_error` on the dossier.
 
+[ADR 0247](../../decisions/0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-out.md):
+the prompt also carries the security reviewer's constraints and the UX designer's intent (Design ends its Spec Plan with
+`### Required checks`, appended verbatim by `plan_build` if the model omits it), the repo's own build/test command
+pages, and — for text a cap left out — notes from a separate reading pass (`FeaturePlanningAgent._read_overflow`, 20,000
+characters per call). Design writes its own `## Design risks` into `feature_spec.payload.design_risks`.
+
 Incident Learning runs on this path as of
 [ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5 —
 before it, the identical code earned incident citations through `agent-cli impact` and none through

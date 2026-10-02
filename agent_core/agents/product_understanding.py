@@ -1,3 +1,4 @@
+import hashlib
 import json
 import logging
 import re
@@ -247,6 +248,9 @@ def _clean_decision_needed(d: dict) -> Dict[str, Any]:
         )
         target_stage = None
     cleaned: Dict[str, Any] = {"question": str((d or {}).get("question") or "").strip()}
+    # ADR 0246 (D3): the decision's stable id, minted here — every question made from this item
+    # carries it, so a later round recognises the same decision. Hash of the normalized text.
+    cleaned["decision_id"] = hashlib.sha1(" ".join(re.sub(r"[^\w\s]", " ", cleaned["question"].casefold()).split()).encode()).hexdigest()[:10]
     if persona:
         cleaned["persona"] = persona
     if kind:

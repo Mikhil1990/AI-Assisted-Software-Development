@@ -97,7 +97,7 @@ PACKET_TYPES: dict = {
         # spec, unlike the QE agent's own risks, which never join this packet (VD5/VD6).
         optional_fields=(
             "out_of_scope", "plain_summary", "alternatives_considered", "dossier_learnings",
-            "decisions_required", "decisions_verified", "risks", "context_manifest",
+            "decisions_required", "decisions_verified", "risks", "design_risks", "context_manifest",
         ),
         producer_persona_or_agent="feature_planning",
         consumer="feature_build",

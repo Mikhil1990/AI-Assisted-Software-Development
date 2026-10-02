@@ -1,6 +1,6 @@
 import Markdown from "./Markdown";
 import { PROSE, RawJson, Reveal, SubHeading } from "./card-parts";
-import { PACKET_CONTENTS, humaniseKey } from "../copy";
+import { PACKET_CONTENTS, decisionRowLine, humaniseKey } from "../copy";
 import type { Packet } from "../types";
 
 interface FieldSpec {
@@ -31,6 +31,8 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
     { key: "alternatives_considered", label: PACKET_CONTENTS.alternativesLabel },
     { key: "acceptance_criteria", label: "Acceptance criteria" },
     { key: "out_of_scope", label: "Out of scope" },
+    // ADR 0247: the risks Design itself found in how to build it (the Analysis risks stay theirs).
+    { key: "design_risks", label: "Design risks" },
     // unit U13 (ADR 0190 §1/§3): the decision ledger — verified first, then what is still open.
     // Optional payload keys, so a packet without them skips both (never an empty block); the
     // open rows are content in front of the Sign control, never a gate on it.
@@ -69,6 +71,7 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
 // leaning on whichever of `name`/`description` it has for a readable lead, falling back
 // to every primitive key it carries.
 function objectLine(obj: Record<string, unknown>): string {
+  if ("question" in obj && "answer" in obj) return decisionRowLine(obj); // a decision-ledger row (ADR 0246)
   const parts = Object.entries(obj)
     .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
     .map(([k, v]) => `${humaniseKey(k)}: ${v}`);

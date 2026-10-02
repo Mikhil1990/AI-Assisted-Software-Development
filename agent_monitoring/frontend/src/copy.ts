@@ -634,7 +634,29 @@ export const ARTIFACT_CHANGED = {
 
 // spec phase-b/88 VD4 (ADR 0239 §2): the line under an answered question naming its source,
 // which the server sets (`patch_data.answer_sources`). A row with no sources shows no line.
+// ADR 0246 (D4): "AI can decide" on a question — recorded as a delegation; the AI's actual pick
+// is shown wherever the decision is shown, never as a person's answer. `AI_DECIDES_ANSWER` is
+// the text the button fills and the server reads back (`_helpers.AI_DECIDES_ANSWER`).
+export const AI_DECISION = {
+  button: "AI can decide",
+  buttonAnswer: "AI can decide",
+  choice: (pick: string) => `decided by the AI — its choice: ${pick}`,
+  notStated: "decided by the AI — its choice was not stated",
+} as const;
+
+/** One decision-ledger row as a line — a delegated one leads with the AI's choice. */
+export function decisionRowLine(r: Record<string, unknown>): string {
+  const plain = String(r.answer ?? "").replace(/[^\w\s]/g, " ").trim().toLowerCase();
+  if (r.delegated_to_ai || plain.startsWith("ai can decide")) {
+    return `Question: ${r.question} · ${r.ai_choice ? AI_DECISION.choice(String(r.ai_choice)) : AI_DECISION.notStated}`;
+  }
+  return Object.entries(r)
+    .map(([k, v]) => `${humaniseKey(k)}: ${v}`)
+    .join(" · ");
+}
+
 export const ANSWER_SOURCE = {
+  delegated_to_ai: (name: string, when: string) => `Left to the AI — ${name}, ${when}`,
   recommendation: (name: string, when: string) => `Recommendation accepted — ${name}, ${when}`,
   other_option: (name: string, when: string) => `Picked an option — ${name}, ${when}`,
   own_words: () => "Own words",

@@ -161,6 +161,11 @@ QUESTION_KIND_OWNERS: Dict[str, frozenset] = {
     "security_constraint": frozenset({"security_compliance"}),
 }
 
+# A question tagged for the key persona is answered by the value persona when the key persona
+# is not on the request's ratified set — the product manager signs scope as level-1, so it has
+# no gate of its own, and the business stakeholder is the same voice for routing.
+QUESTION_STANDIN: Dict[str, str] = {"product_manager": "business_stakeholder"}
+
 # The roster's technical half (ADR 0197 §2) — declared, never chosen from the kinds.
 TECHNICAL_PERSONAS = frozenset({"tech_lead", "architect", "qa_test_owner", "security_compliance"})
 

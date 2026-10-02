@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Optional
 
 from agent_monitoring import db, packet_types
@@ -21,6 +22,7 @@ from agent_monitoring.api._helpers import (
     _handoff_view,
     dossier_required_personas,
     required_packet_types_for_personas,
+    split_dossier_claims,
 )
 
 # The full arc42 section roster (`_helpers.SECTION_ACCOUNTABLE_PERSONA`'s keys) — reused
@@ -52,8 +54,8 @@ def build_runtime_context(
     ADR 0238), and `context_version`. Raises `RuntimeContextNotFound` for an unknown or
     other-org `repo_connection_id` / `dossier_id`.
 
-    Never includes `work_kind` (ADR 0107 §4), the docs mirror, compiled skills, or the
-    **section** digest (ADR 0152 §1, ADR 0238) — the dossier row's `work_kind` column is
+    Never includes `work_kind` (ADR 0107 §4), the docs mirror (ADR 0247 admits only the
+    named `build_commands` pages below), compiled skills, or the **section** digest (ADR 0152 §1, ADR 0238) — the dossier row's `work_kind` column is
     never read into any value placed in the response. The session digests it does carry
     are the dossier's own `sessions` rows, a different object.
     """
@@ -160,9 +162,16 @@ def build_runtime_context(
 
     result: dict = {"repo": repo, "product": product, "blocks": blocks, "repo_docs": repo_docs}
 
+    # ADR 0247 (P8): the repo's real build/test commands live in the mirrored docs, which the
+    # bundle otherwise excludes. Only the named pages ride: the root CLAUDE.md / AGENTS.md and
+    # the mirrored pages those name by path. Pages are verbatim; the loader splits, never cuts.
+    result["build_commands"] = _build_command_pages(conn, org_id, repo_connection_id)
+
     version_items: list = [["repo_profile", repo_connection_id, repo["repo_profile_version"]]]
     for p in repo_docs:
         version_items.append(["repo_docs_page", p["page_key"], p["version"]])
+    for pg in result["build_commands"]:
+        version_items.append(["build_command_page", pg["file_path"], pg["content_hash"]])
     for s in sections:
         version_items.append(["baseline_section", s["arc42_section"], s["version"]])
     for b in blocks:
@@ -275,8 +284,17 @@ def build_runtime_context(
             for e in db.list_dossier_learnings(conn, org_id, dossier_id)
         ]
 
+        # ADR 0247 (D5): what the security reviewer and the UX designer sign — the intake
+        # pass's stored halves, the same source `_open_persona_gate` copies into the gate.
+        _, dossier_meta = split_dossier_claims(dossier_row.get("claims_json"))
+        gate_conditions = {
+            "constraints": dossier_meta.get("constraints") or [],
+            "ux_intent": dossier_meta.get("ux_intent") or [],
+        }
+
         result["dossier"] = {
             "id": dossier_id,
+            "gate_conditions": gate_conditions,
             "sections": dossier_sections,
             "required_packets": {"state": required_state, "entries": required_entries},
             "handoff": handoff,
@@ -309,3 +327,29 @@ def build_runtime_context(
 
     result["context_version"] = _context_version(version_items)
     return result
+
+
+# ADR 0247 (P8): the mirrored pages the planner reads for build/test commands.
+BUILD_COMMAND_ROOT_FILES = ("CLAUDE.md", "AGENTS.md")
+# A page one of the root files names by path rides too; a long roadmap named in passing does not.
+BUILD_COMMAND_LINKED_MAX_CHARS = 12_000
+# ...and only when it actually carries a run command, so a named brief or log stays out.
+_COMMAND_HINT_RE = re.compile(r"`(?:uv run|\./gradlew|gradlew|npm |npx |pytest|make |cargo |go test|mvn |dotnet |pnpm |yarn )")
+
+
+def _build_command_pages(conn, org_id: str, repo_connection_id: str) -> list:
+    """The root CLAUDE.md / AGENTS.md of the connection's docs mirror, plus each mirrored
+    page they name by path (≤ BUILD_COMMAND_LINKED_MAX_CHARS). `[]` when nothing is mirrored."""
+    files = {f["file_path"]: f for f in db.get_doc_mirror_files(conn, org_id, repo_connection_id)}
+    chosen = [p for p in BUILD_COMMAND_ROOT_FILES if p in files]
+    for root in list(chosen):
+        text = files[root].get("text") or ""
+        for path in sorted(files):
+            body = files[path].get("text") or ""
+            if path not in chosen and path in text and len(body) <= BUILD_COMMAND_LINKED_MAX_CHARS and _COMMAND_HINT_RE.search(body):
+                chosen.append(path)
+    return [
+        {"file_path": p, "version": files[p]["version"], "content_hash": files[p]["content_hash"],
+         "text": files[p].get("text") or ""}
+        for p in chosen
+    ]

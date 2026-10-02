@@ -1188,6 +1188,33 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def pending_build_gate(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    """The dossier's pending `feature_spec_build` gate, or `None` (ADR 0245)."""
+    return next(
+        (a for a in db.list_approvals(conn, org_id)
+         if a["type"] == "feature_spec_build" and a["status"] == "pending"
+         and (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier_id),
+        None,
+    )
+
+
+def sign_build_gate_with_design(conn, org_id: str, dossier_id: str, resolved_by: str) -> bool:
+    """ADR 0245 (decision D1): the Tech Lead's section 11 sign-off is the same act as "mark
+    ready to build" — it signs the Design `feature_spec` packet and resolves the pending
+    `feature_spec_build` gate through `_approve_feature_spec_build_approval`, so ADR 0243's
+    hold on the spec's open decisions still applies. Returns whether the gate resolved; a
+    held or absent gate leaves the §11 sign standing and the gate pending for the owner."""
+    gate = pending_build_gate(conn, org_id, dossier_id)
+    if gate is None:
+        return False
+    try:
+        _approve_feature_spec_build_approval(conn, gate, org_id, resolved_by)
+    except HTTPException as exc:
+        logger.warning("dossier %s §11 signed but the build gate stays pending: %s", dossier_id, exc.detail)
+        return False
+    return True
+
+
 def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """Resume the hosted Model B PR-review gate (unit R11, ADR 0064): a human approved
     the Change Impact assessment, so enqueue the `impact-pr-publish` worker job that
@@ -1945,6 +1972,12 @@ def flush_pending_stage_questions(conn, org_id: str, dossier_id: str, target_sta
             stage=entry.get("stage") or "plan", asked_by=entry.get("asked_by"),
         )
     merge_dossier_meta(conn, org_id, dossier_id, {PENDING_STAGE_QUESTIONS_META_KEY: queues})
+    # ADR 0246: a flush whose questions were all already answered opens nothing, so no later
+    # answer would ever release the run waiting on this stage.
+    if target_stage == "analysis":
+        _release_held_level_2(conn, org_id, dossier_id)
+    elif target_stage == "design":
+        _release_held_design_run(conn, org_id, dossier_id)
 
 
 SPEC_DECISION_ORIGIN = "decisions_required"
@@ -2264,6 +2297,20 @@ def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org
                 "item_id": f"section-{legacy['persona']}", "kind": "signoff", "persona": legacy["persona"],
                 "stage_key": None, "section_or_gate": None,
             }
+
+    if candidate is None and not pending_l1:
+        # ADR 0245: with every earlier signer done, a pending "mark ready to build"
+        # (`feature_spec_build`) is the one open item — it has no persona step of its own,
+        # so nothing above can name it. Only once the request has reached implementation
+        # (or has no live stage), never ahead of an unsigned design sign-off.
+        if request_sequence(dossier, approvals)["live_stage"] in (None, "implementation"):
+            build = next(
+                (a for a in approvals if a["type"] == "feature_spec_build" and a["status"] == "pending"
+                 and (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier_id),
+                None,
+            )
+            if build:
+                candidate = {"item_id": build["id"], "kind": "build", "persona": "tech_lead", "stage_key": None, "section_or_gate": None}
 
     if candidate is None:
         return None, None
@@ -5587,7 +5634,7 @@ def _withdraw_dropped_repo_handoffs(conn, org_id: str, dossier: dict, effective_
 HELD_LEVEL_2_META_KEY = "held_level_2"
 
 
-def _enqueue_level_2(org_id: str, packet_id: str, repo_connection_id: str) -> None:
+def _enqueue_level_2(org_id: str, packet_id: str, repo_connection_id: str, initiated_by: Optional[str] = None) -> None:
     from agent_core.orchestrator import enqueue_job
 
     # unit R19 tasks/05 (VD11): no `--repo-path` — `cmd_level_2` clones the
@@ -5596,20 +5643,28 @@ def _enqueue_level_2(org_id: str, packet_id: str, repo_connection_id: str) -> No
         "level-2",
         ["--handoff-packet-id", packet_id, "--repo-connection-id", repo_connection_id],
         org_id,
+        initiated_by=initiated_by,
     )
 
 
 def _pending_intake_questions(conn, org_id: str, dossier_id: str) -> list:
-    """Pending `planning_question` rows on this dossier that carry an `intake` question."""
-    return [
+    """What holds Analysis back (ADR 0242, widened by ADR 0246 N6): pending `planning_question`
+    rows carrying an `intake` or `analysis` question, plus — while `analysis` is on the
+    request's path — analysis questions still queued for it (they open when it goes live)."""
+    held: list = [
         a for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id)
         if a["status"] == "pending"
-        and any(q.get("target_stage") == "intake"
+        and any(q.get("target_stage") in ("intake", "analysis")
                 for q in (json.loads(a.get("patch_data") or "{}").get("questions") or []))
     ]
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if dossier and not _stage_skipped("analysis", dossier):
+        _, meta = split_dossier_claims(dossier.get("claims_json"))
+        held += list((meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).get("analysis") or [])
+    return held
 
 
-def _release_held_level_2(conn, org_id: str, dossier_id: Optional[str]) -> None:
+def _release_held_level_2(conn, org_id: str, dossier_id: Optional[str], resolved_by: Optional[str] = None) -> None:
     """ADR 0242: once no intake question is pending, enqueue the `level-2` jobs level-1
     approval held — one per held hand-off (ADR 0103 §5). The meta entry is cleared before
     enqueueing, and a packet that is withdrawn or already has a `level-2` job is skipped,
@@ -5632,7 +5687,76 @@ def _release_held_level_2(conn, org_id: str, dossier_id: Optional[str]) -> None:
         packet = db.get_packet(conn, org_id, entry["packet_id"])
         if not packet or packet["status"] == "withdrawn" or entry["packet_id"] in enqueued:
             continue
-        _enqueue_level_2(org_id, entry["packet_id"], entry["repo_connection_id"])
+        _enqueue_level_2(org_id, entry["packet_id"], entry["repo_connection_id"], resolved_by)
+
+
+HELD_DESIGN_RUN_META_KEY = "held_design_run"
+
+
+def _pending_design_questions(conn, org_id: str, dossier_id: str) -> list:
+    """ADR 0246 (D2): what keeps the Design run from starting — pending `planning_question`
+    rows carrying a `design` question, plus design questions still queued for the stage."""
+    held: list = [
+        a for a in db.find_planning_question_approvals(conn, org_id, dossier_id=dossier_id)
+        if a["status"] == "pending"
+        and any(q.get("target_stage") == "design"
+                for q in (json.loads(a.get("patch_data") or "{}").get("questions") or []))
+    ]
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if dossier and not _stage_skipped("design", dossier):
+        _, meta = split_dossier_claims(dossier.get("claims_json"))
+        held += list((meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).get("design") or [])
+    return held
+
+
+def _create_design_run(conn, org_id: str, run: dict, initiated_by: Optional[str]) -> None:
+    db.create_job(
+        conn, org_id, action="plan",
+        args_json=json.dumps({"argv": [
+            "--phase", "design",
+            "--analysis-packet-id", run["analysis_packet_id"],
+            "--dossier-id", run["dossier_id"],
+            "--org-id", org_id,
+            "--repo-connection-id", run["repo_connection_id"],
+        ]}),
+        priority=0, timeout_seconds=1800, initiated_by=initiated_by,
+    )
+
+
+def start_or_hold_design_run(
+    conn, org_id: str, dossier_id: str, analysis_packet_id: str, repo_connection_id: str,
+    initiated_by: Optional[str],
+) -> bool:
+    """ADR 0246 (D2): queue the Design `plan` run now, or — while a Design-stage question is
+    still open — hold it on the dossier's meta for `_release_held_design_run`. Returns
+    whether it was queued now."""
+    run = {"analysis_packet_id": analysis_packet_id, "dossier_id": dossier_id, "repo_connection_id": repo_connection_id}
+    if _pending_design_questions(conn, org_id, dossier_id):
+        merge_dossier_meta(conn, org_id, dossier_id, {HELD_DESIGN_RUN_META_KEY: run})
+        return False
+    _create_design_run(conn, org_id, run, initiated_by)
+    return True
+
+
+def _release_held_design_run(conn, org_id: str, dossier_id: Optional[str], resolved_by: Optional[str] = None) -> None:
+    """ADR 0246 (D2): once no Design-stage question is open, queue the Design run `start_or_hold_design_run`
+    held. The meta entry is cleared before queueing, and a closed request or a packet that already has
+    a Design job is skipped, so a second answer queues nothing."""
+    if not dossier_id or _pending_design_questions(conn, org_id, dossier_id):
+        return
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    _, meta = split_dossier_claims((dossier or {}).get("claims_json"))
+    run = meta.get(HELD_DESIGN_RUN_META_KEY)
+    if not run:
+        return
+    merge_dossier_meta(conn, org_id, dossier_id, {HELD_DESIGN_RUN_META_KEY: None})
+    if not dossier or dossier["status"] != "open":
+        return
+    for job in db.list_jobs(conn, org_id):
+        if job["action"] == "plan" and run["analysis_packet_id"] in (json.loads(job["args_json"] or "{}").get("argv") or []) \
+                and "design" in (json.loads(job["args_json"] or "{}").get("argv") or []):
+            return
+    _create_design_run(conn, org_id, run, resolved_by)
 
 
 def _approve_level_1_decision(
@@ -5794,7 +5918,7 @@ def _approve_level_1_decision(
         if hold_level_2:
             held.append({"packet_id": handoff_packet["id"], "repo_connection_id": repo_connection_id})
         else:
-            _enqueue_level_2(org_id, handoff_packet["id"], repo_connection_id)
+            _enqueue_level_2(org_id, handoff_packet["id"], repo_connection_id, resolved_by)
     if held:
         _, _meta = split_dossier_claims((db.get_dossier(conn, org_id, dossier["id"]) or {}).get("claims_json"))
         merge_dossier_meta(
@@ -6099,6 +6223,16 @@ def _argv_value(argv: List[str], flag: str) -> Optional[str]:
     return None
 
 
+# ADR 0246 (D4): the "AI can decide" button fills the answer box with this text; the server
+# reads it back by text, like an option, and records the answer as a delegation. A hand-typed
+# "ai can decide ..." counts too — the owner's own wording on request 6467c069.
+AI_DECIDES_ANSWER = "AI can decide"
+
+
+def is_ai_delegation(answer: Optional[str]) -> bool:
+    return " ".join(re.sub(r"[^\w\s]", " ", (answer or "").casefold()).split()).startswith("ai can decide")
+
+
 def answer_sources(questions: List[dict], answers: List[str]) -> List[str]:
     """spec phase-b/88 VD3 (ADR 0239 §2): each answer's source, set by the server by exact
     text match against that question's options — `recommendation`, `other_option` or
@@ -6108,7 +6242,9 @@ def answer_sources(questions: List[dict], answers: List[str]) -> List[str]:
     for i, answer in enumerate(answers):
         q = questions[i] if i < len(questions) else (questions[0] if questions else {})
         options = [o for o in (q or {}).get("options") or [] if isinstance(o, dict)]
-        if any(o.get("recommended") and o.get("text") == answer for o in options):
+        if is_ai_delegation(answer):
+            sources.append("delegated_to_ai")
+        elif any(o.get("recommended") and o.get("text") == answer for o in options):
             sources.append("recommendation")
         elif any(o.get("text") == answer for o in options):
             sources.append("other_option")
@@ -6155,6 +6291,8 @@ def _answer_line(answer: str, source: Optional[str], resolved_by: Optional[str])
     """spec phase-b/88 VD5: the answer line a brief or a re-run reads; `A: <text>` when the
     row predates answer sources (VD6)."""
     who = resolved_by or "unknown"
+    if source == "delegated_to_ai":
+        return f"A (delegated to the AI by {who}): {AI_DECIDES_ANSWER} — the AI picks and states which option it chose"
     if source == "recommendation":
         return f"A (recommendation accepted by {who}): {answer}"
     if source == "other_option":
@@ -6229,7 +6367,8 @@ def _approve_planning_question(
     for run_id in sibling_runs:
         _maybe_resume_planning(conn, org_id, run_id)
     _close_spec_decisions(conn, org_id, approval, payload, list(answers))
-    _release_held_level_2(conn, org_id, payload.get("dossier_id"))
+    _release_held_level_2(conn, org_id, payload.get("dossier_id"), resolved_by)
+    _release_held_design_run(conn, org_id, payload.get("dossier_id"), resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -6243,6 +6382,11 @@ def _close_spec_decisions(conn, org_id: str, approval: dict, payload: dict, answ
     asked = [
         (q, answers[i]) for i, q in enumerate(payload.get("questions") or [])
         if q.get("origin") == SPEC_DECISION_ORIGIN and i < len(answers)
+    ]
+    # ADR 0246 (D3): spec rows whose decision this question was already asking when they arose.
+    asked += [
+        ({"question": r["question"]}, answers[r["index"]]) for r in payload.get("closes_spec_rows") or []
+        if r.get("index", -1) < len(answers)
     ]
     if not dossier_id or not asked:
         return
@@ -6393,6 +6537,8 @@ def _resolve_duplicate_questions(
         payload["resolved_via"] = answered["id"]
         db.update_approval_patch_data(conn, row["id"], json.dumps(payload))
         db.resolve_approval(conn, row["id"], status=status, reason=reason, resolved_by=resolved_by)
+        # ADR 0246 (D3): a linked spec-decision row closes its spec row with the shared answer.
+        _close_spec_decisions(conn, org_id, row, payload, payload["answers"])
         if row["run_id"] and row["run_id"] != answered["run_id"] and row["run_id"] not in runs:
             runs.append(row["run_id"])
     return runs
@@ -6425,7 +6571,8 @@ def _reject_planning_question(
         # ADR 0243: the reason is the answer of record, so the decision closes with it.
         _close_spec_decisions(conn, org_id, approval, payload, [reason] * len(payload.get("questions") or []))
     # ADR 0242: a rejected or killed intake question no longer holds Analysis back.
-    _release_held_level_2(conn, org_id, payload.get("dossier_id"))
+    _release_held_level_2(conn, org_id, payload.get("dossier_id"), resolved_by)
+    _release_held_design_run(conn, org_id, payload.get("dossier_id"), resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -6764,6 +6911,22 @@ def current_artifact_versions(conn, org_id: str, approval: dict) -> Dict[str, ob
     return out
 
 
+def gate_linked_spec(conn, org_id: str, approval: dict) -> Optional[dict]:
+    """ADR 0113 / S4 P9: the UX and security gates open at the Design click, before the spec
+    exists, so they carry no `artifact_refs`. Once the request's `feature_spec` packet exists
+    this hands the card its text to show **beside** the question — read at GET time, never
+    frozen, never checked at approve time (`_require_current_gate_artifact` is untouched, so
+    nothing new blocks). `None` for any other gate type or while there is no spec."""
+    if approval.get("type") not in (UX_INTENT_GATE, SECURITY_REVIEW_GATE):
+        return None
+    dossier = _gate_dossier(conn, approval, org_id)
+    packet = _dossier_feature_spec_packet(conn, org_id, dossier) if dossier else None
+    markdown = ((packet or {}).get("payload_json") or {}).get("spec_markdown")
+    if not markdown:
+        return None
+    return {"packet_id": packet["id"], "version": packet["version"], "markdown": markdown}
+
+
 def _require_current_gate_artifact(
     conn, org_id: str, approval: dict, artifact_versions_shown: Optional[Dict[str, object]] = None,
 ) -> None:
@@ -6789,11 +6952,11 @@ def _require_current_gate_artifact(
 
 # unit U40 (ADR 0222): the gate types `compute_request_action_state` actually orders — the
 # ones a viewer would find inside the corner pop-up's single `next_action`. Every other gate
-# type (`pr_review`, `cloud_change`, `feature_spec_build`, …) sits outside the one-clickable-
+# type (`pr_review`, `cloud_change`, …) sits outside the one-clickable-
 # item rule entirely and is never checked here.
 _TURN_CHECKED_GATE_TYPES = {
     LEVEL_1_DECISION_GATE, PLANNING_QUESTION_GATE, "feature_scope", "test_coverage",
-    UX_INTENT_GATE, SECURITY_REVIEW_GATE,
+    UX_INTENT_GATE, SECURITY_REVIEW_GATE, "feature_spec_build",
 }
 
 

@@ -132,6 +132,9 @@ export interface Approval {
   // against the matching pointer entry to lead the card "changed since this sign-off was
   // asked" (VD11).
   current_artifact_versions?: Record<string, number | string>;
+  // S4 P9 (ADR 0113): the request's spec, read-only, on the UX and security gates only —
+  // those open before the spec exists so carry no `artifact_refs`; null until it does.
+  linked_spec?: { packet_id: string; version: number; markdown: string } | null;
 }
 
 // unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`
@@ -713,6 +716,7 @@ export interface ContextManifestRow {
   count: number;
   chars_kept: number | null;
   chars_total: number | null;
+  pass_chars?: number | null; // ADR 0247: characters read in the separate reading pass
   version?: number | null;
   reason?: string | null;
   source?: string;
@@ -814,7 +818,7 @@ export interface Dossier {
   // ADR 0222: the one item on this request that may ever be clickable right now — computed
   // server-side (`compute_request_action_state`), never derived in the SPA. Exactly one of
   // `next_action`/`waiting` is set, or both are null when nothing is pending.
-  next_action?: { item_id: string; kind: "signoff" | "question" | "level_1_decision" } | null;
+  next_action?: { item_id: string; kind: "signoff" | "question" | "level_1_decision" | "build" } | null;
   // `waiting` names why the item that would otherwise be `next_action` isn't yet — every
   // OTHER open item's reason is simply "not this one" (derived client-side, no server field).
   waiting?: {

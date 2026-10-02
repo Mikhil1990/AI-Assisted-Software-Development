@@ -171,6 +171,9 @@ class FeaturePlanResult(BaseModel):
     # optional `## Risks` section — omitted from the payload downstream when empty (the
     # A7 omit-when-empty pattern), and dropped at parse time when a line's `source` is
     # empty (VD3). Signed with the spec, unlike the QE agent's own risks (VD5).
+    # ADR 0247: the Design phase's own {risk, why, source} rows, from `## Design risks` —
+    # a separate field, never merged into the Analysis `risks` the packet carries forward.
+    design_risks: List[Dict[str, Any]] = Field(default_factory=list)
     risks: List[Dict[str, Any]] = Field(default_factory=list)  # U46: optional int `criterion` (ADR 0240)
     # unit U13 (ADR 0190 §1/§2): the model's open rows ({question, owner_persona, why_blocks})
     # and the ids it cites as closing a row ({question, origin_id}). The closed rows'
@@ -178,6 +181,8 @@ class FeaturePlanResult(BaseModel):
     # answers (Review Note 3).
     decisions_required: List[Dict[str, str]] = Field(default_factory=list)
     decisions_closed_claims: List[Dict[str, str]] = Field(default_factory=list)
+    # ADR 0246 (D4): `{question, ai_choice}` the model states for a decision answered "AI can decide".
+    ai_choices: List[Dict[str, str]] = Field(default_factory=list)
     # unit U24 (ADR 0212 §4, spec phase-b/73 VD2): zero or more {term, meaning, source},
     # parsed from an optional `## Terms` section — omitted downstream when empty, and
     # dropped at parse time when a line's `source` is empty, mirroring `risks` above.

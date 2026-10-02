@@ -62,6 +62,11 @@ this exact shape:
 `cases` must be non-empty and every entry must carry a non-empty `source`. `risks` is
 optional — omit it or leave it empty when nothing is grounded; every entry given must
 carry a non-empty `source`.
+
+ADR 0247: when the spec's `spec_markdown` has a `### Required checks` list (the security
+reviewer's constraints and the UX designer's intent), every line of it needs at least one
+case in `cases` whose `source` names that line — a required check no case covers is a gap
+the signer must see, so say so in `coverage_notes` rather than leaving it out.
 """
 
 DEFAULT_USER_TEMPLATE = """## Feature spec
