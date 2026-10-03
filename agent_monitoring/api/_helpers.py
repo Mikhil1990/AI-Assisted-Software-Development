@@ -6292,7 +6292,10 @@ def _answer_line(answer: str, source: Optional[str], resolved_by: Optional[str])
     row predates answer sources (VD6)."""
     who = resolved_by or "unknown"
     if source == "delegated_to_ai":
-        return f"A (delegated to the AI by {who}): {AI_DECIDES_ANSWER} — the AI picks and states which option it chose"
+        # ADR 0248 §2: a typed "AI can decide, but …" keeps the person's words; a bare one stays as VD5.
+        bare = " ".join(re.sub(r"[^\w\s]", " ", (answer or "").casefold()).split()) == AI_DECIDES_ANSWER.casefold()
+        said = AI_DECIDES_ANSWER if bare or not (answer or "").strip() else answer.strip()
+        return f"A (delegated to the AI by {who}): {said} — the AI picks and states which option it chose"
     if source == "recommendation":
         return f"A (recommendation accepted by {who}): {answer}"
     if source == "other_option":

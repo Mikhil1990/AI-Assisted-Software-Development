@@ -113,7 +113,8 @@ Rules:
   entirely when none apply.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope>
@@ -198,7 +199,8 @@ Rules:
   entirely when none apply.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
 """
 
@@ -211,6 +213,7 @@ READING_PASS_LABELS = {
     "session_digests": "session digests, the part past the cap",
     "repo_docs": "repo docs pages not in the prompt",
     "build_commands": "build and test command pages, the part past the cap",
+    "repo_profile": "repo profile, the part past the cap",
 }
 READING_PASS_SYSTEM_PROMPT = """You are reading text that did not fit in a planning prompt, so a
 planner who writes a spec and task file for the feature request below can still use it.
@@ -264,7 +267,8 @@ Rules:
   grounds it. Omit this heading entirely when nothing grounds one — do not invent one.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Omit this
+  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope — grounded in the Analysis handover's

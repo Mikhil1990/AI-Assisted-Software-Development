@@ -642,13 +642,23 @@ export const AI_DECISION = {
   buttonAnswer: "AI can decide",
   choice: (pick: string) => `decided by the AI — its choice: ${pick}`,
   notStated: "decided by the AI — its choice was not stated",
+  condition: (said: string) => ` · the person asked: ${said}`,
 } as const;
+
+/** ADR 0248 §2: what a person typed after "AI can decide" ("" for the bare button answer). */
+function delegationCondition(answer: string): string {
+  return answer
+    .replace(/\s*— the AI picks and states which option it chose\s*$/, "")
+    .replace(/^\s*AI can decide\W*/i, "")
+    .trim();
+}
 
 /** One decision-ledger row as a line — a delegated one leads with the AI's choice. */
 export function decisionRowLine(r: Record<string, unknown>): string {
   const plain = String(r.answer ?? "").replace(/[^\w\s]/g, " ").trim().toLowerCase();
   if (r.delegated_to_ai || plain.startsWith("ai can decide")) {
-    return `Question: ${r.question} · ${r.ai_choice ? AI_DECISION.choice(String(r.ai_choice)) : AI_DECISION.notStated}`;
+    const said = delegationCondition(String(r.answer ?? ""));
+    return `Question: ${r.question} · ${r.ai_choice ? AI_DECISION.choice(String(r.ai_choice)) : AI_DECISION.notStated}${said ? AI_DECISION.condition(said) : ""}`;
   }
   return Object.entries(r)
     .map(([k, v]) => `${humaniseKey(k)}: ${v}`)

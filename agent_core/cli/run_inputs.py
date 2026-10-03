@@ -398,6 +398,8 @@ def render_run_inputs(
             rows.append(_row("repo_profile", "repo profile", reason="none: repo not onboarded"))
         else:
             kept_chars = min(profile_total, CAPS["repo_profile"])
+            # ADR 0248 §2: the rest of the profile goes to the reading pass, like every other cap.
+            overflow += _remainders([bundle["repo"]["repo_profile"]], CAPS["repo_profile"], "repo_profile")
             rows.append(_row("repo_profile", "repo profile", count=1, chars_kept=kept_chars,
                              chars_total=profile_total,
                              version=(bundle.get("repo") or {}).get("repo_profile_version")))

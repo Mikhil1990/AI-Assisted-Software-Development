@@ -88,6 +88,14 @@ before writing the spec, and where a page shaped it, cite the page key in backti
 learning by its `origin_id`, as the hosted Design prompt does. Without the ids, or without a PAT,
 none of these keys appear and the output is as before.
 
+With the ids it also carries the hosted Design run's other inputs
+([ADR 0248](../../../docs/decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md)):
+`build_commands` (the repo's own CLAUDE.md / AGENTS.md and the command pages they name),
+`gate_conditions` (the security reviewer's constraints and the UX designer's intent), and
+`not_in_slots` — a list of `{key, text}` holding the text past each cap (the brief's tail,
+answers, learnings, digests, repo-docs pages, command pages, the repo profile's rest). **Read every
+`not_in_slots` text before you write**; nothing in it is optional.
+
 `--files` is optional — pass any files you already suspect are related (from earlier
 conversation or a quick look at the repo) to scope the `product_understanding` field;
 omit it and you'll still get `product_rules_full` (the whole product-rules.md) to ground
@@ -207,6 +215,13 @@ Once you have enough information, produce both, grounded only in real files/modu
   files/modules where possible, sized for the `feature-build` skill to implement as one
   patch.
 
+When `gate_conditions` is not empty, end the Spec Plan with a `### Required checks` list that
+states EVERY security condition and UX intent there as a checkable line, none left out, none
+weakened, and give each one a task or a named check in the Task File. End the Task File with a
+final **Verify** task whose commands are the real build/test commands from `build_commands`,
+copied exactly — never "run the commands from CLAUDE.md". (These match the hosted Design run's
+rules.)
+
 Name a risk in the Spec Plan only when the past incidents, the touched blocks, or the
 spec itself give you a reason for it (unit U21, ADR 0208 §2) — never for its own sake,
 and never one that does not touch the code this feature changes. List them under a
@@ -267,7 +282,9 @@ uv run agent-cli submit-plan \
 Requires `AGENT_PLATFORM_PAT` — there is no offline fallback for this call; the result has
 to reach the app (ADR 0152 consequences). Exit `0` prints `{"packet_id", "approval_id",
 ...}`: tell the user the plan is submitted and the Tech Lead marks it ready to build in
-the app (linking the approval if the SPA URL is known). Exit non-zero: relay the error
+the app (linking the approval if the SPA URL is known). Until then the plan appears in
+`agent-cli ready-work` as `waiting_on_tech_lead` — the Tech Lead has not yet marked it ready
+(signing the design does it). Plans of a closed request are never listed. Exit non-zero: relay the error
 verbatim — the drafted files are kept on disk (never spooled, Review Note 8), so the user
 can ask you to retry the submit once whatever blocked it is fixed. Offer the
 `feature-build` skill as the natural next step once the Tech Lead approves.

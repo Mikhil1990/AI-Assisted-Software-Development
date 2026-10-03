@@ -532,6 +532,16 @@ def submit_plan(
     closed_rows = _ledger_rows(
         feature_spec.get("decisions_verified"), ("question", "answer", "closed_by_persona", "origin_id"),
     )
+    # ADR 0248 §3: a row the AI decided keeps `delegated_to_ai` (only when true) and `ai_choice`
+    # (a string, "" when the model stated none) — `_ledger_rows` reduces to the required keys only.
+    _verified_in = [
+        r for r in (feature_spec.get("decisions_verified") if isinstance(feature_spec.get("decisions_verified"), list) else [])
+        if isinstance(r, dict) and all(r.get(k) for k in ("question", "answer", "closed_by_persona", "origin_id"))
+    ]
+    for _row, _src in zip(closed_rows, _verified_in):
+        if _src.get("delegated_to_ai") is True:
+            _row["delegated_to_ai"] = True
+            _row["ai_choice"] = str(_src.get("ai_choice") or "")
     if body.get("supersedes_packet_id"):
         prior = db.get_packet(conn, org_id, body["supersedes_packet_id"]) or {}
         seen = {r["question"] for r in open_rows + closed_rows}

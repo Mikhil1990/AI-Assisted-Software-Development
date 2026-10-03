@@ -35,6 +35,13 @@ the prompt also carries the security reviewer's constraints and the UX designer'
 pages, and — for text a cap left out — notes from a separate reading pass (`FeaturePlanningAgent._read_overflow`, 20,000
 characters per call). Design writes its own `## Design risks` into `feature_spec.payload.design_risks`.
 
+[ADR 0248](../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md):
+the reading pass also reads the repo profile past its cap, and a linked command page rides whatever its size. Every
+`## AI choices` rule tells the model to obey any condition the person wrote after "AI can decide" (the answer line
+keeps the person's words), and the AI's pick (`delegated_to_ai`, `ai_choice`) is kept on the stored spec. The native
+path's `plan-context` carries `build_commands`, `gate_conditions` and `not_in_slots` (the text past each cap), and the
+skill requires the same `### Required checks` and final Verify task.
+
 Incident Learning runs on this path as of
 [ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5 —
 before it, the identical code earned incident citations through `agent-cli impact` and none through

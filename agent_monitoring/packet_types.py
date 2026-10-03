@@ -91,7 +91,8 @@ PACKET_TYPES: dict = {
         # omitted, never "" / [], when the agent produced nothing.
         # unit U13 (ADR 0190 §1): the decision ledger — two payload-only keys, omitted when
         # empty. `decisions_required` rows are {question, owner_persona, why_blocks};
-        # `decisions_verified` rows are {question, answer, closed_by_persona, origin_id}.
+        # `decisions_verified` rows are {question, answer, closed_by_persona, origin_id},
+        # plus `delegated_to_ai` (only when true) and `ai_choice` on a row the AI decided (ADR 0248 §1).
         # unit U21 (ADR 0208 §2, VD4): `risks` — {risk, why, source} rows, omitted when
         # empty, dropped at parse time when a row's `source` is empty. Signed with the
         # spec, unlike the QE agent's own risks, which never join this packet (VD5/VD6).

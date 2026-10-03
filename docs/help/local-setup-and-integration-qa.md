@@ -1,6 +1,6 @@
 # Using Claude Code with VyomGrid
 
-*Last updated: 30 September 2026.*
+*Last updated: 3 October 2026.*
 
 > **How to use this page.** Save it as a file in your own repository — for example
 > `docs/vyomgrid-local-setup.md` — and tell Claude Code: *"follow the setup path in
@@ -144,7 +144,7 @@ When you plan or build a request in Claude Code, pass the two ids to `plan-conte
 agent-cli plan-context --repo-path . --repo-connection-id <repo-connection-id> --dossier-id <request-id>
 ```
 
-The request id is in the request page's address; the repo connection id is on the repo's row in Settings → Repos. With your token set, the output includes `repo_docs` (the pages), `repo_docs_pages` (their keys) and `context_manifest` (what was kept, trimmed or left out). Without the ids or the token it prints exactly what it did before.
+The request id is in the request page's address; the repo connection id is on the repo's row in Settings → Repos. With your token set, the output includes `repo_docs` (the pages), `repo_docs_pages` (their keys) and `context_manifest` (what was kept, trimmed or left out). It also includes `build_commands` (your repo's build and test commands), `gate_conditions` (the security and UX conditions signed on the request) and `not_in_slots` (any text too long for the other keys, in full). Without the ids or the token it prints exactly what it did before.
 
 ## Q5 — "How do I report back, and how do I know it landed?"
 

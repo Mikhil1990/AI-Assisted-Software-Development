@@ -331,22 +331,22 @@ def build_runtime_context(
 
 # ADR 0247 (P8): the mirrored pages the planner reads for build/test commands.
 BUILD_COMMAND_ROOT_FILES = ("CLAUDE.md", "AGENTS.md")
-# A page one of the root files names by path rides too; a long roadmap named in passing does not.
-BUILD_COMMAND_LINKED_MAX_CHARS = 12_000
-# ...and only when it actually carries a run command, so a named brief or log stays out.
+# A page one of the root files names by path rides too, whatever its size (ADR 0248 §3: the
+# loader cap and the reading pass handle size) — but only when it actually carries a run
+# command, so a named brief, roadmap or log stays out.
 _COMMAND_HINT_RE = re.compile(r"`(?:uv run|\./gradlew|gradlew|npm |npx |pytest|make |cargo |go test|mvn |dotnet |pnpm |yarn )")
 
 
 def _build_command_pages(conn, org_id: str, repo_connection_id: str) -> list:
     """The root CLAUDE.md / AGENTS.md of the connection's docs mirror, plus each mirrored
-    page they name by path (≤ BUILD_COMMAND_LINKED_MAX_CHARS). `[]` when nothing is mirrored."""
+    page they name by path that carries a run command. `[]` when nothing is mirrored."""
     files = {f["file_path"]: f for f in db.get_doc_mirror_files(conn, org_id, repo_connection_id)}
     chosen = [p for p in BUILD_COMMAND_ROOT_FILES if p in files]
     for root in list(chosen):
         text = files[root].get("text") or ""
         for path in sorted(files):
             body = files[path].get("text") or ""
-            if path not in chosen and path in text and len(body) <= BUILD_COMMAND_LINKED_MAX_CHARS and _COMMAND_HINT_RE.search(body):
+            if path not in chosen and path in text and _COMMAND_HINT_RE.search(body):
                 chosen.append(path)
     return [
         {"file_path": p, "version": files[p]["version"], "content_hash": files[p]["content_hash"],

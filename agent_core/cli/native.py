@@ -94,6 +94,11 @@ def _run_inputs_output(runtime_context: Optional[dict], code_files=()) -> dict:
         "intake_answers": slots.get("CLARIFYING_ANSWERS", ""),
         "dossier_learnings": slots.get("DOSSIER_LEARNINGS", ""),
         "session_digests": slots.get("SESSION_DIGESTS", ""),
+        # ADR 0248 §4: the hosted Design run's other inputs, and the text past each cap —
+        # whole, for the Claude Code session to read itself (no reading pass here).
+        "build_commands": slots.get("BUILD_COMMANDS", ""),
+        "gate_conditions": slots.get("GATE_CONDITIONS", ""),
+        "not_in_slots": slots.get("OVERFLOW", []),
         "context_version": manifest["context_version"],
         "context_manifest": manifest,
     }

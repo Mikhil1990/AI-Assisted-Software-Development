@@ -5,23 +5,24 @@
 
 ### Entry index — newest first
 
-13 entries, 340 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+14 entries, 355 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-02 | [S4: gates show the spec (P9) + correction note (stream `agent-context`, plain /tech-change)](#2026-10-02-s4-gates-show-the-spec-p9-correction-note-stream-agent-context-plain-tech-change) | 353–366 |
-| 2026-10-02 | [S3: what Design reads and writes (stream `agent-context`, plain /tech-change, ADR 0247)](#2026-10-02-s3-what-design-reads-and-writes-stream-agent-context-plain-tech-change-adr-0247decisions0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-outmd) | 343–352 |
-| 2026-10-02 | [S2: question flow (stream `agent-context`, plain /tech-change, ADR 0246)](#2026-10-02-s2-question-flow-stream-agent-context-plain-tech-change-adr-0246decisions0246-the-design-run-waits-for-its-questions-a-decision-is-asked-once-and-ai-can-decide-is-a-recorded-delegationmd) | 319–342 |
-| 2026-10-02 | [S1: unstick the build step (stream `agent-context`, plain /tech-change, ADR 0245)](#2026-10-02-s1-unstick-the-build-step-stream-agent-context-plain-tech-change-adr-0245decisions0245-signing-the-design-also-marks-the-plan-ready-to-build-a-pending-build-gate-is-the-requests-next-actionmd) | 301–318 |
-| 2026-10-02 | [Live check of the SMS request after the B fixes (review, stream `agent-context`)](#2026-10-02-live-check-of-the-sms-request-after-the-b-fixes-review-stream-agent-context) | 253–300 |
-| 2026-10-01 | [B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)](#2026-10-01-b4-12-is-request-09-not-part-of-b1-writer-docs-lane-stream-agent-context) | 243–252 |
-| 2026-10-01 | [Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, s](#2026-10-01-request-08-b3-decided-and-specified-adr-0240-spec-phase-b89-unit-u46-writer-docs-lane-stream-agent-context) | 226–242 |
-| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 209–225 |
-| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 181–208 |
-| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 161–180 |
-| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 128–160 |
-| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 98–127 |
-| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 33–97 |
+| 2026-10-03 | [Fixes after the review of 9ad08cf (stream `agent-context`, plain /tech-change, ADR 0248)](#2026-10-03-fixes-after-the-review-of-9ad08cf-stream-agent-context-plain-tech-change-adr-0248decisions0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputsmd) | 370–382 |
+| 2026-10-02 | [S4: gates show the spec (P9) + correction note (stream `agent-context`, plain /tech-change)](#2026-10-02-s4-gates-show-the-spec-p9-correction-note-stream-agent-context-plain-tech-change) | 354–369 |
+| 2026-10-02 | [S3: what Design reads and writes (stream `agent-context`, plain /tech-change, ADR 0247)](#2026-10-02-s3-what-design-reads-and-writes-stream-agent-context-plain-tech-change-adr-0247decisions0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-outmd) | 344–353 |
+| 2026-10-02 | [S2: question flow (stream `agent-context`, plain /tech-change, ADR 0246)](#2026-10-02-s2-question-flow-stream-agent-context-plain-tech-change-adr-0246decisions0246-the-design-run-waits-for-its-questions-a-decision-is-asked-once-and-ai-can-decide-is-a-recorded-delegationmd) | 320–343 |
+| 2026-10-02 | [S1: unstick the build step (stream `agent-context`, plain /tech-change, ADR 0245)](#2026-10-02-s1-unstick-the-build-step-stream-agent-context-plain-tech-change-adr-0245decisions0245-signing-the-design-also-marks-the-plan-ready-to-build-a-pending-build-gate-is-the-requests-next-actionmd) | 302–319 |
+| 2026-10-02 | [Live check of the SMS request after the B fixes (review, stream `agent-context`)](#2026-10-02-live-check-of-the-sms-request-after-the-b-fixes-review-stream-agent-context) | 254–301 |
+| 2026-10-01 | [B4 (#12) is request 09, not part of B1 (writer, docs lane, stream `agent-context`)](#2026-10-01-b4-12-is-request-09-not-part-of-b1-writer-docs-lane-stream-agent-context) | 244–253 |
+| 2026-10-01 | [Request 08 (B3) decided and specified: ADR 0240, spec phase-b/89, unit U46 (writer, docs lane, s](#2026-10-01-request-08-b3-decided-and-specified-adr-0240-spec-phase-b89-unit-u46-writer-docs-lane-stream-agent-context) | 227–243 |
+| 2026-10-01 | [Request 07 (#13) decided and specified: ADR 0239, spec phase-b/88, unit U45 (decider + writer, d](#2026-10-01-request-07-13-decided-and-specified-adr-0239-spec-phase-b88-unit-u45-decider-writer-docs-lane-stream-agent-context) | 210–226 |
+| 2026-10-01 | [Request 06 (B1) decided and specified: ADR 0238, spec phase-b/87, unit U44 (decider + writer, do](#2026-10-01-request-06-b1-decided-and-specified-adr-0238-spec-phase-b87-unit-u44-decider-writer-docs-lane-stream-agent-context) | 182–209 |
+| 2026-10-01 | [Section B: proposed split, not yet a request (docs lane, stream `agent-context`)](#2026-10-01-section-b-proposed-split-not-yet-a-request-docs-lane-stream-agent-context) | 162–181 |
+| 2026-09-30 | [U42 specified: phase-b/85, ADR 0236 (Mode A, docs lane, stream `agent-context`)](#2026-09-30-u42-specified-phase-b85-adr-0236-mode-a-docs-lane-stream-agent-context) | 129–161 |
+| 2026-09-30 | [Section A scoped: three units, five ADRs (discovery session, docs lane, stream `agent-context`)](#2026-09-30-section-a-scoped-three-units-five-adrs-discovery-session-docs-lane-stream-agent-context) | 99–128 |
+| 2026-09-30 | [issues found, most critical first](#2026-09-30-issues-found-most-critical-first) | 34–98 |
 
 <!-- END GENERATED: log-index -->
 
@@ -364,3 +365,18 @@ two production snapshots (00:04 UTC the latest). No code or decision changed her
   - "Home says nothing waits on the owner" → true for the requester account only; the admin's Home said "Waiting on you".
   - "The spec used the round 2 'AI can decide' instead" → partly: banking/drop content came from round 1; only ux/pm used the brief's recommended options.
   - Added: the answer-reading code could not read an answer once it carried its source label — found in S2.
+- **2026-10-02 (S4 addendum, targeted tests, owner asked for only the required ones):** `test_dossier_conditional_persona_gates.py`, `test_queue_urgency.py`, `test_packets.py` → 21 passed, 12 skipped, 1 failed. The failure, `test_queue_urgency.py::test_urgency_404_and_409`, also fails at HEAD (checked in a scratch worktree): its bare `feature_scope` gate is refused "this isn't your turn yet" by the ADR 0222 turn check, not by S4. Full suite still not run.
+
+## 2026-10-03 — Fixes after the review of 9ad08cf (stream `agent-context`, plain /tech-change, [ADR 0248](../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md))
+
+- **Request:** opened [10-dossier-flow-fixes-after-sms-request](../constitution/requests/10-dossier-flow-fixes-after-sms-request/request.md); `statements.md` holds the 16 review statements verbatim and the six S1–S4 diary answers as `reconstructed` rows. Read-back (✓) is the owner's.
+- **Fix 1 — the AI's pick is kept:** `plan_submissions.submit_plan` re-attaches `delegated_to_ai` / `ai_choice` after `_ledger_rows` (other `_ledger_rows` callers unchanged); the `feature_spec_build` card's copy carries them. `packet_types` comment updated.
+- **Fix 2 — typed delegation:** `_helpers._answer_line` keeps a typed "AI can decide, but …" in the line (bare answer unchanged); the three `## AI choices` prompt rules say to obey the condition; SPA `copy.ts::decisionRowLine` adds "the person asked: …".
+- **Fix 3 — no cuts:** `run_inputs.render_run_inputs` sends the repo profile's rest to the reading pass (key `repo_profile`, label in `READING_PASS_LABELS`, `pass_chars` set by the existing generic code); `runtime_context._build_command_pages` drops the 12,000-character filter (`BUILD_COMMAND_LINKED_MAX_CHARS` removed). No panel shows plan-context text, so nothing to collapse; the "What this run read" wording stays true.
+- **Fix 4 — Claude Code inputs:** `native._run_inputs_output` adds `build_commands`, `gate_conditions`, `not_in_slots` (also on `agent-cli context`, additive). feature-planning SKILL.md: read `not_in_slots`, `### Required checks`, final Verify task. Plugin 0.6.18 → 0.6.19. Help page Q4 and its SPA bundle regenerated.
+- **Fix 6:** feature-planning SKILL.md § Output names `waiting_on_tech_lead` in feature-build's words.
+- **Docs:** ADR 0248; map/04 (row keys, plan-context keys, build_commands rule), map/05 (`plan-context` row); `blocks/feature-planning.md`. map/03 unchanged: no flow was rewired. The docs_sync sections named for `_helpers.py` (onboarding workflows, deployment view) do not describe answer lines — unaffected.
+- **Verified (scratch, no pytest):** `_answer_line` bare / "AI can decide." / typed → `_ANSWER_BLOCK_RE` reads all three back and `attach_ai_choices` marks each delegated; `submit_plan`'s ledger block on a sample (one malformed row) keeps both keys on the right row; `_build_command_pages` keeps a 20,016-character linked page; `_run_inputs_output` returns the three new keys, with overflow items `build_commands` and `repo_profile` (535 chars); SPA condition extractor in node; `npm run build` exit 0; `claude plugin validate --strict` passed; `render_help_docs.py --check` exit 0.
+- **Not verified:** the full `uv run pytest` and any test (owner rule; no test file touched); Postgres (no db change); the gate card in a browser; a real model's obedience to the condition and its reading-pass notes on the profile; the live app (waits for the owner's deploy).
+- **Tests:** not run, before or after (owner rule). Baseline stays 691 from the ledger.
+- **Next:** owner read-back of request 10's statements; owner deploy, then the demo in request.md.
