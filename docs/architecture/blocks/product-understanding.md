@@ -10,7 +10,7 @@ else depends on it, what rules govern it, and how connected is it?" — **withou
 
 One method on the same agent, **not** on that pipeline path, is the exception: `compute_required_personas`
 (unit D10, [ADR 0100](../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
-§1) makes a single class-A LLM call to propose *which personas a proposed feature needs as reviewers*
+§1) makes class-A LLM calls — **two, run at the same time since [ADR 0249](../../decisions/0249-the-request-opening-call-is-two-parallel-calls-and-a-long-model-call-gets-a-read-timeout-that-fits-its-output.md)**: call A writes the personas, constraints, UX intent, stage path and kind suggestion (a failure sets `suggestion_error` plus those parts' errors); call B writes the brief and the terms (a failure sets `brief_error`/`terms_error`); the other call's parts still land; both share one static system prefix — to propose *which personas a proposed feature needs as reviewers*
 — from **documents only** (feature description + product profile + mirrored docs + repo profile + the product's connected repos as `owner/name` — the brief's `touches.repos` may only name one of those, spec phase-b/90 — plus,
 since unit D15 ([ADR 0104](../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
 §2/§3, spec [phase-d/23](../../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)

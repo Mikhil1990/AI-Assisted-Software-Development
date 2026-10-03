@@ -879,6 +879,9 @@ POST /api/dossiers/{id}/level-1   (empty body; 409 while a level_1_decision is p
     is resolved (a superseding gate); refused with 409 while one is pending.  At submission
     required_personas.proposed is empty; the open-dossier job refreshes it on the still-pending
     gate (db.refresh_level_1_dispatch_personas) and records suggestion_error on failure.
+    ADR 0249: compute_required_personas is two parallel model calls — A (personas, constraints,
+    ux_intent, stage_path, kind) and B (brief, terms) — each failing alone; a model call waits
+    max(90, max_tokens/50) s and retries a read timeout once.
     Spec phase-b/90 (ADR 0241): the same job, right after it stores the brief, writes the brief's
     repos onto that pending gate at the TOP level of patch_data — `brief_repos` (connection ids,
     matched by `_helpers.match_brief_repos` on `owner/name`) and `brief_repos_unmatched` (names that

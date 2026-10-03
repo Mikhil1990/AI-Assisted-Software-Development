@@ -148,6 +148,11 @@ class UnifiedLLMClient:
             # Fallback to standard OpenAI-compatible API
             return self._call_openai(system_prompt, user_content)
 
+    def _read_timeout(self) -> tuple:
+        # (connect, read) seconds. 50 tokens/s is a slow floor for the whole output, thinking
+        # included (ADR 0122), so a 32,000-token ceiling waits 640 s and 4,000 waits 90 s (ADR 0249).
+        return (10, max(90, self.config.max_tokens / 50))
+
     def _call_with_retry(self, url: str, headers: Dict[str, str], payload: Dict[str, Any]) -> requests.Response:
         """Helper to execute requests with exponential backoff retry logic."""
         retries = 0
@@ -155,7 +160,7 @@ class UnifiedLLMClient:
 
         while retries <= self.config.max_retries:
             try:
-                response = requests.post(url, headers=headers, json=payload, timeout=90)
+                response = requests.post(url, headers=headers, json=payload, timeout=self._read_timeout())
                 
                 # Check for rate limit (429) or server errors (5xx)
                 if response.status_code == 429:
@@ -178,14 +183,17 @@ class UnifiedLLMClient:
                 return response
             except requests.exceptions.RequestException as e:
                 retries += 1
-                if retries > self.config.max_retries:
+                # A read timeout already had its full wait: retry it once, not max_retries times.
+                if retries > self.config.max_retries or (
+                    isinstance(e, requests.exceptions.ReadTimeout) and retries > 1
+                ):
                     raise e
                 logger.warning(f"Request failed ({str(e)}). Retrying in {delay}s...")
                 time.sleep(delay)
                 delay *= 2
 
         # If we exhausted retries, make one final call to let it raise or return the error
-        return requests.post(url, headers=headers, json=payload, timeout=90)
+        return requests.post(url, headers=headers, json=payload, timeout=self._read_timeout())
 
     def _capture_openai_usage(self, data: Dict[str, Any]) -> None:
         """Read the OpenAI/Fireworks `usage` block off a 200 response into `last_usage`

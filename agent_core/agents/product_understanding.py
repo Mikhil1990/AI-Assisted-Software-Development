@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -35,7 +36,10 @@ _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 # dropped with a logged warning, never passed through (Step 3).
 REQUIRED_PERSONA_VOCABULARY = frozenset(_PERSONAS)
 
-_REQUIRED_PERSONAS_SYSTEM_PROMPT = """You are the Product Understanding Agent deciding \
+# The request-opening pass is two calls run at the same time (ADR 0249): call A decides who and
+# which path, call B drafts the brief. One shared static prefix (ADR 0117) opens both system texts;
+# the part's own JSON shape and rules come last.
+_REQUIRED_PERSONAS_SHARED_SYSTEM = """You are the Product Understanding Agent deciding \
 WHICH PERSONAS a proposed feature requires as reviewers, and drafting the FEATURE BRIEF \
 — the shared context every persona will read at the gates that follow.
 
@@ -51,7 +55,12 @@ answer by itself — the same kind label sits on a trivial change and a sweeping
 read the write-up and the documents to decide who is actually needed. A missing kind, or \
 a kind of "other", means the requester gave you no such hint at all; do not invent one.
 
-Return a single JSON object, nothing else:
+Allowed persona values (use no others): business_stakeholder, product_manager, \
+domain_expert, tech_lead, qa_test_owner, architect, ux_designer, sre_ops, \
+security_compliance.
+"""
+
+_REQUIRED_PERSONAS_PART_A = """Return a single JSON object, nothing else:
 
   {
     "required_personas": [
@@ -61,6 +70,55 @@ Return a single JSON object, nothing else:
     ],
     "over_inclusive": <true|false>,
     "over_inclusive_note": "<if over_inclusive: which personas were the marginal calls; else null>",
+    "constraints": [
+      {"constraint": "<a non-negotiable security/compliance rule this feature must follow>",
+       "source": "<the document this rule comes from>"}
+    ],
+    "ux_intent": [
+      {"intent": "<the intended look or behaviour a UX designer should sign off on>",
+       "source": "<the document this intent comes from>"}
+    ],
+    "stage_path": ["<ordered subset of: intake, triage, analysis, design, implementation, \
+verification, release_readiness — only the stages this request genuinely needs, in that \
+fixed order>"],
+    "suggested_kind": "<only when it disagrees with the requester's own kind label below — \
+one of feature, enhancement, bug, incident, security, tech_debt, hotfix, compliance, \
+other; omit or null when you agree with the requester>",
+    "suggested_kind_reason": "<one line: why you'd call it a different kind — omit or null \
+when suggested_kind is omitted>"
+  }
+
+Rules:
+- Be OVER-INCLUSIVE. When the evidence does not settle whether a persona is needed, \
+INCLUDE them, set "over_inclusive": true, and name them in "over_inclusive_note". An \
+exact-but-wrong set is the failure mode; an imprecise-but-complete one is the design. A \
+human trims the set down cheaply at the level-1 gate.
+- An EMPTY set is a legal answer. A dependency bump or a pure refactor may genuinely \
+need nobody — return "required_personas": [] with "over_inclusive": false.
+- "ux_designer" and "product_manager" are DISTINCT personas held by distinct people. A \
+feature that changes a user-facing flow needs ux_designer; do not fold them together.
+- Ground every "reason" in the documents you were given.
+- "constraints" names this feature's non-negotiable security/compliance rules — ground each \
+in a document, never invent one to fill the list. "ux_intent" names the look or behaviour a \
+UX designer should sign off on — what the feature should look and feel like, never a \
+technical implementation detail. Both entries MUST carry a non-empty "source"; an entry with \
+no source is dropped, never guessed. Both lists are legal empty — most features carry no \
+new security constraint or UX-specific intent worth naming.
+- "stage_path" names only the stages this request genuinely needs, from the seven listed \
+above, in that fixed order — never invent a stage outside that list and never reorder them. \
+A trivial fix may need only intake/triage/implementation/verification/release_readiness; a \
+genuinely new capability likely needs all seven. This judgment is independent of every other \
+field above — do not let your own kind or persona-set calls talk you out of a stage a \
+different part of the evidence supports.
+- "suggested_kind" is your own independent second opinion on the requester's KIND label, not \
+a restatement of it. Return it, with "suggested_kind_reason", ONLY when you would genuinely \
+call it something else than the requester did; when you agree, omit both fields entirely (or \
+set them null) — a suggestion that just restates the input is noise, not a second opinion.
+"""
+
+_REQUIRED_PERSONAS_PART_B = """Return a single JSON object, nothing else:
+
+  {
     "brief": {
       "meaning": "<a few sentences: what this feature means, from a product expert's point of view>",
       "touches": {
@@ -85,39 +143,10 @@ Return a single JSON object, nothing else:
       {"term": "<a term this feature uses that a signer needs defined>",
        "meaning": "<its meaning, as this feature uses it>",
        "source": "<where this came from — e.g. 'product §12 glossary' or 'new to this product'>"}
-    ],
-    "constraints": [
-      {"constraint": "<a non-negotiable security/compliance rule this feature must follow>",
-       "source": "<the document this rule comes from>"}
-    ],
-    "ux_intent": [
-      {"intent": "<the intended look or behaviour a UX designer should sign off on>",
-       "source": "<the document this intent comes from>"}
-    ],
-    "stage_path": ["<ordered subset of: intake, triage, analysis, design, implementation, \
-verification, release_readiness — only the stages this request genuinely needs, in that \
-fixed order>"],
-    "suggested_kind": "<only when it disagrees with the requester's own kind label below — \
-one of feature, enhancement, bug, incident, security, tech_debt, hotfix, compliance, \
-other; omit or null when you agree with the requester>",
-    "suggested_kind_reason": "<one line: why you'd call it a different kind — omit or null \
-when suggested_kind is omitted>"
+    ]
   }
 
-Allowed persona values (use no others): business_stakeholder, product_manager, \
-domain_expert, tech_lead, qa_test_owner, architect, ux_designer, sre_ops, \
-security_compliance.
-
 Rules:
-- Be OVER-INCLUSIVE. When the evidence does not settle whether a persona is needed, \
-INCLUDE them, set "over_inclusive": true, and name them in "over_inclusive_note". An \
-exact-but-wrong set is the failure mode; an imprecise-but-complete one is the design. A \
-human trims the set down cheaply at the level-1 gate.
-- An EMPTY set is a legal answer. A dependency bump or a pure refactor may genuinely \
-need nobody — return "required_personas": [] with "over_inclusive": false.
-- "ux_designer" and "product_manager" are DISTINCT personas held by distinct people. A \
-feature that changes a user-facing flow needs ux_designer; do not fold them together.
-- Ground every "reason" in the documents you were given.
 - "touches.repos" may contain ONLY names from the "Connected repos" list, copied exactly. \
 Never invent, shorten or reformat a name; when none of the listed repos is touched, or the \
 list is empty, return [].
@@ -144,23 +173,8 @@ product's §12 glossary (given to you in the product profile / mirrored docs), s
 "source" to name that glossary; otherwise set "source" to "new to this product". Every \
 entry MUST carry a non-empty "source" — an entry with no source is dropped, never guessed. \
 An empty "terms" list is a legal answer.
-- "constraints" names this feature's non-negotiable security/compliance rules — ground each \
-in a document, never invent one to fill the list. "ux_intent" names the look or behaviour a \
-UX designer should sign off on — what the feature should look and feel like, never a \
-technical implementation detail. Both entries MUST carry a non-empty "source"; an entry with \
-no source is dropped, never guessed. Both lists are legal empty — most features carry no \
-new security constraint or UX-specific intent worth naming.
-- "stage_path" names only the stages this request genuinely needs, from the seven listed \
-above, in that fixed order — never invent a stage outside that list and never reorder them. \
-A trivial fix may need only intake/triage/implementation/verification/release_readiness; a \
-genuinely new capability likely needs all seven. This judgment is independent of every other \
-field above — do not let your own kind or persona-set calls talk you out of a stage a \
-different part of the evidence supports.
-- "suggested_kind" is your own independent second opinion on the requester's KIND label, not \
-a restatement of it. Return it, with "suggested_kind_reason", ONLY when you would genuinely \
-call it something else than the requester did; when you agree, omit both fields entirely (or \
-set them null) — a suggestion that just restates the input is noise, not a second opinion.
 """
+
 
 # The three org/repo documents come first and the per-feature blocks last, deliberately.
 # They are byte-identical for every feature in an org, so as a prefix they cache across
@@ -596,7 +610,11 @@ class ProductUnderstandingAgent(BaseAgent):
         ``owner/name``; the brief's ``touches.repos`` is told to choose only from it. The parser
         is unchanged — matching a name to a connection is code (`match_brief_repos`), not this pass.
 
-        Unit U15 (ADR 0194 §2): the same call also drafts the FEATURE BRIEF — ``brief`` is the
+        ADR 0249: the reply is two parallel calls — A (personas, constraints, UX intent, stage
+        path, kind) and B (brief, terms) — each failing alone. A's failure is returned as
+        ``suggestion_error`` (plus its parts' errors), B's as ``brief_error``/``terms_error``.
+
+        Unit U15 (ADR 0194 §2, now call B): the call also drafts the FEATURE BRIEF — ``brief`` is the
         draft (``meaning``, ``touches``, ``decisions_needed``, ``sources``) or ``None`` on any
         failure, with ``brief_error`` naming why. The two halves of the reply are parsed and
         may fail **independently** — a malformed brief never discards a well-formed persona
@@ -641,23 +659,44 @@ class ProductUnderstandingAgent(BaseAgent):
             repo_profile=_render_document(repo_profile),
             repo_names="\n".join(f"- {n}" for n in repo_names) if repo_names else "(none connected)",
         )
-        raw = self.llm_client.call(_REQUIRED_PERSONAS_SYSTEM_PROMPT, user_content)
+        # Two calls at the same time (ADR 0249): A = who and which path, B = the brief and its
+        # terms. The documents come first, then the part's own shape and rules (ADR 0117: the second
+        # call re-reads the first call's cached prefix). One client is shared: nothing on this path
+        # reads `last_usage`. Each call fails on its own, so one slow reply never loses the other part.
+        def _run(part_prompt: str, parse: Any) -> Dict[str, Any]:
+            raw = self.llm_client.call(_REQUIRED_PERSONAS_SHARED_SYSTEM, user_content + "\n\n" + part_prompt)
+            try:
+                obj = _extract_json(raw)
+            except (ValueError, json.JSONDecodeError):
+                raise ValueError("the model's reply was not parseable JSON") from None
+            if not isinstance(obj, dict):
+                raise ValueError("the model's reply was not a JSON object")
+            return parse(obj)
 
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            future_a = pool.submit(_run, _REQUIRED_PERSONAS_PART_A, lambda o: self._parse_persona_part(o, work_kind))
+            future_b = pool.submit(_run, _REQUIRED_PERSONAS_PART_B, self._parse_brief_part)
+
+        result = dict(empty_result)
         try:
-            obj = _extract_json(raw)
-        except (ValueError, json.JSONDecodeError):
-            logger.warning(
-                "product_understanding.compute_required_personas: response was not "
-                "parseable JSON — returning an empty required-persona set."
-            )
-            return empty_result
-        if not isinstance(obj, dict):
-            logger.warning(
-                "product_understanding.compute_required_personas: JSON was not an "
-                "object — returning an empty required-persona set."
-            )
-            return empty_result
+            result.update(future_a.result())
+        except Exception as exc:  # noqa: BLE001 - a failed call A must not discard call B
+            message = str(exc) or type(exc).__name__
+            logger.warning("product_understanding.compute_required_personas: call A failed: %s", message)
+            result["suggestion_error"] = message
+            for key in ("constraints_error", "ux_intent_error", "stage_path_error", "kind_suggestion_error"):
+                result[key] = message
+        try:
+            result.update(future_b.result())
+        except Exception as exc:  # noqa: BLE001 - a failed call B must not discard call A
+            message = str(exc) or type(exc).__name__
+            logger.warning("product_understanding.compute_required_personas: call B failed: %s", message)
+            result["brief_error"] = message
+            result["terms_error"] = message
+        return result
 
+    def _parse_persona_part(self, obj: Dict[str, Any], work_kind: Optional[str]) -> Dict[str, Any]:
+        """Parse call A's reply (ADR 0249): personas, constraints, UX intent, stage path, kind."""
         cleaned: List[Dict[str, Any]] = []
         seen: set = set()
         for entry in obj.get("required_personas") or []:
@@ -683,74 +722,6 @@ class ProductUnderstandingAgent(BaseAgent):
 
         over_inclusive = bool(obj.get("over_inclusive")) and bool(cleaned)
         note = obj.get("over_inclusive_note")
-
-        # unit U15 (ADR 0194 §2): the brief half parses independently of the persona-set
-        # half above — a malformed brief must never discard a valid persona set, and a
-        # malformed persona set must never skip the brief. Each half fails open on its own.
-        brief: Optional[Dict[str, Any]] = None
-        brief_error: Optional[str] = None
-        try:
-            raw_brief = obj.get("brief")
-            if raw_brief is None:
-                brief_error = "the model returned no brief"
-            elif not isinstance(raw_brief, dict):
-                brief_error = "the brief was not a JSON object"
-            else:
-                touches = raw_brief.get("touches") if isinstance(raw_brief.get("touches"), dict) else {}
-                brief = {
-                    "meaning": str(raw_brief.get("meaning") or "").strip(),
-                    "touches": {
-                        "block_keys": [str(v) for v in (touches.get("block_keys") or [])],
-                        "seam_keys": [str(v) for v in (touches.get("seam_keys") or [])],
-                        "repos": [str(v) for v in (touches.get("repos") or [])],
-                        "note": str(touches.get("note") or "").strip(),
-                    },
-                    "decisions_needed": [_clean_decision_needed(d) for d in (raw_brief.get("decisions_needed") or []) if isinstance(d, dict) and str(d.get("question") or "").strip()],
-                    "sources": [
-                        {
-                            "arc42_section": str((s or {}).get("arc42_section") or "").strip(),
-                            "version_read": (s or {}).get("version_read"),
-                        }
-                        for s in (raw_brief.get("sources") or [])
-                        if isinstance(s, dict) and str(s.get("arc42_section") or "").strip()
-                    ],
-                }
-                if not brief["meaning"]:
-                    brief = None
-                    brief_error = "the brief had no meaning section"
-        except Exception as exc:  # noqa: BLE001 - the brief half must never raise
-            brief = None
-            brief_error = str(exc) or type(exc).__name__
-
-        # unit U24 (ADR 0212 §4, spec phase-b/73 VD1): a third independent half — the
-        # terms a signer needs defined. Parses on its own, same fail-open discipline as
-        # the brief half above; a malformed terms list never discards persona set or brief.
-        terms: List[Dict[str, Any]] = []
-        terms_error: Optional[str] = None
-        try:
-            raw_terms = obj.get("terms")
-            if raw_terms is None:
-                terms_error = "the model returned no terms"
-            elif not isinstance(raw_terms, list):
-                terms_error = "terms was not a JSON list"
-            else:
-                for entry in raw_terms:
-                    if not isinstance(entry, dict):
-                        continue
-                    source = str(entry.get("source") or "").strip()
-                    term = str(entry.get("term") or "").strip()
-                    if not source or not term:
-                        continue
-                    terms.append(
-                        {
-                            "term": term,
-                            "meaning": str(entry.get("meaning") or "").strip(),
-                            "source": source,
-                        }
-                    )
-        except Exception as exc:  # noqa: BLE001 - the terms half must never raise
-            terms = []
-            terms_error = str(exc) or type(exc).__name__
 
         # unit U25 (ADR 0212 §4, spec phase-b/73 VD5): a fourth and fifth independent
         # half — Security's non-negotiable constraints and UX's intended look/behaviour.
@@ -858,14 +829,11 @@ class ProductUnderstandingAgent(BaseAgent):
             suggested_kind_reason = None
             kind_suggestion_error = str(exc) or type(exc).__name__
 
+
         return {
             "required_personas": cleaned,
             "over_inclusive": over_inclusive,
             "over_inclusive_note": (str(note).strip() if over_inclusive and note else None),
-            "brief": brief,
-            "brief_error": brief_error,
-            "terms": terms,
-            "terms_error": terms_error,
             "constraints": constraints,
             "constraints_error": constraints_error,
             "ux_intent": ux_intent,
@@ -876,3 +844,75 @@ class ProductUnderstandingAgent(BaseAgent):
             "suggested_kind_reason": suggested_kind_reason,
             "kind_suggestion_error": kind_suggestion_error,
         }
+
+    def _parse_brief_part(self, obj: Dict[str, Any]) -> Dict[str, Any]:
+        """Parse call B's reply (ADR 0249): the brief and its terms."""
+        # unit U15 (ADR 0194 §2): the brief half parses independently of the persona-set
+        # half above — a malformed brief must never discard a valid persona set, and a
+        # malformed persona set must never skip the brief. Each half fails open on its own.
+        brief: Optional[Dict[str, Any]] = None
+        brief_error: Optional[str] = None
+        try:
+            raw_brief = obj.get("brief")
+            if raw_brief is None:
+                brief_error = "the model returned no brief"
+            elif not isinstance(raw_brief, dict):
+                brief_error = "the brief was not a JSON object"
+            else:
+                touches = raw_brief.get("touches") if isinstance(raw_brief.get("touches"), dict) else {}
+                brief = {
+                    "meaning": str(raw_brief.get("meaning") or "").strip(),
+                    "touches": {
+                        "block_keys": [str(v) for v in (touches.get("block_keys") or [])],
+                        "seam_keys": [str(v) for v in (touches.get("seam_keys") or [])],
+                        "repos": [str(v) for v in (touches.get("repos") or [])],
+                        "note": str(touches.get("note") or "").strip(),
+                    },
+                    "decisions_needed": [_clean_decision_needed(d) for d in (raw_brief.get("decisions_needed") or []) if isinstance(d, dict) and str(d.get("question") or "").strip()],
+                    "sources": [
+                        {
+                            "arc42_section": str((s or {}).get("arc42_section") or "").strip(),
+                            "version_read": (s or {}).get("version_read"),
+                        }
+                        for s in (raw_brief.get("sources") or [])
+                        if isinstance(s, dict) and str(s.get("arc42_section") or "").strip()
+                    ],
+                }
+                if not brief["meaning"]:
+                    brief = None
+                    brief_error = "the brief had no meaning section"
+        except Exception as exc:  # noqa: BLE001 - the brief half must never raise
+            brief = None
+            brief_error = str(exc) or type(exc).__name__
+
+        # unit U24 (ADR 0212 §4, spec phase-b/73 VD1): a third independent half — the
+        # terms a signer needs defined. Parses on its own, same fail-open discipline as
+        # the brief half above; a malformed terms list never discards persona set or brief.
+        terms: List[Dict[str, Any]] = []
+        terms_error: Optional[str] = None
+        try:
+            raw_terms = obj.get("terms")
+            if raw_terms is None:
+                terms_error = "the model returned no terms"
+            elif not isinstance(raw_terms, list):
+                terms_error = "terms was not a JSON list"
+            else:
+                for entry in raw_terms:
+                    if not isinstance(entry, dict):
+                        continue
+                    source = str(entry.get("source") or "").strip()
+                    term = str(entry.get("term") or "").strip()
+                    if not source or not term:
+                        continue
+                    terms.append(
+                        {
+                            "term": term,
+                            "meaning": str(entry.get("meaning") or "").strip(),
+                            "source": source,
+                        }
+                    )
+        except Exception as exc:  # noqa: BLE001 - the terms half must never raise
+            terms = []
+            terms_error = str(exc) or type(exc).__name__
+
+        return {"brief": brief, "brief_error": brief_error, "terms": terms, "terms_error": terms_error}

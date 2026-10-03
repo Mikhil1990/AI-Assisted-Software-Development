@@ -23,6 +23,7 @@ It closes only when shown on **Shown on**, covering **Walk**, and accepted by th
 | Spec | The part of the scenario it moves | Status |
 |---|---|---|
 | — (plain /tech-change, [ADR 0248](../../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md)) | the AI's pick and the typed condition on the build-gate row; nothing cut from what a run reads; plan-context inputs | code built 2026-10-03, not demoed |
+| — (plain /tech-change, [ADR 0249](../../../decisions/0249-the-request-opening-call-is-two-parallel-calls-and-a-long-model-call-gets-a-read-timeout-that-fits-its-output.md)) | opening a request no longer loses every part to one 90 s timeout: two parallel calls, a read timeout that fits the output | code built 2026-10-03, not demoed |
 
 **Not yet covered:** nothing — waits for the owner's deploy and demo.
 

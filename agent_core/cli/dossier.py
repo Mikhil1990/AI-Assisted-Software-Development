@@ -399,6 +399,7 @@ def _compute_and_store_required_personas(
                 request_text=request_text,
                 repo_names=repo_names,
             )
+            suggestion_error = result.get("suggestion_error")  # call A failed alone (ADR 0249)
             proposed = result["required_personas"]
             over_inclusive = result["over_inclusive"]
             note = result["over_inclusive_note"]
