@@ -385,6 +385,8 @@ export const PACKET_CONTENTS = {
  * on the `test_coverage` gate's own card and the request page's §10 view.
  */
 export const TEST_PLAN = {
+  // ADR 0207 2026-10-03 note: approving QA's sign-off also signs the current test plan.
+  approveLabel: "Approve and sign test plan",
   panelLabel: "Test plan drafted by the QE agent",
   coverageNotesLabel: "Coverage notes",
   casesLabel: "Cases",

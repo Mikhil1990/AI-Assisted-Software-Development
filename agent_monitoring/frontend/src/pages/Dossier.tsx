@@ -1401,7 +1401,9 @@ function SignoffTabBody({
             approval={gate}
             onResolved={onAction}
             canDecide={canAct}
-            approveLabel={isClosingGoNoGo ? "Approve (go/no-go)" : "Approve"}
+            approveLabel={
+              isClosingGoNoGo ? "Approve (go/no-go)" : gate.type === "test_coverage" ? TEST_PLAN.approveLabel : "Approve"
+            }
             allowSendBack={!isClosingGoNoGo}
             suggestedReasons={
               section.key === "03" && specAlternatives.length > 0

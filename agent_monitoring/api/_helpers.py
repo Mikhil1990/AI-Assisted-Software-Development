@@ -5081,22 +5081,36 @@ def _approve_dossier_gate(
         raise LookupError(f"No dossier found for approval {approval['id']}")
     _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
 
+    if approval["type"] == "test_coverage":
+        # ADR 0207 2026-10-03 note: approving QA's sign-off also signs the dossier's current
+        # test plan — one decision, one card — mirroring `_approve_feature_spec_build_approval`.
+        # Same "current" rule as `_test_coverage_test_plan`: the newest version.
+        plans = db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="test_plan")
+        test_plan = plans[-1] if plans else None
+        if test_plan and test_plan["status"] not in ("signed", "superseded", "withdrawn"):
+            db.sign_packet(conn, org_id, test_plan["id"], signed_by=resolved_by)
+            # As `api_sign_packet`: closes the 'VyomGrid · QA sign-off' check. Best-effort —
+            # a failure here never fails the approval.
+            try:
+                enqueue_qa_check_job(conn, org_id, dossier["id"], "success", None, resolved_by)
+            except Exception:
+                logger.exception("qa-check enqueue failed for signed test_plan %s", test_plan["id"])
+
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
 
     if approval["type"] == "feature_scope":
         sections = json.loads(dossier["sections_json"])
         if _is_closing_go_no_go(conn, org_id, approval, dossier):
             db.close_dossier(conn, org_id, dossier["id"])
-            # unit D8 (ADR 0094 §5/§6, `tasks/09`): the second and last mandatory human
-            # touchpoint. Write what the work really reached, then ask the signer about
-            # any section where that differs from what was predicted at level 1. Never
-            # fails the close — a benchmark bookkeeping error must not block a feature.
+            # unit D8 (ADR 0094 §5, `tasks/09`): write what the work really reached. No
+            # person is asked about a difference from the prediction (ADR 0250 §1) — it goes
+            # into the session digest's "Not met at close". Never fails the close — a
+            # benchmark bookkeeping error must not block a feature.
             try:
                 from agent_monitoring import benchmark
 
                 closed_dossier = db.get_dossier(conn, org_id, dossier["id"])
                 benchmark.write_actual_touches(conn, org_id, closed_dossier)
-                benchmark.open_drift_checks(conn, org_id, closed_dossier)
             except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close
                 logger.exception("benchmark close-time bookkeeping failed for dossier %s", dossier["id"])
             # unit D18 (ADR 0112 §2/§3, spec phase-d/27 `tasks/01`): the terminal close is
@@ -8087,6 +8101,25 @@ def _assemble_decision_record(conn, org_id: str, dossier: dict, closed_by: Optio
         if isinstance(v, dict)
     ]
     record = {"closed": closed, "gates": gates, "send_backs": send_backs}
+    # ADR 0250 §2: what the work did not meet is recorded here, never asked — the
+    # planned-vs-actual difference and each finished PR review's criteria not `met`. Only a
+    # shipped close writes `actual` touches, so a killed request records none of this.
+    if closed and closed["event"] == "shipped":
+        from agent_monitoring import benchmark
+
+        _, unpredicted, unreached = benchmark.touch_difference(conn, org_id, dossier["id"])
+        review_items = [
+            {"pr_url": url, "criterion": c.get("criterion"), "verdict": c.get("verdict")}
+            for url, entry in request_pr_reviews(dossier).items()
+            if entry.get("status") == "done"
+            for c in entry.get("criteria") or []
+            if isinstance(c, dict) and c.get("verdict") != "met"
+        ]
+        record["not_met"] = {
+            "unpredicted": [f"{t} {k}" for t, k in unpredicted],
+            "unreached": [f"{t} {k}" for t, k in unreached],
+            "pr_review": review_items,
+        }
     if payload.get("owed_evidence"):
         record["owed_evidence"] = payload["owed_evidence"]
         record["acknowledged_missing_evidence"] = bool(payload.get("acknowledged_missing_evidence"))

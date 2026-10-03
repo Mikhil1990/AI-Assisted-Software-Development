@@ -120,6 +120,7 @@ def _open_section(contexts: List[ContextBus]) -> str:
 
 
 _DECISION_RECORD_HEADING = "## The decision record"
+_VERDICT_WORDS = {"partly_met": "partly met", "not_met": "not met", "cant_tell": "can't tell"}
 
 
 def _who(name: Optional[str]) -> str:
@@ -178,6 +179,17 @@ def _decision_record_section(record: Optional[Dict[str, Any]]) -> str:
             else _NONE_RECORDED
         ),
     ]
+    not_met = record.get("not_met")
+    if not_met is not None:
+        # ADR 0250 §2: recorded, never asked — no person classifies these after close.
+        lines = [f"- Changed but not planned: {x}" for x in not_met.get("unpredicted") or []]
+        lines += [f"- Planned but not changed: {x}" for x in not_met.get("unreached") or []]
+        lines += [
+            f"- PR review — {_VERDICT_WORDS.get(i.get('verdict'), i.get('verdict') or 'not met')}: "
+            f"{i.get('criterion') or 'criterion'} ({i.get('pr_url')})"
+            for i in not_met.get("pr_review") or []
+        ]
+        parts.append("### Not met at close\n" + ("\n".join(lines) if lines else _NONE_RECORDED))
     if owed:
         ack = "acknowledged" if record.get("acknowledged_missing_evidence") else "not acknowledged"
         parts.append(

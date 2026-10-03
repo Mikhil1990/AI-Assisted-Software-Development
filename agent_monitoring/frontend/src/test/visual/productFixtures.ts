@@ -114,7 +114,7 @@ const SEAMS = [
 const BENCHMARK = {
   product_id: "prod-1", computed_at_request_time: true, window: "Last 90 days", callbacks: 3, unknown_consumer_callbacks: 1, note: "",
   per_feature: [
-    { dossier_id: "d1", callbacks: 2, unknown_consumer_callbacks: 1, matched: 4, unpredicted: 1, unreached: 0, human_classification: "pending", joint_reading: "callbacks and drift — both signals need attention" },
+    { dossier_id: "d1", callbacks: 2, unknown_consumer_callbacks: 1, matched: 4, unpredicted: 1, unreached: 0, human_classification: "not_classified", joint_reading: "callbacks and drift — both signals need attention" },
     { dossier_id: "d2", callbacks: 0, unknown_consumer_callbacks: 0, matched: 6, unpredicted: 0, unreached: 0, human_classification: "fine", joint_reading: "success — low callbacks and predicted matched actual" },
   ],
 };

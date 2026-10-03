@@ -101,7 +101,9 @@ outcome** — every failure here, including `github_api.GitHubPermissionMissing`
 `{"qa_check_error": "<text>"}` on the dossier's meta instead of raised; `cmd_qe_draft`'s own
 exit code is never affected. **Closed** by a small hosted `qa-check` job, never inline (ADR
 0059): `agent_monitoring.api._app.py::api_sign_packet` enqueues `outcome="success"` right after
-signing a dossier's `test_plan` packet, and
+signing a dossier's `test_plan` packet — and so does `_helpers._approve_dossier_gate` when a
+`test_coverage` gate is approved and it signs the dossier's current, still-unsigned `test_plan` as
+the approver (ADR 0207 2026-10-03 note) — and
 `agent_monitoring.api._helpers.resolve_approval_decision` enqueues `outcome="action_required"`
 (carrying the reason) when a dossier's `test_coverage` gate is rejected, killed or recycled —
 both via `_helpers.enqueue_qa_check_job` (dedupes on `--dossier-id`+`--outcome` among queued
@@ -1033,9 +1035,11 @@ Advisory by construction: nothing in this flow resolves, blocks or reopens an ap
 
 Unit D8 · spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/tasks/08-seam-change-approval.md)
 `tasks/08`+`tasks/09` (session B5, **built 2026-09-06**). `tasks/08` is the mid-flight callback;
-`tasks/09` is the close-time drift check — the **second and last** mandatory human touchpoint
-(ADR 0094 §7; the first is R15's level-1 gate). No migration in either task: `seam_change` and
-`drift_check` are new `type` values on the existing `approvals` table.
+`tasks/09` was the close-time drift check. **Since [ADR 0250](../../../decisions/0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md)
+(2026-10-03) the close opens no `drift_check`**; the two mandatory touchpoints are R15's level-1
+gate and the closing go/no-go. No migration in either task: `seam_change` and `drift_check` are
+`type` values on the existing `approvals` table (migration `0070` only withdrew the pending
+`drift_check` rows).
 
 ```
 POST /api/seams/{seam_key}/changes   {product_id, dossier_id, repo_connection_id?,
@@ -1082,26 +1086,27 @@ POST /api/approvals/{id}/reject   (type == seam_change)   → writes NOTHING —
       an automatic consequence of the flow, not a signal of what the work touched — and
       §03, a dossier section, is never a block's or seam's describing_section and so never
       lands in `predicted`. Counting it opened a drift_check on EVERY close
-  → benchmark.open_drift_checks(conn, org, dossier)
-      diff = predicted ^ actual (symmetric — either direction).  no diff ⇒ nothing opens.
-      diff ⇒ one drift_check approval PER AFFECTED SECTION (not per block/seam), assigned to
-      whoever signed that section (section_ratification.resolved_by, else claims_json's
-      accountable persona, else the org admin).  patch_data = {dossier_id, arc42_section,
-      predicted, actual, classification: null}.  Idempotent — a section already carrying a
-      drift_check for this dossier is skipped
+  (no drift_check opens — ADR 0250 §1; `open_drift_checks` is removed)
+  → _close_bound_session_for_dossier → _write_session_digest_stage1 → _assemble_decision_record
+      record["not_met"] = {unpredicted, unreached} from benchmark.touch_difference (the same
+      sets the benchmark counts) + every PR-review criterion whose verdict is not `met`
+      (request_pr_reviews, status done).  Rendered as `### Not met at close` inside
+      `## The decision record` — deterministic, no model call; Stage 2 keeps the record
+      block verbatim, and `close-update` reads it in the stored digest
 
-POST /api/approvals/{id}/approve   (type == drift_check)  → classification="fine" — no miss.
-POST /api/approvals/{id}/reject    (type == drift_check)  → classification="something_wrong" —
-  a miss; the reject reason is the note.  NEITHER writes section text — the section's derived
-  text already followed reality through the ordinary re-derivation path (ADR 0094 §6); an
-  unresolved drift_check reports "pending" — neither a miss nor a success
+Old drift_check rows only (history; none open since migration 0070 withdrew the pending ones):
+POST /api/approvals/{id}/approve   (type == drift_check)  → classification="fine".
+POST /api/approvals/{id}/reject    (type == drift_check)  → classification="something_wrong";
+  the reject reason is the note.  NEITHER writes section text.
 
 GET /api/products/{id}/benchmark   → agent_monitoring.benchmark.compute_benchmark — COMPUTED AT
   REQUEST TIME from approvals + dossier_touches, no cache, no stored score:
     - callbacks per feature = seam_change approvals grouped by raising dossier_id
     - unknown_consumer_callbacks = the subset whose patch_data.unknown_consumer_caused is true
     - matched / unpredicted / unreached predicted-vs-actual counts, human_classification
-      (fine｜something_wrong｜pending) from the section's drift_check approval(s)
+      (fine｜something_wrong｜not_classified): an answered old drift_check keeps its answer;
+      a difference with no answer (no drift_check, or a withdrawn one) is not_classified —
+      never "pending" (ADR 0250 §3).  No miss count.
     - joint_reading: low callbacks + predicted≈actual = success; low callbacks + predicted≠actual
       = silent drift — the two signals are reported side by side, never one collapsed score
   It gates NOTHING — no threshold, no warning banner, no blocked dossier anywhere in this path

@@ -1431,6 +1431,7 @@ export function declarePacketAbsent(
 ): Promise<Packet> {
   return request(`/packets/absent`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type, subject_id: subjectId, reason }),
   });
 }
@@ -1446,6 +1447,7 @@ export function uploadPacket(
 ): Promise<Packet> {
   return request(`/packets/upload`, {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type, subject_id: subjectId, document }),
   });
 }
@@ -1453,7 +1455,11 @@ export function uploadPacket(
 // unit D10 (ADR 0035, ADR 0099 §5): the only call that moves a packet to `signed` — a
 // human action, visibly separate from the shape-review verdict.
 export function signPacket(packetId: string): Promise<Packet> {
-  return request(`/packets/${packetId}/sign`, { method: "POST", body: JSON.stringify({}) });
+  return request(`/packets/${packetId}/sign`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({}),
+  });
 }
 
 // --- Notification preferences (Phase D spec 08, task 02) -----------------

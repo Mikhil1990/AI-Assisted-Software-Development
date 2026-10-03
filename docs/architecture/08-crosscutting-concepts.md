@@ -81,9 +81,12 @@ flow as the first of that design's two mandatory human touchpoints. Approving it
 Two more D8 gates close the loop the level-1 gate opens (unit D8, ADR 0094 §4/§6): `seam_change`
 (assigned to the seam's `owner_persona`) carries a human-ticked "does this break existing callers?"
 — never computed, since the platform holds no seam schema — and, ticked, notifies every consuming
-connection before it resolves; `drift_check` is the **second** and last mandatory touchpoint, opened
-only when a closed dossier's `actual` touches differ from `predicted`, where approve/reject double as
-the classification (`fine`/`something wrong`) rather than a new resolution verb.
+connection before it resolves. `drift_check` is **no longer opened**
+([ADR 0250](../decisions/0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md)
+supersedes ADR 0094 §6/§7): a closed dossier's `actual ≠ predicted` difference is written into the
+session digest's *Not met at close* part and reads "not classified" on the benchmark. Old rows stay
+readable, and their approve/reject still records `fine`/`something wrong`. The two mandatory
+touchpoints are the level-1 decision and the closing go/no-go.
 
 **Recommendations are the deliberate exception** (unit S4, [ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)):
 advice any org member attaches to a *pending* decision. It is *not* an `approvals.type` — it lives in

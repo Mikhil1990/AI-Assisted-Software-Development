@@ -182,3 +182,5 @@ amends §2 again (the write-up is the level-1 intake; both declare "does not sup
 [ADR 0099](0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
 generalized §3: `dossier_handoffs` is folded into the `packets` table as the `repo_handoff` type — §3's
 decision text survives verbatim as 0099's §3, but the table it names no longer exists.
+
+**Amended 2026-10-03:** [ADR 0250](0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md) supersedes §6 (no close-time drift question; the difference goes into the session digest and reads "not classified") and §7 (the two mandatory touchpoints are the level-1 decision and the closing go/no-go). §5 stands.

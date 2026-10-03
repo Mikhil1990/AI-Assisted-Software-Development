@@ -77,3 +77,17 @@ The check-run id is kept in the dossier's meta
 - The App gains one permission. The live installation (`161611809`) must accept it before the
   check appears (the ADR 0153 §3 pattern), and `07-deployment-view.md`'s App row is updated.
 - Two hosted write points: the draft opens the check, and signing or sending back closes it.
+
+**2026-10-03 correction note:** §1's human signature may now come from either of two places.
+Before this note, the only way to sign the test plan was the Evidence card's **Sign** button. So QA
+approved the Verification (`test_coverage`) sign-off, but the test plan stayed a draft. The request
+stayed yellow (`unsigned`), and this check stayed `in_progress`. The owner decided on 2026-10-03:
+approving QA's Verification sign-off also signs the test plan — one decision, one card. Approving a
+`test_coverage` gate (`approve` or `approve_with_conditions`, through `/approve` or `/decision`) now
+signs the dossier's current `test_plan` packet as the approver. The current packet is its newest
+version, the same rule as `_test_coverage_test_plan`. A packet that is already signed, superseded or
+withdrawn is left as it is. The approval then queues `qa-check` with `success`, exactly as the Sign
+route does. This is best-effort and never fails the approval. The button reads "Approve and sign
+test plan". The signature is still always a human's: the gate's owner check (ADR 0151 §1) runs
+first, and auto coverage never decides `test_coverage` (ADR 0229). The Evidence card's Sign button
+stays as a second way to sign. Reject, kill and recycle are unchanged (`action_required`).

@@ -260,7 +260,9 @@ plan was right"* from *"the repo went its own way and never asked."* **Low callb
 actual` = real success.** Denominator: per feature, with a separate tally of callbacks caused by an
 unknown consumer.
 
-**Exactly two mandatory human touchpoints per feature** — level-1 decision, close-time drift check.
+**Exactly two mandatory human touchpoints per feature** — level-1 decision, closing go/no-go
+([ADR 0250](../decisions/0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md)
+replaced the close-time drift check; the difference goes into the session digest).
 That pair is the design's throughput limit, and it is deliberately not three.
 
 ### Settled details

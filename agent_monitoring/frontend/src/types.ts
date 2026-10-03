@@ -574,7 +574,7 @@ export interface ProductBenchmarkFeature {
   matched: number;
   unpredicted: number;
   unreached: number;
-  human_classification: "fine" | "something_wrong" | "pending";
+  human_classification: "fine" | "something_wrong" | "not_classified";
   joint_reading: string;
 }
 export interface ProductBenchmark {

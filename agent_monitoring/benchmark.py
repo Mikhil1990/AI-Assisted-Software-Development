@@ -1,6 +1,7 @@
-"""The callback counter and the close-time drift check (unit D8, ADR 0094 §5/§6/§7, spec
-phase-d/17 `tasks/09`). Deterministic platform logic, same shape as `staleness.py` and
-`level_1.py`: `from agent_monitoring import db`, no `LLMClient`, no scoring model.
+"""The callback counter and the close-time touch bookkeeping (unit D8, ADR 0094 §5, spec
+phase-d/17 `tasks/09`; the close-time drift check was removed by ADR 0250). Deterministic
+platform logic, same shape as `staleness.py` and `level_1.py`: `from agent_monitoring import
+db`, no `LLMClient`, no scoring model.
 
 Three responsibilities, none of which stores a score:
 
@@ -8,10 +9,8 @@ Three responsibilities, none of which stores a score:
   Derived from real signals (the `seam_change` approvals raised against this dossier, and
   the sections the dossier actually ratified) — **never** copied from `predicted`, which
   would make the close-time comparison vacuous (task 09 Step 1).
-- **`open_drift_checks`** — when `actual` differs from `predicted` in either direction, one
-  `drift_check` approval per **affected section**, assigned to whoever signed that section
-  (ADR 0094 §6). Conditional — fires only on a mismatch — so it is not a third mandatory
-  touchpoint (ADR 0094 §7).
+- **`touch_difference`** — the planned-vs-actual sets, read by `compute_benchmark` and by the
+  session digest's *Not met at close* (ADR 0250 §2). No person is asked about them.
 - **`compute_benchmark`** — `GET /api/products/{id}/benchmark`'s payload, computed at
   request time from `approvals` and `dossier_touches` with no cache and no stored
   aggregate (ADR 0068's no-poller prohibition; ADR 0039 — this governs nothing).
@@ -21,7 +20,6 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Optional
 
 from agent_monitoring import db, request_heading
 
@@ -30,26 +28,13 @@ logger = logging.getLogger(__name__)
 _TOUCH_KEY = lambda t: (t["target_type"], t["target_key"])  # noqa: E731
 
 
-def _describing_section(conn, org_id: str, product_id: str, target_type: str, target_key: str) -> Optional[str]:
-    if target_type == "section":
-        return target_key
-    if target_type == "block":
-        block = db.get_product_block(conn, org_id, product_id, target_key)
-        return block.get("describing_section") if block else None
-    if target_type == "seam":
-        seam = db.get_product_seam(conn, org_id, product_id, target_key)
-        return seam.get("describing_section") if seam else None
-    return None
-
-
 # Sections whose `ratified` status is an automatic consequence of the flow rather than a
 # signal of what the work touched, so they can never be a real `actual` touch. §03 joined
 # this list with ADR 0151 §1 (unit R19): the Product Manager's `feature_spec` gate is gone
 # and `_approve_level_1_decision` now flips §03 to `ratified` for EVERY dossier. §03 is a
 # dossier section, so it is never a block's or seam's `describing_section` and so never
 # lands in `predicted` — counting it here put `("section", "03")` in the symmetric
-# difference on every close and opened a `drift_check` on every feature, a third mandatory
-# human touchpoint where ADR 0094 §7 allows exactly two.
+# difference on every close and reported drift on every feature.
 _NOT_A_TOUCH_SECTIONS = frozenset({"03"})
 
 
@@ -92,73 +77,21 @@ def write_actual_touches(conn, org_id: str, dossier: dict) -> int:
     return db.add_dossier_touches(conn, org_id, dossier["id"], kind="actual", touches=rows, source="close")
 
 
-def _section_signer(conn, org_id: str, product_id: str, dossier: dict, arc42_section: str) -> tuple:
-    """Who to ask (ADR 0094 §6): whoever signed the section's `section_ratification`
-    (`approvals.resolved_by`, newest first); else the dossier's accountable persona from
-    `claims_json`; else the org admin (ADR 0045 tier 1b). Returns `(persona, assigned_to)`."""
-    from agent_monitoring.api._helpers import SECTION_ACCOUNTABLE_PERSONA
-
-    persona = SECTION_ACCOUNTABLE_PERSONA.get(arc42_section)
-    section_row = db.get_baseline_section(conn, org_id, product_id, arc42_section)
-    if section_row:
-        ratifications = db.list_resolved_section_ratifications(conn, org_id, section_row["id"])
-        if ratifications:
-            return persona, ratifications[0]["resolved_by"]
-
-    claims = json.loads(dossier.get("claims_json") or "{}")
-    if persona and claims.get(persona):
-        return persona, claims[persona]
-
-    for member in db.list_org_members(conn, org_id):
-        if member.get("role") == "admin":
-            return persona, member["user_id"]
-    return persona, None
-
-
-def open_drift_checks(conn, org_id: str, dossier: dict) -> list:
-    """One `drift_check` approval per **affected section** where `actual` differs from
-    `predicted` — in either direction (task 09 Step 2). Idempotent: skips a section that
-    already has a pending or resolved `drift_check` for this dossier."""
-    product_id = dossier["product_id"]
-    predicted = {_TOUCH_KEY(t) for t in db.list_dossier_touches(conn, org_id, dossier["id"], kind="predicted")}
-    actual = {_TOUCH_KEY(t) for t in db.list_dossier_touches(conn, org_id, dossier["id"], kind="actual")}
-    diff = predicted ^ actual
-    if not diff:
-        return []
-
-    affected_sections = set()
-    for target_type, target_key in diff:
-        section = _describing_section(conn, org_id, product_id, target_type, target_key)
-        if section:
-            affected_sections.add(section)
-
-    already = {
-        json.loads(a["patch_data"] or "{}").get("arc42_section")
-        for a in db.find_drift_checks(conn, org_id, dossier_id=dossier["id"])
-    }
-
-    opened = []
-    for section in sorted(affected_sections - already):
-        persona, assigned_to = _section_signer(conn, org_id, product_id, dossier, section)
-        approval_id = db.create_drift_check_approval(
-            conn,
-            org_id,
-            dossier_id=dossier["id"],
-            arc42_section=section,
-            predicted=[{"target_type": t, "target_key": k} for (t, k) in sorted(predicted)],
-            actual=[{"target_type": t, "target_key": k} for (t, k) in sorted(actual)],
-            persona=persona,
-            assigned_to=assigned_to,
-        )
-        opened.append(approval_id)
-    return opened
+def touch_difference(conn, org_id: str, dossier_id: str) -> tuple:
+    """`(matched, unpredicted, unreached)` as sorted `(target_type, target_key)` lists:
+    `unpredicted` = reached but not predicted, `unreached` = predicted but never reached."""
+    predicted = {_TOUCH_KEY(t) for t in db.list_dossier_touches(conn, org_id, dossier_id, kind="predicted")}
+    actual = {_TOUCH_KEY(t) for t in db.list_dossier_touches(conn, org_id, dossier_id, kind="actual")}
+    return sorted(predicted & actual), sorted(actual - predicted), sorted(predicted - actual)
 
 
 def _classification(approval: dict) -> str:
-    if approval["status"] == "pending":
-        return "pending"
+    """An answered drift check keeps its answer. A pending or withdrawn one (ADR 0250 §4)
+    was never answered, so it reads `not_classified`."""
+    if approval["status"] in ("pending", "withdrawn"):
+        return "not_classified"
     payload = json.loads(approval["patch_data"] or "{}")
-    return payload.get("classification") or "pending"
+    return payload.get("classification") or "not_classified"
 
 
 def compute_benchmark(conn, org_id: str, product_id: str) -> dict:
@@ -179,24 +112,18 @@ def compute_benchmark(conn, org_id: str, product_id: str) -> dict:
         total_callbacks += len(seam_changes)
         total_unknown_consumer_callbacks += len(unknown_caused)
 
-        predicted = db.list_dossier_touches(conn, org_id, dossier["id"], kind="predicted")
-        actual = db.list_dossier_touches(conn, org_id, dossier["id"], kind="actual")
-        predicted_keys = {_TOUCH_KEY(t) for t in predicted}
-        actual_keys = {_TOUCH_KEY(t) for t in actual}
-        matched = predicted_keys & actual_keys
-        unpredicted = actual_keys - predicted_keys  # actual reached something not predicted
-        unreached = predicted_keys - actual_keys  # predicted but never actually reached
+        matched, unpredicted, unreached = touch_difference(conn, org_id, dossier["id"])
 
+        # ADR 0250 §3: no person is asked after close. Old answered drift checks keep their
+        # answer; a difference nobody answered reads `not_classified`, never "pending".
         drift_checks = db.find_drift_checks(conn, org_id, dossier_id=dossier["id"])
         classifications = [_classification(a) for a in drift_checks]
-        if not classifications:
-            human_read = "fine" if not (unpredicted or unreached) else "pending"
-        elif "something_wrong" in classifications:
+        if "something_wrong" in classifications:
             human_read = "something_wrong"
-        elif "pending" in classifications:
-            human_read = "pending"
-        else:
+        elif not (unpredicted or unreached) or (classifications and "not_classified" not in classifications):
             human_read = "fine"
+        else:
+            human_read = "not_classified"
 
         callbacks_for_feature = len(seam_changes)
         drift_present = bool(unpredicted or unreached)

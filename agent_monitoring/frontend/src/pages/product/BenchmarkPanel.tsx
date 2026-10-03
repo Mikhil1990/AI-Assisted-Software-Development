@@ -1,5 +1,5 @@
 // The rework tracker (unit D8, ADR 0094 §5, spec phase-d/17 tasks/09), on Product's
-// Features tab since spec phase-b/56 (ADR 0184 §4) — one entry per closed request. Read-only: the two signals side by side and the pending count, no
+// Features tab since spec phase-b/56 (ADR 0184 §4) — one entry per closed request. Read-only: the two signals side by side and the not-classified count (ADR 0250 §3), no
 // configuration, no target, no traffic-light — the benchmark gates nothing.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -16,7 +16,7 @@ import { CARD, CARD_BODY, CARD_HEAD, CARD_TITLE } from "./ui";
 const CLASSIFICATION: Record<ProductBenchmarkFeature["human_classification"], string> = {
   fine: "Looked fine",
   something_wrong: "Something was wrong",
-  pending: "Not reviewed yet",
+  not_classified: "Differed from the plan — not classified",
 };
 
 // The server's four readings (`agent_monitoring/benchmark.py`) in plain words. A reading
@@ -76,7 +76,7 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
     );
   }
 
-  const pending = benchmark.per_feature.filter((f) => f.human_classification === "pending").length;
+  const notClassified = benchmark.per_feature.filter((f) => f.human_classification === "not_classified").length;
 
   return (
     <section className={CARD}>
@@ -99,7 +99,7 @@ export function BenchmarkPanel({ orgId }: { orgId: string }) {
               icon: Unplug,
               tone: "text-warning",
             },
-            { label: "Not reviewed yet", value: pending, icon: CircleHelp, tone: "text-info" },
+            { label: "Differed, not classified", value: notClassified, icon: CircleHelp, tone: "text-info" },
           ]}
         />
         <ul className="m-0 flex list-none flex-col divide-y divide-border rounded-md border border-border p-0">

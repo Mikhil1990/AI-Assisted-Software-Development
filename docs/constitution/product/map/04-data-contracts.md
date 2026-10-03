@@ -2020,7 +2020,10 @@ standing. `reviewed` stays false throughout (a re-draft is not a review). Prompt
 the digest body gains a fifth heading `## The decision record` after `Still open` — subsections *Close*
 (terminal event `shipped`/`killed by hand`, who, when, reason), *Sign-offs* (every resolved gate: verb, resolver,
 standing-in / agent-decided labels, reason for reject/kill, conditions), *Sent back* (`claims_json` meta
-`section_sent_back`), and — only when the close carried an owed list — *Owed at close* + the acknowledgment.
+`section_sent_back`), *Not met at close* — only on a shipped close ([ADR 0250](../../../decisions/0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md) §2;
+record key `not_met = {unpredicted, unreached, pr_review}`: the `benchmark.touch_difference` sets as "Changed but not planned" /
+"Planned but not changed", plus every criterion not `met` from each current PR link's finished `pr_reviews` entry; `_none recorded_`
+when all are empty) — and, only when the close carried an owed list, *Owed at close* + the acknowledgment.
 Deterministic and storage-free: `_helpers._assemble_decision_record(conn, org_id, dossier, closed_by)` reads existing
 rows and `_write_session_digest_stage1` passes the dict to `render_digest(…, decision_record=None)` (optional — the
 standalone close and PATCH paths still work). `splice_llm_body` re-appends the stored block byte-identical after the LLM

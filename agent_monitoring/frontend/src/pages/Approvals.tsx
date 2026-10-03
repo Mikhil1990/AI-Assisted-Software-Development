@@ -106,6 +106,7 @@ const APPROVE_LABEL: Record<string, string> = {
   planning_question: "Send answers & continue",
   security_review: "Approve — the rules hold",
   ui_review: "Approve — this looks right",
+  test_coverage: TEST_PLAN.approveLabel,
   cloud_change: CLOUD_CHANGE.approveLabel,
   // ADR 0230 §1: no longer created — kept so a historical row still reads right.
   feature_build_pr: "Record merge decision",
