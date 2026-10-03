@@ -4788,7 +4788,7 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return resolve_approval_decision(
+                result = resolve_approval_decision(
                     conn, identity.org_id, approval_id, body.decision,
                     reason=body.reason, resolved_by=identity.email or "unknown", identity=identity,
                     conditions=body.conditions, packet_id=body.packet_id,
@@ -4803,6 +4803,18 @@ def create_app(
                 raise HTTPException(status_code=400, detail=str(exc))
             except RuntimeError as exc:
                 raise HTTPException(status_code=502, detail=str(exc))
+            # Same as `/approve` above: a closing go/no-go approved — or killed (ADR 0230
+            # 2026-10-03 correction note) — here closed the dossier; close its bound session.
+            # A side effect of the gate — never allowed to fail the decision.
+            dossier = (
+                db.get_dossier_by_run_id(conn, identity.org_id, result["run_id"])
+                if result.get("run_id") else None
+            )
+            if dossier and dossier["status"] == "closed":
+                _close_bound_session_for_dossier(
+                    conn, app, identity.org_id, dossier, identity.email or "unknown"
+                )
+            return result
         finally:
             conn.close()
 

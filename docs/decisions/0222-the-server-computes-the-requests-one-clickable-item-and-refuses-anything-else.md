@@ -113,3 +113,15 @@ branch already worked: `compute_request_action_state` now sorts stage-question c
 production dossier `229ee667` (request 04 statement #70; `docs/status/frontend-ux.md` 2026-09-27).
 Regression test added this session (K7 test (a)):
 `tests/agent_monitoring/test_request_action_state_stage_question_order.py`.
+
+**2026-10-03 correction note:** on a sequenced request at Release readiness,
+`compute_request_action_state` returned no `next_action` while the closing go/no-go was pending.
+Release readiness has `signers: []` (ADR 0230 §6), so the `live_steps` loop never named it; the
+page showed no "Approve (go/no-go)" button and `_require_current_turn` would refuse the approve.
+Fixed in the same function: when the live stage is `release_readiness` and no stage question is
+pending, the pending `feature_scope` on the run is the next action, as the §01 item
+(`section-01`, matching `_expected_next_action_id` and the SPA). No artifact check — the PR goal
+review never holds the close (ADR 0230 §6); the `job_running` wait still applies, and
+`pr-goal-review` is not one of `_DOSSIER_ARGV_JOB_ACTIONS`. Legacy requests already worked. This
+restores ADR 0094 §7's second stop; no decision changed. Found on production dossier `8940eade`
+(`docs/status/frontend-ux.md` 2026-10-03).

@@ -151,9 +151,15 @@ def guard_document(doc: HelpDoc, text: str) -> list[str]:
     problems: list[str] = []
     rel = doc.source.relative_to(REPO)
     in_fence = False
+    fence_len = 0  # a longer outer fence (````) may contain ``` fences
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
+        m = re.match(r"\s*(`{3,})", line)
+        if m:
+            n = len(m.group(1))
+            if not in_fence:
+                in_fence, fence_len = True, n
+            elif n >= fence_len:
+                in_fence = False
         prose = "" if in_fence else re.sub(r"`[^`]*`", "", line)
         for rule in RULES:
             for m in rule.pattern.finditer(prose if rule.prose_only else line):

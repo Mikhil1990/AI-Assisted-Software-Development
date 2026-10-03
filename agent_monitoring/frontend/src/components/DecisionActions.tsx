@@ -58,6 +58,7 @@ export default function DecisionActions({
   rejectLabel = DECISION.reject.label,
   reasonPlaceholder,
   hideRecycle = false,
+  allowSendBack = true,
   answers,
   approveBlocked = false,
   approveBlockedHint,
@@ -78,6 +79,9 @@ export default function DecisionActions({
   // unit D16 (ADR 0108 §9, VD11): `recycle` is refused on a `planning_question` gate.
   // The server 422 stays the enforcement; this drops the control that can only fail.
   hideRecycle?: boolean;
+  // ADR 0230 2026-10-03 correction note: the closing go/no-go has no send-back (nothing
+  // re-opens it). False drops *Send back* and recycle; the server 422 stays the enforcement.
+  allowSendBack?: boolean;
   // unit D16 (ADR 0108 §3, VD5): answer text, one per question, sent with approve.
   answers?: string[];
   /** A temporary block the person can clear on this card (e.g. unanswered questions). */
@@ -193,10 +197,12 @@ export default function DecisionActions({
                 {approveLabel}
               </Button>
             ))}
-          <Button variant="secondary" disabled={busy} onClick={() => open("reject")}>
-            <Undo2 className="size-3.5" aria-hidden />
-            {rejectLabel}
-          </Button>
+          {allowSendBack && (
+            <Button variant="secondary" disabled={busy} onClick={() => open("reject")}>
+              <Undo2 className="size-3.5" aria-hidden />
+              {rejectLabel}
+            </Button>
+          )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -215,7 +221,7 @@ export default function DecisionActions({
                 <Clock />
                 {DECISION.hold.label}
               </DropdownMenuItem>
-              {!hideRecycle && (
+              {!hideRecycle && allowSendBack && (
                 <DropdownMenuItem onSelect={() => open("recycle")}>
                   <RotateCcw />
                   {DECISION.recycle.label}

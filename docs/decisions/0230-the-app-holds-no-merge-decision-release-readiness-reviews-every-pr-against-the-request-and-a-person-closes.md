@@ -79,3 +79,19 @@ asked? Impact review (ADR 0064) and `cmd_review` judge blast radius and repo rul
 - `claude_plugin/skills/feature-build/SKILL.md` still mentions the merge gate; correcting it needs
   a plugin release (ADR 0008) and is left as a follow-up.
 - The review never deletes a GitHub comment; a removed link's comment stays on its PR.
+
+**2026-10-03 correction note:** two verbs on the closing go/no-go stranded the request at Release
+readiness. (1) **Kill** resolved the row `rejected` and wrote the `killed` experience entry, but
+never closed the dossier; `stage_gate_passed("release_readiness")` then counted the gate as
+decided, `_maybe_open_closing_gate` opened no new one, and only the admin's "Close for good"
+could end it — against spec phase-b/78 VD3 ("a feature the owner kills at go/no-go still closes
+the request"). A kill on the closing go/no-go now closes the dossier and its bound session, the
+same way the admin hand-close does: no `close-update` (ADR 0235 §1 — a killed request changes
+nothing), no benchmark write. (2) **Send back** (and recycle) re-opened nothing, because Release
+readiness has no signers (§6). Owner ruling, 2026-10-03: the go/no-go has no send-back. While a PR
+review says "Not ready", the go/no-go stays pending; the developer fixes it in Claude Code and adds
+the PR link, the new link is reviewed, and the owner then approves or kills. The server refuses
+`reject` and `recycle` on the closing go/no-go with a 422 in plain words, and the request page
+hides both controls on that card. Which `feature_scope` is the closing one is the existing rule in
+`_approve_dossier_gate`, now one helper (`_is_closing_go_no_go`); the opening gate is unchanged.
+No decision of §1–§8 changed (`docs/status/frontend-ux.md` 2026-10-03).

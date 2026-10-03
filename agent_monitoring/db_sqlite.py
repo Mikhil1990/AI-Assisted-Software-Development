@@ -1245,7 +1245,9 @@ def fail_orphaned_jobs(conn: sqlite3.Connection) -> int:
     requeued: a half-run job may already have pushed a branch, and running it twice is
     worse than surfacing the failure. A repo connection whose checklist a killed onboard
     left at `running` — or at `queued` for a job no longer waiting in the queue (phase-b/40
-    Review Note 5) — is failed in the same pass; otherwise the panel polls it forever."""
+    Review Note 5) — is failed in the same pass; otherwise the panel polls it forever. So is
+    the run row of any job that has ended (`_CLOSE_ORPHANED_RUNS_SQL`); otherwise Activity
+    shows it running forever."""
     cur = conn.execute(
         "UPDATE jobs SET status = 'failed', error = ?, completed_at = ?, pid = NULL "
         "WHERE status IN ('running', 'cancel_requested')",
@@ -1261,8 +1263,31 @@ def fail_orphaned_jobs(conn: sqlite3.Connection) -> int:
         state = _orphaned_onboarding_state(row["onboarding_state"], queued_job_ids)
         if state is not None:
             conn.execute("UPDATE repo_connections SET onboarding_state = ? WHERE id = ?", (state, row["id"]))
+    conn.execute(_CLOSE_ORPHANED_RUNS_SQL.format(p="?"), (_now(), ORPHANED_RUN_ERROR))
     conn.commit()
     return count
+
+
+ORPHANED_RUN_ERROR = "Its job stopped before the run finished (the worker restarted, or the job was cancelled); it was not retried."
+# A run left `running` whose job ended (failed now, above, or earlier — a cancel, a timeout, a
+# restart before this sweep existed) is failed with the job's own error. Only a run with a job
+# (`jobs.run_id`): a native run reported over `POST /api/runs` has none and may be live (ADR
+# 0044). A run parked on a pending approval is `waiting_on_human`, not dead, and is left alone.
+_CLOSE_ORPHANED_RUNS_SQL = """
+    UPDATE runs SET status = 'failed', completed_at = {p},
+        error = COALESCE(
+            (SELECT jobs.error FROM jobs WHERE jobs.run_id = runs.run_id
+             AND jobs.status IN ('failed', 'cancelled', 'timed_out') AND jobs.error IS NOT NULL
+             ORDER BY jobs.completed_at DESC LIMIT 1),
+            {p})
+    WHERE runs.status = 'running' AND runs.completed_at IS NULL
+      AND EXISTS (SELECT 1 FROM jobs WHERE jobs.run_id = runs.run_id
+                  AND jobs.status IN ('failed', 'cancelled', 'timed_out'))
+      AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.run_id = runs.run_id
+                      AND jobs.status IN ('queued', 'paused', 'running', 'cancel_requested'))
+      AND NOT EXISTS (SELECT 1 FROM approvals WHERE approvals.run_id = runs.run_id
+                      AND approvals.status = 'pending')
+"""
 
 
 def _orphaned_onboarding_state(raw: Optional[str], queued_job_ids: Set[str] = frozenset()) -> Optional[str]:

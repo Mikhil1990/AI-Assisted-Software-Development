@@ -2291,6 +2291,20 @@ def compute_request_action_state(dossier: dict, approvals: List[dict], conn, org
                     candidate = _next_action_item_for_persona(dossier, approvals, step["persona"])
                     if candidate is not None:
                         break
+                # ADR 0094 §7 / ADR 0230 §6: Release readiness has no signer tuple
+                # (`signers: []`), so the loop above never names its one sign-off — the
+                # closing go/no-go. By this stage the opening `feature_scope` is resolved, so
+                # a pending one on the run is the closing gate. It shows as the §01 item
+                # (`_expected_next_action_id`); no artifact check — the PR goal review is
+                # advisory and never holds the close.
+                if candidate is None and live_stage == "release_readiness":
+                    closing = next(
+                        (a for a in approvals if a["type"] == "feature_scope" and a["status"] == "pending"
+                         and dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"]),
+                        None,
+                    )
+                    if closing:
+                        candidate = {"item_id": "section-01", "kind": "signoff", "persona": closing.get("persona"), "stage_key": live_stage, "section_or_gate": None}
         elif seq["live"] is not None:  # legacy (unsequenced) request — already one item
             legacy = seq["live"]
             candidate = _next_action_item_for_persona(dossier, approvals, legacy["persona"]) or {
@@ -5023,6 +5037,42 @@ def _record_experience_entry(
         logger.exception("experience entry (%s) failed for dossier %s", event, dossier.get("id"))
 
 
+def _is_closing_go_no_go(conn, org_id: str, approval: dict, dossier: dict) -> bool:
+    """Whether this `feature_scope` approval is the closing go/no-go, not the opening one.
+    The one rule — approve closes on it, kill closes on it, send-back is refused on it
+    (ADR 0230 2026-10-03 correction note)."""
+    if approval["type"] != "feature_scope":
+        return False
+    prior_resolved_scope = [
+        a for a in db.list_approvals(conn, org_id)
+        if a["run_id"] == approval["run_id"] and a["type"] == "feature_scope"
+        and a["id"] != approval["id"]
+        # spec phase-b/57: a sent-back opening scope gate is re-lived, so on a sequenced
+        # request a rejected row is not "the opening one already resolved"
+        and a["status"] in (("approved",) if stored_signoff_order(dossier) is not None else ("approved", "rejected"))
+    ]
+    # The closing go/no-go is the second feature_scope resolved on this dossier — or,
+    # when `business_stakeholder` was not in the ratified set, the *only* one (§01 was
+    # marked `not_required` at level-1 approval, unit D10, ADR 0100 §3).
+    return bool(prior_resolved_scope) or json.loads(dossier["sections_json"]).get("01") in _SECTION_RESOLVED_FOR_CLOSE
+
+
+_CLOSING_GO_NO_GO_NO_SEND_BACK = (
+    "The final go/no-go can't be sent back. Leave it pending while the fix is made and add the "
+    "new PR link; approve when the review looks right, or kill it."
+)
+
+
+def _refuse_closing_go_no_go_send_back(conn, org_id: str, approval: dict) -> None:
+    """ADR 0230 2026-10-03 correction note: Release readiness has no signer to re-open the
+    closing go/no-go, so `reject`/`recycle` would strand the request. Refused before any write."""
+    if approval["type"] != "feature_scope" or not approval.get("run_id"):
+        return
+    dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"])
+    if dossier and _is_closing_go_no_go(conn, org_id, approval, dossier):
+        raise HTTPException(status_code=422, detail=_CLOSING_GO_NO_GO_NO_SEND_BACK)
+
+
 def _approve_dossier_gate(
     conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity", *, decision: str = "approve"
 ) -> dict:
@@ -5035,18 +5085,7 @@ def _approve_dossier_gate(
 
     if approval["type"] == "feature_scope":
         sections = json.loads(dossier["sections_json"])
-        prior_resolved_scope = [
-            a for a in db.list_approvals(conn, org_id)
-            if a["run_id"] == approval["run_id"] and a["type"] == "feature_scope"
-            and a["id"] != approval["id"]
-            # spec phase-b/57: a sent-back opening scope gate is re-lived, so on a sequenced
-            # request a rejected row is not "the opening one already resolved"
-            and a["status"] in (("approved",) if stored_signoff_order(dossier) is not None else ("approved", "rejected"))
-        ]
-        # The closing go/no-go is the second feature_scope resolved on this dossier — or,
-        # when `business_stakeholder` was not in the ratified set, the *only* one (§01 was
-        # marked `not_required` at level-1 approval, unit D10, ADR 0100 §3).
-        if prior_resolved_scope or sections.get("01") in _SECTION_RESOLVED_FOR_CLOSE:
+        if _is_closing_go_no_go(conn, org_id, approval, dossier):
             db.close_dossier(conn, org_id, dossier["id"])
             # unit D8 (ADR 0094 §5/§6, `tasks/09`): the second and last mandatory human
             # touchpoint. Write what the work really reached, then ask the signer about
@@ -7214,6 +7253,8 @@ def reject_approval(
         if not dossier:
             raise LookupError(f"No dossier found for approval {approval['id']}")
         _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
+        if decision in ("reject", "recycle"):
+            _refuse_closing_go_no_go_send_back(conn, org_id, approval)
         return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by, decision)
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
         # Rejecting a cloud-change proposal records the plan is not sanctioned. Nothing to
@@ -7524,6 +7565,8 @@ def resolve_approval_decision(
     # row changed, not partially resolve it first.
     target_packet = None
     if decision == "recycle":
+        # ADR 0230 2026-10-03 correction note: no packet to recycle and no signer to re-open it.
+        _refuse_closing_go_no_go_send_back(conn, org_id, approval)
         if approval["type"] == PLANNING_QUESTION_GATE:
             # unit D16 (ADR 0108 §9, VD11): same precedent as `repo_handoff`/
             # `feature_intent` below, but keyed on the *approval* type — a question has no
@@ -7573,6 +7616,12 @@ def resolve_approval_decision(
             )
             raise ValueError(f"'{target_packet['type']}' packets cannot be recycled — {reason_detail}")
 
+    # Read before the row resolves — the same state `_approve_dossier_gate` sees on approve.
+    kill_closes_dossier = False
+    if decision == "kill" and approval["type"] == "feature_scope" and approval.get("run_id"):
+        scope_dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"])
+        kill_closes_dossier = bool(scope_dossier) and _is_closing_go_no_go(conn, org_id, approval, scope_dossier)
+
     reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity, decision=decision)
     db.set_approval_decision(conn, approval_id, decision)
     if decision in ("reject", "kill"):
@@ -7611,6 +7660,11 @@ def resolve_approval_decision(
                 decision=decision, reason=reason,
                 conditions_json=killed_approval.get("conditions"),
             )
+            if kill_closes_dossier:
+                # spec phase-b/78 VD3 (ADR 0230 2026-10-03 correction note): a kill at the
+                # closing go/no-go still closes the request. Like the admin hand-close — no
+                # `close-update` (ADR 0235 §1: a killed request changes nothing), no benchmark.
+                db.close_dossier(conn, org_id, killed_dossier["id"])
 
     if decision == "recycle":
         # unit D18 (ADR 0112 §3, spec Review Note 1): the `recycled` experience entry is

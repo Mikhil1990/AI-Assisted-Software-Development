@@ -213,7 +213,7 @@ fails that job with captured stderr; no new `jobs` status.
 ## R7 — Job queue ⚠️
 
 1. `agent-cli enqueue <action> -- <argv…>` → `orchestrator.enqueue_job` → `db.create_job(action, args_json={"argv": [...]}, priority, timeout_seconds)` → status `queued`
-2. `agent-cli worker` → `JobWorkerPool.run_forever` (or `start()` in `agent-cli serve`) → **`db.fail_orphaned_jobs` once** (rows left `running`/`cancel_requested` by a previous process → `failed`, never requeued; any `repo_connections.onboarding_state` still `running` → `failed` with a Re-scan hint, 2026-09-15; assumes one pool per DB — 2026-09-13) → `_dispatch_loop` → `db.claim_next_job` (respects `AGENT_ORCHESTRATOR_MAX_WORKERS`, `MAX_PER_TENANT`)
+2. `agent-cli worker` → `JobWorkerPool.run_forever` (or `start()` in `agent-cli serve`) → **`db.fail_orphaned_jobs` once** (rows left `running`/`cancel_requested` by a previous process → `failed`, never requeued; any `repo_connections.onboarding_state` still `running` → `failed` with a Re-scan hint, 2026-09-15; any run still `running` whose job has ended (`failed`/`cancelled`/`timed_out`, joined `jobs.run_id = runs.run_id`) and that has no live job and no pending approval → `failed` with the job's error, 2026-10-03 — a run with no job (native, `POST /api/runs`) is never touched; assumes one pool per DB — 2026-09-13) → `_dispatch_loop` → `db.claim_next_job` (respects `AGENT_ORCHESTRATOR_MAX_WORKERS`, `MAX_PER_TENANT`)
 3. `_run_job` → `shlex.split(AGENT_ORCHESTRATOR_CLI_COMMAND) + [action] + argv` → `subprocess.Popen` → `db.set_job_pid`
 4. Exit 0 → `db.complete_job(status="succeeded")`; non-zero → `failed` + stderr captured; timeout → `_terminate_process`
 5. `pause`/`resume` act on **queued** jobs; `cancel` also terminates a **running** one by pid
@@ -1009,6 +1009,7 @@ Verification passes (QA approves test_coverage) → _approve_dossier_gate → _o
               pr_goal_review_in_flight? → None             # one queued/running job per link
               set_pr_review(status=queued) → db.create_job("pr-goal-review", --org-id --dossier-id --pr-url)
   → _maybe_open_closing_gate → second feature_scope (no merge-ledger wait)
+      compute_request_action_state → next_action {item_id: "section-01"}  # the closing go/no-go; a pr-goal-review job never counts as job_running (2026-10-03)
 PUT /api/dossiers/{id}/pr-url (add) or POST /api/runs (build report) → _open_next_sequence_step → same enqueue (a link added while live)
 POST /api/dossiers/{id}/pr-reviews {pr_url}  ("Review again": Tech Lead / admin, 404 not a link, 409 in flight)
   → enqueue_pr_goal_review(..., trigger="review_again")
@@ -1740,6 +1741,7 @@ GET /api/approvals            → each row + request {heading, kind, requested_b
 Inbox card                    → request line + "Open the request to decide" → /orgs/:org/dossiers/:id#<gate section>
 Request page                  → decides the gate (scope, sections 01/03/10, or the Decisions list) via the UNCHANGED resolve routes (ADR 0151 checks)
 closing go/no-go              → dossiers.status = 'closed' → Product → Features entry (benchmark figures + digest)
+kill on the closing go/no-go   → dossiers.status = 'closed' + bound session closed; no close-update, no benchmark (ADR 0230 2026-10-03; send-back there → 422)
 admin hand-close (ADR 0186)    → POST /api/dossiers/{id}/close → pending gates rejected/kill + close_dossier + experience entry (+ owed/acknowledged, ADR 0188 §3)
                                  → _close_bound_session_for_dossier: same Stage-1 digest (with `## The decision record`), materialise + index, write-session-digest job as the closing go/no-go (ADR 0188 §1/§2)
 GET /api/activity             → each row + request {dossier_id, heading, gate_type}; WorkRow / Home link to the request

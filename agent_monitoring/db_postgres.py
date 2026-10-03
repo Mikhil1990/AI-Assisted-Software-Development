@@ -1186,8 +1186,28 @@ def fail_orphaned_jobs(conn) -> int:
             state = _orphaned_onboarding_state(row["onboarding_state"], queued_job_ids)
             if state is not None:
                 cur.execute("UPDATE repo_connections SET onboarding_state = %s WHERE id = %s", (state, row["id"]))
+        cur.execute(_CLOSE_ORPHANED_RUNS_SQL.format(p="%s"), (_now(), ORPHANED_RUN_ERROR))
     conn.commit()
     return count
+
+
+ORPHANED_RUN_ERROR = "Its job stopped before the run finished (the worker restarted, or the job was cancelled); it was not retried."
+# Mirrors db_sqlite.py::_CLOSE_ORPHANED_RUNS_SQL — see its comment.
+_CLOSE_ORPHANED_RUNS_SQL = """
+    UPDATE runs SET status = 'failed', completed_at = {p},
+        error = COALESCE(
+            (SELECT jobs.error FROM jobs WHERE jobs.run_id = runs.run_id
+             AND jobs.status IN ('failed', 'cancelled', 'timed_out') AND jobs.error IS NOT NULL
+             ORDER BY jobs.completed_at DESC LIMIT 1),
+            {p})
+    WHERE runs.status = 'running' AND runs.completed_at IS NULL
+      AND EXISTS (SELECT 1 FROM jobs WHERE jobs.run_id = runs.run_id
+                  AND jobs.status IN ('failed', 'cancelled', 'timed_out'))
+      AND NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.run_id = runs.run_id
+                      AND jobs.status IN ('queued', 'paused', 'running', 'cancel_requested'))
+      AND NOT EXISTS (SELECT 1 FROM approvals WHERE approvals.run_id = runs.run_id
+                      AND approvals.status = 'pending')
+"""
 
 
 def _orphaned_onboarding_state(raw: Optional[str], queued_job_ids: Set[str] = frozenset()) -> Optional[str]:

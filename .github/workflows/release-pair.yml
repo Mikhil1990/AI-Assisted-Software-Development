@@ -31,6 +31,15 @@ jobs:
           fi
           echo "VER=$VER" >> "$GITHUB_ENV"
 
+      - name: Block internal IDs and operator-only commands in the plugin tree
+        run: |
+          # Operator-only: VyomGrid's own App Insights workspace id and its log/DB digest commands.
+          # They must never ship in the public plugin (see CLAUDE.md §6, "do not copy to clients").
+          if grep -rIEn 'e51f3f6d-c61b-45a2-9b1c-3bc4bb857e3d|logdigest|proddb' claude_plugin; then
+            echo "::error::internal ID or operator-only command found in claude_plugin/ — remove it before release"
+            exit 1
+          fi
+
       - uses: astral-sh/setup-uv@v5
 
       - name: Build the wheel

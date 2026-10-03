@@ -1241,6 +1241,9 @@ function SignoffTabBody({
   const gate = findGateApproval(dossier.approvals, section.key);
   const artifact = dossier.section_artifacts?.[section.key];
   const status = dossier.sections[section.key];
+  // The closing go/no-go: §01 past its intake card — `ratified`, or `not_required` when the
+  // PM signs it (same test as `showFeatureScore`). It has no send-back (ADR 0230 2026-10-03).
+  const isClosingGoNoGo = section.key === "01" && status !== "pending_review";
   const isDirectRatify = directRatifySections(dossier).has(section.key);
   const assignedUserId = dossier.claims[section.persona];
   const autoDeleg = dossier.auto_delegations?.[section.persona];
@@ -1398,7 +1401,8 @@ function SignoffTabBody({
             approval={gate}
             onResolved={onAction}
             canDecide={canAct}
-            approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
+            approveLabel={isClosingGoNoGo ? "Approve (go/no-go)" : "Approve"}
+            allowSendBack={!isClosingGoNoGo}
             suggestedReasons={
               section.key === "03" && specAlternatives.length > 0
                 ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
