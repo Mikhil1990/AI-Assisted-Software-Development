@@ -4499,6 +4499,17 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/requests/in-progress")
+    def api_requests_in_progress(identity: Identity = Depends(require_org_identity)):
+        """Open requests with no pending card — the Inbox's Pending tab lists them after the
+        rows that have cards (ADR 0211, 2026-10-04 correction note). Org-scoped; waits on
+        nobody's decision, so it feeds neither the badge nor Home's "Needs you"."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return _helpers.in_progress_requests(conn, identity.org_id)
+        finally:
+            conn.close()
+
     @app.get("/api/approvals/{approval_id}")
     def api_get_approval(approval_id: str, identity: Identity = Depends(require_org_identity)):
         """One approval, org-scoped. Used by `agent-cli infra-verify` to pull a

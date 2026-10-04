@@ -1972,6 +1972,17 @@ def list_dossiers_for_product(
     return [dict(r) for r in rows]
 
 
+def list_open_dossiers(conn, org_id: str) -> List[dict]:
+    """See `db_sqlite.list_open_dossiers`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM dossiers WHERE tenant_id = %s AND status = 'open' ORDER BY opened_at DESC",
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
 def set_dossier_primary_run_id(conn, org_id: str, dossier_id: str, run_id: str) -> bool:
     with conn.cursor() as cur:
         cur.execute(

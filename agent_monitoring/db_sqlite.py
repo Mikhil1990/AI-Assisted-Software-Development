@@ -2024,6 +2024,15 @@ def list_dossiers_for_product(
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
+def list_open_dossiers(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    """Every still-open request of the org, newest first — the Inbox's in-progress rows."""
+    rows = conn.execute(
+        "SELECT * FROM dossiers WHERE tenant_id = ? AND status = 'open' ORDER BY opened_at DESC",
+        (org_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def set_dossier_primary_run_id(conn: sqlite3.Connection, org_id: str, dossier_id: str, run_id: str) -> bool:
     cur = conn.execute(
         "UPDATE dossiers SET primary_run_id = ? WHERE id = ? AND tenant_id = ?",

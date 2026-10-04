@@ -172,6 +172,12 @@ export const DECISION: Record<
   },
 };
 
+/** An open request with no card waiting: it stays in Pending, with nothing to decide. */
+export const INBOX_IN_PROGRESS = {
+  badge: "In progress",
+  note: "In progress — nothing to decide right now",
+} as const;
+
 /** How long an item has waited. Replaces `fresh` / `aging` / `stalled`. */
 export const AGE_BAND_LABEL = {
   fresh: "new",

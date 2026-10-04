@@ -1882,12 +1882,14 @@ def request_stages_view(dossier: dict, conn, org_id: str) -> list:
 PENDING_STAGE_QUESTIONS_META_KEY = "pending_stage_questions"
 
 
-def current_live_stage_key(dossier: dict, conn, org_id: str) -> str:
+def current_live_stage_key(dossier: dict, conn, org_id: str, approvals: Optional[List[dict]] = None) -> str:
     """Unit U36's definition of "live" for routing a question by `target_stage` (ADR 0218
     §2/§5): the earliest `REQUEST_STAGES` key not yet passed. A dossier with every stage
     passed (a fully closed request) reads as its last stage still "live" — there is
-    nothing later left to defer a question to."""
-    approvals = db.list_approvals(conn, org_id)
+    nothing later left to defer a question to. `approvals` lets a caller that already read
+    the org's approvals pass them in."""
+    if approvals is None:
+        approvals = db.list_approvals(conn, org_id)
     for key in REQUEST_STAGES:
         if not stage_gate_passed(key, dossier, conn, org_id, approvals=approvals):
             return key
@@ -2877,6 +2879,31 @@ def approval_request_line(conn, org_id: str, approval: dict, cache: dict) -> Opt
     the approval's stored payload."""
     dossier = _gate_dossier(conn, approval, org_id)
     return _request_line(dossier, cache) if dossier else None
+
+
+def in_progress_requests(conn, org_id: str) -> List[dict]:
+    """The Inbox's Pending tab also lists every open request with no pending card (ADR 0211,
+    2026-10-04 correction note: "as long as any gate is in progress it cant leave pending").
+    A request with a pending card already has its row in `GET /api/approvals`, found by the
+    same `_gate_dossier` lookup, so it is skipped here — a request is never listed twice. A
+    closed request never appears. `stage_*` is the request page's own live stage."""
+    approvals = db.list_approvals(conn, org_id)
+    carded = {
+        (_gate_dossier(conn, a, org_id) or {}).get("id")
+        for a in approvals if a["status"] == "pending"
+    }
+    cache: dict = {}
+    rows = []
+    for dossier in db.list_open_dossiers(conn, org_id):
+        if dossier["id"] in carded:
+            continue
+        stage_key = current_live_stage_key(dossier, conn, org_id, approvals)
+        rows.append({
+            **_request_line(dossier, cache),
+            "stage_key": stage_key,
+            "stage_label": REQUEST_STAGES[stage_key]["label"],
+        })
+    return rows
 
 
 def annotate_request(conn, org_id: str, rows: List[dict]) -> List[dict]:

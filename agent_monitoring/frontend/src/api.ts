@@ -4,6 +4,7 @@ import type {
   AgentDetail,
   ApiToken,
   Approval,
+  InProgressRequest,
   CloudGrant,
   CloudGrantDeletion,
   CloudGrantDelegation,
@@ -1071,6 +1072,11 @@ export function fetchApprovals(
   if (opts?.stale !== undefined) qs.set("stale", String(opts.stale));
   const suffix = qs.toString() ? `?${qs}` : "";
   return request<Approval[]>(`/approvals${suffix}`);
+}
+
+// Open requests with no pending card: the Inbox's Pending tab lists them after the cards.
+export function fetchInProgressRequests(): Promise<InProgressRequest[]> {
+  return request<InProgressRequest[]>("/requests/in-progress");
 }
 
 // unit D3 — the staleness delta for a section_ratification approval (stale resolved row

@@ -72,3 +72,14 @@ and grandfathered dossiers with every gate open (ADR 0185 §7). Each card is tit
 - The level-1 / persona-gate overlap after a scope re-open is no longer visible at the top level;
   inside the request both still show, which is correct while both are pending.
 - Notifications (email / Slack) stay parked (ADR 0205, owner 2026-09-24).
+
+**2026-10-04 correction note:** §1 made the Inbox's Pending tab a list of requests with a pending
+card, so an open request dropped out of Pending the moment its last card was decided (production
+request `cf5cca77`, while the Design job ran) and the owner lost sight of it. The owner's rule, in
+their words: "as long as any gate is in progress it cant leave pending". Now `GET
+/api/requests/in-progress` lists every open request with no pending card, and the Pending and All
+tabs show each as one more row after the card rows — its stage and "In progress — nothing to decide
+right now", no decision buttons. Still one row per request: a request with a card keeps its row; a
+closed request shows only through an open card, as before. The badge, Home's "Needs you" and the
+Approved/Rejected tabs are unchanged — they count decisions waiting on a person. No other decision
+changed.

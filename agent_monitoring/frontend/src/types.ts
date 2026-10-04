@@ -87,6 +87,13 @@ export interface ApprovalRequest {
   closed: boolean;
 }
 
+// An open request with no pending card — `GET /api/requests/in-progress` (ADR 0211,
+// 2026-10-04 correction note). `stage_*` is the request page's own live stage.
+export interface InProgressRequest extends ApprovalRequest {
+  stage_key: string;
+  stage_label: string;
+}
+
 export interface Approval {
   id: string;
   // `null` when the gate is not tied to a request (product-level gates, headless runs).

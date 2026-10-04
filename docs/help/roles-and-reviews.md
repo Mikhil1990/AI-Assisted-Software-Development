@@ -49,7 +49,8 @@ corner** holding it, with the decision buttons (see *Making a decision* below). 
 and expand it again while you read the rest of the page.
 
 The **Inbox** shows one row per request, marked **Waiting on you** when it is your turn, with who it
-waits on and for how long. Click the row to open the request and decide there. The only action on
+waits on and for how long. A request that is open but has nothing to decide right now stays in
+**Pending** too, marked **In progress** with its stage. Click the row to open the request and decide there. The only action on
 the row itself is an admin's **Close for good**. An org admin can also close a request from the
 bottom of its page — **Close this request**, with a reason.
 
@@ -106,7 +107,7 @@ In the left sidebar:
 |---|---|
 | **New request** | Start a new piece of work |
 | **Home** | Where you land: what needs you, which agents are working now, and what just finished |
-| **Inbox** | One row per request that needs someone — click it to open the request, where you decide |
+| **Inbox** | One row per open request — marked when it needs you; click it to open the request, where you decide |
 | **Activity** | Everything the agents have done, with filters |
 | **Product** | What we know about your product, your repositories, and the steps to build that picture |
 | **Agents** | What each agent does, whether it is running (an admin can turn one off), and its recent results |

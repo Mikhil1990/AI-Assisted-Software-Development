@@ -21,6 +21,7 @@ import {
   ensureOrgProductProfile,
   fetchApprovals,
   fetchDossier,
+  fetchInProgressRequests,
   fetchOrgMembers,
   fetchProductBaselineSection,
   fetchProductProfile,
@@ -60,6 +61,7 @@ import {
   CLOSE_PROPOSAL,
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
+  INBOX_IN_PROGRESS,
   FEATURE_BRIEF,
   ANSWER_SOURCE,
   AI_DECISION,
@@ -81,7 +83,7 @@ import {
   PLAN_READY,
 } from "../copy";
 import type {
-  Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, ProfileAnswer,
+  Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, InProgressRequest, OrgMember, ProfileAnswer,
   UiReviewEvidence,
 } from "../types";
 
@@ -1763,6 +1765,33 @@ function RequestRow({
   );
 }
 
+// An open request with no card waiting (ADR 0211, 2026-10-04 correction note): it stays in
+// Pending so nobody loses sight of it. No decision buttons — it waits on nobody's decision.
+function InProgressRow({ request, members }: { request: InProgressRequest; members: Map<string, OrgMember> }) {
+  const identity = useIdentity();
+  const kind = WORK_KINDS.find((k) => k.value === request.kind)?.label;
+  return (
+    <article className="mb-3 flex flex-col gap-3 rounded-lg border border-border bg-surface px-5 py-4 shadow-1">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Link to={requestPath(identity.org_id, request.dossier_id)} className="text-md font-semibold text-fg">
+            {request.heading}
+          </Link>
+          <p className="m-0 text-xs text-muted">
+            {kind ?? "Request"}
+            {request.requested_by && <> · Raised by {memberNameForEmail(members, request.requested_by)}</>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone="neutral">{INBOX_IN_PROGRESS.badge}</Badge>
+          <Badge tone="neutral">{request.stage_label}</Badge>
+        </div>
+      </div>
+      <p className="m-0 text-sm text-muted">{INBOX_IN_PROGRESS.note}</p>
+    </article>
+  );
+}
+
 // The Inbox's own summary (ADR 0162 principle 6): counts from the list already loaded,
 // never a second request. Shown on the views that contain waiting requests. Counted per
 // item, the same unit as the rows (ADR 0211 §1).
@@ -1779,6 +1808,7 @@ function InboxSummary({ items, userId }: { items: InboxItem[]; userId: string | 
 
 export default function Approvals() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [inProgress, setInProgress] = useState<InProgressRequest[]>([]);
   const [status, setStatus] = useState("pending");
   // unit U2 (phase-b/40 VD4): Product's *Sign the profile* links here "filtered to it".
   // A display filter over the list already fetched — no query param on the API, no new
@@ -1796,8 +1826,17 @@ export default function Approvals() {
 
   function load() {
     setLoading(true);
-    fetchApprovals(status || undefined)
-      .then(setApprovals)
+    // An open request with no card waiting stays in Pending (ADR 0211, 2026-10-04 note). If
+    // this extra read fails the tab shows the cards alone, as it always did.
+    const extra =
+      status === "pending" || status === ""
+        ? fetchInProgressRequests().catch(() => [] as InProgressRequest[])
+        : Promise.resolve([] as InProgressRequest[]);
+    Promise.all([fetchApprovals(status || undefined), extra])
+      .then(([list, rows]) => {
+        setApprovals(list);
+        setInProgress(rows);
+      })
       .catch(setError)
       .finally(() => setLoading(false));
   }
@@ -1806,6 +1845,10 @@ export default function Approvals() {
 
   const shown = typeFilter ? approvals.filter((a) => a.type === typeFilter) : approvals;
   const items = groupByRequest(shown);
+  // A request that already has a row (a card, or on All a decided one) is never listed twice;
+  // a `?type=` filter is about cards, which these rows do not have.
+  const rowIds = new Set(items.map((i) => i.key));
+  const waitingRows = typeFilter ? [] : inProgress.filter((r) => !rowIds.has(r.dossier_id));
   const typeName = typeFilter ? (APPROVAL_TYPE_NAME[typeFilter] ?? humaniseKey(typeFilter).toLowerCase()) : "";
 
   function clearTypeFilter() {
@@ -1875,7 +1918,7 @@ export default function Approvals() {
 
       {loading ? (
         <Loading />
-      ) : shown.length === 0 ? (
+      ) : shown.length === 0 && waitingRows.length === 0 ? (
         <div className="flex max-w-[960px] flex-col items-center gap-1.5 rounded-lg border border-dashed border-border-strong px-6 py-10 text-center">
           <CheckCircle2 className="size-6 text-success" aria-hidden />
           <h2 className="m-0 text-md font-semibold text-fg">All clear</h2>
@@ -1902,6 +1945,9 @@ export default function Approvals() {
               <ApprovalCard key={item.key} approval={item.approvals[0]} onResolved={load} members={members} productId={productId} productIdFailed={productIdFailed} />
             ),
           )}
+          {waitingRows.map((r) => (
+            <InProgressRow key={r.dossier_id} request={r} members={members} />
+          ))}
         </div>
       )}
     </div>
