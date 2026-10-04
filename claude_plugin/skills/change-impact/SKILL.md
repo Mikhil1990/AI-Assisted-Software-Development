@@ -27,7 +27,7 @@ whatever the one-shot subprocess call produced.
   release wheel (**not** an editable checkout): `uv tool install "vyomgrid-agent-platform @ https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/download/v{{VERSION}}/vyomgrid_agent_platform-{{VERSION}}-py3-none-any.whl"`.
   See [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (Python + `uv`, `codebase-memory-mcp` on `PATH`, `AGENT_PLATFORM_API_URL` / `_PAT`, an
-  onboarded repo); `agent-cli doctor` checks them. Only `agent-cli context` is used here —
+  onboarded repo); `agent-cli doctor` checks them. If it says `agent-cli` is behind the newest version, tell the user to run the update lines in the README and update the plugin too, then stop. Only `agent-cli context` is used here —
   it does no LLM/network call, just git + the local codebase-map/product-rules files.
 
 ## Step 1 — gather context (deterministic, no LLM call)

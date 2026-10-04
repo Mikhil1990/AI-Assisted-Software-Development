@@ -35,7 +35,7 @@ call reasoning with none of this conversation's context.
   and `gh` authenticated for the target repo. See
   [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);
-  `agent-cli doctor` checks them.
+  `agent-cli doctor` checks them. If it says `agent-cli` is behind the newest version, tell the user to run the update lines in the README and update the plugin too, then stop.
 - A test command that actually validates the target repo (e.g. `dotnet test`, `pytest -q`,
   `npm test`). Without one, write and show the patch but don't apply it — ask the user for
   the right test command.

@@ -351,6 +351,28 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             ),
         ))
 
+    # ADR 0257: an install older than the newest the hosted app knows must update — the plugin
+    # text and the CLI are a locked pair, so the fix names both. Skipped (no line) when the
+    # app is unreachable or too old to say, or when running from a checkout.
+    if api_url:
+        from agent_core.cli._main import _installed_version
+        from agent_core.hosted_client import fetch_newest_cli_version
+
+        installed, newest = _installed_version(), fetch_newest_cli_version(api_url=api_url)
+        if newest and installed != "unknown":
+            def _key(v: str) -> tuple:
+                return tuple(int(p) if p.isdigit() else 0 for p in v.split("."))
+
+            current = _key(installed) >= _key(newest)
+            checks.append((
+                "agent-cli is the newest version",
+                current,
+                f"{installed}" + (" (newest)" if installed == newest else f" (newer than the app's {newest})")
+                if current
+                else f"{installed}, newest is {newest} — run the update lines in claude_plugin/README.md "
+                "§ Prerequisites, then update the plugin too",
+            ))
+
     if repo_path is not None:
         onboarded = (repo_path / "codebase-map.json").is_file()
         checks.append((

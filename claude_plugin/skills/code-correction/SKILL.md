@@ -27,7 +27,7 @@ the correction pipeline — reasoning with none of this conversation's context.
   and `gh` authenticated for the target repo. See
   [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);
-  `agent-cli doctor` checks them. `agent-cli context` and `agent-cli apply-patch` do no
+  `agent-cli doctor` checks them. If it says `agent-cli` is behind the newest version, tell the user to run the update lines in the README and update the plugin too, then stop. `agent-cli context` and `agent-cli apply-patch` do no
   LLM/network call themselves — only git, the local codebase-map/product-rules/incidents
   files, and (for `apply-patch`) `gh`.
 - A test command that actually validates the target repo (e.g. `dotnet test`, `pytest -q`,

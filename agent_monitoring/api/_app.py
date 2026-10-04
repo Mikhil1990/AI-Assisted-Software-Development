@@ -6033,7 +6033,11 @@ def create_app(
     def healthz():
         # No auth/DB dependency — this is the deploy platform's health probe target;
         # "/" 302s and 404s if the SPA isn't built, which a probe can't use.
-        return {"status": "ok"}
+        # `cli_version` is the newest `agent-cli` this deployment knows (it ships from the same
+        # tag); `agent-cli doctor` compares the installed CLI against it (ADR 0257).
+        from agent_core import __version__ as cli_version
+
+        return {"status": "ok", "cli_version": cli_version}
 
     # --- React/Vite SPA (Phase B v1.5) ----------------------------------
     # Mounted at /app, not at "/" — see the `basename="/app"` BrowserRouter contract in

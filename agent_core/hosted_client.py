@@ -503,6 +503,18 @@ def probe_hosted(
         return (True, False, f"reachable, but /api/me failed: {getattr(exc, 'reason', exc)}")
 
 
+def fetch_newest_cli_version(*, api_url: str, timeout: float = 10.0) -> Optional[str]:
+    """The newest `agent-cli` version the hosted app knows (`GET /healthz` → `cli_version`,
+    ADR 0257). `None` when the app is unreachable or is an older deployment without the field —
+    `agent-cli doctor` then skips the version check rather than failing it."""
+    try:
+        req = urllib.request.Request(api_url.rstrip("/") + "/healthz", method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            return json.loads(response.read().decode("utf-8")).get("cli_version") or None
+    except (urllib.error.URLError, TimeoutError, ValueError, AttributeError):
+        return None
+
+
 def get_packet(
     packet_id: str, *, api_url: str, pat: str, timeout: float = 10.0
 ) -> Optional[dict]:

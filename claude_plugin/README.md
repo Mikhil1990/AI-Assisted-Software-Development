@@ -81,6 +81,9 @@ you do **not** need a checkout of this monorepo. A working install needs:
    ```bash
    uv tool install --upgrade vyomgrid-agent-platform --find-links https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/expanded_assets/latest
    ```
+   `agent-cli doctor` fails when the installed tool is older than the newest one the hosted app knows.
+   Then run the latest line above **and** `claude plugin update sdlc-agent-loop@sdlc-agent-loop-marketplace`.
+
    **Installed it before 0.7.2 under the old name `agent-platform`?** Run
    `uv tool uninstall agent-platform` first, then one of the lines above. Both names provide
    `agent-cli`, so the new install stops on the old one.

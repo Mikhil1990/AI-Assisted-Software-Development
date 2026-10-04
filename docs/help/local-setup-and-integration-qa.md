@@ -51,6 +51,11 @@ You need Python 3.10 or newer with [`uv`](https://docs.astral.sh/uv/), and Claud
    install. Check with `agent-cli --version`.
    Installed it before version 0.7.2? Run `uv tool uninstall agent-platform` first. The tool has a new
    name, and both names provide `agent-cli`.
+
+   **To take the newest release later**, run these two lines, then start a new session:
+   `uv tool install --upgrade vyomgrid-agent-platform --find-links https://github.com/Mikhil1990/sdlc-agent-loop-marketplace/releases/expanded_assets/latest`
+   and `claude plugin update sdlc-agent-loop@sdlc-agent-loop-marketplace`. Update both: the plugin and the
+   tool are released as a pair. `agent-cli doctor` tells you when the tool is behind (Q3).
 3. Create and save the token — Q2.
 4. **The session then runs `agent-cli doctor` and the receive and send checks itself (Q3) and shows
    you the output.** Setup is done only when all of them pass.
@@ -100,7 +105,8 @@ this page can still be run by hand in a terminal to check your setup.
 
 First, `agent-cli doctor --repo-path .` — every line should start `[OK  ]`. It checks that the
 code-map engine resolves and answers, that `AGENT_PLATFORM_PAT` is set, that the hosted app is
-reachable and accepts your token, and that this repo has a code map. The first line that isn't
+reachable and accepts your token, that `agent-cli` is the newest version the app knows, and that this
+repo has a code map. If the version line fails, run the two update lines from Q1. The first line that isn't
 `[OK  ]` names what to fix.
 
 Then the session runs all three and shows the real output:
