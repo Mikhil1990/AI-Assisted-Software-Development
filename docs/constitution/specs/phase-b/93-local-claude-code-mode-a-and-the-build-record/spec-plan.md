@@ -115,6 +115,12 @@ packet (`hosted_client.get_packet`) and, when `--approval-id` is given, the appr
 `## Mode A results` (empty, filled by the skill). An existing file is kept as is, so Mode A results survive a
 stop. `--print` prints the file path. Without `--approval-id` the task-file heading says "not fetched". Admission
 itself is unchanged and still fails closed (ADR 0101).
+*Note 2026-10-04 (owner, F2 fix):* only a `--expected-type feature_spec` admission writes the work file;
+any other type (for example the devops skill's `deployment_view`) prints the admitted line and exits 0 with no
+file. A failed `mkdir`/write after a good admission prints "admitted, but the work file was not written: <reason>"
+to stderr and exits 0 — the file is a convenience, admission already succeeded. An `--approval-id` that fails to
+load or belongs to another packet still exits 1 with no file. Review finding F2,
+`.audit-reports/phase-b-92-95-regression-review-2026-10-04.md`.
 
 **VD6 — no evidence page (owner Q5).** When the packet has no `evidence` key, or `status` is `failed` or `empty`, the work
 file's evidence heading says "No claims to check for this request" plus the reason. The skill skips the claim
@@ -123,6 +129,12 @@ test and continues.
 **VD7 — the report sender.** `agent-cli report-run` gains `--build-record <path to JSON>`. The CLI loads it,
 checks it is a JSON object, and sends it as `build_record`. A bad file → exit 2 with a message, nothing sent. The
 fail-open spool (`reporting.py:47-96`) keeps the field.
+*Note 2026-10-04 (owner, F1 fix):* the CLI checks the file with the server's own model before the spool
+flush — `BuildRecord` moved from `agent_monitoring/api/_helpers.py` to `agent_monitoring/build_record.py`
+(pydantic only, so the CLI imports it without FastAPI); a miss → exit 2, the field and the reason on stderr,
+nothing sent. A 422 from `POST /api/runs` (on the current post or on a spool flush) moves that one record to
+`~/.agent-platform/spool/runs.rejected.jsonl` and never blocks the retry spool; any other failure still retries
+as before (ADR 0044 correction note 2026-10-04). Review finding F1, same report.
 
 **VD8 — the question rule (owner Q3).** Skill text only. No route change, no new persona. The skill asks the
 developer in the session when the question is a simple tech question the developer can answer from the code in

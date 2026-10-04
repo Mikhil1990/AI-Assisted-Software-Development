@@ -1662,8 +1662,9 @@ labelled by where its evidence was found, and `dropped_record_only` (absent on c
 `origin="close"` and keys `decisions/request-<dossier_id>` (plus the `decisions` index line); they are written with
 `only_page_keys` so a partial write never removes them.
 The close also appends `{gate: "close_update", text: "Close update could not read the merged code (<reason>). …"}` to
-`dossiers.feature_brief_json.appends[]` when a merged PR's code could not be read (spec phase-b/95 VD9). Its build-record
-read uses `_dossier_build_records`, whose `evidence_results[]` now also carry the evidence item's `source` and `ref`.
+`dossiers.feature_brief_json.appends[]` when a merged PR's code could not be read (spec phase-b/95 VD9). The line is best-effort: a
+failed write is named `brief line (…)` in the job's failures (exit 1), never a traceback; a request with no brief is not a failure.
+Its build-record read uses `_dossier_build_records` (one `list_runs(..., dossier_id=)` query, not the org's whole history), whose `evidence_results[]` now also carry the evidence item's `source` and `ref`.
 
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a

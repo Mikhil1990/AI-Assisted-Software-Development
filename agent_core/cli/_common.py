@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -150,6 +151,9 @@ PROFILE_ANSWER_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "profile
 # Sibling spool for `agent-cli report-docs-mirror` (unit D7, ADR 0075) — same discipline,
 # its own file so the three flushers stay independent.
 DOC_MIRROR_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "docs-mirror.jsonl"
+# A run record the server refused with 422 (ADR 0044 note 2026-10-04): never retried, so it
+# can never block the spool; kept here for a person to read.
+REJECTED_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.rejected.jsonl"
 _SPOOL_MAX_LINES = 500
 _SPOOL_MAX_BYTES = 5 * 1024 * 1024
 
@@ -187,7 +191,8 @@ def _append_spool(body: dict, path: Path = SPOOL_PATH) -> int:
 def _flush_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
     """POST every spooled record oldest-first. Stop at the first failure, keeping that
     record and all after it. Rewrite the spool with exactly the un-sent remainder.
-    Returns (flushed, still_pending, error_or_empty)."""
+    A 422 is not a failure to retry: that one record moves to REJECTED_SPOOL_PATH and the
+    flush continues. Returns (flushed, still_pending, error_or_empty)."""
     from agent_core.hosted_client import HostedClientError, post_run
 
     lines = _spool_lines()
@@ -205,6 +210,11 @@ def _flush_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
         try:
             post_run(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
+            if exc.status == 422:
+                _append_spool(body, REJECTED_SPOOL_PATH)
+                print(f"spooled run rejected by the server ({exc}); moved to {REJECTED_SPOOL_PATH}", file=sys.stderr)
+                flushed += 1
+                continue
             error = str(exc)
             break
         flushed += 1
@@ -220,7 +230,7 @@ __all__ = [
     "TICKET_MARKER_PREFIX", "_TICKET_MARKER_RE", "_extract_ticket_marker",
     "_resolve_initiated_by", "run_command", "_write_report",
     "_tenant_env_for_cloud", "_tenant_env_from_grant", "_git_repo_slug",
-    "SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH",
+    "SPOOL_PATH", "REJECTED_SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH",
     "_SPOOL_MAX_LINES", "_SPOOL_MAX_BYTES",
     "_spool_lines", "_write_spool", "_append_spool", "_flush_spool",
 ]

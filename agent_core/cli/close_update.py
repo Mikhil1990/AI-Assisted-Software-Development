@@ -518,16 +518,19 @@ def cmd_close_update(args: argparse.Namespace) -> int:
             f"Behaviour cards were proposed only from the {stats['code_read']} repo(s) that were read."
             if stats["code_read"] else "No behaviour cards were proposed."
         )
-        conn = monitoring_db.get_connection()
         try:
-            brief = monitoring_db.append_dossier_feature_brief(conn, org_id, dossier_id, {
-                "gate": "close_update",
-                "text": f"Close update could not read the merged code ({reason}). {tail}",
-            })
-        finally:
-            conn.close()
-        if brief is None:
-            print("brief line not written: the request has no brief")
+            conn = monitoring_db.get_connection()
+            try:
+                brief = monitoring_db.append_dossier_feature_brief(conn, org_id, dossier_id, {
+                    "gate": "close_update",
+                    "text": f"Close update could not read the merged code ({reason}). {tail}",
+                })
+            finally:
+                conn.close()
+            if brief is None:
+                print("brief line not written: the request has no brief")
+        except Exception as exc:  # noqa: BLE001 - the work is done; a brief line is best-effort, say what failed
+            failures.append(f"brief line ({exc})")
 
     print(json.dumps({
         "repos_updated": repos_updated, "pages_rewritten": pages_rewritten, "repo_adr_pages": repo_adr_pages,
@@ -543,5 +546,5 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         f"{stats['correction']}; dropped_record_only {stats['dropped_record_only']}; merged code {merged_state}"
     )
     for f in failures:
-        print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "code-checked date", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
+        print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "code-checked date", "brief line", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
     return 1 if failures else 0

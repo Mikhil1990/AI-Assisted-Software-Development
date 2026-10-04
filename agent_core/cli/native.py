@@ -343,7 +343,11 @@ def _write_work_file(args: argparse.Namespace, packet: dict) -> int:
     """spec phase-b/93 VD5: after a successful admission, write `.sdlc-agent/work/<packet_id>.md`
     in the current directory — the spec, the evidence page, the task file, and an empty
     Mode A results heading the skill fills. An existing file is kept as is, so Mode A
-    results survive a stop (Review Note 5). Admission itself is already done and unchanged."""
+    results survive a stop (Review Note 5). Admission itself is already done and unchanged.
+    Only a `feature_spec` admission writes it (the feature-build skill's); a failed write is a
+    warning, never a failed admission (VD5 note 2026-10-04)."""
+    if args.expected_type != "feature_spec":
+        return 0
     path = Path(".sdlc-agent") / "work" / f"{args.packet_id}.md"
     if path.exists():
         print(f"work file kept: {path}")
@@ -369,15 +373,19 @@ def _write_work_file(args: argparse.Namespace, packet: dict) -> int:
                 return 1
             task_file = data.get("task_file_content") or "The approval carries no task file."
         payload = packet.get("payload_json") if isinstance(packet.get("payload_json"), dict) else {}
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            f"# Work file — packet {args.packet_id}\n\n"
-            f"## Spec plan\n\n{_nested(payload.get('spec_markdown') or 'The packet carries no spec.')}\n\n"
-            f"## Evidence page\n\n{_evidence_lines(payload)}\n\n"
-            f"## Task file\n\n{_nested(task_file)}\n\n"
-            f"{_WORK_FILE_MODE_A_HEADING}\n\n",
-            encoding="utf-8",
-        )
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                f"# Work file — packet {args.packet_id}\n\n"
+                f"## Spec plan\n\n{_nested(payload.get('spec_markdown') or 'The packet carries no spec.')}\n\n"
+                f"## Evidence page\n\n{_evidence_lines(payload)}\n\n"
+                f"## Task file\n\n{_nested(task_file)}\n\n"
+                f"{_WORK_FILE_MODE_A_HEADING}\n\n",
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"admitted, but the work file was not written: {exc}", file=sys.stderr)
+            return 0
         print(f"work file written: {path}")
     if getattr(args, "print", False):
         print(path.resolve())

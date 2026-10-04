@@ -31,7 +31,12 @@ def resolve_api_url() -> str:
 class HostedClientError(Exception):
     """Any non-201 outcome from the hosted API: a network failure, a timeout, a
     rejected PAT, a 5xx. Carries the parsed `{"detail": ...}` message when the
-    response had one."""
+    response had one. `status` is the HTTP code where a caller sets it (`post_run`), else
+    None — `report-run` moves a 422 aside instead of retrying it (ADR 0044 note 2026-10-04)."""
+
+    def __init__(self, message: str = "", status: Optional[int] = None):
+        super().__init__(message)
+        self.status = status
 
 
 def post_run(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> str:
@@ -59,7 +64,8 @@ def post_run(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> st
     except urllib.error.HTTPError as exc:
         detail = _detail_from(exc.read())
         raise HostedClientError(
-            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else ""),
+            status=exc.code,
         ) from exc
     except urllib.error.URLError as exc:
         raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc

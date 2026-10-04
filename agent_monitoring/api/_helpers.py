@@ -15,7 +15,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 import asyncio
 
@@ -24,10 +24,11 @@ from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 
 from agent_core.integrations.email import email_client_from_env
 from agent_monitoring import auth, db, packet_types, personas, request_heading, telemetry
+from agent_monitoring.build_record import BuildRecord
 from agent_monitoring.staleness import recompute_section_staleness, reliability_digest_patch_data
 from agent_monitoring.auth import AuthConfig, Identity
 
@@ -670,45 +671,6 @@ class DossierNoteRequest(BaseModel):
 
     text: str = Field(min_length=1, max_length=4000)
     kind: Literal["progress", "blocker", "note"] = "note"
-
-
-_BuildRecordText = Annotated[str, Field(max_length=2000)]
-
-
-class BuildRecordAnswer(BaseModel):
-    question: _BuildRecordText
-    answer: _BuildRecordText
-
-
-class BuildRecordEvidenceResult(BaseModel):
-    id: _BuildRecordText
-    result: Literal["confirmed", "wrong", "not_testable"]
-    code_ref: Optional[_BuildRecordText] = None
-    note: Optional[_BuildRecordText] = None
-
-
-class BuildRecordChange(BaseModel):
-    file: _BuildRecordText
-    what: _BuildRecordText
-
-
-class BuildRecord(BaseModel):
-    """What a native feature build sends back once, after the code (spec phase-b/93 VD3,
-    ADR 0252 §7). A report, never a decision (ADR 0227): no gate, approval or signature
-    reads it — only the digest's decision record (VD4) and spec 95's close."""
-
-    tech_answers: List[BuildRecordAnswer] = Field(default_factory=list, max_length=200)
-    evidence_results: List[BuildRecordEvidenceResult] = Field(default_factory=list, max_length=200)
-    changed: List[BuildRecordChange] = Field(default_factory=list, max_length=200)
-    routed_questions: List[_BuildRecordText] = Field(default_factory=list, max_length=200)
-
-    @model_validator(mode="after")
-    def _wrong_needs_code_ref(self):
-        # Review Note 9: spec 95's correction card needs the place in the code.
-        for i, r in enumerate(self.evidence_results):
-            if r.result == "wrong" and not (r.code_ref or "").strip():
-                raise ValueError(f"evidence_results[{i}].code_ref is required when result is wrong")
-        return self
 
 
 class RunIngestRequest(BaseModel):
@@ -8157,7 +8119,7 @@ def _dossier_build_records(conn, org_id: str, dossier: dict) -> List[dict]:
     else the dossier's latest signed one. Read for the digest only: nothing gates on it
     (ADR 0227, Review Note 2)."""
     latest: Dict[str, Tuple[dict, dict]] = {}
-    for run in db.list_runs(conn, org_id, status="succeeded", limit=100000):
+    for run in db.list_runs(conn, org_id, status="succeeded", dossier_id=dossier["id"], limit=1000):
         if run.get("dossier_id") != dossier["id"] or run.get("action") not in FEATURE_BUILD_ACTIONS:
             continue
         try:

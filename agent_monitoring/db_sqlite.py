@@ -238,6 +238,8 @@ def list_runs(
     limit: int = 50,
     offset: int = 0,
     actor: Optional[str] = None,
+    *,
+    dossier_id: Optional[str] = None,
 ) -> List[dict]:
     query = "SELECT * FROM runs WHERE tenant_id = ?"
     params: List[object] = [org_id]
@@ -247,6 +249,9 @@ def list_runs(
     if actor:
         query += " AND initiated_by = ?"
         params.append(actor)
+    if dossier_id:
+        query += " AND dossier_id = ?"
+        params.append(dossier_id)
     query += " ORDER BY started_at DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
     rows = conn.execute(query, params).fetchall()

@@ -136,3 +136,15 @@ ingest endpoint's request body may gain those fields later without a breaking ch
 narrows this ADR's fail-open posture to **reporting**: run reporting still fails open into the local
 spool with replay, but an agent **input** is admission-checked against an approved packet and fails
 **closed**, with no override.
+
+**2026-10-04 correction note:** the spool replayed a record the server refused with `422`
+forever. `_flush_spool` stops at the first failure, so one rejected body (spec phase-b/93's
+`build_record`, checked only on the server) blocked every later run report from that machine,
+while `report-run` still exited 0. Fixed in two places, no change to the route or what it stores.
+`report-run --build-record` now checks the file with the route's own model
+(`agent_monitoring/build_record.py`, pydantic only) and exits 2 on a miss, before the flush. A
+`422` — on the current post or on a flushed line — moves that one record to
+`~/.agent-platform/spool/runs.rejected.jsonl` and is never retried; the flush continues. Every
+other failure (network, timeout, 401, 5xx) still spools and retries as this ADR decided. Spec
+phase-b/93 VD7 note 2026-10-04; review finding F1 in
+`.audit-reports/phase-b-92-95-regression-review-2026-10-04.md`.

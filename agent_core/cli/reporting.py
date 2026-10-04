@@ -33,6 +33,19 @@ def cmd_report_run(args: argparse.Namespace) -> int:
         if not isinstance(build_record, dict):
             print(f"report-run: --build-record {args.build_record}: must be a JSON object", file=sys.stderr)
             return 2
+        # The server's own model (ADR 0044 note 2026-10-04): a record it would refuse with 422
+        # stops here, never in the spool.
+        from pydantic import ValidationError
+
+        from agent_monitoring.build_record import BuildRecord
+
+        try:
+            BuildRecord.model_validate(build_record)
+        except ValidationError as exc:
+            for err in exc.errors():
+                where = ".".join(str(p) for p in err["loc"]) or "build_record"
+                print(f"report-run: --build-record {args.build_record}: {where}: {err['msg']}", file=sys.stderr)
+            return 2
 
     api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
@@ -81,6 +94,7 @@ def cmd_report_run(args: argparse.Namespace) -> int:
 
     run_id = None
     reason = ""
+    rejected = False
     if have_creds and not flush_error:
         from agent_core.hosted_client import HostedClientError, post_run
 
@@ -88,6 +102,7 @@ def cmd_report_run(args: argparse.Namespace) -> int:
             run_id = post_run(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
             reason = str(exc)
+            rejected = exc.status == 422
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
@@ -96,6 +111,12 @@ def cmd_report_run(args: argparse.Namespace) -> int:
     if run_id is not None:
         # Mirrors instrumentation.RUN_ID_MARKER_PREFIX so the skill can cite the run.
         print(f"AGENT_PLATFORM_RUN_ID:{run_id}")
+        return 0
+
+    if rejected:
+        # A 422 never retries, so it never blocks the spool (ADR 0044 note 2026-10-04).
+        _append_spool(body, REJECTED_SPOOL_PATH)
+        print(f"run rejected by the server ({reason}); saved to {REJECTED_SPOOL_PATH}, not retried", file=sys.stderr)
         return 0
 
     dropped = _append_spool(body)

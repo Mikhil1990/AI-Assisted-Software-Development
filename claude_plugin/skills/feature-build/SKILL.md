@@ -126,7 +126,7 @@ Read `## Evidence page` in the work file.
   `## Mode A results` in the work file:
   - **confirmed** — the code matches the statement.
   - **wrong** — give `path:line` and what the code actually does.
-  - **not testable** — say why (for example, it describes a runtime or business fact no code shows).
+  - **not_testable** — say why (for example, it describes a runtime or business fact no code shows).
 
 Show the developer the results. Ask the developer to confirm each **wrong** before you rely on
 it. Keep the item ids (`E1`, `E2`, …) exactly as the page gives them — Step 5 sends them back.
