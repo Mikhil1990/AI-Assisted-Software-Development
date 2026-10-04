@@ -106,7 +106,8 @@ function FieldValue({ value }: { value: unknown }) {
   return null;
 }
 
-// spec phase-b/92 VD4/VD9: `evidence` is `{status, items[], calls, error?}`. Shown as a list,
+// spec phase-b/92 VD4/VD9: `evidence` is `{status, items[], calls, error?}`; an item may carry
+// `also_in` (the same statement on other pages, VD3 note 2026-10-04). Shown as a list,
 // never as JSON (Review Note 7). An unrecognised shape renders nothing here; the raw
 // disclosure still carries it.
 function EvidencePage({ value }: { value: unknown }) {
@@ -131,6 +132,14 @@ function EvidencePage({ value }: { value: unknown }) {
             <strong>{String(it.id ?? "")}</strong> · {it.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs}
             {String(it.ref ?? "")}
           </span>
+          {Array.isArray(it.also_in) && it.also_in.length > 0 && (
+            <span className="text-faint">
+              {PACKET_CONTENTS.evidenceAlsoIn}{" "}
+              {(it.also_in as Record<string, unknown>[])
+                .map((w) => (w.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs) + String(w.ref ?? ""))
+                .join(", ")}
+            </span>
+          )}
           <blockquote className="m-0 border-l-2 border-border pl-3 text-muted">{String(it.quote ?? "")}</blockquote>
           <span className="text-muted">{String(it.why ?? "")}</span>
         </li>

@@ -168,6 +168,7 @@ class FeatureBuildAgent(BaseAgent):
             pr_body_intro="Automated feature implementation proposed by the Feature Build Agent (draft — not ready for review until a human confirms).",
             ticket_key=self.ticket_key,
             ticket_url=self.ticket_url,
+            default_branch_base=True,
         )
         context.feature_build = FeatureBuildResult(
             status=result.status,

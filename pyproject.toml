@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-platform"
-version = "0.7.1"
+version = "0.7.2"
 description = "Centralized multi-agent software engineering platform"
 readme = "README.md"
 requires-python = ">=3.10"

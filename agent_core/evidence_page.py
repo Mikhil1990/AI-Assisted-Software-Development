@@ -105,7 +105,9 @@ def draft_evidence_page(client: Any, spec_markdown: str, task_file: str, bundle:
         template = (_PROMPT_ROOT / "user.md").read_text(encoding="utf-8")
         batches = pack(sources)
         kept: List[dict] = []
-        seen = set()
+        # one item per normalised quote (VD3 note 2026-10-04): the same statement on another
+        # page is listed under the first item's `also_in`, not as a new item
+        by_quote: Dict[str, dict] = {}
         for n, batch in enumerate(batches, 1):
             calls = n
             user = (
@@ -127,12 +129,25 @@ def draft_evidence_page(client: Any, spec_markdown: str, task_file: str, bundle:
                 # VD3: only a verbatim part of that source's own text is kept
                 if not quote or quote not in texts.get((source, ref), ""):
                     continue
-                if (ref, quote) in seen:
+                first = by_quote.get(quote)
+                if first is None:
+                    first = by_quote[quote] = {
+                        "quote": quote, "source": source, "ref": ref, "why": str(it.get("why") or "").strip(),
+                    }
+                    kept.append(first)
                     continue
-                seen.add((ref, quote))
-                kept.append({"quote": quote, "source": source, "ref": ref, "why": str(it.get("why") or "").strip()})
-        # source order: brain by number, then repo docs by key (the order `build_sources` gave)
+                where = {"source": source, "ref": ref}
+                if (source, ref) != (first["source"], first["ref"]) and where not in first.get("also_in", []):
+                    first.setdefault("also_in", []).append(where)
+        # source order: brain by number, then repo docs by key (the order `build_sources` gave);
+        # an item takes the earliest place it was found, and `also_in` follows the same order
         order = {(s.source, s.ref): i for i, s in enumerate(sources)}
+        for k in kept:
+            places = sorted([{"source": k["source"], "ref": k["ref"]}, *k.pop("also_in", [])],
+                            key=lambda w: order[(w["source"], w["ref"])])
+            k["source"], k["ref"] = places[0]["source"], places[0]["ref"]
+            if len(places) > 1:
+                k["also_in"] = places[1:]
         kept.sort(key=lambda k: order[(k["source"], k["ref"])])
         items = [{"id": f"E{i}", **k, "check": CHECK_MARK} for i, k in enumerate(kept, 1)]
         return {"status": "written" if items else "empty", "items": items, "calls": len(batches)}

@@ -280,26 +280,32 @@ def _build_record_findings(conn, org_id: str, dossier: dict, helpers) -> dict:
     out["records"] = len(records)
     for record in records:
         for r in record.get("evidence_results") or []:
-            ref, eid = str(r.get("ref") or ""), r.get("id")
-            # VD6 / Review Note 6: every tested brain statement counts, confirmed as well as wrong
-            if r.get("source") == "brain" and ref and ref not in out["tested"]:
-                out["tested"].append(ref)
-            if r.get("result") != "wrong":
-                continue
-            if r.get("source") == "brain" and ref in CANDIDATE_SECTIONS:
-                out["by_section"].setdefault(ref, []).append(
-                    {"id": eid, "quote": r.get("quote"), "code_ref": r.get("code_ref"), "note": r.get("note")}
-                )
-                out["used"] += 1
-            elif r.get("source") == "repo_docs" and ref:
-                if ref not in out["repo_docs_keys"]:
-                    out["repo_docs_keys"].append(ref)
-                out["used"] += 1
-            elif r.get("source") == "brain":
-                # Review Note 4: 05, 07, 09, 10, 11 stay in the digest's build record only
-                out["not_written"].append(f"{eid} §{ref}")
-            else:
-                out["unrouted"].append(f"{eid} (no evidence item with that id)")
+            eid = r.get("id")
+            # spec phase-b/92 VD3 note 2026-10-04: one item may stand for the same statement on
+            # several pages (`also_in`) — each page is routed, so no copy is left uncorrected
+            places = [(r.get("source"), str(r.get("ref") or ""))] + [
+                (w.get("source"), str(w.get("ref") or "")) for w in r.get("also_in") or [] if isinstance(w, dict)
+            ]
+            for source, ref in places:
+                # VD6 / Review Note 6: every tested brain statement counts, confirmed as well as wrong
+                if source == "brain" and ref and ref not in out["tested"]:
+                    out["tested"].append(ref)
+                if r.get("result") != "wrong":
+                    continue
+                if source == "brain" and ref in CANDIDATE_SECTIONS:
+                    out["by_section"].setdefault(ref, []).append(
+                        {"id": eid, "quote": r.get("quote"), "code_ref": r.get("code_ref"), "note": r.get("note")}
+                    )
+                    out["used"] += 1
+                elif source == "repo_docs" and ref:
+                    if ref not in out["repo_docs_keys"]:
+                        out["repo_docs_keys"].append(ref)
+                    out["used"] += 1
+                elif source == "brain":
+                    # Review Note 4: 05, 07, 09, 10, 11 stay in the digest's build record only
+                    out["not_written"].append(f"{eid} §{ref}")
+                else:
+                    out["unrouted"].append(f"{eid} (no evidence item with that id)")
     return out
 
 

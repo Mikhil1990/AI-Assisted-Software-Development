@@ -367,6 +367,21 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     from agent_monitoring.packet_types import PACKET_TYPES, verify_packet_wiring
 
+    # The native skills' context commands (`context`, `plan-context`) render their run inputs
+    # through `render_run_inputs`; an import there that needs the server extra crashed them on a
+    # customer install while every check above passed (2026-10-04). Render an empty bundle.
+    try:
+        from agent_core.cli.run_inputs import render_run_inputs
+
+        render_run_inputs({}, phase="plan-context", source="api")
+        checks.append(("native context commands can run (context, plan-context)", True, "run inputs render"))
+    except Exception as exc:  # noqa: BLE001 - any failure here is what the skill would hit
+        checks.append((
+            "native context commands can run (context, plan-context)",
+            False,
+            f"{type(exc).__name__}: {exc} — reinstall the released agent-cli wheel",
+        ))
+
     if find_spec("fastapi") is None:
         checks.append((
             "packet admission boundary fully wired",

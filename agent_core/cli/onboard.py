@@ -1122,7 +1122,10 @@ def _discover_and_report_docs_mirror(
         reason = "AGENT_PLATFORM_PAT not set"
 
     if not reported:
-        _append_spool(body, DOC_MIRROR_SPOOL_PATH)
+        dropped = _append_spool(body, DOC_MIRROR_SPOOL_PATH)
+        if dropped:
+            print(f"docs-mirror spool cap reached — dropped {dropped} oldest record(s) from "
+                  f"{DOC_MIRROR_SPOOL_PATH}", file=sys.stderr)
 
     out = {**stats, "reported": reported, "spooled": not reported}
     if reason:

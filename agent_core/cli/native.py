@@ -228,6 +228,7 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
         commit_message=getattr(args, "commit_message", None),
         change_impact_report=change_impact_report,
         branch_prefix=args.branch_prefix,
+        default_branch_base=getattr(args, "default_branch_base", False),
     )
 
     print(json.dumps(result.model_dump(), indent=2))
@@ -332,8 +333,12 @@ def _evidence_lines(payload: dict) -> str:
         return f"No claims to check for this request — the evidence page could not be written: {evidence.get('error') or 'no reason given'}."
     if status == "empty" or not items:
         return "No claims to check for this request — no brain or repo-docs statement is touched by this design."
+    def where(i: dict) -> str:
+        also = [f"{w.get('source')} {w.get('ref')}" for w in i.get("also_in") or [] if isinstance(w, dict)]
+        return f"{i.get('source')} {i.get('ref')}" + (f" (also in {', '.join(also)})" if also else "")
+
     return "\n".join(
-        f"- **{i.get('id')}** — \"{i.get('quote')}\" — {i.get('source')} {i.get('ref')} — "
+        f"- **{i.get('id')}** — \"{i.get('quote')}\" — {where(i)} — "
         f"{i.get('check') or 'not checked against code'} — {i.get('why') or ''}".rstrip(" —")
         for i in items
     )

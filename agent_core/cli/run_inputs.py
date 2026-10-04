@@ -240,7 +240,7 @@ def render_run_inputs(
     run has no repo connection — nothing was fetched. An argv answers/learnings file wins
     over the bundle's same field, which is then not rendered (VD6)."""
     from agent_core.agents.qa_engineering import _render_brief
-    from agent_monitoring.api._helpers import _append_answer_lines, dossier_learning_block
+    from agent_monitoring.answer_lines import _append_answer_lines, dossier_learning_block
 
     slots: dict = {}
     rows: List[dict] = []

@@ -821,6 +821,11 @@ def build_parser() -> argparse.ArgumentParser:
     apply_patch_parser.add_argument(
         "--commit-message", help="Override the commit message (default derives from --incident-titles)"
     )
+    apply_patch_parser.add_argument(
+        "--default-branch-base", action="store_true",
+        help="Open the PR against the repository's default branch, and refuse when another branch is "
+             "checked out (feature-build uses this; without it the PR targets the checked-out branch)",
+    )
     apply_patch_parser.set_defaults(func=cmd_apply_patch)
 
     from agent_monitoring.packet_types import PACKET_TYPES

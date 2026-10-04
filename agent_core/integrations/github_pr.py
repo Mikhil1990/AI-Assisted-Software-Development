@@ -134,6 +134,36 @@ def _default_runner(argv: List[str], cwd: Path) -> Tuple[int, str, str]:
     return result.returncode, result.stdout, result.stderr
 
 
+def default_branch(repo_root: Path, runner: Optional[Callable[[List[str], Path], Tuple[int, str, str]]] = None) -> str:
+    """The repository's default branch — the base a feature or cloud-ops PR targets
+    (2026-10-04: a PR based on whatever was checked out targeted an old feature branch).
+    `gh` first, then the clone's `origin/HEAD`; raises `RuntimeError` when neither answers."""
+    run = runner or _default_runner
+    code, out, _ = run(["gh", "repo", "view", "--json", "defaultBranchRef", "-q", ".defaultBranchRef.name"], repo_root)
+    if code == 0 and out.strip():
+        return out.strip()
+    code, out, _ = run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], repo_root)
+    if code == 0 and out.strip():
+        return out.strip().split("/", 1)[-1]
+    raise RuntimeError("could not find this repository's default branch (`gh repo view` and `origin/HEAD` both failed)")
+
+
+def require_on_default_branch(repo_root: Path, runner: Optional[Callable[[List[str], Path], Tuple[int, str, str]]] = None) -> str:
+    """The default branch, when it is the one checked out — the new branch is cut from HEAD, so
+    a PR against the default branch from anywhere else would carry another branch's commits.
+    Raises `RuntimeError` naming both branches otherwise."""
+    run = runner or _default_runner
+    base = default_branch(repo_root, run)
+    code, out, _ = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
+    current = out.strip() if code == 0 else ""
+    if current != base:
+        raise RuntimeError(
+            f"this checkout is on `{current or 'an unknown branch'}`, not the default branch `{base}` — "
+            f"switch to `{base}` (and pull) first, then run this again"
+        )
+    return base
+
+
 def open_draft_pr(
     repo_root: Path,
     *,
@@ -141,7 +171,7 @@ def open_draft_pr(
     title: str,
     body: str,
     branch_prefix: str = "cloud-ops",
-    base: str = "main",
+    base: Optional[str] = None,
     runner: Optional[Callable[[List[str], Path], Tuple[int, str, str]]] = None,
 ) -> dict:
     """Open a **draft** PR carrying `file_edits` (`{repo-relative path: full new content}`)
@@ -162,6 +192,8 @@ def open_draft_pr(
             "Claude Code session"
         )
     run = runner or _default_runner
+    # `base` omitted: the repository's default branch, and only from a checkout of it
+    base = base or require_on_default_branch(repo_root, run)
     branch = f"{branch_prefix}/{int(time.time())}"
 
     code, _, err = run(["git", "checkout", "-b", branch], repo_root)

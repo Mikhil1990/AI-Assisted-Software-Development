@@ -38,6 +38,17 @@ def _onboard_args(checkout: Path, **overrides):
 
 
 @pytest.fixture(autouse=True)
+def _tmp_doc_mirror_spool(tmp_path, monkeypatch):
+    # The docs-mirror step still spools on a failed post; with the fake host below that wrote
+    # `conn-1` records into the real ~/.agent-platform spool on every run (2026-10-04).
+    from agent_core.cli import onboard, reporting
+
+    for module in (onboard, reporting):
+        monkeypatch.setattr(module, "DOC_MIRROR_SPOOL_PATH", tmp_path / "spool" / "docs-mirror.jsonl")
+        monkeypatch.setattr(module, "DOC_MIRROR_REJECTED_SPOOL_PATH", tmp_path / "spool" / "docs-mirror.rejected.jsonl")
+
+
+@pytest.fixture(autouse=True)
 def _stub_understanding(monkeypatch):
     # Gap G4 (ADR 0135 §2) deleted `_derive_onboarding_baseline_sections`; the product
     # sections are derived DB-direct at the end of `cmd_onboard_repo` instead, and that is

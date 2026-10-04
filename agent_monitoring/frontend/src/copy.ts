@@ -390,6 +390,7 @@ export const PACKET_CONTENTS = {
   evidenceEmpty: "No brain or repo-docs statement is touched by this design.",
   evidenceSourceBrain: "Product brain §",
   evidenceSourceRepoDocs: "Repo docs: ",
+  evidenceAlsoIn: "Also stated in",
 } as const;
 
 /**

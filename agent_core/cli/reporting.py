@@ -292,7 +292,8 @@ def _post_or_spool_baseline(
 def _flush_doc_mirror_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
     """POST every spooled docs-mirror batch oldest-first (sibling of
     `_flush_baseline_spool`). Stop at the first failure, keeping that record and all
-    after it."""
+    after it. A 404/422 is not a failure to retry (the `_flush_spool` rule): that batch
+    moves to DOC_MIRROR_REJECTED_SPOOL_PATH and the flush continues."""
     from agent_core.hosted_client import HostedClientError, post_docs_mirror_files
 
     lines = _spool_lines(DOC_MIRROR_SPOOL_PATH)
@@ -310,6 +311,12 @@ def _flush_doc_mirror_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
         try:
             post_docs_mirror_files(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
+            if exc.status in (404, 422):
+                _append_spool(body, DOC_MIRROR_REJECTED_SPOOL_PATH)
+                print(f"spooled docs-mirror batch rejected by the server ({exc}); moved to "
+                      f"{DOC_MIRROR_REJECTED_SPOOL_PATH}", file=sys.stderr)
+                flushed += 1
+                continue
             error = str(exc)
             break
         flushed += 1

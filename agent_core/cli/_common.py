@@ -154,6 +154,9 @@ DOC_MIRROR_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "docs-mirror
 # A run record the server refused with 422 (ADR 0044 note 2026-10-04): never retried, so it
 # can never block the spool; kept here for a person to read.
 REJECTED_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.rejected.jsonl"
+# A docs-mirror batch the server refused with 404/422 (unknown connection, bad body): never
+# retried, so one stale connection id cannot block every later batch; kept for a person to read.
+DOC_MIRROR_REJECTED_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "docs-mirror.rejected.jsonl"
 _SPOOL_MAX_LINES = 500
 _SPOOL_MAX_BYTES = 5 * 1024 * 1024
 
@@ -230,7 +233,7 @@ __all__ = [
     "TICKET_MARKER_PREFIX", "_TICKET_MARKER_RE", "_extract_ticket_marker",
     "_resolve_initiated_by", "run_command", "_write_report",
     "_tenant_env_for_cloud", "_tenant_env_from_grant", "_git_repo_slug",
-    "SPOOL_PATH", "REJECTED_SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH",
+    "SPOOL_PATH", "REJECTED_SPOOL_PATH", "BASELINE_SPOOL_PATH", "PROFILE_ANSWER_SPOOL_PATH", "DOC_MIRROR_SPOOL_PATH", "DOC_MIRROR_REJECTED_SPOOL_PATH",
     "_SPOOL_MAX_LINES", "_SPOOL_MAX_BYTES",
     "_spool_lines", "_write_spool", "_append_spool", "_flush_spool",
 ]

@@ -72,10 +72,11 @@ The prompt asks for every statement in the given sources that the spec or task f
 changes. Code keeps an item only when the whitespace-normalised `quote` is a substring of the whitespace-
 normalised text of that `ref` (same normalising as `agent_core/close_proposals.py::_norm`). Items are de-duplicated
 on (`ref`, normalised quote) and numbered `E1…En` in source order.
+*Note 2026-10-04 (owner, agent-context stream; test-bed review):* items are now one per normalised quote. The same quote kept from another `(source, ref)` is listed in the first item's optional `also_in` (`[{"source", "ref"}]`, in source order); the item takes its earliest place. Repo-docs folder pages repeat code-written lines, so one statement used to appear up to three times. Nothing read changes (VD2, ADR 0244 §7). Reworded repeats are not merged — that needs a model's judgement.
 
 **VD4 — where it lives.** A new optional key `evidence` in the `feature_spec` payload, added to
 `feature_spec.optional_fields` (`agent_monitoring/packet_types.py:98-101`). No seventh packet type. Shape:
-`{"status": "written"|"empty"|"failed", "items": [{"id", "quote", "source", "ref", "why", "check": "not checked against code"}], "calls": <int>, "error": <str, only when failed>}`.
+`{"status": "written"|"empty"|"failed", "items": [{"id", "quote", "source", "ref", "why", "check": "not checked against code"}], "calls": <int>, "error": <str, only when failed>}`. *2026-10-04:* an item may carry optional `also_in` (VD3 note); the card and the work file show it, and the close routes a `wrong` result to each place in it.
 `empty` = every call succeeded with zero kept items. The key is never carried from the Analysis packet.
 
 **VD5 — failure never blocks.** If any evidence call raises (ADR 0122 empty/truncated reply, transport error),

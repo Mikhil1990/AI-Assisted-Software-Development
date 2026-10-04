@@ -14,7 +14,7 @@ earlier version of this skill that shelled out to `agent-cli correct` (since ret
 *second*, separate `claude` CLI subprocess for both the patch-generation LLM call and
 the correction pipeline — reasoning with none of this conversation's context.
 
-**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+**Repo profile:** `.sdlc-agent*/AGENTS.md` at the repo root is the authoritative execution contract for this repository (build/test commands, local conventions); where it conflicts with anything else in this tree, it wins. It is written from the web app only when a context command runs with `--repo-connection-id` (Step 1 below does not pass one), so it may be missing; if it exists, read it before Step 3.
 
 ## Prerequisites
 

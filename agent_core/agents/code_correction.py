@@ -56,6 +56,7 @@ def apply_and_propose_patch(
     pr_body_intro: Optional[str] = None,
     ticket_key: Optional[str] = None,
     ticket_url: Optional[str] = None,
+    default_branch_base: bool = False,
 ) -> CodeCorrectionResult:
     """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes —
     serialized per repo_root via RepoLock (agent_core/orchestrator.py) so a concurrent
@@ -72,7 +73,7 @@ def apply_and_propose_patch(
             return _apply_and_propose_patch_locked(
                 repo_root, patch, explanation, test_command, incident_titles,
                 change_impact_report, branch_prefix, draft, pr_title, commit_message, pr_body_intro,
-                ticket_key, ticket_url,
+                ticket_key, ticket_url, default_branch_base,
             )
     except RepoLockTimeout as exc:
         return CodeCorrectionResult(
@@ -112,12 +113,24 @@ def _apply_and_propose_patch_locked(
     pr_body_intro: Optional[str],
     ticket_key: Optional[str] = None,
     ticket_url: Optional[str] = None,
+    default_branch_base: bool = False,
 ) -> CodeCorrectionResult:
     """The actual apply/test/push/PR sequence — see apply_and_propose_patch() above for
     the RepoLock wrapper and why it's needed. Split out only so the lock-acquisition
     wrapper and the sequence itself are each easy to read on their own."""
     code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
     original_branch = original_branch.strip() if code == 0 else ""
+    # The PR base is the checked-out branch (code-correction proposes onto the branch under
+    # review). Feature builds pass `default_branch_base`: the base is the repository's default
+    # branch, and a checkout of any other branch is refused before anything is touched.
+    base = original_branch or "main"
+    if default_branch_base:
+        from agent_core.integrations.github_pr import require_on_default_branch
+
+        try:
+            base = require_on_default_branch(repo_root, run_command)
+        except RuntimeError as exc:
+            return CodeCorrectionResult(status="apply_failed", patch=patch, explanation=explanation, detail=str(exc))
     if ticket_key:
         # Verified Decision D6 (phase-2/03): a ticket-triggered run's PR carries the
         # ticket key through to the branch name, not just the PR body — so it's visible
@@ -253,7 +266,7 @@ def _apply_and_propose_patch_locked(
             "gh", "pr", "create",
             "--title", pr_title,
             "--body", pr_body,
-            "--base", original_branch or "main",
+            "--base", base,
             "--head", branch,
         ]
         if draft:
