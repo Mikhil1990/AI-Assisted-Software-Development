@@ -69,13 +69,6 @@ AGENTS: list[AgentRules] = [
         REPO / "claude_plugin" / "skills" / "code-correction" / "SKILL.md",
     ),
     AgentRules(
-        "feature_planning",
-        REPO / "agent_core" / "agents" / "feature_planning.py",
-        REPO / "claude_plugin" / "skills" / "feature-planning" / "SKILL.md",
-        extra_source=REPO / "agent_monitoring" / "personas.py",
-        extra_const="GATE_QUESTION_RULES_TEXT",
-    ),
-    AgentRules(
         "feature_build",
         REPO / "agent_core" / "agents" / "feature_build.py",
         REPO / "claude_plugin" / "skills" / "feature-build" / "SKILL.md",

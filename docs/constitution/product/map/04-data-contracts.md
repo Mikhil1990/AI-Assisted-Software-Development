@@ -143,6 +143,16 @@ verifies a supplied id belongs to the authenticated org via `db.get_dossier`/`ge
 the dossier/packet read routes already use. `GET /api/runs` / `GET /api/runs/{run_id}` return
 both via `SELECT *`, no extra plumbing needed.
 
+`build_record` (optional `RunIngestRequest` field, no column, no migration) — spec phase-b/93 VD3
+([ADR 0252](../../../decisions/0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) §7):
+`_helpers.BuildRecord` = `tech_answers [{question, answer}]`, `evidence_results [{id, result:
+confirmed|wrong|not_testable, code_ref, note}]`, `changed [{file, what}]`, `routed_questions [approval id]`.
+Each list ≤ 200, each text ≤ 2,000 chars; over a bound, or a `wrong` result with no `code_ref`, is a `422`
+naming the field. Stored whole at `context_snapshots.feature_build.build_record` only when `action` is in
+`FEATURE_BUILD_ACTIONS` (ignored otherwise); a body without it stores exactly what it did before. A report
+([ADR 0227](../../../decisions/0227-the-send-direction-gets-a-stateless-ping-and-append-only-session-notes-a-report-channel-never-a-decision-channel.md)):
+only the digest's decision record reads it (and spec 95's close, not built). `agent-cli report-run --build-record <file>` sends it.
+
 **`model_pass_telemetry`** — **✅ built, revision `0036`, unit R15** ([phase-b/33](../../specs/phase-b/33-connector-remediation-pass/spec-plan.md) `tasks/01`,
 [ADR 0083](../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md) §Consequences / Review Note 10).
 `id` PK · `tenant_id` (nullable) · `pass_kind` (`NOT NULL`; `'connector_remediation'`, and since [ADR 0169](../../../decisions/0169-baseline-section-12-is-drafted-as-an-anchored-change-list-applied-by-code.md) §5 (2026-09-19, no migration) `'baseline_draft:<section>'` for each section `product_import._derive_one` drafts and `'baseline_ops_repair:12'` for §12's shape repair — since [ADR 0170](../../../decisions/0170-every-agent-drafted-baseline-section-is-an-anchored-change-list-applied-through-one-shape-agnostic-core.md) every agent-drafted section (01/03/05/11/12, §05 from `derive_section_05_from_roster`) writes `baseline_draft:<section>` with `applied｜repaired｜unusable` and `baseline_ops_repair:<section>`; `drafted` is no longer written — dispositions `drafted｜applied｜repaired｜unusable` and `repaired｜rejected`, with `tenant_id` = the org and `pass_version` = the prompt version) ·
@@ -2027,6 +2037,13 @@ standing-in / agent-decided labels, reason for reject/kill, conditions), *Sent b
 record key `not_met = {unpredicted, unreached, pr_review}`: the `benchmark.touch_difference` sets as "Changed but not planned" /
 "Planned but not changed", plus every criterion not `met` from each current PR link's finished `pr_reviews` entry; `_none recorded_`
 when all are empty) — and, only when the close carried an owed list, *Owed at close* + the acknowledgment.
+Last, one `### Build record — <repo>` per repo (spec phase-b/93 VD4; record key `build_records`, absent when none):
+`_helpers._dossier_build_records` takes, per `runs.repo`, the latest `succeeded` `FEATURE_BUILD_ACTIONS` run with
+`runs.dossier_id` = this dossier whose snapshot holds `feature_build.build_record`; each evidence result gains its
+`quote` from the run's own signed `feature_spec` packet's `evidence.items`, else the dossier's latest signed one. Parts:
+*Answered by the developer*, *Evidence checked against code* (id — result — quote — `code_ref` — note), *What changed*.
+A run reported with only `--packet-id` has no `dossier_id` and is not matched (owner, 2026-10-04: the skill passes
+`--dossier-id`). A request with no build record renders byte-identical to before.
 Deterministic and storage-free: `_helpers._assemble_decision_record(conn, org_id, dossier, closed_by)` reads existing
 rows and `_write_session_digest_stage1` passes the dict to `render_digest(…, decision_record=None)` (optional — the
 standalone close and PATCH paths still work). `splice_llm_body` re-appends the stored block byte-identical after the LLM

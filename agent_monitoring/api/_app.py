@@ -2562,6 +2562,13 @@ def create_app(
             snapshot["feature_build"] = dict(
                 snapshot.get("feature_build") or {}, status=body.status, self_check_report=body.report,
             )
+        # spec phase-b/93 VD3: the build record is kept whole next to the report. A report
+        # (ADR 0227) — only the digest's decision record reads it, nothing gates on it.
+        if body.action in _helpers.FEATURE_BUILD_ACTIONS and body.build_record is not None:
+            snapshot = dict(snapshot or {})
+            snapshot["feature_build"] = dict(
+                snapshot.get("feature_build") or {}, build_record=body.build_record.model_dump(),
+            )
         if snapshot is not None:
             conn = db.get_connection(app.state.db_path)
             try:

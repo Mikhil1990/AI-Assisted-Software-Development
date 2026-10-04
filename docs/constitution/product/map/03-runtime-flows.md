@@ -140,7 +140,7 @@ is the whole point of [ADR 0008](../../../decisions/0008-local-first-distributio
 
 **R5b — the natively-drafted plan submits, and `feature-build` pulls ready work (unit R19,
 [ADR 0152](../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §3/§5, spec phase-d/30 `tasks/07`):**
-the `feature-planning` skill writes its Spec Plan/Task File itself (native reasoning, no
+(**Retired in plugin 0.7.0, spec phase-b/93 — Design is hosted only; this path remains for older plugins.**) the `feature-planning` skill wrote its Spec Plan/Task File itself (native reasoning, no
 `agent-cli plan` subprocess) — the in-chat confirmation of that draft **stops being the
 approval** (ADR 0107 §3). Once the user confirms, the skill calls `agent-cli submit-plan
 --spec-file … --task-file … --summary … --submission-key … --dossier-id …`, which requires
@@ -156,13 +156,24 @@ the same route and the same `submit_plan` helper R4
 step 3 uses. The `feature-build` skill starts its Step 0 with `agent-cli ready-work` →
 `GET /api/runtime/ready-work` → `plan_submissions.ready_work` instead of asking the user
 for a packet id: `ready` items are picked up and admitted as usual (R4 step 5); `sent_back`
-items are relayed with their reason and revised via `feature-planning`'s
+items are relayed with their reason and revised in the web app (plugin 0.7.0; older plugins offered `feature-planning`'s
 `--supersedes-packet-id` (posted as `supersedes_packet_id` on the next submission, which
 supersedes the old packet and withdraws its approval — `pending` or `rejected`, never an
 already-`approved` one). Neither skill reads or branches on the dossier's work kind
 (ADR 0107 §4). **Unit U15 (2026-09-23, spec phase-b/65 `tasks/03`, [ADR 0195](../../../decisions/0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md) §1):** `plan_submissions.submit_plan`, inside the branch that creates the `feature_spec` packet, appends one best-effort, same-call entry to the dossier's feature brief (`db.append_dossier_feature_brief` — prose from the packet's own `summary`/open `decisions_required` rows, plus `repo_connection_id` for a level-2 submission); a repeat with the same `submission_key` returns via `_existing_submission` before this branch runs, so it never appends twice. No new model call.
 
 **Asking mid-build (unit U19, [ADR 0204](../../../decisions/0204-questions-are-asked-when-the-work-needs-them-from-any-stage-to-any-stakeholder-and-only-a-blocking-question-pauses-its-work.md) §3).** When a product or business answer changes what `feature-build` writes next, it runs `agent-cli ask` → `POST /api/runtime/questions` → `_open_planning_question_gates` (stage `build`; routing check, dedup, assignment chain, `asked_by` on `patch_data`). Every question blocks (ADR 0218 §6). The answer returns through `ready-work`'s `answered_questions` at the next session — nothing polls.
+
+**Local Mode A, server half (spec phase-b/93 session A, [ADR 0252](../../../decisions/0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) §5/§7).** Built 2026-10-04; the skill that calls it is session B (`tasks/03`, not built).
+```
+ready-work → asked_pending (caller's open questions, who holds each) — one read, no poll
+admit-packet --packet-id P --expected-type feature_spec --approval-id A
+   → admission (unchanged, fails closed) → .sdlc-agent/work/P.md (kept if it exists)
+report-run --action feature-build --dossier-id D --build-record rec.json
+   → POST /api/runs → context_snapshots.feature_build.build_record
+   → close: _assemble_decision_record.build_records → digest "### Build record — <repo>"
+```
+Nothing goes back to Claude Code after the report; no gate reads the record (ADR 0227).
 
 **Contract:** the JSON shape of `context` / `plan-context` / `apply-patch` is public API for every
 installed plugin copy. Change it and old installs break silently.

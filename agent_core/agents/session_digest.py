@@ -197,7 +197,35 @@ def _decision_record_section(record: Optional[Dict[str, Any]]) -> str:
             + "\n".join(f"- {o}" for o in owed)
             + f"\n- Missing documents {ack} by the closer."
         )
+    parts += [_build_record_part(b) for b in record.get("build_records") or []]
     return "\n\n".join(parts) + "\n"
+
+
+def _build_record_part(build: Dict[str, Any]) -> str:
+    """spec phase-b/93 VD4: one native build's report, as sent (ADR 0252 §7). Rendered inside
+    the decision record, so Stage 2 never rewrites it (Review Note 8)."""
+    answers = [f"- {a.get('question')} — {a.get('answer')}" for a in build.get("tech_answers") or []]
+    results = [
+        " — ".join(
+            str(x)
+            for x in (
+                f"- {r.get('id')}",
+                r.get("result"),
+                f"\"{r['quote']}\"" if r.get("quote") else None,
+                r.get("code_ref"),
+                r.get("note"),
+            )
+            if x
+        )
+        for r in build.get("evidence_results") or []
+    ]
+    changed = [f"- {c.get('file')} — {c.get('what')}" for c in build.get("changed") or []]
+    return (
+        f"### Build record — {build.get('repo')}\n"
+        f"**Answered by the developer**\n{chr(10).join(answers) or _NONE_RECORDED}\n\n"
+        f"**Evidence checked against code**\n{chr(10).join(results) or _NONE_RECORDED}\n\n"
+        f"**What changed**\n{chr(10).join(changed) or _NONE_RECORDED}"
+    )
 
 
 def render_digest(

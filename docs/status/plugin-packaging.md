@@ -7,20 +7,20 @@
 
 ### Entry index — newest first
 
-6 entries, 108 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+6 entries, 106 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-29 | (later) — first matched pair published: `v0.6.15` (ADR 0228).** Version triple bumped `0.6.14` → | 127–127 |
-| 2026-09-29 | release pipeline built, not yet run (`/tech-change`, deployment stream, ADR 0228).** Customers c | 125–126 |
-| 2026-09-20 | locked-pair release re-cut as `v0.6.14`.** The marketplace had drifted from this file's claim: i | 123–124 |
-| 2026-09-17 | plugin↔app integration audit (review-only; no code, no release change). | 121–122 |
-| 2026-09-10 | unit D18, phase-d/27 session C (`tasks/03` + `tasks/04`), ADR 0112 §8 — a compiled-skill change | 113–120 |
-| 2026-09-06 | unit D11 / phase-d/20 `tasks/01`: `agent-cli build` gains a required `--packet-id` — a BREAKING | 75–112 |
+| 2026-09-29 | (later) — first matched pair published: `v0.6.15` (ADR 0228).** Version triple bumped `0.6.14` → | 125–125 |
+| 2026-09-29 | release pipeline built, not yet run (`/tech-change`, deployment stream, ADR 0228).** Customers c | 123–124 |
+| 2026-09-20 | locked-pair release re-cut as `v0.6.14`.** The marketplace had drifted from this file's claim: i | 121–122 |
+| 2026-09-17 | plugin↔app integration audit (review-only; no code, no release change). | 119–120 |
+| 2026-09-10 | unit D18, phase-d/27 session C (`tasks/03` + `tasks/04`), ADR 0112 §8 — a compiled-skill change | 111–118 |
+| 2026-09-06 | unit D11 / phase-d/20 `tasks/01`: `agent-cli build` gains a required `--packet-id` — a BREAKING | 73–110 |
 
 <!-- END GENERATED: log-index -->
 
-The wedge ships as **one plugin containing six skills** (one per agent), not six separate plugins — they share context (Product Understanding feeds the other five) and should install/version together. `feature-planning` and `feature-build` were added 2026-08-16 (see "six-agent closed loop" above) and are now built.
+The wedge ships as **one plugin** (one skill per agent), not separate plugins — they share context (Product Understanding feeds the others) and install/version together. `feature-planning` and `feature-build` were added 2026-08-16 (see "six-agent closed loop" above); **`feature-planning` was retired in plugin 0.7.0** (spec phase-b/93, ADR 0252 §9 — Design is hosted only) and `feature-build` now runs Mode A then Mode B.
 
 ```
 claude_plugin/                        # new top-level dir, sibling to agent_core/
@@ -34,8 +34,6 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 │   ├── incident-learning/
 │   │   └── SKILL.md
 │   ├── code-correction/
-│   │   └── SKILL.md
-│   ├── feature-planning/             # ✅ built 2026-08-16
 │   │   └── SKILL.md
 │   └── feature-build/                # ✅ built 2026-08-16
 │       └── SKILL.md

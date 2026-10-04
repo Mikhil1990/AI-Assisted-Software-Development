@@ -180,7 +180,7 @@ fan-in ranking is [map/02-module-graph.md](map/02-module-graph.md); the shared-f
    here; a scoring change silently re-rates historical comparisons ([ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
 6. **`agent_core/cli/native.py::cmd_context` / `cmd_plan_context` / `cmd_apply_patch`** — the plugin skills
    parse their JSON. Changing output shape breaks `change-impact`, `code-correction`,
-   `feature-planning`, `feature-build` in every installed plugin.
+   `feature-build` in every installed plugin (an older plugin may still carry `feature-planning`).
 7. **The webhook adapters** — logic added to one adapter instead of `GitHubWebhookHandler` forks
    behavior across clouds. **ADR required.**
 8. **`claude_plugin/skills/*/SKILL.md` frontmatter** — the `description` is the trigger contract;

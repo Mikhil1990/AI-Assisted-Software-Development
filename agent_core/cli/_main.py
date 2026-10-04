@@ -859,6 +859,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--repo-connection-id",
         help="This run's repo connection id — checked against the packet's repo_connection_ids when given",
     )
+    admit_packet_parser.add_argument(
+        "--approval-id",
+        help="The feature_spec_build approval of this packet (from ready-work); its task file goes into "
+        "the work file (spec phase-b/93 VD5). Without it the task-file heading says 'not fetched'.",
+    )
+    admit_packet_parser.add_argument(
+        "--print", action="store_true",
+        help="Print the work file's path (.sdlc-agent/work/<packet_id>.md) on its own line",
+    )
     admit_packet_parser.set_defaults(func=cmd_admit_packet)
 
     submit_plan_parser = subparsers.add_parser(
@@ -956,6 +965,11 @@ def build_parser() -> argparse.ArgumentParser:
     report_run_parser.add_argument(
         "--packet-id",
         help="The packet this run was admitted against at Step 0 (unit D14, ADR 0107 §1). Optional.",
+    )
+    report_run_parser.add_argument(
+        "--build-record",
+        help="Path to the build record JSON object (spec phase-b/93 VD3/VD7) — the developer's tech "
+        "answers, each evidence result and what changed. Sent as build_record; feature-build only.",
     )
     report_run_parser.add_argument(
         "--flush-only", action="store_true",

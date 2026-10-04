@@ -201,6 +201,14 @@ def get_cloud_proposal(
         raise HostedClientError(f"response was not JSON: {payload[:200]!r}") from exc
 
 
+def get_approval(approval_id: str, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """GET `{api_url}/api/approvals/{approval_id}` — any approval of the PAT's org; the
+    route already accepts any org identity. `admit-packet --approval-id` reads the task
+    file from its `patch_data` (spec phase-b/93 VD5). Raises `HostedClientError` on any
+    non-200, a `404` included."""
+    return get_cloud_proposal(approval_id, api_url=api_url, pat=pat, timeout=timeout)
+
+
 def post_cloud_verification(
     proposal_id: str, body: dict, *, api_url: str, pat: str, timeout: float = 10.0
 ) -> None:

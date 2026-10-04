@@ -720,11 +720,14 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
       a closed request appear in no list.
     - **fix_ready** — approved `code_correction_patch` items (`patch_data.ready_for_developer`,
       ADR 0153 §4) waiting to be applied.
-    - **waiting_on_questions** — the caller's own submissions with open `planning_question`
-      gates.
+    - **waiting_on_questions** — open `planning_question` gates assigned to the caller (an
+      admin sees every open one). It filters on `assigned_to`, not on who asked.
     - **answered_questions** — (unit U19, VD9) one entry per question the caller asked
       (`patch_data.asked_by`) that was answered in the last `ANSWERED_QUESTIONS_WINDOW_DAYS`
       days. Not widened for an admin — `_mine()` is not used.
+    - **asked_pending** — (spec phase-b/93 VD2, ADR 0252 §5) one entry per open
+      `planning_question` the caller asked (`patch_data.asked_by`), with who holds it. No age
+      limit. Not widened for an admin. The skill reads it once at the start of a run — no poll.
     """
     is_admin = db.get_org_role(conn, org_id, identity.user_id) == "admin"
 
@@ -739,6 +742,8 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
     waiting_on_tech_lead: List[dict] = []
     waiting_on_questions: List[dict] = []
     answered_questions: List[dict] = []
+    asked_pending: List[dict] = []
+    members: Optional[Dict[str, str]] = None
     answered_since = datetime.now(timezone.utc) - timedelta(days=ANSWERED_QUESTIONS_WINDOW_DAYS)
 
     # The packet ids a succeeded `feature-build` run has already been recorded against —
@@ -812,12 +817,29 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
                     "repo_connection_id": None,
                 })
         elif approval["type"] == "planning_question" and approval["status"] == "pending":
-            if not _mine(approval.get("assigned_to")):
-                continue
             try:
                 data = json.loads(approval.get("patch_data") or "{}")
             except (TypeError, ValueError):
                 data = {}
+            if data.get("asked_by") == identity.user_id:
+                if members is None:
+                    members = {
+                        m["user_id"]: " ".join(x for x in (m.get("first_name"), m.get("last_name")) if x)
+                        or m.get("email")
+                        for m in db.list_org_members(conn, org_id)
+                    }
+                assignee = approval.get("assigned_to")
+                asked_pending.append({
+                    "approval_id": approval["id"],
+                    "dossier_id": data.get("dossier_id"),
+                    "question": "\n".join(
+                        str(q.get("text") or q.get("question") or "") for q in data.get("questions") or []
+                    ),
+                    "persona": approval.get("persona"),
+                    "assigned_to": members.get(assignee, assignee) if assignee else None,
+                })
+            if not _mine(approval.get("assigned_to")):
+                continue
             waiting_on_questions.append({
                 "approval_id": approval["id"],
                 "dossier_id": data.get("dossier_id"),
@@ -851,4 +873,5 @@ def ready_work(conn, org_id: str, identity: Identity) -> dict:
         "waiting_on_tech_lead": waiting_on_tech_lead,
         "waiting_on_questions": waiting_on_questions,
         "answered_questions": answered_questions,
+        "asked_pending": asked_pending,
     }

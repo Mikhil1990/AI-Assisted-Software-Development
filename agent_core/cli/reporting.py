@@ -21,6 +21,19 @@ def cmd_report_run(args: argparse.Namespace) -> int:
     opted in). Every invocation flushes the spool oldest-first before posting."""
     from datetime import datetime, timezone
 
+    build_record = None
+    if getattr(args, "build_record", None):
+        # spec phase-b/93 VD7: a bad file is a usage error — exit 2 before the spool is
+        # flushed, so nothing is posted or spooled.
+        try:
+            build_record = json.loads(Path(args.build_record).read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"report-run: --build-record {args.build_record}: {exc}", file=sys.stderr)
+            return 2
+        if not isinstance(build_record, dict):
+            print(f"report-run: --build-record {args.build_record}: must be a JSON object", file=sys.stderr)
+            return 2
+
     api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
@@ -63,6 +76,8 @@ def cmd_report_run(args: argparse.Namespace) -> int:
         body["dossier_id"] = args.dossier_id
     if getattr(args, "packet_id", None):
         body["packet_id"] = args.packet_id
+    if build_record is not None:
+        body["build_record"] = build_record
 
     run_id = None
     reason = ""

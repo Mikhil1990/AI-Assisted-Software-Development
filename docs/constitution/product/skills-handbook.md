@@ -66,7 +66,7 @@ one when the code makes it obsolete.
    loses the session's context and returns an opaque string.
 4. State prerequisites explicitly (`codebase-map.json`, `constitution/product/product-rules.md`,
    `uv pip install -e .`).
-5. For the four native-loop skills (`change-impact`, `code-correction`, `feature-planning`,
+5. For the three native-loop skills (`change-impact`, `code-correction`,
    `feature-build`), the agent's behavioural rules are a **generated block** between
    `<!-- BEGIN/END GENERATED: agent-rules <agent> -->` markers — authored in
    `agent_core/agents/<agent>.py::SHARED_RULES`, never here (ADR 0106). A rule change is an edit

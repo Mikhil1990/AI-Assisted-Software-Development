@@ -7,7 +7,7 @@ builds on [0227](../../../../decisions/0227-the-send-direction-gets-a-stateless-
 [0188](../../../../decisions/0188-the-digest-carries-a-decision-record-a-hand-close-ships-the-full-digest-and-the-close-dialog-acknowledges-missing-evidence.md) (the deterministic decision record),
 [0218](../../../../decisions/0218-a-question-for-an-earlier-stage-locks-the-live-stage-a-question-for-a-later-stage-does-not-exist-until-it-and-every-question-blocks.md) §6 (every question blocks), [0250](../../../../decisions/0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md) §6,
 [0228](../../../../decisions/0228-distribution-is-a-public-marketplace-repo-plus-a-release-attached-wheel.md) (release), [0101](../../../../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) (admission).
-**Status:** `decisions-closed` · 2026-10-04 · unit U50 · decisions closed 2026-10-04 (read-back ✓ 2026-10-04); ready to schedule · two sessions A → B · no migration, no new test · needs a plugin + CLI release (owner)
+**Status:** `partial` · 2026-10-04 · unit U50 · decisions closed 2026-10-04 (read-back ✓ 2026-10-04) · both sessions built, uncommitted, no migration, no new test (session A `tasks/01`+`tasks/02`; session B `tasks/03` — the `feature-build` skill runs Mode A then Mode B, `feature-planning` retired, plugin 0.7.0, help and map updated; criteria 1–8 verified, the dry run on a stubbed admit). **Open:** the owner's `/release-pair` (K8), a live customer run of the skill against a hosted app, and the owner demo (`tasks/03` criterion 9, waits for the release). **Not verified:** a real Claude Code session loading the 0.7.0 plugin, a live `ready-work`/`report-run`, Postgres.
 **Request:** none — the ADR 0209 §1 exception (ADR 0252 §11). Owner's words: `~/.claude/plans/local-mode-a-discussion-summary-2026-10-04.md`.
 
 Second of four: [92](../92-design-ends-with-an-evidence-page/spec-plan.md) → **93** → [94](../94-retire-the-web-apps-brain-claim-check/spec-plan.md) → [95](../95-the-close-writes-brain-cards-only-from-code-and-dates-each-check/spec-plan.md).
@@ -102,6 +102,10 @@ run of this dossier (`runs.dossier_id`, migration 0048) whose snapshot holds a `
 the developer", "Evidence checked against code" (one line per item: id, result, `code_ref`, note — the quote is
 taken from the dossier's signed `feature_spec` `evidence`), and "What changed". Deterministic; Stage 2 never
 rewrites it (ADR 0188). No build record → nothing is rendered (no empty heading).
+*Note 2026-10-04 (owner, session A):* the match stays on `runs.dossier_id` only. A run reported with only
+`--packet-id` stores no `dossier_id` and is not matched, so `tasks/03`'s skill passes `--dossier-id` on every
+`report-run --build-record`. Quotes come from the run's own signed `feature_spec` packet, else the dossier's
+latest signed one (evidence ids repeat across repos).
 
 **VD5 — the local work file.** `admit-packet` gains `--approval-id`. After a successful admission it fetches the
 packet (`hosted_client.get_packet`) and, when `--approval-id` is given, the approval through

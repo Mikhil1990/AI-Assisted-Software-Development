@@ -10,8 +10,8 @@ underspecified, **ask rather than guess**.
 
 ## Trigger
 
-`agent-cli plan` (LLM, headless/CI) or the `feature-planning` Claude Code skill, which uses the
-deterministic `agent-cli plan-context` for repo context and reasons in the calling session.
+`agent-cli plan` (LLM, headless/CI) or the hosted Analysis/Design job. The `feature-planning` Claude Code
+skill was retired in plugin 0.7.0 (spec phase-b/93, ADR 0252 §9); older plugins still carry it.
 
 ## Inputs
 
@@ -80,8 +80,7 @@ Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-
    complete `product-rules.md` when scoping finds nothing to narrow on.
 2. Prompt the LLM under these standing rules. They are authored once as
    `agent_core/agents/feature_planning.py::SHARED_RULES` and `scripts/render_agent_rules.py` renders
-   them verbatim into `claude_plugin/skills/feature-planning/SKILL.md`, so the native skill path
-   reasons under the same set — the "Scope is settled upstream" rule reached that path for the first
+   them verbatim into the (now retired, plugin ≤ 0.6.x) `feature-planning` skill; the render target was removed in spec phase-b/93 and the rules stay here for the hosted run — the native skill path reasoned under the same set — the "Scope is settled upstream" rule reached that path for the first
    time on 2026-09-07 (unit D14 / ADR 0106):
    - **Progressive clarification, not a questionnaire** — at most 2–3 targeted questions, asked only
      when the missing information would produce a bad plan (unclear scope, missing acceptance
@@ -135,7 +134,7 @@ A headless / CI `agent-cli plan` with no `--dossier-id` is unchanged: questions 
 with `identity=None` on a hosted worker or a bare local/CI run (no persona check, an automatic
 trigger), or over HTTP (`POST /api/runtime/plan-submissions`, drafting-persona checked, pre-flighted
 via `?check_only=true` **before the LLM client is constructed**) when `AGENT_PLATFORM_PAT` is set on a
-developer's machine. The `feature-planning` **skill**'s natively-drafted plan (no `agent-cli plan`
+developer's machine. In plugins ≤ 0.6.x the `feature-planning` **skill**'s natively-drafted plan (no `agent-cli plan`
 subprocess) submits the same way through `agent-cli submit-plan` — the in-chat confirmation of the
 draft is no longer the approval (ADR 0107 §3); the Tech Lead marks it ready in the app. A resubmission
 carrying `supersedes_packet_id` (`--supersedes-packet-id` on `agent-cli plan`/`submit-plan`) supersedes

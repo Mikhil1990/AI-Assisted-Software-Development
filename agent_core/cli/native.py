@@ -302,6 +302,85 @@ def cmd_admit_packet(args: argparse.Namespace) -> int:
             f"admitted: signed {args.expected_type} packet {args.packet_id} "
             f"(version {admitted.packet.get('version')})."
         )
+    return _write_work_file(args, admitted.packet)
+
+
+_WORK_FILE_MODE_A_HEADING = "## Mode A results"
+
+
+def _nested(markdown: str) -> str:
+    """Push an embedded document's headings two levels down (outside code fences), so the
+    work file's four `## ` headings stay the only ones at that level."""
+    lines, fenced = [], False
+    for line in markdown.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and line.startswith("#"):
+            line = "##" + line
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def _evidence_lines(payload: dict) -> str:
+    """VD5/VD6: the evidence page as work-file lines, or why there are no claims to check."""
+    evidence = payload.get("evidence")
+    if not isinstance(evidence, dict):
+        return "No claims to check for this request — its design has no evidence page."
+    status = evidence.get("status")
+    items = [i for i in evidence.get("items") or [] if isinstance(i, dict)]
+    if status == "failed":
+        return f"No claims to check for this request — the evidence page could not be written: {evidence.get('error') or 'no reason given'}."
+    if status == "empty" or not items:
+        return "No claims to check for this request — no brain or repo-docs statement is touched by this design."
+    return "\n".join(
+        f"- **{i.get('id')}** — \"{i.get('quote')}\" — {i.get('source')} {i.get('ref')} — "
+        f"{i.get('check') or 'not checked against code'} — {i.get('why') or ''}".rstrip(" —")
+        for i in items
+    )
+
+
+def _write_work_file(args: argparse.Namespace, packet: dict) -> int:
+    """spec phase-b/93 VD5: after a successful admission, write `.sdlc-agent/work/<packet_id>.md`
+    in the current directory — the spec, the evidence page, the task file, and an empty
+    Mode A results heading the skill fills. An existing file is kept as is, so Mode A
+    results survive a stop (Review Note 5). Admission itself is already done and unchanged."""
+    path = Path(".sdlc-agent") / "work" / f"{args.packet_id}.md"
+    if path.exists():
+        print(f"work file kept: {path}")
+    else:
+        task_file = "Not fetched — pass --approval-id to include it."
+        if getattr(args, "approval_id", None):
+            from agent_core.hosted_client import HostedClientError, get_approval
+
+            try:
+                approval = get_approval(
+                    args.approval_id, api_url=resolve_api_url(), pat=os.environ.get("AGENT_PLATFORM_PAT") or ""
+                )
+                data = json.loads(approval.get("patch_data") or "{}")
+            except (HostedClientError, TypeError, ValueError) as exc:
+                print(f"admitted, but the work file was not written: approval {args.approval_id}: {exc}", file=sys.stderr)
+                return 1
+            if data.get("feature_spec_packet_id") != args.packet_id:
+                print(
+                    f"admitted, but the work file was not written: approval {args.approval_id} "
+                    f"is not the approval of packet {args.packet_id}.",
+                    file=sys.stderr,
+                )
+                return 1
+            task_file = data.get("task_file_content") or "The approval carries no task file."
+        payload = packet.get("payload_json") if isinstance(packet.get("payload_json"), dict) else {}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            f"# Work file — packet {args.packet_id}\n\n"
+            f"## Spec plan\n\n{_nested(payload.get('spec_markdown') or 'The packet carries no spec.')}\n\n"
+            f"## Evidence page\n\n{_evidence_lines(payload)}\n\n"
+            f"## Task file\n\n{_nested(task_file)}\n\n"
+            f"{_WORK_FILE_MODE_A_HEADING}\n\n",
+            encoding="utf-8",
+        )
+        print(f"work file written: {path}")
+    if getattr(args, "print", False):
+        print(path.resolve())
     return 0
 
 

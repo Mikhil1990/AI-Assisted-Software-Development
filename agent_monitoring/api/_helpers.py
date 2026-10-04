@@ -15,7 +15,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
 
 import asyncio
 
@@ -24,7 +24,7 @@ from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from agent_core.integrations.email import email_client_from_env
 from agent_monitoring import auth, db, packet_types, personas, request_heading, telemetry
@@ -672,6 +672,45 @@ class DossierNoteRequest(BaseModel):
     kind: Literal["progress", "blocker", "note"] = "note"
 
 
+_BuildRecordText = Annotated[str, Field(max_length=2000)]
+
+
+class BuildRecordAnswer(BaseModel):
+    question: _BuildRecordText
+    answer: _BuildRecordText
+
+
+class BuildRecordEvidenceResult(BaseModel):
+    id: _BuildRecordText
+    result: Literal["confirmed", "wrong", "not_testable"]
+    code_ref: Optional[_BuildRecordText] = None
+    note: Optional[_BuildRecordText] = None
+
+
+class BuildRecordChange(BaseModel):
+    file: _BuildRecordText
+    what: _BuildRecordText
+
+
+class BuildRecord(BaseModel):
+    """What a native feature build sends back once, after the code (spec phase-b/93 VD3,
+    ADR 0252 §7). A report, never a decision (ADR 0227): no gate, approval or signature
+    reads it — only the digest's decision record (VD4) and spec 95's close."""
+
+    tech_answers: List[BuildRecordAnswer] = Field(default_factory=list, max_length=200)
+    evidence_results: List[BuildRecordEvidenceResult] = Field(default_factory=list, max_length=200)
+    changed: List[BuildRecordChange] = Field(default_factory=list, max_length=200)
+    routed_questions: List[_BuildRecordText] = Field(default_factory=list, max_length=200)
+
+    @model_validator(mode="after")
+    def _wrong_needs_code_ref(self):
+        # Review Note 9: spec 95's correction card needs the place in the code.
+        for i, r in enumerate(self.evidence_results):
+            if r.result == "wrong" and not (r.code_ref or "").strip():
+                raise ValueError(f"evidence_results[{i}].code_ref is required when result is wrong")
+        return self
+
+
 class RunIngestRequest(BaseModel):
     """POST /api/runs body (phase-b/13, ADR 0044) — a completed native-skill run reported
     to the hosted backend after the fact. `initiated_by` and `tenant_id` are NOT fields:
@@ -700,6 +739,8 @@ class RunIngestRequest(BaseModel):
     # is a join key the caller names, not a value the server derives or trusts blindly.
     dossier_id: Optional[str] = None
     packet_id: Optional[str] = None
+    # spec phase-b/93 VD3 — stored only for a feature-build action; ignored otherwise.
+    build_record: Optional[BuildRecord] = None
 
 
 class BaselineSectionIngestRequest(BaseModel):
@@ -8124,7 +8165,66 @@ def _assemble_decision_record(conn, org_id: str, dossier: dict, closed_by: Optio
     if payload.get("owed_evidence"):
         record["owed_evidence"] = payload["owed_evidence"]
         record["acknowledged_missing_evidence"] = bool(payload.get("acknowledged_missing_evidence"))
+    try:
+        build_records = _dossier_build_records(conn, org_id, dossier)
+    except Exception:  # noqa: BLE001 - a report never blocks the record it sits in
+        logger.exception("build records failed for dossier %s; record rendered without them", dossier["id"])
+        build_records = []
+    if build_records:
+        record["build_records"] = build_records
     return record
+
+
+def _dossier_build_records(conn, org_id: str, dossier: dict) -> List[dict]:
+    """spec phase-b/93 VD4: per repo, the latest `succeeded` native build of this dossier
+    (`runs.dossier_id`) whose snapshot holds a `build_record` (VD3). Each evidence result
+    gains its quote from the signed `feature_spec` evidence page — the run's own packet,
+    else the dossier's latest signed one. Read for the digest only: nothing gates on it
+    (ADR 0227, Review Note 2)."""
+    latest: Dict[str, Tuple[dict, dict]] = {}
+    for run in db.list_runs(conn, org_id, status="succeeded", limit=100000):
+        if run.get("dossier_id") != dossier["id"] or run.get("action") not in FEATURE_BUILD_ACTIONS:
+            continue
+        try:
+            raw = db.get_context_snapshot(conn, run["run_id"])
+            build_record = ((json.loads(raw) if raw else {}).get("feature_build") or {}).get("build_record")
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if not isinstance(build_record, dict):
+            continue
+        repo = run.get("repo") or ""
+        held = latest.get(repo)
+        if held is None or (run.get("completed_at") or "") > (held[0].get("completed_at") or ""):
+            latest[repo] = (run, build_record)
+    if not latest:
+        return []
+
+    signed = {
+        p["id"]: p
+        for p in db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="feature_spec")
+        if p.get("status") == "signed"
+    }
+
+    def quotes(packet: Optional[dict]) -> Dict[str, Any]:
+        evidence = ((packet or {}).get("payload_json") or {}).get("evidence") or {}
+        return {i.get("id"): i.get("quote") for i in evidence.get("items") or [] if isinstance(i, dict)}
+
+    fallback = quotes(list(signed.values())[-1]) if signed else {}
+    out = []
+    for repo in sorted(latest):
+        run, build_record = latest[repo]
+        quote_of = quotes(signed[run["packet_id"]]) if run.get("packet_id") in signed else fallback
+        out.append({
+            "repo": repo,
+            "tech_answers": [a for a in build_record.get("tech_answers") or [] if isinstance(a, dict)],
+            "evidence_results": [
+                dict(r, quote=quote_of.get(r.get("id")))
+                for r in build_record.get("evidence_results") or []
+                if isinstance(r, dict)
+            ],
+            "changed": [c for c in build_record.get("changed") or [] if isinstance(c, dict)],
+        })
+    return out
 
 
 def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: str, closed_by: Optional[str] = None):

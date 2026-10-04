@@ -15,8 +15,7 @@ The skill's Step 0 starts with `agent-cli ready-work` (unit R19, [ADR 0152](../.
 `GET /api/runtime/ready-work` scoped to the personas/dossiers the caller holds — rather than the
 user naming a packet id by hand: `ready` (a signed plan with no successful build against it yet,
 computed from a `runs` row with `action='feature-build' status='succeeded'` carrying the packet id,
-never from approval status alone), `sent_back` (rejected, with the Tech Lead's reason — revise via
-`feature-planning --supersedes-packet-id` instead of building it), `fix_ready`,
+never from approval status alone), `sent_back` (rejected, with the Tech Lead's reason — revised in the web app — the skill tells the developer the reason and does not build it), `fix_ready`,
 `waiting_on_questions`. The skill reads or branches on none of this to change *what* it builds by
 work kind (ADR 0107 §4) — it only picks which admitted packet to build.
 
