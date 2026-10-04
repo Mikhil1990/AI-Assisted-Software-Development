@@ -1673,7 +1673,12 @@ from a commit that contains the merge (`compare_commits`). It then writes the re
 page and the `decisions` index line, then opens the brain proposal cards, and prints one JSON line
 (`repos_updated`, `pages_rewritten`, `repo_adr_pages`, `cards_opened`, `skipped`, `failures`). A failed half
 does not stop the other; any failure exits 1. A close with nothing merged prints "nothing merged for this
-request yet — Re-run understanding after merging" and still proposes from the signed record. Approving a
+request yet — Re-run understanding after merging" and still proposes from the signed record. When something
+merged, the brain half also reads the merged code (ADR 0251): each PR file's diff (`list_pull_request_files`
+returns `patch`; same read, no second one) and the repo-docs pages the re-read rewrote, handed to
+`propose_close_amendments(merged_code=…)`. The evidence check and the identifier check accept a line or name
+from either source; the code wins where it disagrees. At most 60,000 characters of diff and 20,000 of pages;
+what does not fit is named under "Not shown" in the prompt and in `skipped`, never cut silently. Approving a
 proposal card writes and ratifies one new section version; rejecting writes nothing.
 Two couplings the code will not show (spec Review Note 16): (1) the repo-ADR page's `Changes:` line reads
 `pages_rewritten` from U41's `repo_docs` step detail on `onboarding_state` (`repo_docs.py`, set at the

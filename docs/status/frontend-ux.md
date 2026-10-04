@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-79 entries, 4062 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+79 entries, 4067 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-03 | [A closed request leaves the Inbox: the close asks no drift question (ADR 0250, `/tech-change`)](#2026-10-03-a-closed-request-leaves-the-inbox-the-close-asks-no-drift-question-adr-0250-tech-change) | 4101–4154 |
+| 2026-10-03 | [A closed request leaves the Inbox: the close asks no drift question (ADR 0250, `/tech-change`)](#2026-10-03-a-closed-request-leaves-the-inbox-the-close-asks-no-drift-question-adr-0250-tech-change) | 4101–4159 |
 | 2026-10-03 | [Evidence Sign no longer fails with 422; approving QA's sign-off signs the test plan (`/tech-chan](#2026-10-03-evidence-sign-no-longer-fails-with-422-approving-qas-sign-off-signs-the-test-plan-tech-change-no-new-adr-adr-0207-correction-note) | 4028–4100 |
 | 2026-10-03 | [Kill closes the request at the final go/no-go; the go/no-go has no Send back (`/tech-change`, no](#2026-10-03-kill-closes-the-request-at-the-final-gono-go-the-gono-go-has-no-send-back-tech-change-no-new-adr-adr-0230-correction-note) | 3977–4027 |
 | 2026-10-03 | [the closing go/no-go had no button at Release readiness (`/tech-change`, no ADR; ADR 0222 correc](#2026-10-03-the-closing-gono-go-had-no-button-at-release-readiness-tech-change-no-adr-adr-0222-correction-note) | 3872–3976 |
@@ -4152,3 +4152,8 @@ was run on SQLite only). The live app (the deploy follows this entry).
 `map/02`, `map/03` R16, `map/04` (decision record), `map/05` (close + benchmark rows, drift card),
 `architecture/08`, `workflows/02` row 16, `product/approval-model.md`, `vision/the-product-brain.md`,
 request 10 `statements.md`.
+
+**Live check (2026-10-03, after the deploy of `909e73c`):** the owner opened the Inbox on
+app.vyomgrid.com, and the closed SMS request is gone (request 10 statement #40). A read-only
+snapshot shows migration `0070` applied and the 5 drift checks `withdrawn`/`stale`. Still owed: the
+full suite (owner) and Postgres.

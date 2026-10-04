@@ -15,7 +15,7 @@ one when the code makes it obsolete.
 3. Check reach: [map/02-module-graph.md](map/02-module-graph.md) fan-in table + `product-rules.md` §7. Seam touched → ADR required → **ask first** (K1).
 3b. If a contract is involved (a `ContextBus` field, a DB column, `patch_data`, a CLI JSON shape), check its producer/consumer row in [map/04-data-contracts.md](map/04-data-contracts.md) before changing it.
 4. Implement the smallest diff that works; extend, don't create.
-5. Verify: `uv sync --extra dev --extra monitoring && uv run pytest`. Report the real result.
+5. Verify: run the tests related to the change (`grep -rl <changed module> tests`, then `uv run pytest <those files>`); the whole suite only when the owner asks. Report the real result.
 6. Reconcile every doc section the `docs_sync` hook named, and append a **dated** entry to the
    right `docs/status/` file. If you added a surface, contract, module edge, agent, skill, or env
    var, update the matching row in `map/` — same trigger list as Ask First.

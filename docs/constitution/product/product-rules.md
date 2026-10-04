@@ -49,7 +49,7 @@ React/Vite SPA, TypeScript VS Code extension.
 | `docs/` | The narrative system of record — see [knowledge-architecture.md](knowledge-architecture.md) |
 | `codebase-map.json` | Structural graph at repo root; the input every deterministic score reads |
 
-**Verify:** `uv sync --extra dev --extra monitoring && uv run pytest` ·
+**Verify:** `uv run pytest <test files related to the change>` (whole suite only when the owner asks) ·
 `claude plugin validate --strict claude_plugin`
 
 ---
@@ -131,7 +131,7 @@ Full tables with rationale: [guardrails.md](guardrails.md). The binding summary:
 | Treat the `docs_sync` hook's section list as the reconcile set, not a suggestion | It is sourced from the bridge index |
 | Depend on the `LLMClient` protocol, never a concrete client | Provider choice must stay config-only |
 | Import `agent_monitoring.db`, never `db_sqlite`/`db_postgres` | Keeps the backend swap config-only |
-| Run `uv sync --extra dev --extra monitoring && uv run pytest` after a code change | External signal beats self-report |
+| Run the tests related to a code change (`uv run pytest <those files>`); the whole suite only when the owner asks | External signal beats self-report |
 | Keep a human approval between any agent-authored patch and the repo | Core product promise |
 
 **Ask First**

@@ -52,8 +52,9 @@ to do, and changing code first means discovering the contradiction after the wor
   earn a comment; restating the line does not.
 - Reuse the existing seam rather than adding a parallel path (`apply_and_propose_patch()`,
   the `db` router, `GitHubWebhookHandler`, `SecretResolver`, `run_test_command()`).
-- **Do not add tests unless asked.** Do run the suite:
-  `uv sync --extra dev --extra monitoring && uv run pytest`
+- **Do not add tests unless asked.** Run only the related tests, once, at the end: find the
+  test files that import or exercise what you changed (`grep -rl <changed module> tests`) and run
+  `uv run pytest <those files>`. Run the whole suite only when the owner asks.
 - If tests fail, report the failure with its output. Never describe unverified work as done.
 
 ## Phase 3 — Docs again (close the loop)

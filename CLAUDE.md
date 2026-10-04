@@ -140,9 +140,10 @@ Constitutional **Implementation Mode** (`coding-tool-prompt.md` §3).
 2. Read `docs/status/<phase>-implementation-log.md` (create it if absent) for what is already done. It
    is the source of truth for progress — **append a dated entry after each completed step, never
    rewrite an earlier one.**
-3. **Record the test baseline before your first edit**: `uv sync --extra dev --extra monitoring && uv
-   run pytest`. The spec's §Start here names the count expected at close-out. If yours differs, say
-   so before starting rather than absorbing it.
+3. **Run only the related tests, and only at the end** — no baseline run before the first edit. Find
+   the test files that import or exercise what you changed (`grep -rl <changed module> tests`) and run
+   `uv run pytest <those files>`. Run the whole suite only when the owner asks; the spec's
+   §Start here count is then the reference.
 4. Implement in **small, testable segments matching the spec's checkpoints** — no monolithic dumps.
 5. **Verify each checkpoint as you finish it** against the task file's Evaluation Criteria, with real
    signals (tests, linters, exit codes, terminal output). Do not start the next step until the
@@ -182,8 +183,8 @@ Each entry:
 - **Date, spec, task file, and which Steps** of it are now done — by number, not by description.
 - **Evaluation criteria: which are met and verified, and by what signal** (the command and its real
   output). Any criterion **not** verified, named individually, with why.
-- **Test count before and after** (`uv run pytest`), so the next session inherits a true baseline
-  rather than the one the spec recorded at close-out.
+- **Which test files were run and their result** (`uv run pytest <files>`), or "whole suite not run"
+  when the owner did not ask for it.
 - **Files touched**, and any doc section reconciled or `map/` row updated.
 - **Anything the user decided during the session** — plus where it was recorded (an ADR or the spec's
   *Verified Decisions*). A decision that lives only in the log is lost.
@@ -530,8 +531,7 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
 
 ## 9. Conventions and session close
 
-- Don't add tests unless asked (K7); do run the existing suite:
-  `uv sync --extra dev --extra monitoring && uv run pytest`, and report the real result.
+- Don't add tests unless asked (K7). Run the tests related to the change (`grep -rl <changed module> tests`, then `uv run pytest <those files>`); the whole suite only when the owner asks, and report the real result.
 - **Don't commit or push without being asked** (K8).
 - **Never create a branch — all work lands on `main`** (N18). Sessions run one at a time (§10),
   so there is nothing to isolate from, and a branch just strands work where the next session

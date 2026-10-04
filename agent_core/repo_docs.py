@@ -240,8 +240,13 @@ def render_request_decision_page(
     for d in decisions:
         page.add()
         page.add(f"## {d.get('question')}")
-        page.add(f"- Decided: {d.get('answer')}")
-        page.add(f"- Decided by: {d.get('closed_by_persona') or 'unassigned'}")
+        if d.get("delegated_to_ai"):
+            # ADR 0246 (D4): the AI's pick is the decision; the person only delegated it.
+            page.add(f"- Decided: {d.get('ai_choice') or 'not stated — the AI recorded no pick'}")
+            page.add(f"- Decided by: AI (delegated by {d.get('closed_by_persona') or 'unassigned'})")
+        else:
+            page.add(f"- Decided: {d.get('answer')}")
+            page.add(f"- Decided by: {d.get('closed_by_persona') or 'unassigned'}")
         changed = sorted(rewritten)
         page.add(
             "- Changes: " + (", ".join(f"`{k}`" for k in changed) if changed else "none"),

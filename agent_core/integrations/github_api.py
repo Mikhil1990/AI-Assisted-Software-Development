@@ -78,8 +78,9 @@ def compare_commits(token: str, owner: str, repo: str, base: str, head: str) -> 
 
 def list_pull_request_files(token: str, owner: str, repo: str, pr_number: int) -> List[dict]:
     """A PR's changed files, read-only (`GET /pulls/{n}/files`, 100 a page, every page) —
-    `[{"filename", "status"}]`, `status` being GitHub's `added|modified|removed|renamed`
-    (unit U43, spec phase-b/86 VD5)."""
+    `[{"filename", "status", "patch"}]`, `status` being GitHub's `added|modified|removed|renamed`
+    (unit U43, spec phase-b/86 VD5). `patch` is the file's diff; `""` when GitHub sends none
+    (binary or very large file) — ADR 0251."""
     files: List[dict] = []
     page = 1
     while True:
@@ -90,7 +91,10 @@ def list_pull_request_files(token: str, owner: str, repo: str, pr_number: int) -
         if resp.status_code != 200:
             raise RuntimeError(f"Failed to read PR #{pr_number} files (HTTP {resp.status_code}): {resp.text[:200]}")
         batch = resp.json()
-        files.extend({"filename": f["filename"], "status": f.get("status", "")} for f in batch if f.get("filename"))
+        files.extend(
+            {"filename": f["filename"], "status": f.get("status", ""), "patch": f.get("patch") or ""}
+            for f in batch if f.get("filename")
+        )
         if len(batch) < 100:
             return files
         page += 1

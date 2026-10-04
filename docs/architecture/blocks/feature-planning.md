@@ -38,7 +38,10 @@ characters per call). Design writes its own `## Design risks` into `feature_spec
 [ADR 0248](../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md):
 the reading pass also reads the repo profile past its cap, and a linked command page rides whatever its size. Every
 `## AI choices` rule tells the model to obey any condition the person wrote after "AI can decide" (the answer line
-keeps the person's words), and the AI's pick (`delegated_to_ai`, `ai_choice`) is kept on the stored spec. The native
+keeps the person's words), and the AI's pick (`delegated_to_ai`, `ai_choice`) is kept on the stored spec. Since
+2026-10-04 each `## AI choices` line cites the delegated answer's id (`- <question> — closed by: <id> — ai chose:
+<pick>`); `attach_ai_choices` matches a pick by that id, then by question text, then pairs the single leftover pick with
+the single leftover delegated row. A pick that is "AI can decide" again is dropped. The native
 path's `plan-context` carries `build_commands`, `gate_conditions` and `not_in_slots` (the text past each cap), and the
 skill requires the same `### Required checks` and final Verify task.
 

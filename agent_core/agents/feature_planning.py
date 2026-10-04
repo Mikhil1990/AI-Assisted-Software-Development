@@ -113,7 +113,9 @@ Rules:
   entirely when none apply.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  "- <question> — closed by: <id> — ai chose: <the option you picked>", where <id> is the
+  id of that "AI can decide" answer, copied exactly as for Decisions verified, and build on
+  that pick. State the pick itself, never "AI can decide". Obey any
   condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
   ## Spec Plan
@@ -199,7 +201,9 @@ Rules:
   entirely when none apply.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  "- <question> — closed by: <id> — ai chose: <the option you picked>", where <id> is the
+  id of that "AI can decide" answer, copied exactly as for Decisions verified, and build on
+  that pick. State the pick itself, never "AI can decide". Obey any
   condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
 """
@@ -267,7 +271,9 @@ Rules:
   grounds it. Omit this heading entirely when nothing grounds one — do not invent one.>
   ## AI choices
   <for every decision a recorded answer leaves to you ("AI can decide"), one line as
-  "- <question> — ai chose: <the option you picked>", and build on that pick. Obey any
+  "- <question> — closed by: <id> — ai chose: <the option you picked>", where <id> is the
+  id of that "AI can decide" answer, copied exactly as for Decisions verified, and build on
+  that pick. State the pick itself, never "AI can decide". Obey any
   condition the person wrote after "AI can decide" (e.g. "keep it on the device"). Omit this
   heading entirely when no answer left a decision to you.>
   ## Spec Plan
@@ -403,7 +409,9 @@ DECISIONS_REQUIRED_RE = re.compile(r"##\s*Decisions required\s*\n(.*?)(?=\n##\s|
 DECISIONS_VERIFIED_RE = re.compile(r"##\s*Decisions verified\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _DECISION_REQUIRED_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+?)\s*—\s*blocks:\s*(.+)$", re.IGNORECASE)
 AI_CHOICES_RE = re.compile(r"##\s*AI choices\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
-_AI_CHOICE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*ai chose:\s*(.+)$", re.IGNORECASE)
+_AI_CHOICE_LINE_RE = re.compile(
+    r"^-\s*(.+?)\s*—\s*(?:closed by:\s*(\S+?)\s*—\s*)?ai chose:\s*(.+)$", re.IGNORECASE,
+)
 _DECISION_CLOSED_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*closed by:\s*(\S+)\s*$", re.IGNORECASE)
 # The recorded answers the model may cite, as `_append_answer_lines` (the approval id rides
 # the label) and `_compose_dossier_learnings_file` (front-matter `origin_id`) write them.
@@ -604,26 +612,51 @@ def _parse_decisions(head: str) -> tuple:
 
 
 def _parse_ai_choices(text: str) -> List[dict]:
-    """ADR 0246 (D4): `## AI choices` lines — `- <question> — ai chose: <pick>`. A malformed line
-    is skipped; the choice only ever attaches to a row whose recorded answer is a delegation."""
+    """ADR 0246 (D4): `## AI choices` lines — `- <question> — closed by: <id> — ai chose: <pick>`
+    (the `closed by` part is optional, for older output). A malformed line is skipped; the choice
+    only ever attaches to a row whose recorded answer is a delegation."""
     block = AI_CHOICES_RE.search(text)
     out: List[dict] = []
     for line in (block.group(1).splitlines() if block else []):
         m = _AI_CHOICE_LINE_RE.match(line.strip())
         if m:
-            out.append({"question": m.group(1).strip(), "ai_choice": m.group(2).strip()})
+            out.append({"question": m.group(1).strip(), "origin_id": (m.group(2) or "").strip(),
+                        "ai_choice": m.group(3).strip()})
     return out
 
 
 def attach_ai_choices(rows: List[dict], choices: List[dict]) -> List[dict]:
     """ADR 0246 (D4): a verified row whose recorded answer is "AI can decide" is marked
     `delegated_to_ai`, with the model's stated pick as `ai_choice` ("" when it stated none) —
-    shown to the signer as the AI's choice, never as a person's answer."""
-    picks = {_normalize_ledger_question_text(c["question"]): c["ai_choice"] for c in choices}
+    shown to the signer as the AI's choice, never as a person's answer.
+
+    A pick is matched to its row by the cited answer id first, then by question text (the model
+    may reword a long question), then — when exactly one delegated row and one pick are left —
+    to each other."""
+    choices = [c for c in choices if c.get("ai_choice")
+               and not _normalize_ledger_question_text(c["ai_choice"]).startswith("ai can decide")]
+    by_id = {c["origin_id"]: c for c in choices if c.get("origin_id")}
+    by_question = {_normalize_ledger_question_text(c["question"]): c for c in choices}
+    used: set = set()
+    unmatched: List[dict] = []
     for row in rows:
-        if _normalize_ledger_question_text(row.get("answer", "")).startswith("ai can decide"):
-            row["delegated_to_ai"] = True
-            row["ai_choice"] = picks.get(_normalize_ledger_question_text(row.get("question", "")), "")
+        if not _normalize_ledger_question_text(row.get("answer", "")).startswith("ai can decide"):
+            continue
+        row["delegated_to_ai"] = True
+        pick = by_id.get(row.get("origin_id") or "") or by_question.get(
+            _normalize_ledger_question_text(row.get("question", "")))
+        if pick is not None and id(pick) not in used:
+            used.add(id(pick))
+            row["ai_choice"] = pick["ai_choice"]
+        else:
+            row["ai_choice"] = ""
+            unmatched.append(row)
+    left = [c for c in choices if id(c) not in used]
+    if len(unmatched) == 1 and len(left) == 1:
+        unmatched[0]["ai_choice"] = left[0]["ai_choice"]
+        unmatched = []
+    for row in unmatched:
+        logger.warning("feature_planning.attach_ai_choices: no AI pick stated for %r", row.get("question"))
     return rows
 
 

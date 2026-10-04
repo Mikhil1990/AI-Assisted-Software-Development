@@ -28,6 +28,11 @@ _SECTION_06_RULE = (
     "key, in the form `workflows/<slug>`. Never restate the scenario's steps — the repo docs own them."
 )
 _PROMPT_ROOT = Path(__file__).parent / "prompts" / "close_proposals"
+_CODE_WINS_RULE = (
+    "These are the diffs of what was merged and the repo-docs pages the close re-read rewrote. "
+    "When the merged code and the signed record disagree, write what the code does. "
+    "Keep the spec's intent as one short sentence only when it differs."
+)
 
 
 def _norm(text: str) -> str:
@@ -55,17 +60,24 @@ def _shape_rules(section: str, shape) -> str:
 
 def propose_close_amendments(
     conn, org_id: str, product_id: str, signed_record: str, client: Any = None,
-    skip: Iterable[str] = (),
+    skip: Iterable[str] = (), merged_code: str = "",
 ) -> Dict[str, Any]:
     """`{proposals: {section: {...}}, no_change: [section], failures: [{section, reason}]}`.
 
     A proposal is `{proposed_text, before_text, version, baseline_section_id, evidence, dropped_ops,
     claim_checks}`; `version` is the stored section's version (0 when no row), `claim_checks` is
-    null except 01/03/12 (`{"error": …}` when the check failed). Every read is scoped to `org_id`."""
+    null except 01/03/12 (`{"error": …}` when the check failed). Every read is scoped to `org_id`.
+
+    `merged_code` is the second source (ADR 0251): the merged diffs and rewritten repo-docs pages as
+    text. Empty → the prompt and the evidence check are exactly as before."""
     system = (_PROMPT_ROOT / "system.md").read_text(encoding="utf-8")
     template = (_PROMPT_ROOT / "propose.md").read_text(encoding="utf-8")
-    haystack = _norm(signed_record)
-    doc = {"signed_record": signed_record}
+    haystack = _norm(signed_record + "\n" + merged_code)
+    doc = {"signed_record": signed_record, "merged_code": merged_code}
+    code_section = (
+        "\n## The merged code\n\n" + _CODE_WINS_RULE + "\n\n" + merged_code + "\n" if merged_code else ""
+    )
+    evidence_source = "the signed record or from the merged code" if merged_code else "the signed record"
     out: Dict[str, Any] = {"proposals": {}, "no_change": [], "failures": []}
     llm = None
     for section in (s for s in CANDIDATE_SECTIONS if s not in set(skip)):
@@ -79,10 +91,12 @@ def propose_close_amendments(
                 template.replace("{{SECTION_TITLE}}", _TITLES[section])
                 .replace("{{SHAPE_RULES}}", _shape_rules(section, shape))
                 .replace("{{SIGNED_RECORD}}", signed_record)
+                .replace("{{EVIDENCE_SOURCE}}", evidence_source)
                 .replace("{{PRIOR_SECTION}}", parsed.text.strip() if parsed.units else "(none — no text yet)")
                 .replace("{{KEY_FIELD}}", shape.key_field)
                 .replace("{{BODY_FIELD}}", shape.body_field)
                 .replace("{{SECTION}}", section)
+                .replace("{{MERGED_CODE_SECTION}}", code_section)  # last: a diff may hold `{{...}}` text
             )
             raw = llm.call(system, user)
             planned = validate_ops(raw or "", shape)

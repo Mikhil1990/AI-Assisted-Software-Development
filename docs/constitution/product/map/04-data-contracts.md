@@ -1025,7 +1025,10 @@ dossier_id, repo_connection_id}` (cleared by `_release_held_design_run`; interna
 carry `reused_answer: true` + `resolved_via`, and an open row `closes_spec_rows: [{question, index}]`
 (read by `_close_spec_decisions`). `answer_sources[i]` gains `delegated_to_ai` (answer text "AI can
 decide"); a `decisions_verified` row for such an answer gains `delegated_to_ai: true` and `ai_choice`
-(the model's `## AI choices` line, `""` if none). `FeaturePlanResult.ai_choices` is optional.
+(the model's `## AI choices` line, `""` if none). `FeaturePlanResult.ai_choices` is optional; each item is
+`{question, origin_id, ai_choice}` (`origin_id` `""` when the line cites none — 2026-10-04). The close's
+`decisions/request-<id8>` repo-docs page writes such a row as `- Decided: <ai_choice>` and
+`- Decided by: AI (delegated by <persona>)`, or `- Decided: not stated — the AI recorded no pick`.
 
 **[ADR 0248](../../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md) (2026-10-03):** `plan_submissions.submit_plan` keeps `delegated_to_ai` (only when true) and `ai_choice` on the stored `decisions_verified` rows and on the `feature_spec_build` approval's copy (before, `_ledger_rows` dropped them). A typed delegation's answer line keeps the person's words: `A (delegated to the AI by {who}): {answer} — the AI picks and states which option it chose`; a bare "AI can decide" keeps the VD5 line.
 

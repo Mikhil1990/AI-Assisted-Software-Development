@@ -16,7 +16,7 @@ import os
 import re
 import sys
 import uuid
-from typing import Dict, List
+from typing import Dict, List, Optional, Tuple
 
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
@@ -29,6 +29,10 @@ from agent_core.integrations.github_api import compare_commits, get_pull_request
 from agent_monitoring import db as monitoring_db
 
 NOTHING_MERGED_LINE = "nothing merged for this request yet — Re-run understanding after merging"
+# ADR 0251: the most merged-code text one proposal call carries. Never a silent cut — whatever does not
+# fit is named under "Not shown" in the prompt and in the job output.
+_PATCH_CHARS = 60000
+_PAGE_CHARS = 20000
 
 
 def _folder_pages_for_added_files(files: List[dict], page_keys: List[str]) -> List[str]:
@@ -212,7 +216,52 @@ def _signed_record_text(conn, org_id: str, dossier: dict, helpers) -> str:
     return "\n".join(parts)
 
 
-def _open_proposal_cards(org_id: str, dossier: dict, failures: List[str]) -> int:
+def _merged_code_text(
+    conn, org_id: str, record: str, merged: Dict[str, List[dict]], names: Dict[str, str],
+    rewritten: Dict[str, List[str]],
+) -> Tuple[str, List[str]]:
+    """The merged code as proposal input (ADR 0251): per repo `owner/name`, the changed files and their
+    diffs, then the repo-docs pages this close's re-read rewrote. Files the signed record names come
+    first. A diff or page that has none (binary, very large) or does not fit its budget is never cut
+    in the middle: it is returned in the second value as `repo: path (why)`, and listed in the text."""
+    parts: List[str] = []
+    not_shown: List[str] = []
+    patch_left, page_left = _PATCH_CHARS, _PAGE_CHARS
+    for cid in sorted(merged):
+        name = names[cid]
+        files = sorted(
+            merged[cid], key=lambda f: not (f["filename"] in record or f["filename"].rsplit("/", 1)[-1] in record)
+        )
+        parts += [f"### {name}", "Changed files:", *(f"- {f['filename']} ({f.get('status') or 'changed'})" for f in files)]
+        for f in files:
+            patch = f.get("patch") or ""
+            if not patch:
+                not_shown.append(f"{name}: {f['filename']} (no diff available)")
+            elif len(patch) > patch_left:
+                not_shown.append(f"{name}: {f['filename']} (over the size limit)")
+            else:
+                patch_left -= len(patch)
+                parts += ["", f"#### Diff of {f['filename']}", patch]
+        for key in rewritten.get(cid) or []:
+            page = monitoring_db.get_repo_docs_page(conn, org_id, cid, key) or {}
+            body = (page.get("body_md") or "").strip()
+            if not body:
+                continue
+            if len(body) > page_left:
+                not_shown.append(f"{name}: repo-docs page {key} (over the size limit)")
+                continue
+            page_left -= len(body)
+            parts += ["", f"#### Repo-docs page {key} (rewritten by this close)", body]
+    if not_shown:
+        parts += ["", "Not shown (reason in brackets):", *(f"- {x}" for x in not_shown)]
+    return "\n".join(parts), not_shown
+
+
+def _open_proposal_cards(
+    org_id: str, dossier: dict, failures: List[str],
+    code: Optional[Tuple[Dict[str, List[dict]], Dict[str, str], Dict[str, List[str]]]] = None,
+    skipped: Optional[List[str]] = None,
+) -> int:
     """The brain half (VD9, VD11): propose from the signed record, then open one pending
     `section_ratification` card per section that has a proposal. Nothing is written to
     `baseline_sections` here — the proposal lives only on its card (ADR 0237 §1)."""
@@ -235,7 +284,19 @@ def _open_proposal_cards(org_id: str, dossier: dict, failures: List[str]) -> int
             cp = p.get("close_proposal")
             if isinstance(cp, dict) and cp.get("dossier_id") == dossier["id"] and cp.get("product_id") == product_id:
                 opened_for.add(p.get("arc42_section"))
-        result = propose_close_amendments(conn, org_id, product_id, record, skip=opened_for)
+        merged_code = ""
+        if code and code[0]:
+            try:
+                merged_code, not_shown = _merged_code_text(conn, org_id, record, *code)
+            except Exception as exc:  # noqa: BLE001 - the proposal still runs from the signed record alone
+                failures.append(f"brain proposals (merged code not read: {exc})")
+                not_shown = []
+            if not_shown:
+                line = "merged code not shown: " + "; ".join(not_shown)
+                print(line)
+                if skipped is not None:
+                    skipped.append(line)
+        result = propose_close_amendments(conn, org_id, product_id, record, skip=opened_for, merged_code=merged_code)
         for f in result["failures"]:
             failures.append(f"section {f['section']} proposal ({f['reason']})")
         opened = 0
@@ -289,11 +350,14 @@ def cmd_close_update(args: argparse.Namespace) -> int:
 
     repos_updated: List[str] = []
     pages_rewritten: Dict[str, List[str]] = {}
+    names: Dict[str, str] = {}
+    rewritten_by_cid: Dict[str, List[str]] = {}
     repo_adr_pages = 0
     for cid in sorted(merged):
         c = connections[cid]
         # X3 / ADR 0070: job output names a repo `owner/name`, never its raw URL.
         name = git_credentials.repo_full_name_from_url(c.get("remote_url")) or cid
+        names[cid] = name
         also = _folder_pages_for_added_files(merged[cid], [p["page_key"] for p in stored_pages[cid]])
         also = _skip_pages_already_at_merge(reads[cid], stored_pages[cid], also, skipped)
         exit_code = cmd_onboard_repo(argparse.Namespace(
@@ -313,6 +377,7 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         step = (json.loads(row.get("onboarding_state") or "{}").get("steps") or {}).get("repo_docs") or {}
         repos_updated.append(name)
         pages_rewritten[name] = step.get("pages_rewritten") or []
+        rewritten_by_cid[cid] = pages_rewritten[name]
         try:
             repo_adr_pages += _write_repo_adr_page(org_id, dossier, cid, pages_rewritten[name])
         except Exception as exc:  # noqa: BLE001 - UnstorableText or a store error: this repo only
@@ -320,7 +385,7 @@ def cmd_close_update(args: argparse.Namespace) -> int:
 
     cards_opened = 0
     try:
-        cards_opened = _open_proposal_cards(org_id, dossier, failures)
+        cards_opened = _open_proposal_cards(org_id, dossier, failures, (merged, names, rewritten_by_cid), skipped)
     except Exception as exc:  # noqa: BLE001 - the repo-docs half already ran; say what failed
         failures.append(f"brain proposals ({exc})")
 

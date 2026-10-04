@@ -22,7 +22,7 @@ require it, stop and say so.
 | A7 | Import `agent_monitoring.db`; add store functions to `db.py`, `db_sqlite.py` **and** `db_postgres.py` together | The router re-exports names — a half-added function fails only at runtime, only on one backend |
 | A8 | Keep deterministic scoring and LLM narrative separate | [ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md); a number the model invented is not a score |
 | A9 | Keep `agent-cli context`, `plan-context`, `apply-patch` no-LLM and no-network | The plugin skills' whole design rests on this |
-| A10 | Run `uv sync --extra dev --extra monitoring && uv run pytest` and report the real result | External signal beats self-report (`coding-tool-prompt.md` §4) |
+| A10 | Run the tests related to the change (`grep -rl <changed module> tests`, then `uv run pytest <those files>`); the whole suite only when the owner asks, and report the real result | External signal beats self-report (`coding-tool-prompt.md` §4) |
 | A11 | Validate the plugin after touching it: `claude plugin validate --strict claude_plugin` | 0.4.0 currently passes; keep it passing |
 | A12 | Match local convention — pydantic models for payloads, `cmd_*` + `add_parser` for CLI, one `SKILL.md` per skill | [05-repo-fit](../../archive/constitution/05-repo-fit.md) |
 | A13 | Resolve secrets through `agent_core/secrets.py::SecretResolver` | One resolver spans env / AWS / GCP / Azure |
