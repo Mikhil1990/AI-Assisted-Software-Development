@@ -113,7 +113,7 @@ jobs:
               gh release delete-asset latest "$OLD" --repo "$MARKETPLACE" --yes
             done
             gh release upload latest "$WHEEL" --repo "$MARKETPLACE"
-            gh release edit latest --repo "$MARKETPLACE" --latest=false \
+            gh release edit latest --repo "$MARKETPLACE" --latest=false --title "latest (v${VER})" \
               --notes "Newest wheel: vyomgrid-agent-platform ${VER} (moves with every release; pin v${VER} for a fixed one)."
           else
             gh release create latest "$WHEEL" --repo "$MARKETPLACE" --verify-tag --latest=false \
