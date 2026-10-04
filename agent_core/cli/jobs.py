@@ -361,19 +361,29 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     # Unit D13 (ADR 0103 §7, spec phase-d/22 tasks/06): the completeness invariant — every
     # registered packet type's producer/consumer call site still resolves. A code-level
-    # check, not a network one; it never contacts the hosted app.
+    # check, not a network one; it never contacts the hosted app. It imports server routes, so
+    # a customer install (no `monitoring` extra, no fastapi) skips it instead of failing.
+    from importlib.util import find_spec
+
     from agent_monitoring.packet_types import PACKET_TYPES, verify_packet_wiring
 
-    try:
-        wired_types = verify_packet_wiring()
+    if find_spec("fastapi") is None:
         checks.append((
             "packet admission boundary fully wired",
             True,
-            f"{len(wired_types)}/{len(PACKET_TYPES)} types resolve both a producer and a "
-            f"consumer call site: {', '.join(wired_types)}",
+            "skipped — server-side check, needs the monitoring extra",
         ))
-    except RuntimeError as exc:
-        checks.append(("packet admission boundary fully wired", False, str(exc)))
+    else:
+        try:
+            wired_types = verify_packet_wiring()
+            checks.append((
+                "packet admission boundary fully wired",
+                True,
+                f"{len(wired_types)}/{len(PACKET_TYPES)} types resolve both a producer and a "
+                f"consumer call site: {', '.join(wired_types)}",
+            ))
+        except RuntimeError as exc:
+            checks.append(("packet admission boundary fully wired", False, str(exc)))
 
     # M2 (onboarding-review-gaps.md): every fail-open spool lives under this one
     # directory on the machine that ran the onboard — if that machine is ephemeral

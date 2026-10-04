@@ -48,6 +48,17 @@ jobs:
           test "$(ls dist/*.whl | wc -l)" = 1
           test -f "dist/agent_platform-${VER}-py3-none-any.whl"
 
+      - name: Block VyomGrid's own Azure identifiers in the wheel
+        run: |
+          # ADR 0255: a customer install reaches the web app only through its API. Nothing in the
+          # wheel may name our App Service, SCM endpoint, resource group or App Insights workspace.
+          rm -rf wheel-check && mkdir wheel-check
+          python3 -m zipfile -e dist/*.whl wheel-check
+          if grep -rIEn 'proddb|scm\.azurewebsites|rg-vyomgrid|vyomgrid-dashboard|e51f3f6d-c61b-45a2-9b1c-3bc4bb857e3d' wheel-check; then
+            echo "::error::VyomGrid-internal Azure identifier or operator-only command found in the wheel — remove it before release"
+            exit 1
+          fi
+
       - name: Sync the plugin tree into the marketplace repo
         env:
           GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}

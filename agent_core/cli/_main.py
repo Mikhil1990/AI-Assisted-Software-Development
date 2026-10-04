@@ -27,7 +27,6 @@ from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_job
 from agent_core.cli.webhook import cmd_package_webhook
 from agent_core.cli.skills import cmd_compile_skills
 from agent_core.cli.logdigest import cmd_logdigest
-from agent_core.cli.proddb import cmd_proddb
 
 
 class InvalidJobArgv(ValueError):
@@ -1320,31 +1319,6 @@ def build_parser() -> argparse.ArgumentParser:
         "returns exceptions, failed requests and warning+ traces). A <out>.md summary is always written",
     )
     logdigest_parser.set_defaults(func=cmd_logdigest)
-
-    proddb_parser = subparsers.add_parser(
-        "proddb",
-        help="One-shot: download a read-only snapshot of the hosted app's production SQLite "
-        "database over Kudu and write a data-quality digest (row counts, NULLs, brain checks) "
-        "as one JSONL file plus an always-written `.md` summary. Reads with your own `az login` "
-        "(nothing stored, nothing written back); cold starts can make the fetch take a minute",
-    )
-    proddb_parser.add_argument(
-        "--app", default="vyomgrid-dashboard", help="App Service name (default: vyomgrid-dashboard)"
-    )
-    proddb_parser.add_argument(
-        "--resource-group", default="rg-vyomgrid-prod", help="App Service resource group (default: rg-vyomgrid-prod)"
-    )
-    proddb_parser.add_argument(
-        "--db-path", default="data/agent_monitoring.db",
-        help="DB file path relative to the app's /home mount (default: data/agent_monitoring.db)"
-    )
-    proddb_parser.add_argument(
-        "--keep-db", help="Where to keep the downloaded read-only snapshot (default: ./proddb-<UTCtimestamp>.db)"
-    )
-    proddb_parser.add_argument(
-        "--out", help="Output JSONL path (default: ./proddb-<UTCtimestamp>.jsonl); the `.md` summary sits beside it"
-    )
-    proddb_parser.set_defaults(func=cmd_proddb)
     return parser
 
 

@@ -128,8 +128,8 @@ grep -n "def render_digest" agent_core/agents/session_digest.py               # 
 grep -rn "report_over_http\|enqueue.*[\"']build[\"']" agent_core/cli/onboard.py agent_monitoring/api/_helpers.py | wc -l  # 0 (header claims)
 ```
 
-**Data-level check:** none of this cycle's steps are product-brain reads, so `uv run agent-cli
-proddb` (doc 01's re-verify section) applies only where a row cites baseline/roster state
+**Data-level check:** none of this cycle's steps are product-brain reads, so `uv run python
+scripts/proddb.py` (doc 01's re-verify section) applies only where a row cites baseline/roster state
 indirectly — §03's ratification via the PM's level-1 approval (row 4), dossier §10 evidence
 (row 12). There is no hosted `build` job to look for; the proddb digest's runs table is where its
 absence shows.

@@ -1,8 +1,10 @@
-"""agent-cli proddb: one-shot read-only data-quality digest of the hosted web app's
+"""scripts/proddb.py: one-shot read-only data-quality digest of the hosted web app's
 production SQLite database, downloaded over the App Service Kudu/SCM VFS, so a coding-agent
 session can review what the product brain and repo docs actually stored.
 
-The local-diagnostic twin of `logdigest` (unit A12): runs on a developer laptop, reads with
+Operator-only (ADR 0255): run as `uv run python scripts/proddb.py`. It is not in the customer
+wheel, because it reaches VyomGrid's own App Service. The local-diagnostic twin of `logdigest`
+(unit A12): runs on a developer laptop, reads with
 the signed-in person's own Azure RBAC (SCM publishing credentials come from the `az` CLI at
 run time, ADR 0126's posture — nothing is stored, nothing is committed), and is read-only by
 construction (the DB is downloaded as a point-in-time snapshot and opened `?mode=ro`; nothing
@@ -306,3 +308,31 @@ def cmd_proddb(args: argparse.Namespace) -> int:
     print(f"Full findings: {out} ({len(findings)} records)")
     print(f"Snapshot: {db_path} (read-only copy; delete it when done)")
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="One-shot: download a read-only snapshot of the hosted app's production SQLite "
+        "database over Kudu and write a data-quality digest (row counts, NULLs, brain checks) "
+        "as one JSONL file plus an always-written `.md` summary. Reads with your own `az login` "
+        "(nothing stored, nothing written back); cold starts can make the fetch take a minute"
+    )
+    parser.add_argument("--app", default="vyomgrid-dashboard", help="App Service name (default: vyomgrid-dashboard)")
+    parser.add_argument(
+        "--resource-group", default="rg-vyomgrid-prod", help="App Service resource group (default: rg-vyomgrid-prod)"
+    )
+    parser.add_argument(
+        "--db-path", default="data/agent_monitoring.db",
+        help="DB file path relative to the app's /home mount (default: data/agent_monitoring.db)"
+    )
+    parser.add_argument(
+        "--keep-db", help="Where to keep the downloaded read-only snapshot (default: ./proddb-<UTCtimestamp>.db)"
+    )
+    parser.add_argument(
+        "--out", help="Output JSONL path (default: ./proddb-<UTCtimestamp>.jsonl); the `.md` summary sits beside it"
+    )
+    return cmd_proddb(parser.parse_args())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

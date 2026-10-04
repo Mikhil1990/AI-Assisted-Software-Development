@@ -594,7 +594,7 @@ verified before the next starts. **Tests deferred by the user** — no session r
 
 Mode A closed 2026-09-18, then simplified the same day. [ADR 0167](../decisions/0167-a-field-the-owner-marked-i-dont-know-gets-a-cited-proposal-from-the-mirrored-docs-on-the-understanding-run.md); VD1–VD6. **A small change to `cli/onboard.py`, not a new subsystem.** The interview pass already reads the docs but never sees a field with any stored answer — "I don't know" included. So for `cross_repo`/`new_repo`, "I don't know" rows are left out of `existing_answers`, and a proposal for such a field is stored as an open question card (one option, `evidence` naming the doc) instead of an `auto` row (ADR 0157's guard would drop it). Kept only if the value fits the field, the field isn't `parts`/`secret_ref`, and the evidence names a real corpus path. No migration, module, prompt or config.
 
-**Done when:** on a product whose docs state a field the owner had marked "I don't know", the next `understand-product` yields one card citing the doc; a human Confirm makes `agent-cli proddb` show the field no longer `"__unknown__"`; a second run adds no card; §01/03/12/11 `input_digest`s are unchanged; `git diff` touches only `cli/onboard.py` (plus SPA if the one-option card fails).
+**Done when:** on a product whose docs state a field the owner had marked "I don't know", the next `understand-product` yields one card citing the doc; a human Confirm makes `scripts/proddb.py` show the field no longer `"__unknown__"`; a second run adds no card; §01/03/12/11 `input_digest`s are unchanged; `git diff` touches only `cli/onboard.py` (plus SPA if the one-option card fails).
 
 | | |
 |---|---|

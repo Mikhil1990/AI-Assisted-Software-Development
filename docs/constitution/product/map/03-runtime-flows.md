@@ -1259,7 +1259,8 @@ THE COMPLETENESS INVARIANT (tasks/06) — agent_monitoring/packet_types.py
   registered types. `verify_packet_wiring()` imports and resolves both for every type — frozen-
   dispatch style, RAISES `RuntimeError` naming the type and the path on any failure, never warns.
   `agent-cli doctor` runs it and reports per-type wiring alongside the existing hosted-reachability
-  probe. Three agent outputs (Product Understanding, Change Impact, Incident Learning → Code
+  probe — except where `fastapi` is not installed (a customer install without the `monitoring`
+  extra), where it reports the check as skipped (still passing) rather than failing on the import. Three agent outputs (Product Understanding, Change Impact, Incident Learning → Code
   Correction) are recorded in the module docstring as legitimately outside the packet model
   (VD12) — Incident Learning's the one place a seventh type may be argued, gated on unit A2.
 
