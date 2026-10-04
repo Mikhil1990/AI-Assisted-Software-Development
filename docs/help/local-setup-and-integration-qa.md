@@ -49,6 +49,8 @@ You need Python 3.10 or newer with [`uv`](https://docs.astral.sh/uv/), and Claud
    pick a version by hand: the plugin and the tool are released as a matched pair, and the README
    names the right one. The code-map engine the tool uses comes bundled with it — nothing else to
    install. Check with `agent-cli --version`.
+   Installed it before version 0.7.2? Run `uv tool uninstall agent-platform` first. The tool has a new
+   name, and both names provide `agent-cli`.
 3. Create and save the token — Q2.
 4. **The session then runs `agent-cli doctor` and the receive and send checks itself (Q3) and shows
    you the output.** Setup is done only when all of them pass.

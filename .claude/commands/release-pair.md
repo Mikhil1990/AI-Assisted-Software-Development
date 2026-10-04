@@ -25,4 +25,4 @@ there. Follow in order; stop at the first failure.
 6. **Remind the owner of what is theirs:** the marketplace repo must be **public**, and the first time
    only, the Actions secret `MARKETPLACE_TOKEN` (fine-grained PAT, `contents:write` on the marketplace
    repo only) must exist on this repo. Suggest the clean-machine check:
-   `uv tool install "agent-platform @ <release wheel URL>" && agent-cli --version`.
+   `uv tool install "vyomgrid-agent-platform @ <release wheel URL>" && agent-cli --version`.

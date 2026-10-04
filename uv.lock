@@ -13,112 +13,6 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "agent-platform"
-version = "0.7.2"
-source = { editable = "." }
-dependencies = [
-    { name = "claude-agent-sdk" },
-    { name = "codebase-memory-mcp" },
-    { name = "croniter" },
-    { name = "cryptography" },
-    { name = "pydantic" },
-    { name = "pyjwt", extra = ["crypto"] },
-    { name = "pyyaml" },
-    { name = "requests" },
-]
-
-[package.optional-dependencies]
-aws-mgmt = [
-    { name = "boto3" },
-]
-aws-observability = [
-    { name = "boto3" },
-]
-aws-secrets = [
-    { name = "boto3" },
-]
-azure-mgmt = [
-    { name = "azure-identity" },
-    { name = "azure-mgmt-resource" },
-]
-azure-observability = [
-    { name = "azure-identity" },
-    { name = "azure-monitor-query" },
-]
-azure-secrets = [
-    { name = "azure-identity" },
-    { name = "azure-keyvault-secrets" },
-]
-dev = [
-    { name = "httpx" },
-    { name = "pytest" },
-]
-gcp-mgmt = [
-    { name = "google-auth", extra = ["requests"] },
-    { name = "google-cloud-asset" },
-]
-gcp-observability = [
-    { name = "google-auth", extra = ["requests"] },
-    { name = "google-cloud-error-reporting" },
-    { name = "google-cloud-logging" },
-]
-gcp-secrets = [
-    { name = "google-cloud-secret-manager" },
-]
-monitoring = [
-    { name = "alembic" },
-    { name = "authlib" },
-    { name = "azure-monitor-opentelemetry" },
-    { name = "fastapi" },
-    { name = "itsdangerous" },
-    { name = "jinja2" },
-    { name = "python-multipart" },
-    { name = "uvicorn", extra = ["standard"] },
-]
-supabase = [
-    { name = "psycopg", extra = ["binary"] },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "alembic", marker = "extra == 'monitoring'", specifier = ">=1.13.0" },
-    { name = "authlib", marker = "extra == 'monitoring'", specifier = ">=1.3.0" },
-    { name = "azure-identity", marker = "extra == 'azure-mgmt'", specifier = ">=1.16.0" },
-    { name = "azure-identity", marker = "extra == 'azure-observability'", specifier = ">=1.16.0" },
-    { name = "azure-identity", marker = "extra == 'azure-secrets'", specifier = ">=1.16.0" },
-    { name = "azure-keyvault-secrets", marker = "extra == 'azure-secrets'", specifier = ">=4.8.0" },
-    { name = "azure-mgmt-resource", marker = "extra == 'azure-mgmt'", specifier = ">=23.0.0" },
-    { name = "azure-monitor-opentelemetry", marker = "extra == 'monitoring'", specifier = ">=1.6.0" },
-    { name = "azure-monitor-query", marker = "extra == 'azure-observability'", specifier = ">=1.2.0" },
-    { name = "boto3", marker = "extra == 'aws-mgmt'", specifier = ">=1.34.0" },
-    { name = "boto3", marker = "extra == 'aws-observability'", specifier = ">=1.34.0" },
-    { name = "boto3", marker = "extra == 'aws-secrets'", specifier = ">=1.34.0" },
-    { name = "claude-agent-sdk", specifier = ">=0.2.0" },
-    { name = "codebase-memory-mcp", specifier = "==0.10.8" },
-    { name = "croniter", specifier = ">=2.0.0" },
-    { name = "cryptography", specifier = ">=42.0.0" },
-    { name = "fastapi", marker = "extra == 'monitoring'", specifier = ">=0.110.0" },
-    { name = "google-auth", extras = ["requests"], marker = "extra == 'gcp-mgmt'", specifier = ">=2.27.0" },
-    { name = "google-auth", extras = ["requests"], marker = "extra == 'gcp-observability'", specifier = ">=2.27.0" },
-    { name = "google-cloud-asset", marker = "extra == 'gcp-mgmt'", specifier = ">=3.25.0" },
-    { name = "google-cloud-error-reporting", marker = "extra == 'gcp-observability'", specifier = ">=1.11.0" },
-    { name = "google-cloud-logging", marker = "extra == 'gcp-observability'", specifier = ">=3.9.0" },
-    { name = "google-cloud-secret-manager", marker = "extra == 'gcp-secrets'", specifier = ">=2.20.0" },
-    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27.0" },
-    { name = "itsdangerous", marker = "extra == 'monitoring'", specifier = ">=2.1.0" },
-    { name = "jinja2", marker = "extra == 'monitoring'", specifier = ">=3.1.0" },
-    { name = "psycopg", extras = ["binary"], marker = "extra == 'supabase'", specifier = ">=3.1.0" },
-    { name = "pydantic", specifier = ">=2.0.0" },
-    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
-    { name = "python-multipart", marker = "extra == 'monitoring'", specifier = ">=0.0.9" },
-    { name = "pyyaml", specifier = ">=6.0.1" },
-    { name = "requests", specifier = ">=2.31.0" },
-    { name = "uvicorn", extras = ["standard"], marker = "extra == 'monitoring'", specifier = ">=0.27.0" },
-]
-provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "aws-mgmt", "gcp-mgmt", "azure-observability", "aws-observability", "gcp-observability", "dev"]
-
-[[package]]
 name = "alembic"
 version = "1.19.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2752,6 +2646,112 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/97/cc/48d232f33d60e2e2e0b42f4e73455b146b76ebe216487e862700457fbf3c/uvloop-0.22.1-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:daf620c2995d193449393d6c62131b3fbd40a63bf7b307a1527856ace637fe88", size = 4328384, upload-time = "2025-10-16T22:16:59.36Z" },
     { url = "https://files.pythonhosted.org/packages/e4/16/c1fd27e9549f3c4baf1dc9c20c456cd2f822dbf8de9f463824b0c0357e06/uvloop-0.22.1-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:6cde23eeda1a25c75b2e07d39970f3374105d5eafbaab2a4482be82f272d5a5e", size = 4296730, upload-time = "2025-10-16T22:17:00.744Z" },
 ]
+
+[[package]]
+name = "vyomgrid-agent-platform"
+version = "0.7.2"
+source = { editable = "." }
+dependencies = [
+    { name = "claude-agent-sdk" },
+    { name = "codebase-memory-mcp" },
+    { name = "croniter" },
+    { name = "cryptography" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
+    { name = "pyyaml" },
+    { name = "requests" },
+]
+
+[package.optional-dependencies]
+aws-mgmt = [
+    { name = "boto3" },
+]
+aws-observability = [
+    { name = "boto3" },
+]
+aws-secrets = [
+    { name = "boto3" },
+]
+azure-mgmt = [
+    { name = "azure-identity" },
+    { name = "azure-mgmt-resource" },
+]
+azure-observability = [
+    { name = "azure-identity" },
+    { name = "azure-monitor-query" },
+]
+azure-secrets = [
+    { name = "azure-identity" },
+    { name = "azure-keyvault-secrets" },
+]
+dev = [
+    { name = "httpx" },
+    { name = "pytest" },
+]
+gcp-mgmt = [
+    { name = "google-auth", extra = ["requests"] },
+    { name = "google-cloud-asset" },
+]
+gcp-observability = [
+    { name = "google-auth", extra = ["requests"] },
+    { name = "google-cloud-error-reporting" },
+    { name = "google-cloud-logging" },
+]
+gcp-secrets = [
+    { name = "google-cloud-secret-manager" },
+]
+monitoring = [
+    { name = "alembic" },
+    { name = "authlib" },
+    { name = "azure-monitor-opentelemetry" },
+    { name = "fastapi" },
+    { name = "itsdangerous" },
+    { name = "jinja2" },
+    { name = "python-multipart" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+supabase = [
+    { name = "psycopg", extra = ["binary"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alembic", marker = "extra == 'monitoring'", specifier = ">=1.13.0" },
+    { name = "authlib", marker = "extra == 'monitoring'", specifier = ">=1.3.0" },
+    { name = "azure-identity", marker = "extra == 'azure-mgmt'", specifier = ">=1.16.0" },
+    { name = "azure-identity", marker = "extra == 'azure-observability'", specifier = ">=1.16.0" },
+    { name = "azure-identity", marker = "extra == 'azure-secrets'", specifier = ">=1.16.0" },
+    { name = "azure-keyvault-secrets", marker = "extra == 'azure-secrets'", specifier = ">=4.8.0" },
+    { name = "azure-mgmt-resource", marker = "extra == 'azure-mgmt'", specifier = ">=23.0.0" },
+    { name = "azure-monitor-opentelemetry", marker = "extra == 'monitoring'", specifier = ">=1.6.0" },
+    { name = "azure-monitor-query", marker = "extra == 'azure-observability'", specifier = ">=1.2.0" },
+    { name = "boto3", marker = "extra == 'aws-mgmt'", specifier = ">=1.34.0" },
+    { name = "boto3", marker = "extra == 'aws-observability'", specifier = ">=1.34.0" },
+    { name = "boto3", marker = "extra == 'aws-secrets'", specifier = ">=1.34.0" },
+    { name = "claude-agent-sdk", specifier = ">=0.2.0" },
+    { name = "codebase-memory-mcp", specifier = "==0.10.8" },
+    { name = "croniter", specifier = ">=2.0.0" },
+    { name = "cryptography", specifier = ">=42.0.0" },
+    { name = "fastapi", marker = "extra == 'monitoring'", specifier = ">=0.110.0" },
+    { name = "google-auth", extras = ["requests"], marker = "extra == 'gcp-mgmt'", specifier = ">=2.27.0" },
+    { name = "google-auth", extras = ["requests"], marker = "extra == 'gcp-observability'", specifier = ">=2.27.0" },
+    { name = "google-cloud-asset", marker = "extra == 'gcp-mgmt'", specifier = ">=3.25.0" },
+    { name = "google-cloud-error-reporting", marker = "extra == 'gcp-observability'", specifier = ">=1.11.0" },
+    { name = "google-cloud-logging", marker = "extra == 'gcp-observability'", specifier = ">=3.9.0" },
+    { name = "google-cloud-secret-manager", marker = "extra == 'gcp-secrets'", specifier = ">=2.20.0" },
+    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27.0" },
+    { name = "itsdangerous", marker = "extra == 'monitoring'", specifier = ">=2.1.0" },
+    { name = "jinja2", marker = "extra == 'monitoring'", specifier = ">=3.1.0" },
+    { name = "psycopg", extras = ["binary"], marker = "extra == 'supabase'", specifier = ">=3.1.0" },
+    { name = "pydantic", specifier = ">=2.0.0" },
+    { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
+    { name = "python-multipart", marker = "extra == 'monitoring'", specifier = ">=0.0.9" },
+    { name = "pyyaml", specifier = ">=6.0.1" },
+    { name = "requests", specifier = ">=2.31.0" },
+    { name = "uvicorn", extras = ["standard"], marker = "extra == 'monitoring'", specifier = ">=0.27.0" },
+]
+provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "aws-mgmt", "gcp-mgmt", "azure-observability", "aws-observability", "gcp-observability", "dev"]
 
 [[package]]
 name = "watchfiles"

@@ -86,7 +86,7 @@ def _installed_version() -> str:
     from importlib.metadata import PackageNotFoundError, version
 
     try:
-        return version("agent-platform")
+        return version("vyomgrid-agent-platform")
     except PackageNotFoundError:  # running from a bare checkout
         return "unknown"
 

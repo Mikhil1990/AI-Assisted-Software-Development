@@ -46,7 +46,7 @@ jobs:
         run: |
           uv build --wheel
           test "$(ls dist/*.whl | wc -l)" = 1
-          test -f "dist/agent_platform-${VER}-py3-none-any.whl"
+          test -f "dist/vyomgrid_agent_platform-${VER}-py3-none-any.whl"
 
       - name: Block VyomGrid's own Azure identifiers in the wheel
         run: |
@@ -76,7 +76,7 @@ jobs:
           p = "market/.claude-plugin/marketplace.json"
           m = json.load(open(p))
           m["description"] = ("Public distribution of the sdlc-agent-loop Claude Code plugin. Each release tag "
-                              "carries the matching agent-platform wheel (ADR 0052 / 0228).")
+                              "carries the matching vyomgrid-agent-platform wheel (ADR 0052 / 0228).")
           e = m["plugins"][0]
           e["version"] = ver
           e["source"] = "./plugins/sdlc-agent-loop"
@@ -88,7 +88,7 @@ jobs:
           git config user.name "release-pair"
           git config user.email "release-pair@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Release v${VER}: plugin tree + marketplace entry (pair with agent-platform ${VER})"
+          git diff --cached --quiet || git commit -m "Release v${VER}: plugin tree + marketplace entry (pair with vyomgrid-agent-platform ${VER})"
           git push origin HEAD:main
           echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
@@ -96,19 +96,41 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.MARKETPLACE_TOKEN }}
         run: |
-          WHEEL="dist/agent_platform-${VER}-py3-none-any.whl"
+          WHEEL="dist/vyomgrid_agent_platform-${VER}-py3-none-any.whl"
           if gh release view "v${VER}" --repo "$MARKETPLACE" >/dev/null 2>&1; then
             gh release upload "v${VER}" "$WHEEL" --repo "$MARKETPLACE" --clobber
           else
-            gh release create "v${VER}" "$WHEEL" --repo "$MARKETPLACE" --target "$SHA" \
-              --title "v${VER}" --notes "Matched pair: plugin ${VER} + agent-platform ${VER} wheel."
+            gh release create "v${VER}" "$WHEEL" --repo "$MARKETPLACE" --target "$SHA" --latest \
+              --title "v${VER}" --notes "Matched pair: plugin ${VER} + vyomgrid-agent-platform ${VER} wheel."
+          fi
+          # The `latest` channel (ADR 0256): one extra release, tag `latest`, holding only this wheel,
+          # so `--find-links .../releases/expanded_assets/latest` resolves the newest wheel.
+          # Idempotent: the tag is force-moved, old wheels are deleted, a re-run leaves one wheel.
+          gh api -X PATCH "repos/${MARKETPLACE}/git/refs/tags/latest" -f sha="$SHA" -F force=true >/dev/null 2>&1 \
+            || gh api -X POST "repos/${MARKETPLACE}/git/refs" -f ref="refs/tags/latest" -f sha="$SHA" >/dev/null
+          if gh release view latest --repo "$MARKETPLACE" >/dev/null 2>&1; then
+            for OLD in $(gh release view latest --repo "$MARKETPLACE" --json assets -q '.assets[].name'); do
+              gh release delete-asset latest "$OLD" --repo "$MARKETPLACE" --yes
+            done
+            gh release upload latest "$WHEEL" --repo "$MARKETPLACE"
+            gh release edit latest --repo "$MARKETPLACE" --latest=false \
+              --notes "Newest wheel: vyomgrid-agent-platform ${VER} (moves with every release; pin v${VER} for a fixed one)."
+          else
+            gh release create latest "$WHEEL" --repo "$MARKETPLACE" --verify-tag --latest=false \
+              --title "latest (v${VER})" \
+              --notes "Newest wheel: vyomgrid-agent-platform ${VER} (moves with every release; pin v${VER} for a fixed one)."
           fi
           URL="https://github.com/${MARKETPLACE}/releases/tag/v${VER}"
           {
             echo "### Released v${VER}"
             echo "$URL"
             echo
+            echo "Pinned:"
             echo '```'
-            echo "uv tool install \"agent-platform @ https://github.com/${MARKETPLACE}/releases/download/v${VER}/agent_platform-${VER}-py3-none-any.whl\""
+            echo "uv tool install \"vyomgrid-agent-platform @ https://github.com/${MARKETPLACE}/releases/download/v${VER}/vyomgrid_agent_platform-${VER}-py3-none-any.whl\""
+            echo '```'
+            echo "Latest:"
+            echo '```'
+            echo "uv tool install --upgrade vyomgrid-agent-platform --find-links https://github.com/${MARKETPLACE}/releases/expanded_assets/latest"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
