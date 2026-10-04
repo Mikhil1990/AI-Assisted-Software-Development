@@ -16498,3 +16498,15 @@ Spec phase-b/95, `tasks/02` Steps 1–9 done. Not committed (K8), not deployed. 
 **Files touched:** `agent_core/cli/close_update.py`; `agent_monitoring/{db.py, db_sqlite.py, db_postgres.py, api/_app.py}`; migration `0072`; SPA `api.ts`, `copy.ts`, `pages/Approvals.tsx`, `pages/product/{sections,Overview,WriteUp}.tsx`, `helpContent.generated.ts`; help, map/04, map/05; spec 95 Status; generated rollups.
 
 **Next session starts at:** nothing in the spec. The owner deploys and releases, then runs a real request through the skill and closes it (criterion 9); record it here and flip spec 95 to `built`.
+
+## 2026-10-04 — release 0.7.0: version triple bumped, matched pair to be tagged · stream `agent-context`
+
+Spec phase-b/93 (U50), release step. Owner asked for `/release-pair 0.7.0`; tag is pushed only on a second owner yes (K8).
+
+**Done:** `pyproject.toml`, `agent_core/__init__.py` and `uv.lock` moved `0.6.15` → `0.7.0`; `plugin.json` was already `0.7.0`. This supersedes the 93 session B line "plugin.json is the only version file changed" (VD11 — the CLI pair moves at release). No other file pins `0.6.15` outside dated ledgers.
+
+**Verified:** `uv run agent-cli --version` → `agent-cli 0.7.0`. Related tests (`test_pipeline_author.py`, `test_product_understanding_required_personas.py`): 12 passed, 1 failed — `test_malformed_json_degrades_to_an_empty_set` (error fields are set where the test expects None). It does not read the version; not compared against the old commit. Whole suite not run.
+
+**Not verified:** the hosted app at app.vyomgrid.com runs older server code. The 0.7.0 CLI calls `ready-work` / `report-run` fields that exist only in this commit's server code, and spec 95 adds migration `0072`. The app needs a deploy of this commit; the owner is asked whether it is done. Spec 93's demo (criterion 9) waits for it.
+
+**Next session starts at:** the CI result of `release-pair` for `v0.7.0`, then the owner's deploy and demo.
