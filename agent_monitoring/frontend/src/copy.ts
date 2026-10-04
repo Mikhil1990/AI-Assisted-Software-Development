@@ -457,6 +457,12 @@ export const CLOSE_PROPOSAL = {
   proposedAfter: "Proposed after",
   shipped: "shipped",
   evidence: "What the request's record says",
+  // spec phase-b/95 VD4: each change, tagged by what backs it.
+  opsHeading: "Why each change is proposed",
+  behaviour: "Behaviour change",
+  correction: "Correction",
+  behaviourEvidence: "The merged code:",
+  correctionEvidence: "Found wrong against the code:",
   change: "Before → after",
   noTextYet: "No text yet",
   proposedText: "The text you would sign",

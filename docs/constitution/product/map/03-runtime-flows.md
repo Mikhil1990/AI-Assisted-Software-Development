@@ -1676,6 +1676,23 @@ returns `patch`; same read, no second one) and the repo-docs pages the re-read r
 from either source; the code wins where it disagrees. At most 60,000 characters of diff and 20,000 of pages;
 what does not fit is named under "Not shown" in the prompt and in `skipped`, never cut silently. Approving a
 proposal card writes and ratifies one new section version; rejecting writes nothing.
+**Unit U52 (phase-b/95 session A, [ADR 0253](../../../decisions/0253-the-close-writes-a-brain-card-only-for-a-code-backed-behaviour-change-or-a-wrong-claim-and-each-section-shows-when-it-was-last-checked-against-code.md)) — brain cards only from code.** This replaces the evidence rule and the
+"still proposes from the signed record" sentence above. Before the re-read, `cmd_close_update` reads this request's build records
+(`_helpers._dossier_build_records`, called directly so a failed lookup prints `build records not read: <reason>`)
+and routes each `wrong` result by its evidence item's `source`/`ref`: a brain section in `CANDIDATE_SECTIONS` → a
+finding block for that section's call; a repo-docs page → added to `extra_repo_docs_pages` of each merged repo
+that holds it (never skipped by the commit compare), or printed `repo-docs page <key> not rewritten: no re-read
+ran for its repo`; §05/07/09/10/11 → printed `not written (section closed to the close)`. `propose_close_amendments`
+(prompt pack v3) keeps an op only when its evidence is in the read diff (label `behaviour`) or in a finding's
+`code_ref`/`note` (label `correction`); the label is set by code; an op backed only by the signed record is dropped
+and counted `dropped_record_only`. With a read diff every candidate section is called; without one, only sections
+with a finding (no diff, no finding → 0 calls). Merged code that could not be read — a PR link with no connection,
+no token or a failed GitHub read, or a merged repo where no file has a diff — gives `merged code not read: <reason>`
+and one `gate: close_update` line on the request's brief (`append_dossier_feature_brief`); "nothing merged" is not
+printed then. Every run ends with `close-update: <cards> cards; behaviour ops <n>; correction ops <n>;
+dropped_record_only <n>; merged code <read|not read|no PR>`. The JSON line gains `merged_code`,
+`merged_code_not_read`, `model_calls`, `dropped_record_only`, `build_records`, `build_records_error`,
+`findings_used`, `repo_docs_pages_from_findings`, `findings_not_written`, `findings_unrouted`.
 Two couplings the code will not show (spec Review Note 16): (1) the repo-ADR page's `Changes:` line reads
 `pages_rewritten` from U41's `repo_docs` step detail on `onboarding_state` (`repo_docs.py`, set at the
 `detail["pages_rewritten"]` line), so renaming or reshaping that key silently empties the line; (2) the

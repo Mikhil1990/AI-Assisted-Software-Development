@@ -8180,20 +8180,27 @@ def _dossier_build_records(conn, org_id: str, dossier: dict) -> List[dict]:
         if p.get("status") == "signed"
     }
 
-    def quotes(packet: Optional[dict]) -> Dict[str, Any]:
+    def items(packet: Optional[dict]) -> Dict[str, dict]:
         evidence = ((packet or {}).get("payload_json") or {}).get("evidence") or {}
-        return {i.get("id"): i.get("quote") for i in evidence.get("items") or [] if isinstance(i, dict)}
+        return {i.get("id"): i for i in evidence.get("items") or [] if isinstance(i, dict)}
 
-    fallback = quotes(list(signed.values())[-1]) if signed else {}
+    fallback = items(list(signed.values())[-1]) if signed else {}
     out = []
     for repo in sorted(latest):
         run, build_record = latest[repo]
-        quote_of = quotes(signed[run["packet_id"]]) if run.get("packet_id") in signed else fallback
+        item_of = items(signed[run["packet_id"]]) if run.get("packet_id") in signed else fallback
         out.append({
             "repo": repo,
             "tech_answers": [a for a in build_record.get("tech_answers") or [] if isinstance(a, dict)],
+            # spec phase-b/95 VD2: `source` and `ref` say which brain section or repo-docs page the
+            # statement came from — the close routes a wrong one by them. The digest renders neither.
             "evidence_results": [
-                dict(r, quote=quote_of.get(r.get("id")))
+                dict(
+                    r,
+                    quote=(item_of.get(r.get("id")) or {}).get("quote"),
+                    source=(item_of.get(r.get("id")) or {}).get("source"),
+                    ref=(item_of.get(r.get("id")) or {}).get("ref"),
+                )
                 for r in build_record.get("evidence_results") or []
                 if isinstance(r, dict)
             ],

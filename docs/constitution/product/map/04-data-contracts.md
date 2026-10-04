@@ -1655,10 +1655,15 @@ lists every file, one `file` link per line (carrying `blob_sha`) — `` - `path`
 **Unit U43 + D19 additions (no migration; phase-b/86, ADR 0235/0237).** `approvals.patch_data.close_proposal`
 on a `section_ratification` card (written by the `close-update` job: `cmd_close_update` → `create_section_ratification_approval`): `dossier_id` ·
 `request_title` · `product_id` · `proposed_text` · `before_text` · `diff` (`prose_diff`) · `evidence[]` · `dropped_ops`
+· (spec phase-b/95, ADR 0253) `ops[]` = `{label: "behaviour"|"correction", evidence, op, key}`, one per op that took effect,
+labelled by where its evidence was found, and `dropped_record_only` (absent on cards opened before spec 95; the SPA then shows `evidence[]` only)
 (a card opened before ADR 0254 may still hold a `claim_checks` key; nothing reads it — spec phase-b/94 VD3); the proposal lives only here until approve
 (`_approve_close_proposal` then writes `baseline_sections` with `produced_by="close:<dossier>"`). `repo_docs_pages` gains rows with
 `origin="close"` and keys `decisions/request-<dossier_id>` (plus the `decisions` index line); they are written with
 `only_page_keys` so a partial write never removes them.
+The close also appends `{gate: "close_update", text: "Close update could not read the merged code (<reason>). …"}` to
+`dossiers.feature_brief_json.appends[]` when a merged PR's code could not be read (spec phase-b/95 VD9). Its build-record
+read uses `_dossier_build_records`, whose `evidence_results[]` now also carry the evidence item's `source` and `ref`.
 
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a

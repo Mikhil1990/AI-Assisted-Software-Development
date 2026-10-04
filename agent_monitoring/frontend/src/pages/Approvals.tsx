@@ -265,7 +265,9 @@ export function approvalTitle(approval: Approval): string {
 
 // spec phase-b/86 VD13: what a shipped request proposes for a section — its record lines, the change as
 // before → after, and the whole text. Advice only. An older card may still hold claim marks in its stored
-// proposal; they are not shown (the claim check is retired, ADR 0254; spec phase-b/94 VD3).
+// proposal; they are not shown (the claim check is retired, ADR 0254; spec phase-b/94 VD3). A card from
+// spec 95 on lists each op with its "Behaviour change" / "Correction" tag and evidence line (VD4); an
+// older card keeps the plain record lines.
 
 function CloseProposalBlock({ proposal, sectionName, orgId }: { proposal: CloseProposal; sectionName: string; orgId: string }) {
   return (
@@ -274,7 +276,27 @@ function CloseProposalBlock({ proposal, sectionName, orgId }: { proposal: CloseP
         {CLOSE_PROPOSAL.proposedAfter} <Link to={requestPath(orgId, proposal.dossier_id)}>{proposal.request_title}</Link> {CLOSE_PROPOSAL.shipped} · {sectionName}
       </h4>
       <p className="m-0 text-xs text-faint">{CLOSE_PROPOSAL.hint}</p>
-      {proposal.evidence.length > 0 && (
+      {proposal.ops && proposal.ops.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.opsHeading}</span>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {proposal.ops.map((op, i) => (
+              <li key={i} className="flex flex-col gap-1 border-l-2 border-border pl-2" data-testid="close-proposal-op">
+                <span className="flex items-center gap-2 text-sm text-fg">
+                  <Badge tone={op.label === "correction" ? "warning" : "info"}>
+                    {op.label === "correction" ? CLOSE_PROPOSAL.correction : CLOSE_PROPOSAL.behaviour}
+                  </Badge>
+                  {op.key}
+                </span>
+                <span className="text-sm text-muted">
+                  {op.label === "correction" ? CLOSE_PROPOSAL.correctionEvidence : CLOSE_PROPOSAL.behaviourEvidence}{" "}
+                  <span className="text-fg">&ldquo;{op.evidence}&rdquo;</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : proposal.evidence.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.evidence}</span>
           <ul className="m-0 flex list-none flex-col gap-1 p-0">

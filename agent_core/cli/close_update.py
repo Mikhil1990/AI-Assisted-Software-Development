@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Tuple
 
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
-from agent_core.close_proposals import propose_close_amendments
+from agent_core.close_proposals import CANDIDATE_SECTIONS, propose_close_amendments
 from agent_core.repo_docs import (
     decisions_index_with_request_pages, render_request_decision_page, request_decision_page_key,
 )
@@ -95,11 +95,15 @@ def _is_github_connection(c: dict) -> bool:
 
 def _merged_files_by_connection(
     conn, org_id: str, dossier: dict, skipped: List[str], reads: Dict[str, dict], failures: List[str],
+    unread: List[str],
 ) -> Dict[str, List[dict]]:
     """`{connection_id: [changed files of every merged PR in it]}`, reading GitHub read-only. `reads`
     gets `{connection_id: {token, owner, repo, shas}}` for the compare. A PR that is not merged, has
     no connection or no token is named in `skipped` (VD5); a GitHub read that raises is a failure of
-    that repo only, named in `failures`, and the other PRs are still read (contract C4/C15)."""
+    that repo only, named in `failures`, and the other PRs are still read (contract C4/C15).
+
+    spec phase-b/95 VD9: a PR link that could not be checked — no connection, no token, or a GitHub
+    read that raised — is also named in `unread`. It is never "no change" (owner, 2026-10-04)."""
     from agent_monitoring.api._helpers import request_pr_links
 
     connections = [c for c in monitoring_db.list_repo_connections(conn, org_id) if _is_github_connection(c)]
@@ -113,12 +117,14 @@ def _merged_files_by_connection(
         )
         if connection is None:
             skipped.append(f"skipped {url}: no connection")
+            unread.append(f"{url}: no repo connection")
             continue
         owner, repo = link["repo"].split("/", 1)
         try:
             credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
             if credential is None:
                 skipped.append(f"skipped {url}: no GitHub token")
+                unread.append(f"{url}: no GitHub token")
                 continue
             pr = get_pull_request(credential[1], owner, repo, link["number"])
             print(f"{url}: merged={bool(pr.get('merged'))}")
@@ -128,6 +134,7 @@ def _merged_files_by_connection(
             files = list_pull_request_files(credential[1], owner, repo, link["number"])
         except Exception as exc:  # noqa: BLE001 - one repo's GitHub read never stops the others
             failures.append(f"GitHub read of {url} ({redact_git_output(str(exc))})")
+            unread.append(f"{url}: GitHub read failed ({redact_git_output(str(exc))})")
             continue
         merged.setdefault(connection["id"], []).extend(files)
         info = reads.setdefault(connection["id"], {"token": credential[1], "owner": owner, "repo": repo, "shas": []})
@@ -257,22 +264,84 @@ def _merged_code_text(
     return "\n".join(parts), not_shown
 
 
+def _build_record_findings(conn, org_id: str, dossier: dict, helpers) -> dict:
+    """spec phase-b/95 VD2: the `wrong` results of this request's build records, routed by the
+    evidence item they test. Read from the structured `build_records` (Review Note 3), never from
+    digest text, and outside the decision record's own wrapper so a failed lookup is said, not
+    swallowed. `{by_section, repo_docs_keys, not_written, unrouted, used, records, error}`."""
+    out: dict = {"by_section": {}, "repo_docs_keys": [], "not_written": [], "unrouted": [], "used": 0,
+                 "records": 0, "error": None}
+    try:
+        records = helpers._dossier_build_records(conn, org_id, dossier)
+    except Exception as exc:  # noqa: BLE001 - the close still runs; the reason is printed
+        out["error"] = str(exc) or type(exc).__name__
+        return out
+    out["records"] = len(records)
+    for record in records:
+        for r in record.get("evidence_results") or []:
+            if r.get("result") != "wrong":
+                continue
+            ref, eid = str(r.get("ref") or ""), r.get("id")
+            if r.get("source") == "brain" and ref in CANDIDATE_SECTIONS:
+                out["by_section"].setdefault(ref, []).append(
+                    {"id": eid, "quote": r.get("quote"), "code_ref": r.get("code_ref"), "note": r.get("note")}
+                )
+                out["used"] += 1
+            elif r.get("source") == "repo_docs" and ref:
+                if ref not in out["repo_docs_keys"]:
+                    out["repo_docs_keys"].append(ref)
+                out["used"] += 1
+            elif r.get("source") == "brain":
+                # Review Note 4: 05, 07, 09, 10, 11 stay in the digest's build record only
+                out["not_written"].append(f"{eid} §{ref}")
+            else:
+                out["unrouted"].append(f"{eid} (no evidence item with that id)")
+    return out
+
+
 def _open_proposal_cards(
     org_id: str, dossier: dict, failures: List[str],
     code: Optional[Tuple[Dict[str, List[dict]], Dict[str, str], Dict[str, List[str]]]] = None,
-    skipped: Optional[List[str]] = None,
-) -> int:
-    """The brain half (VD9, VD11): propose from the signed record, then open one pending
+    skipped: Optional[List[str]] = None, findings: Optional[Dict[str, List[dict]]] = None,
+    unread: Optional[List[str]] = None,
+) -> Dict[str, int]:
+    """The brain half (VD9, VD11; spec phase-b/95 VD1–VD4): propose from the merged code and the
+    build record's findings — the signed record only words them — then open one pending
     `section_ratification` card per section that has a proposal. Nothing is written to
-    `baseline_sections` here — the proposal lives only on its card (ADR 0237 §1)."""
+    `baseline_sections` here — the proposal lives only on its card (ADR 0237 §1).
+
+    A connection whose merged files have no diff at all is added to `unread` (VD9) and none of its
+    text is used. Returns `{cards, behaviour, correction, dropped_record_only, calls, code_read}`."""
     from agent_monitoring.api import _helpers as helpers  # the `cli/pipeline.py` precedent
 
+    stats = {"cards": 0, "behaviour": 0, "correction": 0, "dropped_record_only": 0, "calls": 0, "code_read": 0}
+    findings = findings or {}
     conn = monitoring_db.get_connection()
     try:
         product_id = dossier.get("product_id") or helpers._resolve_org_product_id(conn, org_id)
         record = _signed_record_text(conn, org_id, dossier, helpers)
-        if not record:
-            return 0
+        merged, names, rewritten = code or ({}, {}, {})
+        readable = {cid: files for cid, files in merged.items() if any(f.get("patch") for f in files)}
+        for cid in sorted(set(merged) - set(readable)):
+            if unread is not None:
+                unread.append(f"{names.get(cid, cid)}: no changed file has a diff")
+        merged_code = ""
+        if readable:
+            try:
+                merged_code, not_shown = _merged_code_text(conn, org_id, record, readable, names, rewritten)
+                stats["code_read"] = len(readable)
+            except Exception as exc:  # noqa: BLE001 - corrections still run; VD9 says why
+                failures.append(f"brain proposals (merged code not read: {exc})")
+                if unread is not None:
+                    unread.append(f"merged code text could not be built ({exc})")
+                merged_code, not_shown = "", []
+            if not_shown:
+                line = "merged code not shown: " + "; ".join(not_shown)
+                print(line)
+                if skipped is not None:
+                    skipped.append(line)
+        if not (record or findings):
+            return stats
         opened_for = set()
         for a in monitoring_db.list_approvals(conn, org_id):
             if a.get("type") != "section_ratification":
@@ -284,22 +353,14 @@ def _open_proposal_cards(
             cp = p.get("close_proposal")
             if isinstance(cp, dict) and cp.get("dossier_id") == dossier["id"] and cp.get("product_id") == product_id:
                 opened_for.add(p.get("arc42_section"))
-        merged_code = ""
-        if code and code[0]:
-            try:
-                merged_code, not_shown = _merged_code_text(conn, org_id, record, *code)
-            except Exception as exc:  # noqa: BLE001 - the proposal still runs from the signed record alone
-                failures.append(f"brain proposals (merged code not read: {exc})")
-                not_shown = []
-            if not_shown:
-                line = "merged code not shown: " + "; ".join(not_shown)
-                print(line)
-                if skipped is not None:
-                    skipped.append(line)
-        result = propose_close_amendments(conn, org_id, product_id, record, skip=opened_for, merged_code=merged_code)
+        # VD3: a read diff calls every candidate section; otherwise only sections with a finding
+        result = propose_close_amendments(
+            conn, org_id, product_id, record, skip=opened_for, merged_code=merged_code,
+            findings=findings, call_all=bool(merged_code),
+        )
+        stats["calls"], stats["dropped_record_only"] = result["calls"], result["dropped_record_only"]
         for f in result["failures"]:
             failures.append(f"section {f['section']} proposal ({f['reason']})")
-        opened = 0
         title = dossier.get("title") or dossier.get("request_text") or dossier["id"]
         for section, prop in result["proposals"].items():
             persona = helpers.SECTION_ACCOUNTABLE_PERSONA[section]
@@ -314,12 +375,15 @@ def _open_proposal_cards(
                         "dossier_id": dossier["id"], "request_title": title, "product_id": product_id,
                         "proposed_text": prop["proposed_text"], "before_text": prop["before_text"],
                         "diff": helpers.prose_diff(prop["before_text"], prop["version"], prop["proposed_text"], "proposed"),
-                        "evidence": prop["evidence"], "dropped_ops": prop["dropped_ops"],
+                        "evidence": prop["evidence"], "ops": prop["ops"], "dropped_ops": prop["dropped_ops"],
+                        "dropped_record_only": prop["dropped_record_only"],
                     },
                 },
             )
-            opened += 1
-        return opened
+            stats["cards"] += 1
+            for op in prop["ops"]:
+                stats[op["label"]] += 1
+        return stats
     finally:
         conn.close()
 
@@ -335,17 +399,36 @@ def cmd_close_update(args: argparse.Namespace) -> int:
             return 1
         skipped: List[str] = []
         failures: List[str] = []
+        unread: List[str] = []
         reads: Dict[str, dict] = {}
-        merged = _merged_files_by_connection(conn, org_id, dossier, skipped, reads, failures)
+        merged = _merged_files_by_connection(conn, org_id, dossier, skipped, reads, failures, unread)
         connections = {c["id"]: c for c in monitoring_db.list_repo_connections(conn, org_id)}
         stored_pages = {cid: monitoring_db.list_repo_docs_pages(conn, org_id, cid) for cid in merged}
+        from agent_monitoring.api import _helpers as helpers  # the `cli/pipeline.py` precedent
+        findings = _build_record_findings(conn, org_id, dossier, helpers)
     finally:
         conn.close()
 
     for line in skipped:
         print(line)
-    if not merged:
+    if not merged and not unread:  # a PR that could not be read is never "nothing merged" (VD9)
         print(NOTHING_MERGED_LINE)
+    if findings["error"]:
+        print(f"build records not read: {findings['error']}")
+    for line in findings["not_written"]:
+        print(f"not written (section closed to the close): {line}")
+    for line in findings["unrouted"]:
+        print(f"finding not used: {line}")
+
+    # VD2: a repo-docs page a wrong finding names joins the re-read of each merged repo that holds it.
+    # The owner (2026-10-04): no re-read is started for it alone — the output says so instead.
+    finding_pages: Dict[str, List[str]] = {}
+    for key in findings["repo_docs_keys"]:
+        holders = [cid for cid in sorted(merged) if any(p["page_key"] == key for p in stored_pages[cid])]
+        for cid in holders:
+            finding_pages.setdefault(cid, []).append(key)
+        if not holders:
+            print(f"repo-docs page {key} not rewritten: no re-read ran for its repo")
 
     repos_updated: List[str] = []
     pages_rewritten: Dict[str, List[str]] = {}
@@ -359,6 +442,8 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         names[cid] = name
         also = _folder_pages_for_added_files(merged[cid], [p["page_key"] for p in stored_pages[cid]])
         also = _skip_pages_already_at_merge(reads[cid], stored_pages[cid], also, skipped)
+        # a page a finding names is wrong whatever commit wrote it, so it never takes the skip above
+        also = sorted(set(also) | set(finding_pages.get(cid) or []))
         exit_code = cmd_onboard_repo(argparse.Namespace(
             repo_url=c["remote_url"], scan_root=c.get("scan_root") or "src", org_id=org_id,
             connection_id=cid, trigger="reread", reindex=True, rewrite_stale_repo_docs=True,
@@ -382,16 +467,48 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001 - UnstorableText or a store error: this repo only
             failures.append(f"{name} (repo ADR page not stored: {exc})")
 
-    cards_opened = 0
+    stats = {"cards": 0, "behaviour": 0, "correction": 0, "dropped_record_only": 0, "calls": 0, "code_read": 0}
     try:
-        cards_opened = _open_proposal_cards(org_id, dossier, failures, (merged, names, rewritten_by_cid), skipped)
+        stats = _open_proposal_cards(
+            org_id, dossier, failures, (merged, names, rewritten_by_cid), skipped,
+            findings=findings["by_section"], unread=unread,
+        )
     except Exception as exc:  # noqa: BLE001 - the repo-docs half already ran; say what failed
         failures.append(f"brain proposals ({exc})")
 
+    # VD9: merged code that could not be read is never "no change" — said here and on the brief
+    merged_state = "not read" if unread else "read" if stats["code_read"] else "no PR"
+    if unread:
+        reason = "; ".join(unread)
+        print(f"merged code not read: {reason}")
+        tail = (
+            f"Behaviour cards were proposed only from the {stats['code_read']} repo(s) that were read."
+            if stats["code_read"] else "No behaviour cards were proposed."
+        )
+        conn = monitoring_db.get_connection()
+        try:
+            brief = monitoring_db.append_dossier_feature_brief(conn, org_id, dossier_id, {
+                "gate": "close_update",
+                "text": f"Close update could not read the merged code ({reason}). {tail}",
+            })
+        finally:
+            conn.close()
+        if brief is None:
+            print("brief line not written: the request has no brief")
+
     print(json.dumps({
         "repos_updated": repos_updated, "pages_rewritten": pages_rewritten, "repo_adr_pages": repo_adr_pages,
-        "cards_opened": cards_opened, "skipped": skipped, "failures": failures,
+        "cards_opened": stats["cards"], "skipped": skipped, "failures": failures,
+        "merged_code": merged_state, "merged_code_not_read": unread, "model_calls": stats["calls"],
+        "dropped_record_only": stats["dropped_record_only"], "build_records": findings["records"],
+        "build_records_error": findings["error"], "findings_used": findings["used"],
+        "repo_docs_pages_from_findings": {names.get(c, c): k for c, k in finding_pages.items()},
+        "findings_not_written": findings["not_written"], "findings_unrouted": findings["unrouted"],
     }))
+    print(
+        f"close-update: {stats['cards']} cards; behaviour ops {stats['behaviour']}; correction ops "
+        f"{stats['correction']}; dropped_record_only {stats['dropped_record_only']}; merged code {merged_state}"
+    )
     for f in failures:
         print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
     return 1 if failures else 0

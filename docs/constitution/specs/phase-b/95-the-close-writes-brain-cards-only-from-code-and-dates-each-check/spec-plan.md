@@ -109,6 +109,12 @@ why in two places:
 Every close run also prints one summary line:
 `close-update: <cards> cards; behaviour ops <n>; correction ops <n>; dropped_record_only <n>; merged code <read|not read|no PR>`.
 
+*Note 2026-10-04 (owner, session A):* a PR link the close cannot check at all — no repo connection or no
+GitHub token — counts as `not read`, with its reason and the brief line, never as `no PR`. When one repo's
+diff is read and another's is not, behaviour ops backed by the read diff are kept; the summary still says
+`not read`, and the brief line names what was missed. A wrong repo-docs claim in a repo with no merged PR starts
+no re-read; the output prints `repo-docs page <key> not rewritten: no re-read ran for its repo`.
+
 ---
 
 ## Existing System Fit

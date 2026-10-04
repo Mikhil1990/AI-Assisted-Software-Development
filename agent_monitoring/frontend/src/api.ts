@@ -780,7 +780,17 @@ export interface CloseProposal {
   before_text: string;
   diff: string;
   evidence: string[];
+  // spec phase-b/95 VD4: each op the close kept, labelled by where its evidence was found.
+  // Absent on a card opened before spec 95.
+  ops?: CloseProposalOp[];
   dropped_ops: number;
+}
+
+export interface CloseProposalOp {
+  label: "behaviour" | "correction";
+  evidence: string;
+  op: string;
+  key: string;
 }
 
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {
