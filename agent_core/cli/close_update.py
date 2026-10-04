@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import uuid
+from datetime import datetime, timezone
 from typing import Dict, List, Optional, Tuple
 
 from agent_core import git_credentials
@@ -270,7 +271,7 @@ def _build_record_findings(conn, org_id: str, dossier: dict, helpers) -> dict:
     digest text, and outside the decision record's own wrapper so a failed lookup is said, not
     swallowed. `{by_section, repo_docs_keys, not_written, unrouted, used, records, error}`."""
     out: dict = {"by_section": {}, "repo_docs_keys": [], "not_written": [], "unrouted": [], "used": 0,
-                 "records": 0, "error": None}
+                 "records": 0, "error": None, "tested": []}
     try:
         records = helpers._dossier_build_records(conn, org_id, dossier)
     except Exception as exc:  # noqa: BLE001 - the close still runs; the reason is printed
@@ -279,9 +280,12 @@ def _build_record_findings(conn, org_id: str, dossier: dict, helpers) -> dict:
     out["records"] = len(records)
     for record in records:
         for r in record.get("evidence_results") or []:
+            ref, eid = str(r.get("ref") or ""), r.get("id")
+            # VD6 / Review Note 6: every tested brain statement counts, confirmed as well as wrong
+            if r.get("source") == "brain" and ref and ref not in out["tested"]:
+                out["tested"].append(ref)
             if r.get("result") != "wrong":
                 continue
-            ref, eid = str(r.get("ref") or ""), r.get("id")
             if r.get("source") == "brain" and ref in CANDIDATE_SECTIONS:
                 out["by_section"].setdefault(ref, []).append(
                     {"id": eid, "quote": r.get("quote"), "code_ref": r.get("code_ref"), "note": r.get("note")}
@@ -297,6 +301,24 @@ def _build_record_findings(conn, org_id: str, dossier: dict, helpers) -> dict:
             else:
                 out["unrouted"].append(f"{eid} (no evidence item with that id)")
     return out
+
+
+def _stamp_code_checked(org_id: str, dossier: dict, sections: List[str], at: str) -> List[str]:
+    """Spec phase-b/95 VD6: date each tested brain section. Metadata only —
+    `set_section_code_checked_at` updates that one column, so no text, version or signature
+    moves. A section with no row is skipped. Returns the sections that were dated."""
+    from agent_monitoring.api import _helpers as helpers  # the `cli/pipeline.py` precedent
+
+    dated: List[str] = []
+    conn = monitoring_db.get_connection()
+    try:
+        product_id = dossier.get("product_id") or helpers._resolve_org_product_id(conn, org_id)
+        for section in sorted(sections):
+            if monitoring_db.set_section_code_checked_at(conn, org_id, product_id, section, at):
+                dated.append(section)
+    finally:
+        conn.close()
+    return dated
 
 
 def _open_proposal_cards(
@@ -476,6 +498,17 @@ def cmd_close_update(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - the repo-docs half already ran; say what failed
         failures.append(f"brain proposals ({exc})")
 
+    # VD6: the close is shipped here (the job exists only after a `closed` entry). Date every tested section.
+    code_checked: List[str] = []
+    if findings["tested"]:
+        try:
+            code_checked = _stamp_code_checked(
+                org_id, dossier, findings["tested"], datetime.now(timezone.utc).isoformat(),
+            )
+        except Exception as exc:  # noqa: BLE001 - the cards and re-read already ran; say what failed
+            failures.append(f"code-checked date ({exc})")
+    print(f"code_checked: {code_checked}")
+
     # VD9: merged code that could not be read is never "no change" — said here and on the brief
     merged_state = "not read" if unread else "read" if stats["code_read"] else "no PR"
     if unread:
@@ -501,7 +534,7 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         "cards_opened": stats["cards"], "skipped": skipped, "failures": failures,
         "merged_code": merged_state, "merged_code_not_read": unread, "model_calls": stats["calls"],
         "dropped_record_only": stats["dropped_record_only"], "build_records": findings["records"],
-        "build_records_error": findings["error"], "findings_used": findings["used"],
+        "build_records_error": findings["error"], "code_checked": code_checked, "findings_used": findings["used"],
         "repo_docs_pages_from_findings": {names.get(c, c): k for c, k in finding_pages.items()},
         "findings_not_written": findings["not_written"], "findings_unrouted": findings["unrouted"],
     }))
@@ -510,5 +543,5 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         f"{stats['correction']}; dropped_record_only {stats['dropped_record_only']}; merged code {merged_state}"
     )
     for f in failures:
-        print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
+        print(f"Error: {f}" if f.startswith(("section ", "brain proposals", "code-checked date", "GitHub read ")) else f"Error: couldn't re-read {f}", file=sys.stderr)
     return 1 if failures else 0

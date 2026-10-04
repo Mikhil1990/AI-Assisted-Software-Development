@@ -759,6 +759,8 @@ export interface BaselineSectionRow {
   produced_by: string | null;
   ratified_against_version: number | null;
   updated_at: string;
+  // spec phase-b/95 VD7: when the close last tested a statement of this section against code; null = never.
+  code_checked_at?: string | null;
   // unit D3: true when a resolved ratification for this section has gone stale.
   has_stale_ratification?: boolean;
 }

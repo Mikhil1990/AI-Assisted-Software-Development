@@ -28,7 +28,7 @@ import {
 } from "../api";
 import { ApiError } from "../api";
 import type { BaselineSectionDetail, CloseProposal } from "../api";
-import { gateAssigneeIsSubstitute } from "./product/sections";
+import { codeCheckedLine, gateAssigneeIsSubstitute } from "./product/sections";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
@@ -1013,6 +1013,7 @@ export function ApprovalCard({
           <div className="flex flex-wrap items-baseline gap-x-2">
             <h4 className="m-0 text-sm font-semibold text-fg">{sectionName}</h4>
             <span className="text-xs text-faint">updated {relativeTime(sectionDetail.updated_at)}</span>
+            <span className="text-xs text-faint">· {codeCheckedLine(sectionDetail)}</span>
           </div>
           <div className={blockBox}>
             <Clamped>

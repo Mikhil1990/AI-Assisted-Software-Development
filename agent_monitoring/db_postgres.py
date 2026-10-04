@@ -2135,6 +2135,21 @@ def get_baseline_section_by_id(conn, org_id: str, section_id: str) -> Optional[d
     return dict(row) if row else None
 
 
+def set_section_code_checked_at(
+    conn, org_id: str, product_id: str, arc42_section: str, at: str
+) -> bool:
+    """Spec phase-b/95 VD6 — see `db_sqlite.set_section_code_checked_at`. One column only."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE baseline_sections SET code_checked_at = %s "
+            "WHERE product_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (at, product_id, arc42_section, org_id),
+        )
+        found = cur.rowcount > 0
+    conn.commit()
+    return found
+
+
 def ratify_baseline_section(
     conn,
     org_id: str,

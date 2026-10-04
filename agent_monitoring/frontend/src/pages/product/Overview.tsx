@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
-import { NOTE_SECTIONS, NoteBox, SectionText, sectionLabel, sectionState, waitingOnSomeoneElse } from "./sections";
+import { NOTE_SECTIONS, NoteBox, SectionText, codeCheckedLine, sectionLabel, sectionState, waitingOnSomeoneElse } from "./sections";
 import { useIdentity } from "../../identity";
 import { AuditReport } from "./AuditReport";
 import { DeploymentSection } from "./DeploymentSection";
@@ -125,6 +125,7 @@ function KnownSectionCard({
         <Badge tone={state.tone}>{state.word}</Badge>
       </header>
       <div className={`${CARD_BODY} flex-1`}>
+        <p className="m-0 text-xs text-muted">{codeCheckedLine(row)}</p>
         {withText ? (
           <SectionText productId={productId} arc42Section={row.arc42_section} />
         ) : (

@@ -452,6 +452,12 @@ export const SECTION_RATIFICATION = {
   adminCanSign: "You can sign this as an org admin",
 } as const;
 
+// spec phase-b/95 VD7: when a brain section was last checked against code (the owner's wording, R13).
+export const CODE_CHECKED = {
+  never: "Never checked against code",
+  since: "Not checked against code since",
+};
+
 // spec phase-b/86 VD13: a sign-off card that holds a proposal from a shipped request.
 export const CLOSE_PROPOSAL = {
   proposedAfter: "Proposed after",

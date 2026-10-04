@@ -3163,6 +3163,22 @@ def get_baseline_section_by_id(
     return dict(row) if row else None
 
 
+def set_section_code_checked_at(
+    conn: sqlite3.Connection, org_id: str, product_id: str, arc42_section: str, at: str
+) -> bool:
+    """Spec phase-b/95 VD6: the date a section was last checked against code. Metadata only —
+    it updates this one column and never goes through `upsert_baseline_section`, so `version`,
+    `content_hash`, `status`, `ratified_*` and `updated_at` stay as they were. False when the
+    section has no row."""
+    cur = conn.execute(
+        "UPDATE baseline_sections SET code_checked_at = ? "
+        "WHERE product_id = ? AND arc42_section = ? AND tenant_id = ?",
+        (at, product_id, arc42_section, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def ratify_baseline_section(
     conn: sqlite3.Connection,
     org_id: str,

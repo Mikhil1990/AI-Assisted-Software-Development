@@ -10,7 +10,7 @@ import {
   type BaselineSectionDetail,
   type BaselineSectionRow,
 } from "../../api";
-import { ARC42_SECTION_LABEL, personaLabel, SECTION_RATIFICATION } from "../../copy";
+import { ARC42_SECTION_LABEL, CODE_CHECKED, personaLabel, SECTION_RATIFICATION } from "../../copy";
 import { formatDateTime } from "../../format";
 import type { Approval, ProductQuestion } from "../../types";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,11 @@ import { LINE } from "./ui";
 
 export function sectionLabel(arc42Section: string): string {
   return ARC42_SECTION_LABEL[arc42Section] ?? `Section ${arc42Section}`;
+}
+
+// spec phase-b/95 VD7: the section's last code check, as one line (never colour alone).
+export function codeCheckedLine(row: { code_checked_at?: string | null }): string {
+  return row.code_checked_at ? `${CODE_CHECKED.since} ${formatDateTime(row.code_checked_at)}` : CODE_CHECKED.never;
 }
 
 // A section's state as one word on a badge (ADR 0145: never colour alone). A stale
@@ -322,6 +327,7 @@ export function ArchitectureDescription({
                 </Button>
               </span>
             </div>
+            <p className="m-0 text-xs text-muted">{codeCheckedLine(s)}</p>
             {isOpen && productId && <SectionText productId={productId} arc42Section={s.arc42_section} />}
             {NOTE_SECTIONS.has(s.arc42_section) && productId ? (
               <NoteBox

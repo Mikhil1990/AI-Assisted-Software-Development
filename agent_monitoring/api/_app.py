@@ -2922,6 +2922,7 @@ def create_app(
             "produced_by": row["produced_by"],
             "ratified_against_version": row["ratified_against_version"],
             "updated_at": row["updated_at"],
+            "code_checked_at": row.get("code_checked_at"),  # spec phase-b/95 VD7; metadata only
         }
 
     def _section_has_stale_ratification(row: dict) -> bool:

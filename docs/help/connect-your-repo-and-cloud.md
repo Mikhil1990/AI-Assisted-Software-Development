@@ -250,6 +250,14 @@ If the underlying code changes enough that a signed part no longer matches, it's
 re-signing**. Nothing is undone or blocked — it's a signal that someone should look again and click
 **Re-sign**, using the same request-and-approve flow.
 
+### What does "Not checked against code since …" mean?
+
+Each part of the description shows when it was last tested against your code. When a request ships,
+its developer's Claude Code has tested statements of the description against the code and sent the
+results back. The close then dates every part that had at least one statement tested — whether the
+statement turned out right or wrong. A part nobody has tested shows **Never checked against code**.
+The date is a label only: it never changes the text of the part, its version or its signature.
+
 ### Can I change any of this later?
 
 Yes. Answers and sign-offs stay open to change over time. **Re-read** on a repository refreshes what

@@ -11,7 +11,7 @@ import Loading from "../../components/Loading";
 import Markdown from "../../components/Markdown";
 import { useToast } from "../../components/Toast";
 import { SECTION_OWNERSHIP } from "./sectionOwnership";
-import { sectionLabel, sectionState } from "./sections";
+import { codeCheckedLine, sectionLabel, sectionState } from "./sections";
 import { CARD, CARD_BODY, CARD_HEAD, CARD_TITLE, LINE } from "./ui";
 
 type Slot = (typeof SECTION_OWNERSHIP)[number];
@@ -197,6 +197,7 @@ function SectionCard({
         <p className="m-0 text-xs text-muted">
           {row ? (derived ? "Written from your code" : "Written by a person") : "Nobody has written this yet"}
           {" · "}signer: {slot.personaLabel}
+          {row ? ` · ${codeCheckedLine(row)}` : ""}
         </p>
         {editing ? (
           <SectionEditor
