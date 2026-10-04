@@ -500,25 +500,6 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 )
             except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
                 product_sections_error = str(exc)
-            else:
-                # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6 note 2026-09-30): mark the code
-                # claims of the brain *this run just drafted* — only here, where a draft happened
-                # (`cross_repo`/`new_repo`; the per-repo `"repo"` pass drafts nothing, and
-                # `reread`/`webhook` never set `understand_moment`). A failure is the
-                # `brain_claims` step's error, printed after the result JSON; exit 1 (VD7).
-                from agent_core.brain_claims import check_brain_claims
-
-                conn = monitoring_db.get_connection()
-                try:
-                    ran = check_brain_claims(conn, org_id, product_id)
-                    on_progress("brain_claims", "done", {
-                        **{s: r["outcome"] for s, r in ran.items()},
-                        "returned_signatures": sum(r.get("returned_signatures", 0) for r in ran.values()),
-                    })
-                except Exception as exc:  # noqa: BLE001 - reported below, after the result JSON
-                    on_progress("brain_claims", "error", {"error": str(exc)})
-                finally:
-                    conn.close()
     print(json.dumps(
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,
@@ -529,17 +510,13 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         print(f"error: repo docs not written: {repo_docs_error}", file=sys.stderr)
     if repo_docs_step.get("skip_check_failed"):  # spec 91 VD4.3: not an error — every file was read
         print(f"warning: {repo_docs_step['skip_check_failed']}", file=sys.stderr)
-    brain_claims_step = overall["steps"].get("brain_claims") or {}
-    brain_claims_error = brain_claims_step.get("error", "") if brain_claims_step.get("status") == "error" else ""
-    if brain_claims_error:
-        print(f"error: brain claims not checked: {brain_claims_error}", file=sys.stderr)
     if product_sections_error:
         print(
             f"error: product baseline sections (arc42 01/03/12 and 11) not derived: {product_sections_error}",
             file=sys.stderr,
         )
         return 1
-    return 1 if (repo_docs_error or brain_claims_error) else 0
+    return 1 if repo_docs_error else 0
 
 
 def cmd_import_product(args: argparse.Namespace) -> int:
@@ -1083,24 +1060,9 @@ def cmd_understand_product(args: argparse.Namespace) -> int:
     print(json.dumps({"product_id": args.product_id, "moment": "cross_repo", "roster": {
         k: roster[k] for k in ("blocks_written", "realizations_written", "folded", "seams_written",
                                "seam_consumers_written", "seams_skipped", "seam_conflicts") if k in roster}}, indent=2))
-    # Unit U42 (ADR 0236 §3, spec phase-b/85 VD6/VD7): mark the redrafted brain's code claims.
-    # After the success line above, so a check failure never hides a good redraft.
-    claims_error = ""
-    try:
-        from agent_core.brain_claims import check_brain_claims
-
-        conn = monitoring_db.get_connection()
-        try:
-            check_brain_claims(conn, args.org_id, args.product_id)
-        finally:
-            conn.close()
-    except Exception as exc:  # noqa: BLE001 - reported below, exit 1
-        claims_error = str(exc)
-    if claims_error:
-        print(f"error: brain claims not checked: {claims_error}", file=sys.stderr)
     if unread:
         print("error: couldn't re-read: " + "; ".join(unread), file=sys.stderr)
-    return 1 if (unread or claims_error) else 0
+    return 1 if unread else 0
 
 
 def _discover_and_report_docs_mirror(

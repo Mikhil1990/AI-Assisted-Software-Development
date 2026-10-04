@@ -315,7 +315,6 @@ def _open_proposal_cards(
                         "proposed_text": prop["proposed_text"], "before_text": prop["before_text"],
                         "diff": helpers.prose_diff(prop["before_text"], prop["version"], prop["proposed_text"], "proposed"),
                         "evidence": prop["evidence"], "dropped_ops": prop["dropped_ops"],
-                        "claim_checks": prop["claim_checks"],
                     },
                 },
             )

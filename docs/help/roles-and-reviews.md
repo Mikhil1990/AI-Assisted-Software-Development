@@ -264,14 +264,6 @@ is there now. The Inbox calls it **Out of date**; the Product page calls it **Ne
 nothing is un-signed behind your back.** Open it, check what moved, and sign again if it's still
 fine.
 
-### Why are some lines flagged on a sign-off card?
-
-When a product section is written from your documents, we check the lines that talk about your code — a class or file it names, a route, or a claim like "this lives in one place" — against the notes we keep about your repositories. The card shows what we found above the text you sign: a line marked **from your docs, not found in code** means the code notes don't back it, **found** means they do, and **not checked** means we couldn't tell (the reason is shown).
-
-A flag is advice, never a block — you can sign with flagged lines still in. Or, before you sign, choose **Keep as a plan** (the line stays, marked "Planned:") or **Remove it** for each flagged line, then press **Apply changes**. That makes one new version of the section and a fresh sign-off request for you to sign.
-
-A section signed before its lines were ever checked can come back once as **Needs re-signing**, so you can look at the flags. It won't keep coming back: a section you sign after seeing its flags stays signed.
-
 ### Why did a sign-off card appear after a request shipped?
 
 When a request ships, we read what it decided and can propose a change to a product write-up. The proposal waits on its own sign-off card, showing the text before and after. **The write-up changes only when you sign.** Rejecting it changes nothing. A request closed without shipping proposes nothing.

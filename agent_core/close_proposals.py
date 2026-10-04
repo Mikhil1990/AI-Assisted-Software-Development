@@ -1,5 +1,5 @@
 """What a shipped request changes in the product brain — proposed, never written
-(unit D19, ADR 0237 §1, spec phase-b/86 VD9–VD10, VD14).
+(unit D19, ADR 0237 §1, spec phase-b/86 VD9–VD10; the claim check retired by ADR 0254).
 
 `propose_close_amendments` asks the model, once per candidate section, for an ADR 0170 change list
 against the stored section, keeps only the ops whose `evidence` is a verbatim part of the signed
@@ -10,7 +10,6 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, Iterable
 
-from agent_core import brain_claims
 from agent_core.baseline_ops import SECTION_SHAPES, apply_ops, validate_ops
 from agent_monitoring import db as monitoring_db
 
@@ -18,7 +17,6 @@ _log = logging.getLogger(__name__)
 
 # Never 05, 07, 09, 10, 11 (VD9).
 CANDIDATE_SECTIONS = ("01", "03", "12", "02", "04", "06", "08")
-_CHECKED_SECTIONS = ("01", "03", "12")  # U42's claim check runs on these (VD14)
 _TITLES = {
     "01": "Introduction and Goals", "02": "Architecture Constraints", "03": "Context and Scope",
     "04": "Solution Strategy", "06": "Runtime View", "08": "Crosscutting Concepts", "12": "Glossary",
@@ -64,9 +62,8 @@ def propose_close_amendments(
 ) -> Dict[str, Any]:
     """`{proposals: {section: {...}}, no_change: [section], failures: [{section, reason}]}`.
 
-    A proposal is `{proposed_text, before_text, version, baseline_section_id, evidence, dropped_ops,
-    claim_checks}`; `version` is the stored section's version (0 when no row), `claim_checks` is
-    null except 01/03/12 (`{"error": …}` when the check failed). Every read is scoped to `org_id`.
+    A proposal is `{proposed_text, before_text, version, baseline_section_id, evidence, dropped_ops}`;
+    `version` is the stored section's version (0 when no row). Every read is scoped to `org_id`.
 
     `merged_code` is the second source (ADR 0251): the merged diffs and rewritten repo-docs pages as
     text. Empty → the prompt and the evidence check are exactly as before."""
@@ -119,19 +116,7 @@ def propose_close_amendments(
                 "proposed_text": text, "before_text": before, "version": (row or {}).get("version") or 0,
                 "baseline_section_id": (row or {}).get("id"),
                 "evidence": [op["evidence"].strip() for op in grounded], "dropped_ops": dropped,
-                "claim_checks": None,
             }
-            if section in _CHECKED_SECTIONS:
-                try:
-                    # spec 91 VD8: the same code search as the button, so a name living only in code is
-                    # not shown as "not found" on the card
-                    with brain_claims.code_search(conn, org_id, product_id) as (docs, search):
-                        proposal["claim_checks"] = brain_claims.check_text(
-                            conn, org_id, product_id, section, text, llm, docs=docs, search=search
-                        )
-                    proposal["claim_checks"].pop("search_errors", None)  # already in each mark's reason
-                except Exception as exc:  # noqa: BLE001 - the card still opens, saying it could not check
-                    proposal["claim_checks"] = {"error": str(exc)}
             out["proposals"][section] = proposal
         except Exception as exc:  # noqa: BLE001 - one section's failure opens no card; the others proceed
             out["failures"].append({"section": section, "reason": str(exc) or type(exc).__name__})

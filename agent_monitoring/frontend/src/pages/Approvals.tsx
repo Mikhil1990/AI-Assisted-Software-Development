@@ -22,13 +22,12 @@ import {
   fetchApprovals,
   fetchDossier,
   fetchOrgMembers,
-  applyClaimActions,
   fetchProductBaselineSection,
   fetchProductProfile,
   raiseUrgency,
 } from "../api";
 import { ApiError } from "../api";
-import type { BaselineSectionDetail, ClaimChecks, CloseProposal } from "../api";
+import type { BaselineSectionDetail, CloseProposal } from "../api";
 import { gateAssigneeIsSubstitute } from "./product/sections";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
@@ -81,7 +80,6 @@ import {
   UX_INTENT,
   PLAN_READY,
 } from "../copy";
-import ClaimChecksPanel from "../components/ClaimChecksPanel";
 import type {
   Approval, CloudChangePayload, Dossier, FeatureBriefLogEntry, OrgMember, ProfileAnswer,
   UiReviewEvidence,
@@ -266,15 +264,10 @@ export function approvalTitle(approval: Approval): string {
 
 
 // spec phase-b/86 VD13: what a shipped request proposes for a section — its record lines, the change as
-// before → after, the whole text, and (01/03/12) the marks, with no keep/remove choices. Advice only.
-function proposalChecks(c: CloseProposal["claim_checks"]): ClaimChecks | null {
-  if (!c) return null;
-  const base = { section_version: 0, checked_at: "" };
-  if ("error" in c) return { ...base, status: "error", error: c.error, claims_json: [], limits_json: {} };
-  return { ...base, status: "done", error: null, claims_json: JSON.parse(c.claims_json), limits_json: JSON.parse(c.limits_json) };
-}
+// before → after, and the whole text. Advice only. An older card may still hold claim marks in its stored
+// proposal; they are not shown (the claim check is retired, ADR 0254; spec phase-b/94 VD3).
 
-function CloseProposalBlock({ proposal, section, sectionName, orgId }: { proposal: CloseProposal; section: string; sectionName: string; orgId: string }) {
+function CloseProposalBlock({ proposal, sectionName, orgId }: { proposal: CloseProposal; sectionName: string; orgId: string }) {
   return (
     <section className="flex flex-col gap-3" data-testid="close-proposal">
       <h4 className="m-0 text-sm font-semibold text-fg">
@@ -296,7 +289,6 @@ function CloseProposalBlock({ proposal, section, sectionName, orgId }: { proposa
         {proposal.before_text.trim() === "" && <p className="m-0 text-sm text-muted">{CLOSE_PROPOSAL.noTextYet}</p>}
         {proposal.diff.trim() !== "" && <UnifiedDiff diff={proposal.diff} />}
       </div>
-      {["01", "03", "12"].includes(section) && <ClaimChecksPanel checks={proposalChecks(proposal.claim_checks)} />}
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-muted">{CLOSE_PROPOSAL.proposedText}</span>
         <div className="rounded-md border border-border bg-surface-sunken px-4 py-3">
@@ -989,24 +981,10 @@ export function ApprovalCard({
           opened — the reader still sees what the section says now; only the approve verbs
           are withdrawn (below), because the server would refuse them. */}
       {isSectionRatification && closeProposal && (
-        <CloseProposalBlock proposal={closeProposal} section={ratificationArc42Section} sectionName={sectionName} orgId={identity.org_id} />
+        <CloseProposalBlock proposal={closeProposal} sectionName={sectionName} orgId={identity.org_id} />
       )}
       {isSectionRatification && !closeProposal && sectionLoadFailed && (
         <p className="m-0 text-sm text-muted">{SECTION_RATIFICATION.loadFailed}</p>
-      )}
-      {isSectionRatification && !closeProposal && !sectionLoadFailed && sectionDetail && (
-        <ClaimChecksPanel
-          checks={sectionDetail.claim_checks}
-          decisions={ratificationArc42Section === "09"}
-          onApply={
-            !approval.resolved_at && !ratificationVersionMismatch
-              ? async (actions) => {
-                  await applyClaimActions(productId!, ratificationArc42Section, sectionDetail.version, actions);
-                  onResolved();
-                }
-              : undefined
-          }
-        />
       )}
       {isSectionRatification && !closeProposal && !sectionLoadFailed && sectionDetail && (
         <section className="flex flex-col gap-2">

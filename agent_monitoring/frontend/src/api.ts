@@ -507,20 +507,6 @@ export function fetchProductBaselineSection(
 ): Promise<BaselineSectionDetail> {
   return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}`);
 }
-// unit U42 (ADR 0236 §4, spec phase-b/85 VD12): every keep-as-a-plan / remove choice the signer made
-// on the card, sent in one request — the server makes one new version and opens its sign-off card.
-export function applyClaimActions(
-  productId: string,
-  arc42Section: string,
-  version: number,
-  actions: { claim_id: string; action: "keep_as_plan" | "remove" }[],
-): Promise<BaselineSectionDetail> {
-  return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}/claim-actions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ version, actions }),
-  });
-}
 
 export function fetchOntology(orgId: string, version?: number): Promise<Ontology> {
   const versionQuery = version != null ? `&version=${version}` : "";
@@ -781,43 +767,11 @@ export interface BaselineSectionRow {
 // authored) has landed; a 404 means the slot is empty (unit D5 `tasks/02`).
 export interface BaselineSectionDetail extends BaselineSectionRow {
   text: string;
-  // unit U42 (ADR 0236, spec phase-b/85 VD11): the brain-claim marks for this version; null
-  // until the check has run for it. Only the sign-off card reads it.
-  claim_checks?: ClaimChecks | null;
-}
-
-export interface ClaimLink {
-  target_kind: string;
-  target_path: string;
-  target_name: string | null;
-  page_key: string;
-  line_no: number;
-}
-
-export interface BrainClaim {
-  claim_id: string;
-  kind: "name" | "route" | "where" | "table";
-  unit_key: string;
-  quote: string;
-  mark: "found" | "not_found" | "not_checked";
-  links: ClaimLink[];
-  cited_lines: string[];
-  reason: string;
-  action: "kept_as_plan" | "removed" | null;
-}
-
-export interface ClaimChecks {
-  status: "done" | "error";
-  error: string | null;
-  section_version: number;
-  checked_at: string;
-  claims_json: BrainClaim[];
-  limits_json: { dropped?: number; not_checked?: number; repos_without_docs?: string[] };
 }
 
 // spec phase-b/86 VD11/VD13: a sign-off card that holds a proposal from a shipped request. The section
-// is written only when someone signs; `claim_checks` is null except for 01/03/12 (`{error}` when the
-// check failed, else the marks as the server stores them, JSON-encoded).
+// is written only when someone signs. A card opened before ADR 0254 may still carry claim marks in its
+// stored data; nothing reads it (spec phase-b/94 VD3).
 export interface CloseProposal {
   dossier_id: string;
   request_title: string;
@@ -827,7 +781,6 @@ export interface CloseProposal {
   diff: string;
   evidence: string[];
   dropped_ops: number;
-  claim_checks: { error: string } | { claims_json: string; limits_json: string; docs_fingerprint: string } | null;
 }
 
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {

@@ -1654,22 +1654,7 @@ described (VD3). Folders outside the ticked set keep spec phase-b/84 VD9 exactly
 them forward from the connection's prior `onboarding_state`; `_reread_repos_needing_docs` full-writes a
 connection read once whose `read_rules` is absent or < 2 or whose `ticked_paths` differ from the current ones.
 
-**Unit U42 (phase-b/85, ADR 0234/0236) — the `brain_claims` step after the redraft.** On a hosted
-`first_read`/`new_repo`, `cmd_onboard_repo` calls `brain_claims.check_brain_claims` right after its
-own `run_understanding` (`cross_repo`/`new_repo`) succeeds, recording the `brain_claims` step on
-`onboarding_state` — so it checks the draft this run made (moved out of `_finish` 2026-09-30, VD6
-note); a `first_read` that does not yet make `all_read` true drafts nothing and checks nothing.
-`cmd_understand_product` calls it after `run_understanding`; `reread` and `webhook` never do. A `route` claim is backed only by a verified `route` link (path part of `target_name`; the repo the claim names first, else any; no entry-points-line fallback — spec phase-b/91 VD2). A `name` claim still `not_found` — or only mentioned in the repo docs (`not_checked` "named in your repo docs, not linked to code") — is then searched for whole-word, case-sensitive, in the code of each connection (one `per_run_checkout` per connection per run, only when a claim needs it; never-open files, `.md/.mdx/.txt/.rst`, files over 1 MiB and binaries skipped): a hit is `found` (`text match in <repo>/<path>:<line>`, no link row), no hit is `not_found` (2026-10-02 amendment); a clone failure makes the claim `not_checked` and writes **no row** for that section — the command exits 1 (VD8). The shipped-close pass (`close_proposals`) runs the same search through `brain_claims.code_search`, so a card never shows a code-only name as `not_found`. `POST /api/products/{id}/understand` enqueues its job with a 7200 s timeout (`UNDERSTAND_TIMEOUT_SECONDS`), not the 1800 s default. Per section 01/03/12 at its current version: a row for the current repo-docs
-fingerprint is skipped (no call); otherwise claims are extracted (or reused from an earlier row) and
-code marks them against verified links, with one model call that only cites repo-docs lines for
-"where" claims. A failure writes no row for that section; the command prints its success result
-first, then the error, and exits 1 (VD7). A `not_found` claim not kept as a plan returns an earlier
-signature only if it was not already flagged on the card that signature saw
-(`return_flagged_signatures`, VD9 note 2026-09-30). Signing is never blocked. On the card, *Apply
-changes* posts every keep-as-a-plan / remove choice to `POST …/claim-actions` — one new version, the
-open card withdrawn by ADR 0168, the fresh card opened **immediately** after the bump, then digest
-restore, staleness and the marks copy (no model call); a later failure is a `500` with the card
-still open (VD12 note).
+**Unit U42 (phase-b/85) — the `brain_claims` step: retired** ([ADR 0254](../../../decisions/0254-the-web-apps-brain-claim-check-is-retired-and-its-stored-marks-are-dropped.md), unit U51, spec [phase-b/94](../../specs/phase-b/94-retire-the-web-apps-brain-claim-check/spec-plan.md)). Setup and "Re-run understanding" no longer check the drafted brain after `run_understanding`; no `brain_claims` step is recorded. `cmd_onboard_repo` exits 1 only when the product sections or the repo docs fail; `cmd_understand_product` only when a repo could not be re-read. The shipped-close pass opens its cards without marks, and the keep-or-remove route is gone.
 
 **Unit U43 + D19 (phase-b/86, ADR 0235/0237) — the `close-update` job.** Enqueued by `_approve_dossier_gate`
 right after the closing go/no-go writes its `closed` experience entry (best-effort; it can never undo or

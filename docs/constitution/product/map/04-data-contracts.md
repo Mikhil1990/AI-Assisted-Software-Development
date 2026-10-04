@@ -1650,24 +1650,15 @@ lists every file, one `file` link per line (carrying `blob_sha`) — `` - `path`
 `repo_connections.onboarding_state.steps.repo_docs` gains `read_rules` (`2` once a full write used these rules), `ticked_paths` (sorted) and, when the skip check failed, `skip_check_failed` (text). `db.delete_repo_connection`
 **cascades** to both tables in the same transaction, beside `doc_mirror_files`.
 
-**`section_claim_checks`** (revision `0069`, unit U42 / [ADR 0236](../../../decisions/0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §2–§3,
-spec [phase-b/85](../../specs/phase-b/85-the-brain-checked-against-the-code/spec-plan.md) VD5) — the marks for one
-brain section version: `id` · `tenant_id` · `product_id` · `baseline_section_id` · `arc42_section` (`01｜03｜12`) ·
-`section_version` · `docs_fingerprint` (`UNIQUE` with the two before it) · `claims_json` (per claim: `claim_id`,
-`kind` `name｜route｜where｜table`, `unit_key`, `quote`, `mark` `found｜not_found｜not_checked`, `links`,
-`cited_lines`, `reason`, `action` `kept_as_plan｜null`, `acted_by`, `acted_at`) · `limits_json` · `status`
-(`done｜error`) · `error` · `checked_at`. Written by `db.insert_section_claim_check` (`brain_claims.check_brain_claims`;
-the `claim-actions` route copies the row to the new version); read through `get_latest_section_claim_check` (optional `before=` — the newest row checked before a
-signature, VD9 note 2026-09-30) / `get_section_claim_check`. A failed check writes **no** row. Never read by staleness or the Product list.
+**`section_claim_checks`** (revision `0069`, unit U42) — **dropped by revision `0071`** ([ADR 0254](../../../decisions/0254-the-web-apps-brain-claim-check-is-retired-and-its-stored-marks-are-dropped.md) §2, spec [phase-b/94](../../specs/phase-b/94-retire-the-web-apps-brain-claim-check/spec-plan.md) VD2). The marks are lost on purpose; the downgrade recreates the table empty, exactly as `0069` made it. No store function reads or writes it on either backend.
 
 **Unit U43 + D19 additions (no migration; phase-b/86, ADR 0235/0237).** `approvals.patch_data.close_proposal`
 on a `section_ratification` card (written by the `close-update` job: `cmd_close_update` → `create_section_ratification_approval`): `dossier_id` ·
-`request_title` · `product_id` · `proposed_text` · `before_text` · `diff` (`prose_diff`) · `evidence[]` · `dropped_ops` ·
-`claim_checks` (null except 01/03/12; `{"error": …}` when the check failed); the proposal lives only here until approve
+`request_title` · `product_id` · `proposed_text` · `before_text` · `diff` (`prose_diff`) · `evidence[]` · `dropped_ops`
+(a card opened before ADR 0254 may still hold a `claim_checks` key; nothing reads it — spec phase-b/94 VD3); the proposal lives only here until approve
 (`_approve_close_proposal` then writes `baseline_sections` with `produced_by="close:<dossier>"`). `repo_docs_pages` gains rows with
 `origin="close"` and keys `decisions/request-<dossier_id>` (plus the `decisions` index line); they are written with
-`only_page_keys` so a partial write never removes them. `section_claim_checks.arc42_section` also holds `09`
-(the contradictions marked on §09, ADR 0237 §3).
+`only_page_keys` so a partial write never removes them.
 
 Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
 — walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + **every** top-level file with a

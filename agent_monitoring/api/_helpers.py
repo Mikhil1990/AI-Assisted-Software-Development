@@ -811,20 +811,6 @@ class SectionRatificationOpenRequest(BaseModel):
     persona: Optional[str] = None
 
 
-class ClaimActionItem(BaseModel):
-    claim_id: str
-    action: Literal["keep_as_plan", "remove"]
-
-
-class ClaimActionsRequest(BaseModel):
-    """POST /api/products/{id}/baseline/{section}/claim-actions body (unit U42, ADR 0236 §4,
-    spec phase-b/85 VD12): every choice the signer made on the card, sent once. `version` is the
-    section version the card showed."""
-
-    version: int
-    actions: List[ClaimActionItem] = Field(min_length=1)
-
-
 PRODUCT_BLOCK_KINDS = (
     "service",
     "app",
@@ -5307,9 +5293,9 @@ def _approve_close_proposal(conn, approval: dict, org_id: str, resolved_by: str)
             db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
             raise ValueError(f"section {section_key} already reads as this proposal — nothing to sign; reject the card")
         if section and section.get("input_digest") is not None:
-            # As the claim-actions route does: put the stored input digest back (same text, so a
-            # digest refresh only, no second version bump), so an unchanged next understanding
-            # run digest-matches and leaves the signed text alone.
+            # Put the stored input digest back (same text, so a digest refresh only, no second
+            # version bump), so an unchanged next understanding run digest-matches and leaves the
+            # signed text alone.
             new = db.upsert_baseline_section(
                 conn, org_id, id=payload["baseline_section_id"], product_id=product_id, arc42_section=section_key,
                 text=proposal["proposed_text"], produced_by=produced_by, input_digest=section["input_digest"],
@@ -5317,17 +5303,6 @@ def _approve_close_proposal(conn, approval: dict, org_id: str, resolved_by: str)
     recompute_section_staleness(
         conn, org_id, repo_connection_id=product_id, arc42_section=section_key, current_version=new["version"]
     )
-    checks = proposal.get("claim_checks")
-    if (
-        isinstance(checks, dict) and checks.get("claims_json")
-        and db.get_latest_section_claim_check(conn, org_id, new["id"], new["version"]) is None
-    ):
-        db.insert_section_claim_check(conn, org_id, {
-            "product_id": product_id, "baseline_section_id": new["id"], "arc42_section": section_key,
-            "section_version": new["version"], "docs_fingerprint": checks["docs_fingerprint"],
-            "claims_json": checks["claims_json"], "limits_json": checks["limits_json"],
-            "status": "done", "error": None, "checked_at": datetime.now(timezone.utc).isoformat(),
-        })
     return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
 

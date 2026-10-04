@@ -196,9 +196,8 @@ def cmd_audit(args: argparse.Namespace) -> int:
     """Whole-repo critical-promise audit. Given `--repo-connection-id` and no `--repo-path`
     it reads the connection's own per-run clone — never `/app` (VD6, ADR 0149 §1); a bare
     `--repo-path` run (local/CI) reads that path. Standalone `agent-cli` action — no trigger,
-    no schedule, nothing queued from the report (ADR 0171 §9). Its checker's method is reused on
-    drafted brain sections by `agent_core/brain_claims.py` (ADR 0234, ADR 0236); that reuse is a
-    separate step of setup and Re-run understanding, not a trigger for this audit."""
+    no schedule, nothing queued from the report (ADR 0171 §9). Nothing else reuses its checker: the
+    brain-claim check that did (ADR 0234, ADR 0236) is retired by ADR 0254."""
     if args.repo_connection_id and not args.repo_path:
         from agent_core.cli._clone import per_run_checkout
 
