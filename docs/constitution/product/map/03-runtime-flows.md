@@ -951,6 +951,12 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        `__dossier_meta__.held_design_run`; `_approve_planning_question` / `_reject_planning_question`
        / the design flush call `_release_held_design_run`, which queues it once (skipped for a
        closed request or a packet that already has a Design job).
+       ADR 0258 §1 (2026-10-05): the queue step is `_helpers.queue_design_after_analysis_sign`, run by
+       BOTH the §12 ratify and `POST /api/packets/{id}/sign` on an Analysis-phase `feature_spec` — a
+       request whose §12 is `not_required` is signed only through the Sign route, which queued
+       nothing before. ADR 0258 §2/§3: `GET /api/dossiers/{id}` derives `stall`; the owner's
+       `POST /api/dossiers/{id}/restart-stage` re-runs the same starter (Design) or `_enqueue_level_2`
+       (Analysis) while stalled — no poller, no write on read.
        ADR 0246 (D3): `_open_planning_question_gates` (replay-less callers: brief intake/queued
        flush, `_ask_spec_decisions`) reuses an answered twin (row written already resolved,
        `resolved_via` + `reused_answer`) or shares an open twin (`closes_spec_rows` on its

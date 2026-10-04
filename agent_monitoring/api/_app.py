@@ -5092,6 +5092,9 @@ def create_app(
                 # section/persona/direct-ratify grouping — the SPA reads these instead of its
                 # own hardcoded `SECTIONS`/`featureStages` copy.
                 "stages": _helpers.request_stages_view(dossier, conn, identity.org_id),
+                # ADR 0258 §2: `{stage_key, reason, can_restart}` when the live stage has
+                # stopped with nothing running and nobody to act, else `null`. Derived here.
+                "stall": _helpers.stalled_stage(conn, identity.org_id, dossier, org_approvals),
                 "section_signers": _helpers.request_section_signers(),
                 "level_1": level_1_gates[0] if level_1_gates else None,
                 "handoffs": [
@@ -5513,6 +5516,17 @@ def create_app(
                     )
                 except Exception:
                     logger.exception("qa-check enqueue failed for signed test_plan %s", packet_id)
+            # ADR 0258 §1: signing an Analysis spec here queues its Design run, the same as the
+            # §12 ratify — a request whose §12 is not required can only be signed here.
+            # Best-effort, the same shape as the QA-check block above.
+            if packet["type"] == "feature_spec" and packet["subject_type"] == "dossier":
+                try:
+                    _helpers.queue_design_after_analysis_sign(
+                        conn, identity.org_id, db.get_packet(conn, identity.org_id, packet_id),
+                        identity.email or identity.user_id,
+                    )
+                except Exception:
+                    logger.exception("Design run enqueue failed for signed feature_spec %s", packet_id)
             return result
         finally:
             conn.close()
@@ -5941,27 +5955,56 @@ def create_app(
                             conn, identity.org_id, packet["id"],
                             signed_by=identity.email or identity.user_id, signed_against=None,
                         )
-                        # unit U40 (spec phase-b/83 VD8): the Design run reads the same repo
-                        # the Analysis packet was cut for, through its per-run clone — never
-                        # `/app` (ADR 0015/0149). No repo on the packet: enqueue nothing.
-                        repo_connection_id = (packet.get("repo_connection_ids") or [None])[0]
-                        if not repo_connection_id:
-                            logger.warning(
-                                "dossier %s §12 signed but Analysis packet %s names no repo "
-                                "connection — Design run not enqueued", dossier_id, packet["id"],
-                            )
-                        else:
-                            # ADR 0246 (D2): queued now, or held until the last Design-stage
-                            # question is answered.
-                            _helpers.start_or_hold_design_run(
-                                conn, identity.org_id, dossier_id, packet["id"], repo_connection_id,
-                                identity.email or identity.user_id,
-                            )
+                        # ADR 0258 §1: the one shared step the packet Sign route also runs —
+                        # the Design run reads the Analysis packet's repo through its per-run
+                        # clone (unit U40, ADR 0015/0149), queued now or held (ADR 0246 D2).
+                        _helpers.queue_design_after_analysis_sign(
+                            conn, identity.org_id, db.get_packet(conn, identity.org_id, packet["id"]),
+                            identity.email or identity.user_id,
+                        )
                 except Exception:
                     logger.exception(
                         "sign-and-enqueue Design run failed for dossier %s section 12", dossier_id,
                     )
             return db.get_dossier(conn, identity.org_id, dossier_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/restart-stage", dependencies=[Depends(require_cookie_decider)])
+    def api_restart_stalled_stage(dossier_id: str, identity: Identity = Depends(require_org_csrf_header)):
+        """ADR 0258 §3: "Restart this step" — re-run the starter the last passed gate already
+        uses, only while the stall check says the live stage is stalled (nothing queued or
+        running, nothing to answer or sign). Design: the current signed Analysis spec's Design
+        run; Analysis: one `level-2` per signed hand-off whose repo has no spec yet. The signer
+        of that gate's packet or an org admin (ADR 0151). Never signs, withdraws, edits or
+        answers anything (ADR 0035)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            stall = _helpers.stalled_stage(conn, identity.org_id, dossier)
+            if not stall:
+                raise HTTPException(status_code=409, detail="This step is not stalled — nothing to restart.")
+            if not stall["can_restart"]:
+                raise HTTPException(status_code=409, detail=f"{stall['reason']}, and it cannot be restarted from here.")
+            gate_packet_type = "feature_spec" if stall["stage_key"] == "design" else "repo_handoff"
+            try:
+                _require_packet_owner(conn, identity.org_id, gate_packet_type, "dossier", dossier_id, identity)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            actor = identity.email or identity.user_id
+            queued = 0
+            for kind, packet_id, repo in _helpers._restart_plan(conn, identity.org_id, dossier, stall["stage_key"]):
+                if kind == "design":
+                    # queued now, or held if a Design question opened meanwhile (ADR 0246 D2)
+                    queued += int(_helpers.start_or_hold_design_run(
+                        conn, identity.org_id, dossier_id, packet_id, repo, actor,
+                    ))
+                else:
+                    _helpers._enqueue_level_2(identity.org_id, packet_id, repo, actor)
+                    queued += 1
+            return {"stage_key": stall["stage_key"], "queued": queued}
         finally:
             conn.close()
 

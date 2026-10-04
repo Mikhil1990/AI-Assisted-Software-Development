@@ -18,3 +18,7 @@
 | 2026-10-01 | 63bb389 | agent_core/cli/close_update.py (brain half) | never reviewed | watch | #2 empty record reads as no change | 2026-10-01-phase-b-86-session-c |
 | 2026-10-01 | 63bb389 | section sign-off resolve path (ADR 0237 §1) | 2026-09-30 ok | ok | — | 2026-10-01-phase-b-86-session-c |
 | 2026-10-01 | 63bb389 | agent_monitoring/frontend/src/pages/Approvals.tsx (proposal card) | never reviewed | ok | — | 2026-10-01-phase-b-86-session-c |
+| 2026-10-05 | 835bf8f | Analysis→Design hand-off (both sign routes) | never reviewed | ok | — | 2026-10-05-adr-0258-stalled-stage |
+| 2026-10-05 | 835bf8f | POST /api/dossiers/{id}/restart-stage | never reviewed | watch | #1 check-then-insert race | 2026-10-05-adr-0258-stalled-stage |
+| 2026-10-05 | 835bf8f | GET /api/dossiers/{id} stall (stalled_stage) | never reviewed | watch | job scan unbounded but gated | 2026-10-05-adr-0258-stalled-stage |
+| 2026-10-05 | 835bf8f | POST /api/packets/{id}/sign | never reviewed | ok | — | 2026-10-05-adr-0258-stalled-stage |

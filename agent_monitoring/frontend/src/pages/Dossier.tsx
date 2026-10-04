@@ -35,6 +35,7 @@ import {
   rejectApproval,
   rescoreFeatureScore,
   ratifyDossierSection,
+  restartStalledStage,
   sendBackDossierSection,
   setAutoDelegation,
   signPacket,
@@ -97,6 +98,7 @@ import type {
   DossierSectionStatus,
   FeatureBrief,
   FeatureRisk,
+  RequestStall,
   FeatureTerm,
   FeatureScore,
   Level1Dispatch,
@@ -2964,6 +2966,39 @@ function stageStripItems(dossier: Dossier, live: string | undefined): StageItem[
 // One stage's block: read-only, the live one open, any viewer toggles any block. Its content
 // stays mounted while collapsed so a "Waiting on you" link into it still resolves — the
 // block opens itself when the page's hash points inside it.
+// ADR 0258 §2/§3: the live stage stopped with nothing running and nobody to act. One plain
+// line, and one action when the step can be started again from the gate before it.
+function StallNotice({ dossierId, stall, onDone }: { dossierId: string; stall: RequestStall; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function restart() {
+    setBusy(true);
+    setError(null);
+    try {
+      await restartStalledStage(dossierId);
+      onDone();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-border pt-3" role="status">
+      <p className="m-0 text-sm text-fg">
+        This step has stopped: {stall.reason}.{" "}
+        {stall.can_restart ? "Nothing is running and nobody needs to act." : "It cannot be restarted from here."}
+      </p>
+      {stall.can_restart && (
+        <Button size="sm" loading={busy} onClick={restart}>
+          Restart this step
+        </Button>
+      )}
+      {error && <p role="alert" className="m-0 w-full text-xs text-danger">{error}</p>}
+    </div>
+  );
+}
+
 function StageBlock({
   stage,
   live,
@@ -3296,6 +3331,7 @@ export default function DossierPage() {
       {(dossier.stages?.length ?? 0) > 0 && (
         <div className="mb-5 rounded-lg border border-border bg-surface px-5 py-4 shadow-1" aria-label="The stages">
           <StageStrip items={stageStripItems(dossier, flow.liveStageKey)} />
+          {dossier.stall && <StallNotice dossierId={dossier.id} stall={dossier.stall} onDone={load} />}
         </div>
       )}
 

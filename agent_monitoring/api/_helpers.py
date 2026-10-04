@@ -5739,17 +5739,23 @@ def _release_held_level_2(conn, org_id: str, dossier_id: Optional[str], resolved
     if not held:
         return
     merge_dossier_meta(conn, org_id, dossier_id, {HELD_LEVEL_2_META_KEY: []})
-    enqueued: set = set()
-    for job in db.list_jobs(conn, org_id):
-        if job["action"] != "level-2":
-            continue
-        argv = json.loads(job["args_json"] or "{}").get("argv") or []
-        enqueued.update(argv[i + 1] for i, a in enumerate(argv) if a == "--handoff-packet-id" and i + 1 < len(argv))
+    enqueued = _level_2_handoff_ids(conn, org_id)
     for entry in held:
         packet = db.get_packet(conn, org_id, entry["packet_id"])
         if not packet or packet["status"] == "withdrawn" or entry["packet_id"] in enqueued:
             continue
         _enqueue_level_2(org_id, entry["packet_id"], entry["repo_connection_id"], resolved_by)
+
+
+def _level_2_handoff_ids(conn, org_id: str) -> set:
+    """Every hand-off packet id some `level-2` job (any status) was queued for."""
+    ids: set = set()
+    for job in db.list_jobs(conn, org_id):
+        if job["action"] != "level-2":
+            continue
+        argv = json.loads(job["args_json"] or "{}").get("argv") or []
+        ids.update(argv[i + 1] for i, a in enumerate(argv) if a == "--handoff-packet-id" and i + 1 < len(argv))
+    return ids
 
 
 HELD_DESIGN_RUN_META_KEY = "held_design_run"
@@ -5814,11 +5820,150 @@ def _release_held_design_run(conn, org_id: str, dossier_id: Optional[str], resol
     merge_dossier_meta(conn, org_id, dossier_id, {HELD_DESIGN_RUN_META_KEY: None})
     if not dossier or dossier["status"] != "open":
         return
-    for job in db.list_jobs(conn, org_id):
-        if job["action"] == "plan" and run["analysis_packet_id"] in (json.loads(job["args_json"] or "{}").get("argv") or []) \
-                and "design" in (json.loads(job["args_json"] or "{}").get("argv") or []):
-            return
+    if _design_jobs(conn, org_id, run["analysis_packet_id"]):
+        return
     _create_design_run(conn, org_id, run, resolved_by)
+
+
+def _design_jobs(conn, org_id: str, analysis_packet_id: str) -> List[dict]:
+    """Every Design `plan` job (any status) cut from this Analysis packet."""
+    out = []
+    for job in db.list_jobs(conn, org_id):
+        if job["action"] != "plan":
+            continue
+        argv = json.loads(job["args_json"] or "{}").get("argv") or []
+        if analysis_packet_id in argv and "design" in argv:
+            out.append(job)
+    return out
+
+
+def _is_signed_analysis_spec(packet: Optional[dict]) -> bool:
+    """A signed Analysis-phase `feature_spec` of a dossier — the packet whose sign hands the
+    request to Design (ADR 0258 §1). The phase is the run's `context_manifest.phase`; a packet
+    written before the manifest existed (unit U44) falls back to the Analysis run's own shape
+    (unit U34): acceptance criteria filled and no spec text — a Design or Claude Code spec
+    always carries `spec_markdown`."""
+    if not (packet and packet.get("type") == "feature_spec" and packet.get("subject_type") == "dossier"
+            and packet.get("status") == "signed"):
+        return False
+    payload = packet.get("payload_json") or {}
+    phase = (payload.get("context_manifest") or {}).get("phase")
+    if phase:
+        return phase == "analysis"
+    return bool(payload.get("acceptance_criteria")) and not payload.get("spec_markdown")
+
+
+def queue_design_after_analysis_sign(conn, org_id: str, packet: dict, initiated_by: Optional[str]) -> bool:
+    """ADR 0258 §1: once an Analysis spec is signed — by the §12 ratify or the packet Sign route —
+    queue (or hold, ADR 0246) its Design run. Does nothing for any other packet, a closed request,
+    a skipped Design stage, a packet with no repo, or a packet that already has a Design job.
+    Returns whether it queued or held a run."""
+    if not _is_signed_analysis_spec(packet):
+        return False
+    repo_connection_id = (packet.get("repo_connection_ids") or [None])[0]
+    if not repo_connection_id:
+        logger.warning(
+            "Analysis packet %s signed but names no repo connection — Design run not enqueued", packet["id"],
+        )
+        return False
+    dossier = db.get_dossier(conn, org_id, packet["subject_id"])
+    if not dossier or dossier["status"] != "open" or _stage_skipped("design", dossier):
+        return False
+    if (_dossier_feature_spec_packet(conn, org_id, dossier) or {}).get("id") != packet["id"]:
+        return False  # a superseded spec never starts Design
+    if _design_jobs(conn, org_id, packet["id"]):
+        return False
+    start_or_hold_design_run(conn, org_id, dossier["id"], packet["id"], repo_connection_id, initiated_by)
+    return True
+
+
+def _live_handoffs(conn, org_id: str, dossier_id: str) -> List[dict]:
+    """The request's signed, not-withdrawn `repo_handoff` packets — what level-1 hands to Analysis."""
+    return [
+        p for p in db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier_id, type="repo_handoff")
+        if p["status"] == "signed"
+    ]
+
+
+_ACTIVE_JOB_STATUSES = ("queued", "running")
+# ADR 0258 §2: the stages a server job feeds — the only ones that can stall, and restart.
+_STALLABLE_STAGES = {"analysis": "Analysis", "design": "Design"}
+
+
+def _request_jobs(conn, org_id: str, dossier_id: str) -> List[dict]:
+    """Every job for this request, newest first: its argv names the dossier or one of its
+    packets (a `level-2` job carries only its hand-off id)."""
+    ids = {dossier_id} | {
+        p["id"] for p in db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier_id)
+    }
+    out = []
+    for job in db.list_jobs(conn, org_id):
+        argv = json.loads(job["args_json"] or "{}").get("argv") or []
+        if ids.intersection(argv):
+            out.append(job)
+    return sorted(out, key=lambda j: j.get("submitted_at") or "", reverse=True)
+
+
+def _restart_plan(conn, org_id: str, dossier: dict, stage_key: str) -> list:
+    """What "Restart this step" would start (ADR 0258 §3), as `(kind, packet_id, repo)` tuples —
+    empty when nothing can be started. Repos matter only here: Analysis re-runs `level-2` for
+    each hand-off whose repo has no spec yet; Design re-runs the Design run of the request's
+    current signed Analysis spec."""
+    if stage_key == "design":
+        packet = _dossier_feature_spec_packet(conn, org_id, dossier)
+        repo = (packet.get("repo_connection_ids") or [None])[0] if _is_signed_analysis_spec(packet) else None
+        return [("design", packet["id"], repo)] if repo else []
+    specced = {
+        r for p in db.list_packets(conn, org_id, subject_type="dossier", subject_id=dossier["id"], type="feature_spec")
+        for r in (p.get("repo_connection_ids") or [])
+    }
+    return [
+        ("level-2", h["id"], h["repo_connection_ids"][0])
+        for h in _live_handoffs(conn, org_id, dossier["id"])
+        if h.get("repo_connection_ids") and h["repo_connection_ids"][0] not in specced
+    ]
+
+
+def stalled_stage(conn, org_id: str, dossier: dict, approvals: Optional[List[dict]] = None) -> Optional[dict]:
+    """ADR 0258 §2: the request's live gate is in progress, yet no job for the request is queued
+    or running, nobody has a question to answer, and nothing is ready to sign. Returns
+    `{stage_key, reason, can_restart}`, else `None`. Derived on read: no write, no poller
+    (ADR 0039, ADR 0068). Only Analysis and Design — a server job feeds them; every other stage
+    waits on a person or on Claude Code. Fail safe: anything it cannot read is not stalled."""
+    try:
+        if not dossier or dossier.get("status") != "open":
+            return None
+        if approvals is None:
+            approvals = db.list_approvals(conn, org_id)
+        live = current_live_stage_key(dossier, conn, org_id, approvals)
+        if live not in _STALLABLE_STAGES:
+            return None
+        _, meta = split_dossier_claims(dossier.get("claims_json"))
+        # something to answer, or a run held for an answer
+        if (meta.get(HELD_LEVEL_2_META_KEY) or meta.get(HELD_DESIGN_RUN_META_KEY)
+                or (meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).get(live)):
+            return None
+        # something to sign: an unsigned spec, or the live stage's own sign-off with its artifact ready
+        spec = _dossier_feature_spec_packet(conn, org_id, dossier)
+        if spec and spec["status"] == "draft":
+            return None
+        if live == "design" and section_artifact_ready("design", "11", dossier, conn, org_id):
+            return None
+        if live == "analysis" and not _live_handoffs(conn, org_id, dossier["id"]):
+            return None  # level-1 not decided yet
+        for a in approvals:
+            if a["status"] == "pending" and (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier["id"]:
+                return None
+        jobs = _request_jobs(conn, org_id, dossier["id"])
+        if any(j["status"] in _ACTIVE_JOB_STATUSES for j in jobs):
+            return None
+        label = _STALLABLE_STAGES[live]
+        failed = jobs and jobs[0]["status"] in ("failed", "cancelled", "timed_out")
+        reason = f"The last {label} run {jobs[0]['status'].replace('_', ' ')}" if failed else f"No {label} run is going"
+        return {"stage_key": live, "reason": reason, "can_restart": bool(_restart_plan(conn, org_id, dossier, live))}
+    except Exception:
+        logger.exception("stall check failed for dossier %s", (dossier or {}).get("id"))
+        return None
 
 
 def _approve_level_1_decision(

@@ -1321,6 +1321,11 @@ export function ratifyDossierSection(dossierId: string, section: string): Promis
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
 }
 
+// ADR 0258 §3: "Restart this step" — re-runs the step the last passed gate starts, only while stalled.
+export function restartStalledStage(dossierId: string): Promise<{ stage_key: string; queued: number }> {
+  return request(`/dossiers/${dossierId}/restart-stage`, { method: "POST" });
+}
+
 export function sendBackDossierSection(dossierId: string, section: string, reason: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/send-back`, {
     method: "POST",

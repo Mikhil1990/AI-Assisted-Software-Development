@@ -642,6 +642,12 @@ export interface RequestStageInfo {
   skipped?: boolean;
 }
 
+export interface RequestStall {
+  stage_key: string;
+  reason: string;
+  can_restart: boolean;
+}
+
 // A dossier's ratifiable arc42 section and who signs it — replaces the SPA's own
 // hardcoded `SECTIONS`/`DIRECT_RATIFY_SECTIONS`.
 export interface RequestSectionSigner {
@@ -805,6 +811,9 @@ export interface Dossier {
   // spec phase-b/74 (ADR 0216 §1-§2 VD3): the server-owned stage table — the one source for the
   // stage strip and the section cards' grouping. Absent on older API responses.
   stages?: RequestStageInfo[];
+  // ADR 0258 §2: the live stage stopped with nothing running and nobody to act — derived on
+  // read. `null` on a request that is moving. Absent on older API responses.
+  stall?: RequestStall | null;
   section_signers?: RequestSectionSigner[];
   // spec phase-b/60 (ADR 0189): the request's append-only learning ledger, newest first.
   // Absent on older API responses.
