@@ -524,6 +524,10 @@ def submit_plan(
     # ADR 0247 (P5): the Design phase's own risks, a separate key from the carried `risks`.
     if feature_spec.get("design_risks"):
         payload["design_risks"] = feature_spec["design_risks"]
+    # spec phase-b/92 (ADR 0252 §1, VD4): the Design run's evidence page, carried as sent — only the
+    # Design phase sends one, and a re-run Design sends a fresh page (the supersede builds a new payload).
+    if isinstance(feature_spec.get("evidence"), dict):
+        payload["evidence"] = feature_spec["evidence"]
     # unit U13 (ADR 0190 §1/§2): the decision ledger, kept to its declared row shapes and
     # omitted, never []/null, when empty. An open row of the packet this one supersedes that
     # the re-draft neither lists nor closes is carried forward — a row only leaves the open

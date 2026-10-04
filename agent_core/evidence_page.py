@@ -1,0 +1,140 @@
+"""The Design run's evidence page (ADR 0252 §1, spec phase-b/92 VD2–VD5).
+
+After a Design reply parses, one separate step lists the product-brain and repo-docs statements
+the spec plan and task file rely on, contradict or change. Each is quoted word for word and
+marked "not checked against code" — the local Mode A (spec 93) tests them against the code.
+
+Every source is read: sources are packed into calls of at most `READING_PASS_CHUNK_CHARS`, an item
+is never cut, and one item that alone exceeds a call is split at line boundaries (ADR 0244 §7).
+"""
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List, NamedTuple
+
+from agent_core.agents.feature_planning import READING_PASS_CHUNK_CHARS
+from agent_core.close_proposals import _norm
+
+_PROMPT_ROOT = Path(__file__).parent / "prompts" / "evidence_page"
+CHECK_MARK = "not checked against code"
+
+
+class Source(NamedTuple):
+    source: str  # "brain" | "repo_docs"
+    ref: str  # section number | page_key
+    text: str
+
+
+def build_sources(bundle: dict) -> List[Source]:
+    """VD2 order: brain sections 01–12 with text, by number; then repo-docs pages, by page_key."""
+    sections = ((bundle or {}).get("product") or {}).get("sections") or []
+    out = [
+        Source("brain", str(s["arc42_section"]), s["text"])
+        for s in sorted(sections, key=lambda s: str(s["arc42_section"])) if (s.get("text") or "").strip()
+    ]
+    pages = sorted((bundle or {}).get("repo_docs") or [], key=lambda p: p["page_key"])
+    out += [Source("repo_docs", p["page_key"], p["body_md"]) for p in pages if (p.get("body_md") or "").strip()]
+    return out
+
+
+def _heading(src: Source) -> str:
+    return f"[brain §{src.ref}]" if src.source == "brain" else f"[repo_docs {src.ref}]"
+
+
+def _split(text: str, size: int) -> List[str]:
+    """Consecutive parts of at most `size` characters, cut at line boundaries (a single line longer
+    than `size` is the only thing cut inside)."""
+    parts: List[str] = []
+    cur = ""
+    for line in text.splitlines(keepends=True):
+        while len(line) > size:
+            if cur:
+                parts.append(cur)
+                cur = ""
+            parts.append(line[:size])
+            line = line[size:]
+        if len(cur) + len(line) > size:
+            parts.append(cur)
+            cur = ""
+        cur += line
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def pack(sources: List[Source], size: int = READING_PASS_CHUNK_CHARS) -> List[List[str]]:
+    """Calls of at most `size` source characters. Each entry is one headed item (or one part of an
+    oversize item); `[brain §03] (part 2 of 3)` marks a split."""
+    items: List[str] = []
+    for src in sources:
+        head = _heading(src)
+        if len(src.text) + len(head) + 1 <= size:
+            items.append(f"{head}\n{src.text}")
+            continue
+        parts = _split(src.text, size - len(head) - 30)
+        items += [f"{head} (part {i} of {len(parts)})\n{p}" for i, p in enumerate(parts, 1)]
+    calls: List[List[str]] = []
+    used = 0
+    for item in items:
+        if not calls or used + len(item) > size:
+            calls.append([])
+            used = 0
+        calls[-1].append(item)
+        used += len(item)
+    return calls
+
+
+def _parse_items(raw: str) -> List[dict]:
+    text = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw or "")
+    if not text.strip():
+        raise ValueError("the reply was empty")
+    data = json.loads(text)
+    if not isinstance(data, list):
+        raise ValueError("the reply was not a JSON list")
+    return [d for d in data if isinstance(d, dict)]
+
+
+def draft_evidence_page(client: Any, spec_markdown: str, task_file: str, bundle: dict) -> Dict[str, Any]:
+    """VD4's `{"status", "items", "calls"[, "error"]}`. Never raises (VD5): a failed call gives
+    `status: "failed"`, `items: []` and an `error` naming the call."""
+    calls = 0
+    try:
+        sources = build_sources(bundle)
+        texts = {(s.source, s.ref): _norm(s.text) for s in sources}
+        system = (_PROMPT_ROOT / "system.md").read_text(encoding="utf-8")
+        template = (_PROMPT_ROOT / "user.md").read_text(encoding="utf-8")
+        batches = pack(sources)
+        kept: List[dict] = []
+        seen = set()
+        for n, batch in enumerate(batches, 1):
+            calls = n
+            user = (
+                template.replace("{{BATCH_NUMBER}}", str(n)).replace("{{BATCH_COUNT}}", str(len(batches)))
+                .replace("{{SPEC_PLAN}}", spec_markdown or "").replace("{{TASK_FILE}}", task_file or "")
+                .replace("{{SOURCES}}", "\n\n".join(batch))  # last: a source may hold `{{...}}` text
+            )
+            try:
+                raw_items = _parse_items(client.call(system, user))
+            except Exception as exc:  # noqa: BLE001 - empty/truncated reply (ADR 0122), transport, bad JSON
+                raise RuntimeError(f"call {n} of {len(batches)}: {exc}") from exc
+            for it in raw_items:
+                source = str(it.get("source") or "")
+                ref = str(it.get("ref") or "").strip().lstrip("§")
+                quote = _norm(str(it.get("quote") or ""))
+                # a brain section number the model wrote without its leading zero
+                if source == "brain" and ref.isdigit():
+                    ref = ref.zfill(2)
+                # VD3: only a verbatim part of that source's own text is kept
+                if not quote or quote not in texts.get((source, ref), ""):
+                    continue
+                if (ref, quote) in seen:
+                    continue
+                seen.add((ref, quote))
+                kept.append({"quote": quote, "source": source, "ref": ref, "why": str(it.get("why") or "").strip()})
+        # source order: brain by number, then repo docs by key (the order `build_sources` gave)
+        order = {(s.source, s.ref): i for i, s in enumerate(sources)}
+        kept.sort(key=lambda k: order[(k["source"], k["ref"])])
+        items = [{"id": f"E{i}", **k, "check": CHECK_MARK} for i, k in enumerate(kept, 1)]
+        return {"status": "written" if items else "empty", "items": items, "calls": len(batches)}
+    except Exception as exc:  # noqa: BLE001 - the plan is still submitted (ADR 0039)
+        return {"status": "failed", "items": [], "calls": calls, "error": str(exc)}

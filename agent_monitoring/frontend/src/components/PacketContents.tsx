@@ -38,6 +38,9 @@ const FIELD_MAP: Record<string, FieldSpec[]> = {
     // open rows are content in front of the Sign control, never a gate on it.
     { key: "decisions_verified", label: PACKET_CONTENTS.decisionsVerifiedLabel },
     { key: "decisions_required", label: PACKET_CONTENTS.decisionsRequiredLabel },
+    // spec phase-b/92 VD9 (ADR 0252 §1): the evidence page — rendered by `EvidencePage`
+    // below, not the generic list path. Absent key → skipped like any optional field.
+    { key: "evidence", label: PACKET_CONTENTS.evidenceLabel },
   ],
   ux_intent: [
     { key: "summary", label: "Summary" },
@@ -103,6 +106,39 @@ function FieldValue({ value }: { value: unknown }) {
   return null;
 }
 
+// spec phase-b/92 VD4/VD9: `evidence` is `{status, items[], calls, error?}`. Shown as a list,
+// never as JSON (Review Note 7). An unrecognised shape renders nothing here; the raw
+// disclosure still carries it.
+function EvidencePage({ value }: { value: unknown }) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const ev = value as { status?: string; items?: unknown; error?: unknown };
+  if (ev.status === "failed") {
+    return (
+      <p className="m-0 text-sm text-fg">
+        {PACKET_CONTENTS.evidenceFailed} {String(ev.error ?? "")}
+      </p>
+    );
+  }
+  const items = Array.isArray(ev.items) ? (ev.items as Record<string, unknown>[]) : [];
+  if (ev.status === "empty" || items.length === 0) {
+    return <p className="m-0 text-sm text-faint">{PACKET_CONTENTS.evidenceEmpty}</p>;
+  }
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-fg">
+      {items.map((it, i) => (
+        <li key={String(it.id ?? i)} className="flex flex-col gap-0.5">
+          <span>
+            <strong>{String(it.id ?? "")}</strong> · {it.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs}
+            {String(it.ref ?? "")}
+          </span>
+          <blockquote className="m-0 border-l-2 border-border pl-3 text-muted">{String(it.quote ?? "")}</blockquote>
+          <span className="text-muted">{String(it.why ?? "")}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // unit S7 (ADR 0113 §1, VD7): renders one packet's payload for a reader, before every
 // Sign control. Keys starting `_` and `shape_review` are never in FIELD_MAP above, so
 // they never appear here — only in the raw disclosure, which carries every key
@@ -131,7 +167,7 @@ export default function PacketContents({ packet }: { packet: Packet }) {
           return (
             <section key={key} className="flex flex-col gap-1">
               <SubHeading>{label}</SubHeading>
-              <FieldValue value={value} />
+              {key === "evidence" ? <EvidencePage value={value} /> : <FieldValue value={value} />}
             </section>
           );
         })

@@ -127,7 +127,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U46** | [phase-b/89](../constitution/specs/phase-b/89-the-spec-carries-a-checkable-list/spec-plan.md) | 🟡 Partial |
 | **U47** | [phase-b/90](../constitution/specs/phase-b/90-level-1-follows-the-briefs-repo-list/spec-plan.md) | 🟡 Partial |
 | **U48** | [phase-b/91](../constitution/specs/phase-b/91-understanding-reads-every-ticked-folder/spec-plan.md) | 🟡 Partial |
-| **U49** | [phase-b/92](../constitution/specs/phase-b/92-design-ends-with-an-evidence-page/spec-plan.md) | 🟡 Decisions closed |
+| **U49** | [phase-b/92](../constitution/specs/phase-b/92-design-ends-with-an-evidence-page/spec-plan.md) | 🟡 Partial |
 | **U50** | [phase-b/93](../constitution/specs/phase-b/93-local-claude-code-mode-a-and-the-build-record/spec-plan.md) | 🟡 Decisions closed |
 | **U51** | [phase-b/94](../constitution/specs/phase-b/94-retire-the-web-apps-brain-claim-check/spec-plan.md) | 🟡 Decisions closed |
 | **U52** | [phase-b/95](../constitution/specs/phase-b/95-the-close-writes-brain-cards-only-from-code-and-dates-each-check/spec-plan.md) | 🟡 Decisions closed |

@@ -378,6 +378,12 @@ export const PACKET_CONTENTS = {
   // unit U13 (ADR 0190 §1/§3): the decision ledger on a `feature_spec` packet.
   decisionsVerifiedLabel: "Verified decisions",
   decisionsRequiredLabel: "Decisions required before build",
+  // spec phase-b/92 VD9 (ADR 0252 §1): the Design run's evidence page.
+  evidenceLabel: "Evidence page — not checked against code",
+  evidenceFailed: "The evidence page could not be written:",
+  evidenceEmpty: "No brain or repo-docs statement is touched by this design.",
+  evidenceSourceBrain: "Product brain §",
+  evidenceSourceRepoDocs: "Repo docs: ",
 } as const;
 
 /**

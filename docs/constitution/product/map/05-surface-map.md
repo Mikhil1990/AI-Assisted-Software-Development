@@ -1174,6 +1174,9 @@ the section-03 `SectionRow` renders the latest non-superseded `feature_spec` pac
 `copy.ts` `PACKET_CONTENTS`; skip-on-absent, so legacy packets render unchanged. The mark-ready card (`Approvals.tsx`, fed by the approval's `patch_data`, not the
 packet) renders the same two lists between "The plan" and the footer. Display only: **Mark ready to build is never disabled or gated by a row.**
 
+**The evidence page is read before Sign (spec [phase-b/92](../../specs/phase-b/92-design-ends-with-an-evidence-page/spec-plan.md) VD9, [ADR 0252](../../../decisions/0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) §1, 2026-10-04).**
+`FIELD_MAP.feature_spec` gains `evidence` last; `PacketContents.tsx::EvidencePage` renders it as a list under "Evidence page — not checked against code" (`copy.ts` `PACKET_CONTENTS.evidence*`): `written` = one entry per item (id · "Product brain §N" / "Repo docs: <page_key>", the quote, the why line); `failed` = one line with the error; `empty` = one line; key absent = nothing (skip-on-absent). Never JSON on the card — the raw disclosure is unchanged. SPA only; display only, Sign is unchanged (ADR 0113).
+
 **The summary leads (unit A7, [ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
 §1/§2/§3, `tasks/04`, 2026-09-12).** `plain_summary` is `FIELD_MAP`'s first entry on
 `feature_spec`/`deployment_view`; existing fields keep their order after it, and

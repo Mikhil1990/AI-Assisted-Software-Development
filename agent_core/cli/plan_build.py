@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -60,7 +61,7 @@ def _load_planning_inputs(
 ):
     """ADR 0238 (spec phase-b/87 VD1, VD8): every planning run reads its inputs once, from
     the runtime-context bundle, before Product Understanding and before any LLM call.
-    Returns `(slots, manifest, code_files)`, or `None` after failing the run loudly — the
+    Returns `(slots, manifest, code_files, bundle)`, or `None` after failing the run loudly — the
     run record finishes `failed` with the reason, stderr says it, and on the DB-direct path
     the dossier meta records `run_inputs_error`. There is no "plan without it" fallback."""
     from datetime import datetime, timezone
@@ -107,7 +108,7 @@ def _load_planning_inputs(
         learnings_file_text=learnings_file_text,
         code_files=(getattr(args, "files", None) or (loaded.code_files if loaded else [])),
     )
-    return slots, manifest, (loaded.code_files if loaded else [])
+    return slots, manifest, (loaded.code_files if loaded else []), (loaded.bundle if loaded else None)
 
 
 def _set_run_inputs_error(org_id: Optional[str], dossier_id: str, error: Optional[dict], *, clear_phase: Optional[str] = None) -> None:
@@ -327,7 +328,7 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     )
     if inputs is None:
         return 1
-    slots, manifest, code_files = inputs
+    slots, manifest, code_files, bundle = inputs
 
     context = ContextBus(
         modified_files=args.files or code_files,
@@ -375,6 +376,7 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
         stage="plan",
         planning_phase=planning_phase,
         analysis_packet=analysis_packet,
+        bundle=bundle,
     )
 
 
@@ -396,6 +398,7 @@ def _run_feature_planning(
     stage: str = "plan",
     planning_phase: str = "full",
     analysis_packet: Optional[dict] = None,
+    bundle: Optional[dict] = None,
 ) -> int:
     """Run Feature Planning against an already-built `ContextBus` and an open run record,
     write `spec.md` / `task.md`, and submit the drafted plan through the one shared
@@ -489,6 +492,7 @@ def _run_feature_planning(
 
     try:
         planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
+        design_started = time.monotonic()
         planning_agent.execute(
             context,
             phase=planning_phase,
@@ -496,6 +500,7 @@ def _run_feature_planning(
                 _analysis_handover_text(analysis_packet) if planning_phase == "design" else None
             ),
         )
+        design_seconds = time.monotonic() - design_started
         if context.feature_plan:
             context.metadata.setdefault("produced_by", {})["feature_plan"] = "plan"
 
@@ -641,6 +646,31 @@ def _run_feature_planning(
                 feature_spec_payload["decisions_required"] = open_rows
             if verified_rows:
                 feature_spec_payload["decisions_verified"] = attach_ai_choices(verified_rows, result.ai_choices)
+
+        if planning_phase == "design":
+            # ADR 0252 §1 (spec phase-b/92 VD1–VD5, VD7, VD10): after a Format B reply (this line is
+            # past the clarifying-questions return), a separate step quotes the brain and repo-docs
+            # statements the design touches. The Design call above is untouched; the step never
+            # raises, so a failure is a `failed` page and the plan is still submitted (ADR 0039).
+            from agent_core.cli.run_inputs import _row
+            from agent_core.evidence_page import build_sources, draft_evidence_page
+
+            evidence_started = time.monotonic()
+            evidence = draft_evidence_page(planning_agent.llm_client, result.spec_plan, result.task_file, bundle or {})
+            evidence_seconds = time.monotonic() - evidence_started
+            feature_spec_payload["evidence"] = evidence
+            source_chars = sum(len(src.text) for src in build_sources(bundle or {}))
+            row = _row("evidence", "evidence page", count=len(evidence["items"]),
+                       chars_kept=source_chars, chars_total=source_chars, reason=evidence.get("error"))
+            row["calls"] = evidence["calls"]
+            if context.metadata.get("context_manifest"):
+                context.metadata["context_manifest"].setdefault("inputs", []).append(row)
+            print(f"design: {design_seconds:.0f} s")
+            print(
+                f"evidence: {evidence['status']}, {len(evidence['items'])} items, "
+                f"{evidence['calls']} calls, {evidence_seconds:.0f} s"
+                + (f" — {evidence['error']}" if evidence["status"] == "failed" else "")
+            )
 
         submission_body: Dict = {"feature_spec": feature_spec_payload}
         if not is_analysis_phase:
@@ -886,7 +916,7 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
     )
     if inputs is None:
         return 1
-    slots, manifest, code_files = inputs
+    slots, manifest, code_files, bundle = inputs
 
     context = ContextBus(
         modified_files=code_files,

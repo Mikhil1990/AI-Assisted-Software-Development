@@ -838,6 +838,7 @@ class SeamConsumerUpsertRequest(BaseModel):
 
 
 UNDERSTAND_TIMEOUT_SECONDS = 7200  # understand-product: a full read of every repo outlasts the 1800 s job default
+DESIGN_TIMEOUT_SECONDS = 3600  # design: the Design call plus the evidence page's calls (spec phase-b/92 VD10)
 
 
 class ProductUnderstandRequest(BaseModel):
@@ -5772,7 +5773,7 @@ def _create_design_run(conn, org_id: str, run: dict, initiated_by: Optional[str]
             "--org-id", org_id,
             "--repo-connection-id", run["repo_connection_id"],
         ]}),
-        priority=0, timeout_seconds=1800, initiated_by=initiated_by,
+        priority=0, timeout_seconds=DESIGN_TIMEOUT_SECONDS, initiated_by=initiated_by,
     )
 
 
