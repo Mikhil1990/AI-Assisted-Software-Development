@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-155 entries, 8762 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+155 entries, 8763 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-10 | [Fireworks calls stream, wait by idle time under the old total cap, and log one line per call (/t](#2026-10-10-fireworks-calls-stream-wait-by-idle-time-under-the-old-total-cap-and-log-one-line-per-call-tech-change-stream-agent-context) | 8919–8930 |
+| 2026-10-10 | [Fireworks calls stream, wait by idle time under the old total cap, and log one line per call (/t](#2026-10-10-fireworks-calls-stream-wait-by-idle-time-under-the-old-total-cap-and-log-one-line-per-call-tech-change-stream-agent-context) | 8919–8931 |
 | 2026-10-05 | [The evidence page keeps every good batch, retries a failed one, and stays inside the Design run'](#2026-10-05-the-evidence-page-keeps-every-good-batch-retries-a-failed-one-and-stays-inside-the-design-runs-60-minutes-tech-change-stream-agent-context) | 8910–8918 |
 | 2026-10-05 | [A signed Analysis spec always starts Design; a stalled stage shows and restarts (/tech-change, s](#2026-10-05-a-signed-analysis-spec-always-starts-design-a-stalled-stage-shows-and-restarts-tech-change-stream-agent-context) | 8886–8909 |
 | 2026-10-04 | [Hosted code map finds 0 routes: cause is codebase-memory-mcp 0.10.8 (stream agent-context, inves](#2026-10-04-hosted-code-map-finds-0-routes-cause-is-codebase-memory-mcp-0108-stream-agent-context-investigation-only-no-code-change) | 8876–8885 |
@@ -8928,3 +8928,4 @@ plus this session's answers, request 05 statements #70–#88. No code, no tests,
 - **Docs:** ADR 0260 (new), ADR 0249 amended-by pointer, map/02 (client row, new `llm_call` stdout-contract row), map/03 (level-1 call wait), arc42 03 (I7), 05 (telemetry), 07 (App Insights), 08 (model access, JobWorkerPool).
 - **Not verified:** a real Design run on prod and real stall rates (need the owner's deploy); that `llm_call` lines appear in prod `AppTraces` after deploy (the export fix is verified locally only); App Insights volume and cost; prefill longer than the idle limit on large prompts; Postgres (no store change); the full suite.
 - **Next:** owner — deploy + `/release-pair` (the version was already bumped to 0.7.4 by the ADR 0259 session; nothing released). After deploy, run `logdigest --all --window 2h` and look for `llm_call` lines. Decide A2.
+- **Shipped (same day, owner ruling "A"):** commit `037d9d2` on `main` (ADRs 0259 + 0260 together); Deploy dashboard run `38075393007` green; tag `v0.7.4` → Release pair run `38075408731` green, marketplace release `v0.7.4` carries `vyomgrid_agent_platform-0.7.4-py3-none-any.whl`. Still not verified: `llm_call` lines in prod `AppTraces` (needs a model call on prod, then `logdigest --all`).
