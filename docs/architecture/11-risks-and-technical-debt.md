@@ -121,7 +121,9 @@ An external review before X2/X1 found these. Detail and verification output:
 - **Open** — the webhook bundle packaging still lacks its live deploy (phase-b/19 `tasks/03`).
 - **Resolved** — Alembic's `fileConfig` (`agent_monitoring/migrations/env.py`) disabled every logger
   that already existed when the first migration ran, `agent_core.orchestrator`'s included; now called
-  with `disable_existing_loggers=False`.
+  with `disable_existing_loggers=False`. It still replaced the root handlers, which removed the App Insights
+  handler on the hosted app (zero `AppTraces`, found 2026-10-10); now skipped when logging is already
+  set up ([ADR 0260](../decisions/0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md) §7).
 - **Resolved** — `_webhook_queue.py::enqueue_webhook_job` had no logger; a `HostedClientError` from
   `post_job` (network failure, timeout, rejected PAT, hosted-API 5xx) propagated out of all three
   cloud adapters with nothing logged anywhere in the chain. Now wrapped in `try/except Exception`,
