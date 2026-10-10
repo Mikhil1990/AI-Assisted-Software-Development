@@ -5,6 +5,7 @@
 **Stream:** `agent-context`
 **Request:** [10-dossier-flow-fixes-after-sms-request](../constitution/requests/10-dossier-flow-fixes-after-sms-request/request.md)
 **Builds on:** [ADR 0005](0005-llmclient-protocol-as-model-agnostic-seam.md) (the `LLMClient` protocol does not change), [ADR 0117](0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) (static prefix first), [ADR 0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) (thinking counts against `max_tokens`), [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §7 (split, never cut).
+**Amended by:** [ADR 0260](0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md) §1–§3 (a Fireworks call streams; the read timeout becomes an idle limit by effort under this ADR's total wait, which is unchanged).
 **Supersedes in part:** [ADR 0194](0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md) §2 ("drafted in the persona pass's own call" → its own parallel call); [ADR 0217](0217-the-stage-path-is-suggested-at-intake-and-confirmed-at-triage-analysis-and-design-are-separate-planning-runs.md) §1/§2 ("the same reply" → call A).
 
 ## Problem

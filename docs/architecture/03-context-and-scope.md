@@ -70,7 +70,7 @@ system's point of view.
 | I4 | **GitHub webhooks** | Inbound PR-opened trigger for the hosted path | HTTPS POST, `X-Hub-Signature-256` HMAC | **in** | Shared webhook secret | `cloud_deployment/agent_serverless/adapters/` | ⚠️ built, not deployed |
 | I5 | **Local git** | Diff, log, blame, branch, commit resolution | local subprocess | out | filesystem | `agent_core/git_context.py` | ✅ |
 | I6 | **LLM — Claude Agent SDK** | Agent reasoning (default engine) | spawns `claude` CLI subprocess | out | Anthropic (or Bedrock/Vertex via CLI config) | `agent_core/models/agent_sdk_client.py` | ✅ |
-| I7 | **LLM — direct HTTP** | Agent reasoning (Fireworks / OpenAI / Anthropic-direct) | HTTPS/JSON | out | Provider API key | `agent_core/models/client.py` | ✅ |
+| I7 | **LLM — direct HTTP** | Agent reasoning (Fireworks / OpenAI / Anthropic-direct) | HTTPS/JSON (Fireworks: an SSE stream, [ADR 0260](../decisions/0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md)) | out | Provider API key | `agent_core/models/client.py` | ✅ |
 | I8 | **SQLite** | Default run/approval/job store | local file | bidirectional | filesystem | `agent_monitoring/db_sqlite.py` | ✅ |
 | I9 | **Supabase / Postgres** | Shared run/approval/job store | TCP, `psycopg` | bidirectional | `SUPABASE_DB_URL` / `DATABASE_URL` | `agent_monitoring/db_postgres.py` | ✅ |
 | I10 | **Azure Monitor / Application Insights** | Hosted-deployment request/exception telemetry | HTTPS/OTLP via `azure-monitor-opentelemetry` | out | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `agent_monitoring/telemetry.py` | ✅ hosted only — no-op when the connection string is unset ([ADR 0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md)) |

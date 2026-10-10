@@ -224,7 +224,11 @@ multi-tenancy.
   `agent_monitoring/telemetry.py::configure_azure_monitor` wires `azure-monitor-opentelemetry` into
   `create_app` whenever `APPLICATIONINSIGHTS_CONNECTION_STRING` is set, giving real server-side
   request/exception telemetry. No-op (and the dependency unused) on local/CLI runs, where the env
-  var is never set. The same module also carries `configure_debug_capture`, gated on
+  var is never set. Since [ADR 0260](../decisions/0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md)
+  §7 it also lowers the model client's and the job worker's loggers to INFO (the process starts
+  through `uvicorn.run(create_app())`, so the root logger stays at WARNING — `AppTraces` was empty
+  until then), and the job worker re-logs each job's `llm_call` lines; `agent-cli logdigest --all`
+  shows them. The same module also carries `configure_debug_capture`, gated on
   `AGENT_MONITORING_DEBUG_CAPTURE` — a temporary, redacted request-header logger for a live-repro
   window, meant to be turned off again once used (default off).
 - **DNS**: `vyomgrid.com` is *not* on Azure DNS — it's managed at the registrar (Hostinger).

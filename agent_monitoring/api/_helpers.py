@@ -830,7 +830,8 @@ class SeamConsumerUpsertRequest(BaseModel):
 
 
 UNDERSTAND_TIMEOUT_SECONDS = 7200  # understand-product: a full read of every repo outlasts the 1800 s job default
-DESIGN_TIMEOUT_SECONDS = 3600  # design: the Design call plus the evidence page's calls (spec phase-b/92 VD10)
+# design: the Design call plus the evidence page's calls (spec phase-b/92 VD10); one home, ADR 0259 §5
+from agent_core.evidence_page import DESIGN_TIMEOUT_SECONDS  # noqa: E402
 
 
 class ProductUnderstandRequest(BaseModel):

@@ -22,3 +22,14 @@
 | 2026-10-05 | 835bf8f | POST /api/dossiers/{id}/restart-stage | never reviewed | watch | #1 check-then-insert race | 2026-10-05-adr-0258-stalled-stage |
 | 2026-10-05 | 835bf8f | GET /api/dossiers/{id} stall (stalled_stage) | never reviewed | watch | job scan unbounded but gated | 2026-10-05-adr-0258-stalled-stage |
 | 2026-10-05 | 835bf8f | POST /api/packets/{id}/sign | never reviewed | ok | — | 2026-10-05-adr-0258-stalled-stage |
+| 2026-10-05 | e75c02d | agent_core/evidence_page.py | changed | watch | run_started on args | 2026-10-05-adr-0259-evidence-budget |
+| 2026-10-05 | e75c02d | agent_core/models/client.py (read timeout) | changed | ok | — | 2026-10-05-adr-0259-evidence-budget |
+| 2026-10-05 | e75c02d | DESIGN_TIMEOUT_SECONDS home | changed | ok | — | 2026-10-05-adr-0259-evidence-budget |
+| 2026-10-05 | e75c02d | agent_core/orchestrator.py (job kill) | downstream of evidence budget | ok | — | 2026-10-05-adr-0259-evidence-budget |
+| 2026-10-10 | e75c02d | agent_core/models/client.py (streaming wait + llm_call) | changed | watch | — | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | agent_core/orchestrator.py (llm_call re-log) | changed | act | A1 | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | agent_monitoring/telemetry.py (trace export) | changed | ok | — | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | evidence step wait (ADR 0259 × 0260) | downstream of client.py | ok | — | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | in-process model calls | upstream of client.py | ok | — | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | agent-cli logdigest | downstream of telemetry.py | act | A2 surface:8 mirror:0 dupes:11 | 2026-10-10-adr-0260-streaming-and-call-log |
+| 2026-10-10 | e75c02d | agent_core/orchestrator.py (job start line) | A1 applied same session | ok | A1 fixed | 2026-10-10-adr-0260-streaming-and-call-log |

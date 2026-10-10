@@ -240,7 +240,10 @@ class JobWorkerPool:
         initiated_by = job.get("initiated_by")
         extra = ["--initiated-by", initiated_by] if initiated_by else []
         cmd = shlex.split(self.agent_cli_command) + [job["action"]] + extra + argv
-        logger.info("Job %s starting: %s", job_id, " ".join(cmd))
+        # The argv can carry a customer's request text (`plan --request …` on a replay), and
+        # INFO here reaches App Insights (ADR 0260 §7): the action at INFO, the argv at DEBUG.
+        logger.info("Job %s starting: %s", job_id, job["action"])
+        logger.debug("Job %s argv: %s", job_id, " ".join(cmd))
 
         conn = monitoring_db.get_connection(self.db_path)
         try:
@@ -295,6 +298,10 @@ class JobWorkerPool:
                 try:
                     for line in proc.stdout:
                         stdout_lines.append(line)
+                        # ADR 0260 §7: the per-call model line is the one thing in a job's
+                        # output worth keeping on success, so it reaches this process's log.
+                        if "llm_call provider=" in line:
+                            logger.info("Job %s %s", job_id[:8], line.rstrip())
                         if run_id_holder["value"] is None:
                             found = _extract_run_id_marker(line)
                             if found:

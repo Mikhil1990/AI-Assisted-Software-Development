@@ -150,6 +150,8 @@ def cmd_plan(args: argparse.Namespace) -> int:
     `--repo-path`, this runs against the connection's own per-run clone — never `/app`
     — through the one shared `per_run_checkout` helper (ADR 0149 §1, ADR 0015 never
     at-rest). A bare `--repo-path` invocation (local/CI use) is unchanged."""
+    # ADR 0259 §3: the evidence step's deadline counts from here (the clone is inside the job's limit)
+    args.run_started = time.monotonic()
     connection_id = getattr(args, "repo_connection_id", None)
     if connection_id and not args.repo_path:
         from agent_core.cli._clone import per_run_checkout
@@ -656,7 +658,10 @@ def _run_feature_planning(
             from agent_core.evidence_page import build_sources, draft_evidence_page
 
             evidence_started = time.monotonic()
-            evidence = draft_evidence_page(planning_agent.llm_client, result.spec_plan, result.task_file, bundle or {})
+            evidence = draft_evidence_page(
+                planning_agent.llm_client, result.spec_plan, result.task_file, bundle or {},
+                run_started=getattr(args, "run_started", None),
+            )
             evidence_seconds = time.monotonic() - evidence_started
             feature_spec_payload["evidence"] = evidence
             source_chars = sum(len(src.text) for src in build_sources(bundle or {}))
@@ -669,7 +674,7 @@ def _run_feature_planning(
             print(
                 f"evidence: {evidence['status']}, {len(evidence['items'])} items, "
                 f"{evidence['calls']} calls, {evidence_seconds:.0f} s"
-                + (f" — {evidence['error']}" if evidence["status"] == "failed" else "")
+                + (f" — {evidence['error']}" if evidence["status"] in ("failed", "partial") else "")
             )
 
         submission_body: Dict = {"feature_spec": feature_spec_payload}

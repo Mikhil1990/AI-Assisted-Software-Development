@@ -110,41 +110,74 @@ function FieldValue({ value }: { value: unknown }) {
 // `also_in` (the same statement on other pages, VD3 note 2026-10-04). Shown as a list,
 // never as JSON (Review Note 7). An unrecognised shape renders nothing here; the raw
 // disclosure still carries it.
+// ADR 0259: on `partial` and `failed`, `failed_batches` names the sources that were not read.
+function EvidenceNotRead({ value }: { value: unknown }) {
+  const batches = Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  if (batches.length === 0) return null;
+  const label = (src: string) =>
+    src.startsWith("brain ")
+      ? PACKET_CONTENTS.evidenceSourceBrain + src.slice(6)
+      : src.startsWith("repo_docs ")
+        ? PACKET_CONTENTS.evidenceSourceRepoDocs + src.slice(10)
+        : src;
+  const sources = [...new Set(batches.flatMap((b) => (Array.isArray(b.sources) ? b.sources.map((x) => label(String(x))) : [])))];
+  const reasons = [...new Set(batches.map((b) => String(b.error ?? "")).filter(Boolean))];
+  return (
+    <p className="m-0 text-sm text-fg">
+      {PACKET_CONTENTS.evidenceNotRead} {sources.join(", ")} ({reasons.join("; ")})
+    </p>
+  );
+}
+
 function EvidencePage({ value }: { value: unknown }) {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const ev = value as { status?: string; items?: unknown; error?: unknown };
+  const ev = value as { status?: string; items?: unknown; error?: unknown; failed_batches?: unknown };
   if (ev.status === "failed") {
     return (
-      <p className="m-0 text-sm text-fg">
-        {PACKET_CONTENTS.evidenceFailed} {String(ev.error ?? "")}
-      </p>
+      <div className="flex flex-col gap-1">
+        <p className="m-0 text-sm text-fg">
+          {PACKET_CONTENTS.evidenceFailed} {String(ev.error ?? "")}
+        </p>
+        <EvidenceNotRead value={ev.failed_batches} />
+      </div>
     );
   }
   const items = Array.isArray(ev.items) ? (ev.items as Record<string, unknown>[]) : [];
+  if (ev.status === "partial" && items.length === 0) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="m-0 text-sm text-faint">{PACKET_CONTENTS.evidencePartialEmpty}</p>
+        <EvidenceNotRead value={ev.failed_batches} />
+      </div>
+    );
+  }
   if (ev.status === "empty" || items.length === 0) {
     return <p className="m-0 text-sm text-faint">{PACKET_CONTENTS.evidenceEmpty}</p>;
   }
   return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-fg">
-      {items.map((it, i) => (
-        <li key={String(it.id ?? i)} className="flex flex-col gap-0.5">
-          <span>
-            <strong>{String(it.id ?? "")}</strong> · {it.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs}
-            {String(it.ref ?? "")}
-          </span>
-          {Array.isArray(it.also_in) && it.also_in.length > 0 && (
-            <span className="text-faint">
-              {PACKET_CONTENTS.evidenceAlsoIn}{" "}
-              {(it.also_in as Record<string, unknown>[])
-                .map((w) => (w.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs) + String(w.ref ?? ""))
-                .join(", ")}
+    <div className="flex flex-col gap-2">
+      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm text-fg">
+        {items.map((it, i) => (
+          <li key={String(it.id ?? i)} className="flex flex-col gap-0.5">
+            <span>
+              <strong>{String(it.id ?? "")}</strong> · {it.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs}
+              {String(it.ref ?? "")}
             </span>
-          )}
-          <blockquote className="m-0 border-l-2 border-border pl-3 text-muted">{String(it.quote ?? "")}</blockquote>
-          <span className="text-muted">{String(it.why ?? "")}</span>
-        </li>
-      ))}
-    </ul>
+            {Array.isArray(it.also_in) && it.also_in.length > 0 && (
+              <span className="text-faint">
+                {PACKET_CONTENTS.evidenceAlsoIn}{" "}
+                {(it.also_in as Record<string, unknown>[])
+                  .map((w) => (w.source === "brain" ? PACKET_CONTENTS.evidenceSourceBrain : PACKET_CONTENTS.evidenceSourceRepoDocs) + String(w.ref ?? ""))
+                  .join(", ")}
+              </span>
+            )}
+            <blockquote className="m-0 border-l-2 border-border pl-3 text-muted">{String(it.quote ?? "")}</blockquote>
+            <span className="text-muted">{String(it.why ?? "")}</span>
+          </li>
+        ))}
+      </ul>
+      {ev.status === "partial" && <EvidenceNotRead value={ev.failed_batches} />}
+    </div>
   );
 }
 

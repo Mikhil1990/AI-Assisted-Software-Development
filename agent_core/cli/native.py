@@ -329,8 +329,18 @@ def _evidence_lines(payload: dict) -> str:
         return "No claims to check for this request — its design has no evidence page."
     status = evidence.get("status")
     items = [i for i in evidence.get("items") or [] if isinstance(i, dict)]
+    # ADR 0259: the batches not read, so Mode A says which parts it could not check
+    failed = [f for f in evidence.get("failed_batches") or [] if isinstance(f, dict)]
+    numbers = ", ".join(str(f.get("batch")) for f in failed)
+    reasons = "; ".join(dict.fromkeys(str(f.get("error") or "no reason given") for f in failed))
+    sources = ", ".join(dict.fromkeys(str(s) for f in failed for s in f.get("sources") or []))
+    not_read = f"batch{'es' if len(failed) > 1 else ''} {numbers} could not be read ({reasons}): {sources}"
     if status == "failed":
-        return f"No claims to check for this request — the evidence page could not be written: {evidence.get('error') or 'no reason given'}."
+        line = f"No claims to check for this request — the evidence page could not be written: {evidence.get('error') or 'no reason given'}."
+        return line + (f"\nNot checked — {not_read}." if failed else "")
+    if status == "partial" and not items:
+        return (f"No claims to check for this request — {not_read}, and the parts that were read "
+                "touch no brain or repo-docs statement.")
     if status == "empty" or not items:
         return "No claims to check for this request — no brain or repo-docs statement is touched by this design."
     def where(i: dict) -> str:
@@ -341,7 +351,7 @@ def _evidence_lines(payload: dict) -> str:
         f"- **{i.get('id')}** — \"{i.get('quote')}\" — {where(i)} — "
         f"{i.get('check') or 'not checked against code'} — {i.get('why') or ''}".rstrip(" —")
         for i in items
-    )
+    ) + (f"\nNot checked — {not_read}." if status == "partial" else "")
 
 
 def _write_work_file(args: argparse.Namespace, packet: dict) -> int:

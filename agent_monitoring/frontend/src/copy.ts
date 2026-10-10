@@ -388,6 +388,9 @@ export const PACKET_CONTENTS = {
   evidenceLabel: "Evidence page — not checked against code",
   evidenceFailed: "The evidence page could not be written:",
   evidenceEmpty: "No brain or repo-docs statement is touched by this design.",
+  // ADR 0259: some batches of sources could not be read; the reader is told which parts
+  evidenceNotRead: "Not checked — these parts could not be read:",
+  evidencePartialEmpty: "No statement was found in the parts that were read.",
   evidenceSourceBrain: "Product brain §",
   evidenceSourceRepoDocs: "Repo docs: ",
   evidenceAlsoIn: "Also stated in",

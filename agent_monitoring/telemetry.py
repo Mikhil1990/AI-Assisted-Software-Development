@@ -46,6 +46,14 @@ def configure_azure_monitor(app: FastAPI) -> bool:
     from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
     _configure()
+    # The hosted process starts through `uvicorn.run(create_app())`, so the root logger stays at
+    # WARNING and every INFO line of ours was dropped before the exporter (zero AppTraces rows,
+    # measured 2026-10-10). Lower only the two loggers that carry `llm_call` lines — the model
+    # client (calls made in this process) and the job worker (re-logged job lines) — never the
+    # root, which also carries the Azure SDK's per-request INFO lines (ADR 0260 §7).
+    for name in ("agent_core.models.client", "agent_core.orchestrator"):
+        if logging.getLogger(name).getEffectiveLevel() > logging.INFO:
+            logging.getLogger(name).setLevel(logging.INFO)
     FastAPIInstrumentor().instrument_app(app)
     logger.info("Azure Monitor OpenTelemetry configured for this process")
     return True

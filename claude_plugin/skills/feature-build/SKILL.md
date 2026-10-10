@@ -126,6 +126,9 @@ Read `## Evidence page` in the work file.
 
 - If it says **"No claims to check for this request — …"**, say so to the user, write that line
   under `## Mode A results`, and go to Step 3's questions (if any) and then Step 4.
+- If it ends with a **"Not checked — batches … could not be read …"** line, part of the page could
+  not be written. Test the listed items as below, tell the developer which parts were not read,
+  and copy that line under `## Mode A results`.
 - Otherwise, for **each evidence item**, search the local code and write one result under
   `## Mode A results` in the work file:
   - **confirmed** — the code matches the statement.

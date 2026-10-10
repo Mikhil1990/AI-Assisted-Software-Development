@@ -9,14 +9,26 @@ is never cut, and one item that alone exceeds a call is split at line boundaries
 """
 import json
 import re
+import time
 from pathlib import Path
-from typing import Any, Dict, List, NamedTuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from agent_core.agents.feature_planning import READING_PASS_CHUNK_CHARS
 from agent_core.close_proposals import _norm
+from agent_core.models.client import read_timeout
 
 _PROMPT_ROOT = Path(__file__).parent / "prompts" / "evidence_page"
 CHECK_MARK = "not checked against code"
+
+# ADR 0259 §3: the Design job is killed at DESIGN_TIMEOUT_SECONDS (the hosted job queue imports it
+# from here) and a killed run submits nothing, so evidence calls stop RESERVE seconds before it.
+# Each call waits at most CALL_CAP; a batch needs MIN_START seconds left, a retry MIN_RETRY.
+DESIGN_TIMEOUT_SECONDS = 3600
+EVIDENCE_RESERVE_SECONDS = 300
+EVIDENCE_CALL_CAP_SECONDS = 1200
+EVIDENCE_MIN_START_SECONDS = 120
+EVIDENCE_MIN_RETRY_SECONDS = 300
+NOT_READ = "not read — the run's 60-minute limit was near"
 
 
 class Source(NamedTuple):
@@ -94,31 +106,66 @@ def _parse_items(raw: str) -> List[dict]:
     return [d for d in data if isinstance(d, dict)]
 
 
-def draft_evidence_page(client: Any, spec_markdown: str, task_file: str, bundle: dict) -> Dict[str, Any]:
-    """VD4's `{"status", "items", "calls"[, "error"]}`. Never raises (VD5): a failed call gives
-    `status: "failed"`, `items: []` and an `error` naming the call."""
+def _batch_sources(batch: List[str]) -> List[str]:
+    """What one batch held, as `brain 04` / `repo_docs <page_key>`, each once, in order."""
+    out: List[str] = []
+    for item in batch:
+        m = re.match(r"\[(?:brain §(?P<b>[^\]]+)|repo_docs (?P<r>[^\]]+))\]", item)
+        name = (f"brain {m['b']}" if m["b"] is not None else f"repo_docs {m['r']}") if m else item.split("\n", 1)[0]
+        if name not in out:
+            out.append(name)
+    return out
+
+
+def draft_evidence_page(
+    client: Any, spec_markdown: str, task_file: str, bundle: dict,
+    run_started: Optional[float] = None, clock: Callable[[], float] = time.monotonic,
+) -> Dict[str, Any]:
+    """VD4's `{"status", "items", "calls"[, "error", "failed_batches"]}`. Never raises (VD5). ADR 0259:
+    a failed batch is retried once and never discards the others; `run_started` (`time.monotonic()`
+    at the run's start) bounds every call so the Design job is never killed by this step."""
     calls = 0
     try:
+        deadline = (clock() if run_started is None else run_started) + DESIGN_TIMEOUT_SECONDS - EVIDENCE_RESERVE_SECONDS
         sources = build_sources(bundle)
         texts = {(s.source, s.ref): _norm(s.text) for s in sources}
         system = (_PROMPT_ROOT / "system.md").read_text(encoding="utf-8")
         template = (_PROMPT_ROOT / "user.md").read_text(encoding="utf-8")
         batches = pack(sources)
         kept: List[dict] = []
+        failed: List[dict] = []
+        read = 0
         # one item per normalised quote (VD3 note 2026-10-04): the same statement on another
         # page is listed under the first item's `also_in`, not as a new item
         by_quote: Dict[str, dict] = {}
         for n, batch in enumerate(batches, 1):
-            calls = n
+            if deadline - clock() < EVIDENCE_MIN_START_SECONDS:
+                failed += [
+                    {"batch": m, "of": len(batches), "sources": _batch_sources(batches[m - 1]), "error": NOT_READ}
+                    for m in range(n, len(batches) + 1)
+                ]
+                break
             user = (
                 template.replace("{{BATCH_NUMBER}}", str(n)).replace("{{BATCH_COUNT}}", str(len(batches)))
                 .replace("{{SPEC_PLAN}}", spec_markdown or "").replace("{{TASK_FILE}}", task_file or "")
                 .replace("{{SOURCES}}", "\n\n".join(batch))  # last: a source may hold `{{...}}` text
             )
-            try:
-                raw_items = _parse_items(client.call(system, user))
-            except Exception as exc:  # noqa: BLE001 - empty/truncated reply (ADR 0122), transport, bad JSON
-                raise RuntimeError(f"call {n} of {len(batches)}: {exc}") from exc
+            raw_items: Optional[List[dict]] = None
+            error = ""
+            for attempt in (1, 2):
+                if attempt == 2 and deadline - clock() < EVIDENCE_MIN_RETRY_SECONDS:
+                    break
+                calls += 1
+                try:
+                    with read_timeout(client, deadline, EVIDENCE_CALL_CAP_SECONDS):
+                        raw_items = _parse_items(client.call(system, user))
+                    break
+                except Exception as exc:  # noqa: BLE001 - empty/truncated reply (ADR 0122), transport, bad JSON
+                    error = error or str(exc) or type(exc).__name__  # the first try's reason is the cause
+            if raw_items is None:
+                failed.append({"batch": n, "of": len(batches), "sources": _batch_sources(batch), "error": error})
+                continue
+            read += 1
             for it in raw_items:
                 source = str(it.get("source") or "")
                 ref = str(it.get("ref") or "").strip().lstrip("§")
@@ -150,6 +197,13 @@ def draft_evidence_page(client: Any, spec_markdown: str, task_file: str, bundle:
                 k["also_in"] = places[1:]
         kept.sort(key=lambda k: order[(k["source"], k["ref"])])
         items = [{"id": f"E{i}", **k, "check": CHECK_MARK} for i, k in enumerate(kept, 1)]
-        return {"status": "written" if items else "empty", "items": items, "calls": len(batches)}
+        if not failed:
+            return {"status": "written" if items else "empty", "items": items, "calls": calls}
+        numbers = ", ".join(str(f["batch"]) for f in failed)
+        reason = failed[0]["error"].removeprefix("not read — ").rstrip(".")
+        error = f"batch{'es' if len(failed) > 1 else ''} {numbers} of {len(batches)} not read: {reason}"
+        if not read:
+            return {"status": "failed", "items": [], "calls": calls, "error": error, "failed_batches": failed}
+        return {"status": "partial", "items": items, "calls": calls, "error": error, "failed_batches": failed}
     except Exception as exc:  # noqa: BLE001 - the plan is still submitted (ADR 0039)
         return {"status": "failed", "items": [], "calls": calls, "error": str(exc)}

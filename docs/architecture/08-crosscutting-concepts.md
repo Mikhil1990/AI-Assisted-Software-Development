@@ -8,7 +8,9 @@ Every `BaseAgent` subclass depends on the `LLMClient` protocol (`agent_core/mode
 concrete class. `ClaudeAgentSDKClient` (spawns the `claude` CLI subprocess) and `UnifiedLLMClient`
 (Fireworks/OpenAI/Anthropic direct HTTP) both implement it. Provider choice is a config value
 (`AGENT_LLM_PROVIDER` or `llm.provider` in `config/local.json`), never an agent code change. Fireworks
-is a first-class supported alternate provider, not just a fallback.
+is a first-class supported alternate provider, not just a fallback. On Fireworks, `UnifiedLLMClient` streams the reply and fails a call
+after an idle gap set by effort, under the unchanged total cap, writing one `llm_call` log line per
+attempt ([ADR 0260](../decisions/0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md)); the protocol is unchanged.
 
 `call(system_prompt, user_content) -> str` is unchanged by phase-b/11 (unit P6, [ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
 usage crosses the seam by a side-channel `last_usage: Optional[LLMUsage]` attribute the client sets
@@ -153,7 +155,8 @@ infrastructure:
 - **`JobWorkerPool`** — a background dispatcher inside `agent-cli serve` (the only long-running
   process this system has) that runs queued `agent-cli` invocations as subprocesses under a global
   concurrency limit, a per-tenant cap (so one noisy tenant can't starve others), and a hard
-  wall-clock timeout that kills the subprocess on expiry. Start/pause/resume/cancel are exposed as
+  wall-clock timeout that kills the subprocess on expiry. It keeps a job's output in memory, but
+  re-logs each `llm_call` line through its own logger ([ADR 0260](../decisions/0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md) §7). Start/pause/resume/cancel are exposed as
   `/api/jobs/*` endpoints. On start it marks jobs a previous process left running as `failed`
   (never requeued — a half-run job may already have pushed a branch), and in the same pass fails any
   repo connection's onboarding checklist still at `running` — or still at `queued` for a job that

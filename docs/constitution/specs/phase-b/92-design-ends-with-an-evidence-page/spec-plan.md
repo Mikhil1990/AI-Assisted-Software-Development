@@ -78,10 +78,12 @@ on (`ref`, normalised quote) and numbered `E1…En` in source order.
 `feature_spec.optional_fields` (`agent_monitoring/packet_types.py:98-101`). No seventh packet type. Shape:
 `{"status": "written"|"empty"|"failed", "items": [{"id", "quote", "source", "ref", "why", "check": "not checked against code"}], "calls": <int>, "error": <str, only when failed>}`. *2026-10-04:* an item may carry optional `also_in` (VD3 note); the card and the work file show it, and the close routes a `wrong` result to each place in it.
 `empty` = every call succeeded with zero kept items. The key is never carried from the Analysis packet.
+*Note 2026-10-05 ([ADR 0259](../../../../decisions/0259-the-evidence-page-keeps-every-good-batch-retries-a-failed-one-and-spends-the-design-runs-remaining-time.md)):* `status` gains `partial` (≥ 1 batch read, ≥ 1 failed or not read; items may be 0), and `failed` now means no batch was read. An optional `failed_batches: [{"batch", "of", "sources", "error"}]` is present on `partial` and `failed`; `error` stays one summary line.
 
 **VD5 — failure never blocks.** If any evidence call raises (ADR 0122 empty/truncated reply, transport error),
 `status` is `failed`, `items` is `[]`, and `error` names the call and the reason. The plan is still submitted and
 the Design card still opens (ADR 0039). The job output prints the failure.
+*Note 2026-10-05 (ADR 0259):* a failed call no longer discards the other batches. The step retries a failed batch once when ≥ 300 s are left, keeps every good batch, and lists the rest in `failed_batches`. Each evidence call waits `min(1200 s, time left before run start + 3,300 s)`; a batch is not started with < 120 s left. The step still never raises.
 
 **VD6 — model.** The evidence call uses the existing agent key `feature_planning` (same class, model and
 effort). No config change.
@@ -103,6 +105,7 @@ the Design job, which today has a 1800 s limit (`agent_monitoring/api/_helpers.p
 rises to 3600 s, as a named constant `DESIGN_TIMEOUT_SECONDS` next to `UNDERSTAND_TIMEOUT_SECONDS`
 (`_helpers.py:840`) — the same pattern. The job output prints the Design call's seconds and the evidence step's
 seconds and call count. Nothing is cut to save time (VD2).
+*Note 2026-10-05 (ADR 0259 §5):* `DESIGN_TIMEOUT_SECONDS` now lives in `agent_core/evidence_page.py` (the evidence step needs it; `agent_core` never imports `agent_monitoring`); `_helpers.py` imports it. Value unchanged.
 
 ---
 

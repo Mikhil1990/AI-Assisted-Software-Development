@@ -184,7 +184,8 @@ from raising a concern outside your row. Say it in a note rather than staying si
   The plan card ends with an **Evidence page**: every product-description and repo-docs statement the
   plan relies on, quoted word for word, each marked *not checked against code*. Nothing on it has been
   tested against the code yet. Read it as a list of claims to trust or doubt, not as proof. If the page
-  could not be written, the card says so and you can still sign.
+  could not be written, the card says so and you can still sign. If only part of the sources could be
+  read, the card lists the statements it found and names the parts that were not read.
 - **QA / test owner** — judge the *evidence*, not the intent. Thin tests that pass are the thing to
   send back.
 - **Architect** — you sign off the parts of your product description that describe its shape. Watch

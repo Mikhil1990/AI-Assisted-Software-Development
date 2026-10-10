@@ -287,7 +287,8 @@ It checks this machine first (Q3's `agent-cli doctor`), then works in two modes.
    `.sdlc-agent/work/<packet-id>.md`, with the spec plan, the evidence page and the task file. It
    tests each evidence statement against your code and marks it confirmed, wrong (with
    `file:line`) or not testable. You confirm each *wrong*. A request that was designed before
-   evidence pages existed says "No claims to check" and goes straight on.
+   evidence pages existed says "No claims to check" and goes straight on. If part of the page could
+   not be written, it tests what is there and tells you which parts were not checked.
 3. **Questions.** A simple tech question goes to you, in the session. A complex tech or
    architecture question goes to the web app, to the tech lead or architect. A product or
    business question goes to its owner there. After any routed question the skill stops.
