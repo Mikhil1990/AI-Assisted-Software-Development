@@ -29,11 +29,22 @@ the run read (or why an input was left out) is stored as `context_manifest` on t
 packet. If the bundle cannot be read, the run fails before any model call and records
 `run_inputs_error` on the dossier.
 
+[ADR 0261](../../decisions/0261-a-planning-run-reads-the-repo-docs-pages-that-fit-the-request-whole-chosen-from-a-table-of-contents.md)
+(spec [phase-b/96](../../constitution/specs/phase-b/96-a-planning-run-reads-the-repo-docs-pages-that-fit-the-request/spec-plan.md)):
+the hosted and DB-direct runs (level-2, Design, a local `plan`) do not read the repo docs in cap order. They choose
+pages from the bundle's table of contents (`repo_docs_toc`): a rule marks the fixed pages, the folder pages of the parts
+the brief names and the pages those link to, and one small pick call adds or removes pages. The chosen pages are read
+whole, never cut. The plan may ask for more pages once (`## Pages still needed`); those are fetched and the plan runs
+once more. The choice is saved per request and repo (`repo_docs_choices`), so a re-run, a questions round and Design
+reuse it with no pick call. The reading pass runs for repo docs only when the chosen pages are a surplus over the slot.
+The manifest row lists the chosen pages with a reason and the pages not chosen; the request page shows both under
+"What this run read". Sizes and limits are in the spec. `plan-context` is unchanged.
+
 [ADR 0247](../../decisions/0247-design-reads-the-gate-conditions-and-the-repos-build-commands-writes-its-own-risks-and-reads-what-the-caps-leave-out.md):
 the prompt also carries the security reviewer's constraints and the UX designer's intent (Design ends its Spec Plan with
 `### Required checks`, appended verbatim by `plan_build` if the model omits it), the repo's own build/test command
-pages, and — for text a cap left out — notes from a separate reading pass (`FeaturePlanningAgent._read_overflow`, 20,000
-characters per call). Design writes its own `## Design risks` into `feature_spec.payload.design_risks`.
+pages, and — for a surplus only (text past a cap; for repo docs, chosen pages past the slot, ADR 0261) — notes from a
+surplus reading pass (`FeaturePlanningAgent._read_overflow`, 20,000 characters per surplus call). Design writes its own `## Design risks` into `feature_spec.payload.design_risks`.
 
 [ADR 0248](../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md):
 the reading pass also reads the repo profile past its cap, and a linked command page rides whatever its size. Every

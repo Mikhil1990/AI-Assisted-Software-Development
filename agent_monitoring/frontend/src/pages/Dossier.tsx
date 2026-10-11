@@ -344,7 +344,66 @@ function runInputsRowText(r: ContextManifestRow): string {
     // ADR 0247: the rest is read in a separate pass and reaches the run as notes, never dropped.
     if (r.pass_chars) text += `; the other ${r.pass_chars} read in a separate pass`;
   }
+  // spec phase-b/96 (VD8): a chosen page too big for the slot is read whole in a separate pass, never cut.
+  if (r.key === "repo_docs" && r.chosen && r.pass_chars) {
+    text += `; ${r.pass_chars} characters of chosen pages read in a separate pass`;
+  }
   return text;
+}
+
+// spec phase-b/96 (VD12): why each repo-docs page was chosen, in words.
+const REPO_DOCS_REASON: Record<string, string> = {
+  fixed: "always read",
+  block: "part the brief names",
+  link: "linked from a chosen page",
+  picker: "picked for this request",
+  "plan asked": "the plan asked for it",
+};
+
+// spec phase-b/96 (owner, 2026-10-12): why the run did not fetch a page the plan asked for.
+const IGNORED_ASK_NOTE: Record<string, string> = {
+  "second ask": "asked a second time",
+  "not in the table of contents": "not in the repo docs",
+  "already read": "already read",
+};
+
+// spec phase-b/96 (VD12): the chosen and not-chosen lists under the repo-docs line. The
+// not-chosen list is never shortened — it is the only place a skipped needed page shows
+// (Review Note 1). Older runs carry no `chosen` and show nothing here.
+function RepoDocsChoice({ r }: { r: ContextManifestRow }) {
+  if (!r.chosen) return null;
+  const skipped = r.skipped ?? [];
+  const gone = r.gone ?? [];
+  const asks = r.ignored_asks ?? [];
+  return (
+    <div className="ml-4 mt-1 flex flex-col gap-1">
+      <details>
+        <summary className="cursor-pointer">Chosen ({r.chosen.length})</summary>
+        <ul className="m-0 list-disc pl-5">
+          {r.chosen.map((c) => (
+            <li key={c.key}>
+              {c.key} — {REPO_DOCS_REASON[c.reason] ?? c.reason}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details>
+        <summary className="cursor-pointer">Not chosen ({skipped.length})</summary>
+        <ul className="m-0 list-disc pl-5">
+          {skipped.map((key) => (
+            <li key={key}>{key}</li>
+          ))}
+        </ul>
+      </details>
+      {gone.length > 0 && <p className="m-0">No longer in the repo docs: {gone.join(", ")}</p>}
+      {asks.length > 0 && (
+        <p className="m-0">
+          The plan asked for pages it did not get:{" "}
+          {asks.map((a) => `${a.key} (${IGNORED_ASK_NOTE[a.note] ?? a.note})`).join(", ")}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function RunInputsPanel({ dossier, packets, phase }: { dossier: Dossier; packets: Packet[]; phase: string }) {
@@ -361,7 +420,10 @@ function RunInputsPanel({ dossier, packets, phase }: { dossier: Dossier; packets
           <>
             <ul className="m-0 list-none p-0">
               {found.manifest.inputs.map((r) => (
-                <li key={r.key}>{runInputsRowText(r)}</li>
+                <li key={r.key}>
+                  {runInputsRowText(r)}
+                  {r.key === "repo_docs" && <RepoDocsChoice r={r} />}
+                </li>
               ))}
             </ul>
             <p className="m-0 mt-1 text-xs text-muted">

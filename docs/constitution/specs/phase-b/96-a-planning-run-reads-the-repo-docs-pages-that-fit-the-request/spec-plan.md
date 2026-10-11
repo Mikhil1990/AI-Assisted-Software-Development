@@ -8,7 +8,7 @@
 [0248](../../../../decisions/0248-the-ais-pick-and-a-typed-delegation-are-kept-nothing-past-a-cap-is-dropped-and-claude-code-planning-gets-the-design-runs-inputs.md) §4 (`plan-context` unchanged) ·
 [0122](../../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) (a small ceiling returns nothing) ·
 [0077](../../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md) (one product per org).
-**Status:** `decisions-closed` · 2026-10-11 · unit U53 · decisions closed 2026-10-11 (read-back ✓ 2026-10-11); ready to schedule · three sessions A → B → C · one migration (`0073`, session A) · no new test
+**Status:** `partial` · 2026-10-12 · unit U53 · decisions closed 2026-10-11 (read-back ✓ 2026-10-11) · all three sessions built (A + B committed in `506bf31`; C — `tasks/03`, the panel, help, block doc, workflow 02 and map rows — uncommitted) · one migration (`0073`) · no new test. **Open:** the owner's demo (`tasks/03` criterion 7, waits for a deploy the owner asks for). **Not verified:** a real model's pick, Postgres, a hosted run, the full `uv run pytest` (owner runs it; baseline 691). Flips to `built` when the owner has seen criterion 7 and the full run is recorded
 **Request:** none — the ADR 0209 §1 exception (ADR 0261).
 **Stream:** `agent-context`.
 **Evidence:** [evidence.md](evidence.md) (code at `2920ff4`, prod snapshot 2026-10-11).
@@ -155,7 +155,7 @@ and gains: `chosen` (list of `{key, reason}`), `skipped` (list of keys), `gone` 
 line plus two folded lists: "Chosen (N)" with each key and its reason in words (`fixed` → "always read", `block` →
 "part the brief names", `link` → "linked from a chosen page", `picker` → "picked for this request", `plan asked` →
 "the plan asked for it"), and "Not chosen (M)" with keys only. Words, not colour alone (ADR 0162). Inside the request
-page's existing stage panel; no new screen (ADR 0018/0163).
+page's existing stage panel; no new screen (ADR 0018/0163). *Note 2026-10-12 (owner, session C, answer "Show one line (Recommended)"):* when `ignored_asks` is not empty, the panel adds one line "The plan asked for pages it did not get: <key> (<note>), …", with the notes in words — "second ask" → "asked a second time", "not in the table of contents" → "not in the repo docs", "already read" → "already read". `ignored_asks` items are `{key, note}`, not plain keys (`tasks/03` Step 1 typed them as `string[]`; the type follows the stored data).
 
 **VD13 — Claude Code is unchanged.** `render_run_inputs` is not edited for repo docs; the planning runs apply the
 choice **after** it, in a separate function (`apply_repo_docs_choice` in `run_inputs.py`) that replaces the

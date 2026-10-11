@@ -148,7 +148,7 @@ curl -s -X POST -H "Authorization: Bearer $AGENT_PLATFORM_PAT" https://app.vyomg
 
 ### Your repo docs in Claude Code
 
-When you build a request in Claude Code, pass the two ids to `plan-context` so your session reads the same repo docs the hosted Design step reads:
+When you build a request in Claude Code, pass the two ids to `plan-context` so your session reads the request's repo docs. `plan-context` gives the repo docs under the old size limit. The hosted Analysis and Design runs read only the pages chosen for the request, and the request page lists them under "What this run read":
 
 ```bash
 agent-cli plan-context --repo-path . --repo-connection-id <repo-connection-id> --dossier-id <request-id>

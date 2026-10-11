@@ -733,6 +733,14 @@ export interface ContextManifestRow {
   version?: number | null;
   reason?: string | null;
   source?: string;
+  // spec phase-b/96 (VD12): the repo-docs pages the run chose, and why; absent on older runs.
+  chosen?: { key: string; reason: string }[];
+  skipped?: string[];
+  gone?: string[];
+  ignored_asks?: { key: string; note: string }[];
+  toc_chars?: number;
+  pick_calls?: number;
+  plan_calls?: number;
 }
 
 export interface ContextManifest {
