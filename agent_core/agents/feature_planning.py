@@ -307,7 +307,9 @@ def split_pages_still_needed(text: str) -> Tuple[str, List[str]]:
     if not match:
         return text, []
     keys = [m.group(1) for line in match.group(1).splitlines() if (m := _PAGE_KEY_LINE_RE.match(line.strip()))]
-    return (text[: match.start()] + text[match.end():]).rstrip() + "\n", keys
+    before = text[: match.start()].rstrip()
+    after = text[match.end():].lstrip("\n")
+    return (before + "\n\n" + after.rstrip() + "\n" if after.strip() else before + "\n"), keys
 
 # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Design-phase run — reads a signed
 # Analysis handover (given in the user message) as settled input and drafts only the Spec
