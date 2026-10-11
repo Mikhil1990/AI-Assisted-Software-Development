@@ -419,3 +419,143 @@ def render_run_inputs(
         "inputs": rows,
     }
     return slots, manifest
+
+
+# --- spec phase-b/96 (ADR 0261): a planning run reads the repo-docs pages chosen for the
+# request, whole. `render_run_inputs` above is not edited for this (VD13 — `plan-context`
+# reads it); level-2, Design and a local `plan` apply the choice after it.
+REPO_DOCS_SLOT_CHARS = 100_000  # VD5 — page bodies, counted as CAPS["repo_docs"] counts
+CHOICE_ORDER = ("fixed", "block", "link", "picker", "plan asked")  # VD8 fill order
+_FIXED_PAGE_KEYS = ("overview", "entry-points", "contracts", "decisions")
+
+
+def _is_request_page(page_key: str) -> bool:
+    return page_key.startswith("decisions/request-")
+
+
+def repo_docs_toc_pages(bundle: Optional[dict]) -> dict:
+    """VD1/VD15: every page of every repo in the table of contents, keyed `<repo>:<page_key>`,
+    in table order, with its body — the own repo's from `repo_docs`, the others' from the toc."""
+    own_id = ((bundle or {}).get("repo") or {}).get("id")
+    own_bodies = {p["page_key"]: p["body_md"] for p in (bundle or {}).get("repo_docs") or []}
+    pages: dict = {}
+    for entry in (bundle or {}).get("repo_docs_toc") or []:
+        own = entry["repo_connection_id"] == own_id
+        for page in entry["pages"]:
+            body = own_bodies.get(page["page_key"], "") if own else page.get("body_md") or ""
+            pages[f"{entry['repo']}:{page['page_key']}"] = {**page, "repo": entry["repo"], "own": own, "body_md": body}
+    return pages
+
+
+def repo_docs_toc_lines(bundle: Optional[dict], marks: Optional[dict] = None) -> List[str]:
+    """VD4: one line per page, own repo first; a chosen page's line ends with its reason."""
+    marks = marks or {}
+    lines = []
+    for key, p in repo_docs_toc_pages(bundle).items():
+        summary = " ".join((p.get("summary") or "").split()) or "(no summary)"
+        line = f"- `{key}` — {p['kind']} — {p['title']} — {p.get('folder_path') or '-'} — {summary}"
+        lines.append(line + (f" [chosen: {marks[key]}]" if key in marks else ""))
+    return lines
+
+
+def rule_choice(bundle: Optional[dict]) -> List[Tuple[str, str]]:
+    """VD3: `[(key, reason)]` — the fixed pages of the own repo and of the brief's
+    `touches.repos`; the folder pages under the realization paths of `touches.block_keys`;
+    then one link step from those pages. A `decisions/request-*` page is never fixed, and
+    the link step never starts from or adds one."""
+    pages = repo_docs_toc_pages(bundle)
+    touches = (((bundle or {}).get("dossier") or {}).get("feature_brief") or {}).get("touches")
+    touches = touches if isinstance(touches, dict) else {}
+    repos = {p["repo"] for p in pages.values() if p["own"]}
+    repos |= {r for r in touches.get("repos") or [] if isinstance(r, str)}
+    chosen: dict = {}
+    for key, p in pages.items():
+        if p["repo"] in repos and (p["page_key"] in _FIXED_PAGE_KEYS or p["page_key"].startswith("contracts/")):
+            chosen.setdefault(key, "fixed")
+    block_keys = {k for k in touches.get("block_keys") or [] if isinstance(k, str)}
+    paths = [
+        (entry["repo"], r["path"].strip("/"))
+        for entry in (bundle or {}).get("repo_docs_toc") or []
+        for r in entry.get("realizations") or []
+        if r["block_key"] in block_keys and r["path"].strip("/")
+    ]
+    for key, p in pages.items():
+        folder = (p.get("folder_path") or "").strip("/")
+        if p["kind"] == "folder" and folder and any(
+            repo == p["repo"] and (folder == path or folder.startswith(path + "/")) for repo, path in paths
+        ):
+            chosen.setdefault(key, "block")
+    for key in list(chosen):
+        if _is_request_page(pages[key]["page_key"]):
+            continue
+        for target in pages[key].get("links_to") or []:
+            if target in pages and not _is_request_page(pages[target]["page_key"]):
+                chosen.setdefault(target, "link")
+    return list(chosen.items())
+
+
+def apply_repo_docs_choice(
+    slots: dict,
+    manifest: dict,
+    bundle: Optional[dict],
+    chosen: List[Tuple[str, str]],
+    skipped: List[str],
+    gone=(),
+    ignored_asks=(),
+    *,
+    pick_calls: int = 0,
+    plan_calls: int = 1,
+) -> None:
+    """VD8/VD12/VD13: fill `REPO_DOCS` with the chosen pages, whole, in reason order then key,
+    up to `REPO_DOCS_SLOT_CHARS` of bodies. A page that does not fit is never cut: it goes
+    whole to the reading pass (`OVERFLOW`, key `repo_docs`), and later pages are still tried.
+    Replaces the render's repo-docs slot, overflow items and manifest row in place."""
+    pages = repo_docs_toc_pages(bundle)
+    rank = {reason: i for i, reason in enumerate(CHOICE_ORDER)}
+    ordered = sorted(chosen, key=lambda kr: (rank.get(kr[1], len(rank)), kr[0]))
+    overflow = [o for o in slots.get("OVERFLOW") or [] if o["key"] != "repo_docs"]
+    kept: List[str] = []
+    left_out: List[str] = []
+    used = 0
+    for key, _ in ordered:
+        p = pages[key]
+        text = f"### {p['title']} (`{key}`, v{p['version']})\n\n{p['body_md']}"
+        if used + len(p["body_md"]) <= REPO_DOCS_SLOT_CHARS:
+            kept.append(text)
+            used += len(p["body_md"])
+        else:
+            left_out.append(key)
+            overflow.append({"key": "repo_docs", "text": text})
+    text = "\n\n".join(kept)
+    if left_out:
+        text += "\n\nOther chosen pages (not in the text above; read in a separate pass, notes follow in the prompt):\n" + "\n".join(
+            f"- {pages[k]['title']} (`{k}`)" for k in left_out
+        )
+    toc_text = "\n".join(repo_docs_toc_lines(bundle, dict(ordered)))
+    slots["REPO_DOCS"] = text
+    slots["REPO_DOCS_PAGES"] = [k for k, _ in ordered if k not in left_out]
+    slots["REPO_DOCS_TOC"] = toc_text
+    slots["OVERFLOW"] = overflow
+
+    row = _row("repo_docs", "repo docs", count=len(ordered), chars_kept=used,
+               chars_total=sum(len(p["body_md"]) for p in pages.values()))
+    row["state"] = "included"  # the pages left out were not chosen, not trimmed
+    row.update({
+        # VD8: the characters sent to the pass — the pages left out, whole, with their headings,
+        # joined the way the pass joins them.
+        "pass_chars": len("\n\n".join(o["text"] for o in overflow if o["key"] == "repo_docs")),
+        "chosen": [{"key": k, "reason": r} for k, r in ordered],
+        "skipped": list(skipped),
+        "gone": list(gone),
+        "ignored_asks": list(ignored_asks),
+        "toc_chars": len(toc_text),
+        "pick_calls": pick_calls,
+        "plan_calls": plan_calls,
+    })
+    rows = manifest.setdefault("inputs", [])
+    for i, existing in enumerate(rows):
+        if existing.get("key") == "repo_docs":
+            rows[i] = row
+            break
+    else:
+        rows.append(row)

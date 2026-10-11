@@ -1727,6 +1727,11 @@ def delete_repo_connection(conn, org_id: str, connection_id: str, *, product_id:
             "DELETE FROM repo_docs_pages WHERE repo_connection_id = %s AND tenant_id = %s",
             (connection_id, org_id),
         )
+        # ADR 0261 §5 (spec phase-b/96 VD9): the saved page choices go with the connection.
+        cur.execute(
+            "DELETE FROM repo_docs_choices WHERE repo_connection_id = %s AND tenant_id = %s",
+            (connection_id, org_id),
+        )
     # unit R22 (ADR 0193 §3): the connection's per-connection clone-cache entry is
     # deleted with the connection, beside the doc_mirror_files rows (ADR 0075's
     # delete-on-disconnect precedent). Best-effort and guarded: a missing entry is not
@@ -2986,6 +2991,41 @@ def set_repo_docs_step_error(
             (error, "failed" if error else "current", _now(), repo_connection_id, org_id, page_key),
         )
     conn.commit()
+
+
+# ADR 0261 §5 (spec phase-b/96 VD9). Mirror of `db_sqlite` — same contract, ADR 0007.
+def get_repo_docs_choice(conn, org_id: str, dossier_id: str, repo_connection_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM repo_docs_choices WHERE tenant_id = %s AND dossier_id = %s AND repo_connection_id = %s",
+            (org_id, dossier_id, repo_connection_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    choice = dict(row)
+    choice["chosen"] = json.loads(choice.pop("chosen_json") or "[]")
+    choice["skipped"] = json.loads(choice.pop("skipped_json") or "[]")
+    return choice
+
+
+def save_repo_docs_choice(
+    conn, org_id: str, dossier_id: str, repo_connection_id: str,
+    chosen: List[dict], skipped: List[str],
+) -> dict:
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO repo_docs_choices "
+            "(id, tenant_id, dossier_id, repo_connection_id, chosen_json, skipped_json, created_at, updated_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (tenant_id, dossier_id, repo_connection_id) DO UPDATE SET "
+            "chosen_json = EXCLUDED.chosen_json, skipped_json = EXCLUDED.skipped_json, updated_at = EXCLUDED.updated_at",
+            (str(uuid.uuid4()), org_id, dossier_id, repo_connection_id,
+             json.dumps(chosen), json.dumps(skipped), now, now),
+        )
+    conn.commit()
+    return get_repo_docs_choice(conn, org_id, dossier_id, repo_connection_id)
 
 
 # --- Product roster: blocks, seams, seam consumers, block realizations -------

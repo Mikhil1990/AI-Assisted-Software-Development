@@ -1,7 +1,8 @@
+import json
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
@@ -47,7 +48,13 @@ SHARED_RULES = """- Ask at the point where the answer changes what you produce n
   incident that does not touch the code this feature changes.
 - unit U21 (ADR 0208 §2): name a risk in the optional `## Risks` section only when the
   incidents, the touched blocks, or the spec itself give you a reason for it — never for
-  its own sake. Omit the section entirely when nothing grounds one."""
+  its own sake. Omit the section entirely when nothing grounds one.
+- spec phase-b/96 (ADR 0261 §4): the "Repo docs — table of contents" section names every
+  repo-docs page; only the pages marked `[chosen: …]` are given in full under "Repo docs".
+  When a page you were not given would change your reply, end the reply with a
+  `## Pages still needed` heading and one `- <repo>:<page_key>` line per page, keys copied
+  exactly from the table of contents. You get one more chance with those pages added.
+  Omit the heading when you need nothing more."""
 
 DEFAULT_SYSTEM_PROMPT = f"""You are the Feature Planning Agent.
 
@@ -228,6 +235,79 @@ decisions with their options and who owns them, sources, numbers, and every cons
 a command or identifier exactly as written. Say which page or heading each note comes from.
 Skip only what is plainly unrelated to the feature request. Add nothing that is not in the
 text; if the text has nothing relevant, reply with a single line saying so."""
+# spec phase-b/96 VD8: chosen repo-docs pages that did not fit the slot — notes are capped.
+REPO_DOCS_NOTES_CHARS = 3_000
+REPO_DOCS_PASS_SYSTEM_PROMPT = f"""You are reading repo-docs pages that were chosen for a planning
+prompt but did not fit in it, so a planner who writes a spec and task file for the feature
+request below can still use them.
+
+Keep only the facts that bear on the feature request — exact file names and paths, function
+and endpoint names, field names, commands, decisions and constraints — in at most
+{REPO_DOCS_NOTES_CHARS:,} characters. Quote an identifier exactly as written. Say which page each note comes
+from. Add nothing that is not in the text; if the text has nothing relevant, reply with a
+single line saying so."""
+
+# spec phase-b/96 VD6 (ADR 0261 §3): one small call that adjusts the rule's choice of pages.
+PICK_SYSTEM_PROMPT = """You choose which repo-docs pages a planner reads in full for one feature request.
+
+You get the feature request, its brief, and a table of contents: one line per page of
+every repo of the product, as `<repo>:<page_key>` — kind — title — folder path — summary.
+A line that ends with `[chosen: <reason>]` is already chosen by a fixed rule.
+
+Reply with JSON only, no other text:
+{"add": ["<repo>:<page_key>", ...], "remove": ["<repo>:<page_key>", ...]}
+
+- add: pages not yet chosen that the planner may need for this request. When in doubt,
+  add the page.
+- remove: pages chosen as `block` or `link` that plainly do not bear on this request.
+  Never remove a page chosen as `fixed`.
+- Use only keys from the table of contents, copied exactly. Return keys only, no reasons.
+- Reply {"add": [], "remove": []} when the chosen pages are right."""
+
+PAGES_STILL_NEEDED_RE = re.compile(r"\n*^##\s*Pages still needed\s*\n(.*?)(?=^##\s|\Z)", re.DOTALL | re.MULTILINE)
+_PAGE_KEY_LINE_RE = re.compile(r"^[-*]\s*`?([^`\s]+)`?")
+
+
+class RepoDocsPickError(Exception):
+    """VD6: the pick call failed. The run fails (ADR 0238 VD8); nothing is drafted."""
+
+    def __init__(self, reason: str):
+        super().__init__(f"Choosing repo-docs pages failed: {reason}. Nothing was drafted.")
+
+
+def _parse_pick(reply: str, toc_keys: set, fixed_keys: set) -> Tuple[List[str], List[str]]:
+    """VD6: `(add, remove)` from the pick reply, or `RepoDocsPickError` naming the fault."""
+    text = reply.strip()
+    if not text:
+        raise RepoDocsPickError("the reply was empty")
+    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
+    try:
+        data = json.loads(fenced.group(1) if fenced else text)
+    except ValueError:
+        raise RepoDocsPickError("the reply is not JSON") from None
+    if (
+        not isinstance(data, dict)
+        or set(data) - {"add", "remove"}
+        or not all(isinstance(v, list) and all(isinstance(k, str) for k in v) for v in data.values())
+    ):
+        raise RepoDocsPickError('the reply is not {"add": [keys], "remove": [keys]}')
+    add, remove = data.get("add", []), data.get("remove", [])
+    for key in add + remove:
+        if key not in toc_keys:
+            raise RepoDocsPickError(f"`{key}` is not in the table of contents")
+    for key in remove:
+        if key in fixed_keys:
+            raise RepoDocsPickError(f"`{key}` is a fixed page and cannot be removed")
+    return add, remove
+
+
+def split_pages_still_needed(text: str) -> Tuple[str, List[str]]:
+    """VD7: the reply without its `## Pages still needed` section, and the keys it asks for."""
+    match = PAGES_STILL_NEEDED_RE.search(text)
+    if not match:
+        return text, []
+    keys = [m.group(1) for line in match.group(1).splitlines() if (m := _PAGE_KEY_LINE_RE.match(line.strip()))]
+    return (text[: match.start()] + text[match.end():]).rstrip() + "\n", keys
 
 # unit U34 (ADR 0217 §3, spec phase-b/77 VD2): the Design-phase run — reads a signed
 # Analysis handover (given in the user message) as settled input and drafts only the Spec
@@ -304,6 +384,10 @@ Rules:
 DEFAULT_USER_TEMPLATE = """## Product rules / constitution
 
 {{PRODUCT_RULES}}
+
+## Repo docs — table of contents
+
+{{REPO_DOCS_TOC}}
 
 ## Repo docs
 
@@ -896,16 +980,23 @@ class FeaturePlanningAgent(BaseAgent):
     before FeatureBuildAgent acts on it).
     """
 
-    def __init__(self, llm_client: LLMClient, prompt_dir: Optional[Path] = None):
+    def __init__(self, llm_client: LLMClient, prompt_dir: Optional[Path] = None, pick_client: Optional[LLMClient] = None):
         super().__init__(llm_client)
         self.prompt_dir = prompt_dir
+        # spec phase-b/96 VD6: the pick call's own client (low effort, 8000 tokens), injected
+        # by the caller like the plan client (N4).
+        self.pick_client = pick_client
 
     def execute(
         self,
         context: ContextBus,
         phase: str = "full",
         analysis_handover_text: Optional[str] = None,
+        apply_choice: Optional[Callable] = None,
     ) -> None:
+        """`apply_choice` (spec phase-b/96) re-fills the repo-docs slot, its overflow and its
+        manifest row from `context.metadata["repo_docs_choice"]`; the caller injects it so
+        this agent never imports the run's loader."""
         if not context.feature_request:
             raise ValueError("ContextBus is missing 'feature_request'. Cannot plan a feature.")
         if not context.product_understanding:
@@ -951,9 +1042,11 @@ class FeaturePlanningAgent(BaseAgent):
         def _slot(key: str) -> str:
             return slots.get(key) or "(none)"
 
-        # ADR 0247 (split, never cut — ADR 0244 §7): text past a cap is read whole in a
-        # separate pass and arrives as notes, so no ticked page or brief decision is lost.
-        reading_notes = self._read_overflow(context, slots)
+        # spec phase-b/96 VD6/VD10: with no saved choice, one small call adjusts the rule's pages.
+        choice = context.metadata.get("repo_docs_choice") if apply_choice else None
+        if choice is not None and not choice["saved"] and choice["toc_keys"]:
+            self._pick(context, choice, slots)
+            self._fill(choice, apply_choice)
 
         # Same rendering the Change Impact prompt uses for this field, so a planner and a
         # reviewer read an incident the same way (G1.1, ADR 0122 §5).
@@ -962,55 +1055,120 @@ class FeaturePlanningAgent(BaseAgent):
             if context.past_incidents
             else "(none)"
         )
+        notes_cache: dict = {}
 
-        user_content = (
-            user_template.replace("{{FEATURE_REQUEST}}", context.feature_request)
-            .replace("{{CLARIFYING_ANSWERS}}", _slot("CLARIFYING_ANSWERS"))
-            .replace("{{DOSSIER_LEARNINGS}}", _slot("DOSSIER_LEARNINGS"))
-            .replace("{{REPO_DOCS}}", _slot("REPO_DOCS"))
-            .replace("{{FEATURE_BRIEF}}", _slot("FEATURE_BRIEF"))
-            .replace("{{SESSION_DIGESTS}}", _slot("SESSION_DIGESTS"))
-            .replace("{{BUILD_COMMANDS}}", _slot("BUILD_COMMANDS"))
-            .replace("{{GATE_CONDITIONS}}", _slot("GATE_CONDITIONS"))
-            .replace("{{READING_NOTES}}", reading_notes or "(none)")
-            .replace("{{PU_CONTEXT}}", pu_context_json)
-            .replace("{{PAST_INCIDENTS}}", past_incidents)
-            .replace("{{PRODUCT_RULES}}", rules_text or "(none)")
-            .replace("{{ANALYSIS_HANDOVER}}", analysis_handover_text or "(none)")
-        )
+        def _plan_call() -> str:
+            # ADR 0247 (split, never cut — ADR 0244 §7): text past a cap is read whole in a
+            # separate pass and arrives as notes, so no ticked page or brief decision is lost.
+            reading_notes = self._read_overflow(context, slots, notes_cache)
+            user_content = (
+                user_template.replace("{{FEATURE_REQUEST}}", context.feature_request)
+                .replace("{{CLARIFYING_ANSWERS}}", _slot("CLARIFYING_ANSWERS"))
+                .replace("{{DOSSIER_LEARNINGS}}", _slot("DOSSIER_LEARNINGS"))
+                .replace("{{REPO_DOCS_TOC}}", _slot("REPO_DOCS_TOC"))
+                .replace("{{REPO_DOCS}}", _slot("REPO_DOCS"))
+                .replace("{{FEATURE_BRIEF}}", _slot("FEATURE_BRIEF"))
+                .replace("{{SESSION_DIGESTS}}", _slot("SESSION_DIGESTS"))
+                .replace("{{BUILD_COMMANDS}}", _slot("BUILD_COMMANDS"))
+                .replace("{{GATE_CONDITIONS}}", _slot("GATE_CONDITIONS"))
+                .replace("{{READING_NOTES}}", reading_notes or "(none)")
+                .replace("{{PU_CONTEXT}}", pu_context_json)
+                .replace("{{PAST_INCIDENTS}}", past_incidents)
+                .replace("{{PRODUCT_RULES}}", rules_text or "(none)")
+                .replace("{{ANALYSIS_HANDOVER}}", analysis_handover_text or "(none)")
+            )
+            logger.info(f"Calling LLM ({self.llm_client.config.model}) for Feature Planning...")
+            context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
+            reply = self.llm_client.call(system_prompt, user_content)
+            context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
+            if choice is not None:
+                choice["plan_calls"] += 1
+            return reply
 
-        logger.info(f"Calling LLM ({self.llm_client.config.model}) for Feature Planning...")
-        context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
-        output = self.llm_client.call(system_prompt, user_content)
-        context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
+        # spec phase-b/96 VD7: the plan may ask for pages once; a second ask is recorded only.
+        output, asks = split_pages_still_needed(_plan_call())
+        if choice is not None:
+            read = {key for key, _ in choice["chosen"]}
+            fetched: List[str] = []
+            for key in dict.fromkeys(asks):
+                if key in choice["toc_keys"] and key not in read:
+                    fetched.append(key)
+                else:
+                    note = "already read" if key in read else "not in the table of contents"
+                    choice["ignored_asks"].append({"key": key, "note": note})
+            if fetched:
+                choice["chosen"] += [[key, "plan asked"] for key in fetched]
+                self._fill(choice, apply_choice)
+                output, asks = split_pages_still_needed(_plan_call())
+                choice["ignored_asks"] += [{"key": key, "note": "second ask"} for key in dict.fromkeys(asks)]
+            self._fill(choice, apply_choice)
         context.feature_plan = _parse_plan_output(output, phase=phase)
 
-    def _read_overflow(self, context: ContextBus, slots: dict) -> str:
+    def _pick(self, context: ContextBus, choice: dict, slots: dict) -> None:
+        """VD6: one call returns keys to add and remove. Any fault raises `RepoDocsPickError`."""
+        client = self.pick_client or self.llm_client
+        user = (
+            f"## Feature request\n\n{context.feature_request}\n\n"
+            f"## Feature brief\n\n{slots.get('FEATURE_BRIEF') or '(none)'}\n\n"
+            f"## Table of contents\n\n{slots.get('REPO_DOCS_TOC') or ''}\n"
+        )
+        logger.info(f"Calling LLM ({client.config.model}) to choose repo-docs pages...")
+        choice["pick_calls"] = 1
+        try:
+            reply = client.call(PICK_SYSTEM_PROMPT, user)
+        except Exception as exc:  # noqa: BLE001 - any client failure fails the run (ADR 0238 VD8)
+            raise RepoDocsPickError(f"the call failed: {exc}") from exc
+        context.accumulate_llm_usage(getattr(client, "last_usage", None))
+        add, remove = _parse_pick(reply, set(choice["toc_keys"]), set(choice["fixed_keys"]))
+        chosen = [kr for kr in choice["chosen"] if kr[0] not in remove]
+        have = {key for key, _ in chosen}
+        choice["chosen"] = chosen + [[key, "picker"] for key in dict.fromkeys(add) if key not in have]
+
+    @staticmethod
+    def _fill(choice: dict, apply_choice: Callable) -> None:
+        chosen = {key for key, _ in choice["chosen"]}
+        choice["skipped"] = [key for key in choice["toc_keys"] if key not in chosen]
+        apply_choice(
+            [tuple(kr) for kr in choice["chosen"]], choice["skipped"], choice["gone"], choice["ignored_asks"],
+            pick_calls=choice["pick_calls"], plan_calls=max(choice["plan_calls"], 1),
+        )
+
+    def _read_overflow(self, context: ContextBus, slots: dict, cache: Optional[dict] = None) -> str:
         """One model call per `READING_PASS_CHUNK_CHARS` of text the run's caps left out of the
         prompt (ADR 0247). Returns the notes, labelled by what they came from, and records the
         characters read on the matching manifest rows. A failed call raises — the run fails
-        loudly, there is no fallback to planning without them (ADR 0238 VD8)."""
+        loudly, there is no fallback to planning without them (ADR 0238 VD8). Chosen repo-docs
+        pages past the slot get VD8's instruction and notes capped per part; `cache` lets a
+        second plan call reuse the notes of text it already read."""
         overflow = slots.get("OVERFLOW") or []
         if not overflow:
             return ""
+        cache = {} if cache is None else cache
         grouped: dict = {}
         for item in overflow:
             grouped.setdefault(item["key"], []).append(item["text"])
         manifest_rows = {r["key"]: r for r in (context.metadata.get("context_manifest") or {}).get("inputs", [])}
+        chosen_pages = "chosen" in manifest_rows.get("repo_docs", {})
         notes: List[str] = []
         for key, texts in grouped.items():
             body = "\n\n".join(texts)
-            chunks = [body[i:i + READING_PASS_CHUNK_CHARS] for i in range(0, len(body), READING_PASS_CHUNK_CHARS)]
-            for n, chunk in enumerate(chunks, 1):
-                user = (
-                    f"## Feature request\n\n{context.feature_request}\n\n"
-                    f"## Text to read ({READING_PASS_LABELS.get(key, key)}, part {n} of {len(chunks)})\n\n{chunk}"
-                )
-                logger.info(f"Calling LLM ({self.llm_client.config.model}) for the reading pass: {key} {n}/{len(chunks)}")
-                reply = self.llm_client.call(READING_PASS_SYSTEM_PROMPT, user)
-                context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
-                if reply.strip():
-                    notes.append(f"### {READING_PASS_LABELS.get(key, key)} — part {n} of {len(chunks)}\n\n{reply.strip()}")
+            capped = key == "repo_docs" and chosen_pages
+            if (key, body) not in cache:
+                parts: List[str] = []
+                chunks = [body[i:i + READING_PASS_CHUNK_CHARS] for i in range(0, len(body), READING_PASS_CHUNK_CHARS)]
+                for n, chunk in enumerate(chunks, 1):
+                    user = (
+                        f"## Feature request\n\n{context.feature_request}\n\n"
+                        f"## Text to read ({READING_PASS_LABELS.get(key, key)}, part {n} of {len(chunks)})\n\n{chunk}"
+                    )
+                    logger.info(f"Calling LLM ({self.llm_client.config.model}) for the reading pass: {key} {n}/{len(chunks)}")
+                    reply = self.llm_client.call(REPO_DOCS_PASS_SYSTEM_PROMPT if capped else READING_PASS_SYSTEM_PROMPT, user)
+                    context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
+                    reply = reply.strip()[:REPO_DOCS_NOTES_CHARS] if capped else reply.strip()
+                    if reply:
+                        parts.append(f"### {READING_PASS_LABELS.get(key, key)} — part {n} of {len(chunks)}\n\n{reply}")
+                cache[(key, body)] = parts
+            notes += cache[(key, body)]
             if key in manifest_rows:
                 manifest_rows[key]["pass_chars"] = len(body)
         return "\n\n".join(notes)

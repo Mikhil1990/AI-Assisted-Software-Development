@@ -167,6 +167,10 @@ def build_runtime_context(
     # the mirrored pages those name by path. Pages are verbatim; the loader splits, never cuts.
     result["build_commands"] = _build_command_pages(conn, org_id, repo_connection_id)
 
+    # ADR 0261 §2 (spec phase-b/96 VD15): the table of contents of every repo of the product.
+    # Not in `version_items` — `context_version` and `plan-context` stay as they were (VD13).
+    result["repo_docs_toc"] = _repo_docs_toc(conn, org_id, repo_connection_id, all_realizations)
+
     version_items: list = [["repo_profile", repo_connection_id, repo["repo_profile_version"]]]
     for p in repo_docs:
         version_items.append(["repo_docs_page", p["page_key"], p["version"]])
@@ -353,3 +357,63 @@ def _build_command_pages(conn, org_id: str, repo_connection_id: str) -> list:
          "text": files[p].get("text") or ""}
         for p in chosen
     ]
+
+
+# ADR 0232's cross-repo link form, `repo-docs:<connection_id>/<page_key>` (`agent_core.repo_docs`).
+_CROSS_REPO_LINK_PREFIX = "repo-docs:"
+
+
+def _repo_docs_toc(conn, org_id: str, own_connection_id: str, all_realizations: list) -> list:
+    """Spec phase-b/96 VD15: one entry per connection of the org that has repo-docs pages
+    (VD2 — one product per org), the bundle's own repo first, then by repo name. Each page
+    is named in VD1's `<repo>:<page_key>` form in `links_to`; `body_md` rides only for the
+    other repos, since the own repo's bodies are already in `repo_docs`."""
+    from agent_core.git_credentials import repo_full_name_from_url
+
+    repos = []
+    for rc in db.list_repo_connections(conn, org_id):
+        pages = db.list_repo_docs_pages(conn, org_id, rc["id"])
+        if pages:
+            repos.append((rc, repo_full_name_from_url(rc.get("remote_url")) or rc["id"], pages))
+    names = {rc["id"]: name for rc, name, _ in repos}
+    keys = {rc["id"]: {p["page_key"] for p in pages} for rc, _, pages in repos}
+
+    toc = []
+    for rc, name, pages in repos:
+        links_to: dict = {}
+        for link in db.list_repo_docs_links(conn, org_id, rc["id"]):
+            target = link["target_path"] or ""
+            if not target.startswith(_CROSS_REPO_LINK_PREFIX):
+                continue
+            target_conn, _, target_key = target[len(_CROSS_REPO_LINK_PREFIX):].partition("/")
+            if target_key in keys.get(target_conn, ()):
+                links_to.setdefault(link["page_key"], set()).add(f"{names[target_conn]}:{target_key}")
+        own = rc["id"] == own_connection_id
+        entries = []
+        for page in pages:
+            entry = {
+                "page_key": page["page_key"],
+                "kind": page["kind"],
+                "title": page["title"],
+                "folder_path": page["folder_path"],
+                "summary": page["summary"],
+                "version": page["version"],
+                "content_hash": page["content_hash"],
+                "links_to": sorted(links_to.get(page["page_key"], ())),
+            }
+            if not own:
+                full = db.get_repo_docs_page(conn, org_id, rc["id"], page["page_key"]) or {}
+                entry["body_md"] = full.get("body_md") or ""
+            entries.append(entry)
+        toc.append({
+            "repo_connection_id": rc["id"],
+            "repo": name,
+            "realizations": sorted(
+                ({"block_key": r["block_key"], "path": r["path"]}
+                 for r in all_realizations if r["repo_connection_id"] == rc["id"]),
+                key=lambda r: (r["block_key"], r["path"]),
+            ),
+            "pages": entries,
+        })
+    toc.sort(key=lambda e: (e["repo_connection_id"] != own_connection_id, e["repo"]))
+    return toc

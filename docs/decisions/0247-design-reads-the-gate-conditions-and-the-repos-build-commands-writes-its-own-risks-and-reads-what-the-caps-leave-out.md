@@ -1,6 +1,6 @@
 # 0247. Design reads the gate conditions and the repo's build commands, writes its own risks, and reads what the caps leave out
 
-**Status:** Accepted — code built 2026-10-02, owner demo pending
+**Status:** Accepted — code built 2026-10-02, owner demo pending; §4 narrowed by [ADR 0261](0261-a-planning-run-reads-the-repo-docs-pages-that-fit-the-request-whole-chosen-from-a-table-of-contents.md) (2026-10-11: repo-docs pages are chosen from a table of contents and read whole, not all read in parts)
 **Date:** 2026-10-02
 **Stream:** `agent-context`
 **Builds on:** [ADR 0238](0238-every-planning-run-reads-the-runtime-context-bundle-which-gains-repo-docs-session-digests-answers-and-learnings.md) (the run's bundle and caps), [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §7 (not cost-cut), [ADR 0246](0246-the-design-run-waits-for-its-questions-a-decision-is-asked-once-and-ai-can-decide-is-a-recorded-delegation.md).

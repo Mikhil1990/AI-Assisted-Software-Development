@@ -12,6 +12,7 @@ from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.feature_planning import (
     FeaturePlanningAgent,
+    RepoDocsPickError,
     attach_ai_choices,
     resolve_carried_decisions,
     resolve_decision_claims,
@@ -140,6 +141,67 @@ def _apply_planning_inputs(context: ContextBus, slots: dict, manifest: dict) -> 
         context.metadata["clarifying_answers"] = slots["CLARIFYING_ANSWERS"]
     if slots.get("DOSSIER_LEARNINGS") and not context.metadata.get("dossier_learnings"):
         context.metadata["dossier_learnings"] = slots["DOSSIER_LEARNINGS"]
+
+
+def _prepare_repo_docs_choice(
+    context: ContextBus, slots: dict, manifest: dict, bundle: Optional[dict], *,
+    org_id: Optional[str], dossier_id: Optional[str], connection_id: Optional[str],
+) -> None:
+    """Spec phase-b/96 (ADR 0261): start from the request's saved choice of repo-docs pages
+    (VD10 — then no pick call) or from the rule (VD3), fill the slot with it, and leave the
+    choice on `context.metadata["repo_docs_choice"]` for Feature Planning's pick and fetch.
+    The choice is read and saved only on the DB-direct path with a request (VD9). No table
+    of contents means no choice at all (VD11)."""
+    from agent_core.cli.run_inputs import apply_repo_docs_choice, platform_pat, repo_docs_toc_pages, rule_choice
+
+    pages = repo_docs_toc_pages(bundle)
+    if not pages:
+        return
+    save = platform_pat() is None and bool(org_id and dossier_id and connection_id)
+    saved = None
+    if save:
+        conn = monitoring_db.get_connection()
+        try:
+            saved = monitoring_db.get_repo_docs_choice(conn, org_id, dossier_id, connection_id)
+        finally:
+            conn.close()
+    rule = rule_choice(bundle)
+    if saved:
+        # VD10: a saved page that no longer exists is dropped and listed as gone.
+        chosen = [[c["key"], c["reason"]] for c in saved["chosen"] if c["key"] in pages]
+        gone = [c["key"] for c in saved["chosen"] if c["key"] not in pages]
+    else:
+        chosen, gone = [list(kr) for kr in rule], []
+    have = {key for key, _ in chosen}
+    choice = {
+        "org_id": org_id, "dossier_id": dossier_id, "repo_connection_id": connection_id,
+        "save": save, "saved": saved is not None,
+        "toc_keys": list(pages), "fixed_keys": [key for key, reason in rule if reason == "fixed"],
+        "chosen": chosen, "skipped": [key for key in pages if key not in have], "gone": gone,
+        "ignored_asks": [], "pick_calls": 0, "plan_calls": 0,
+    }
+    apply_repo_docs_choice(slots, manifest, bundle, [tuple(kr) for kr in chosen], choice["skipped"], gone)
+    context.metadata["repo_docs_choice"] = choice
+
+
+def _save_repo_docs_choice(context: ContextBus, bundle: Optional[dict]) -> None:
+    """VD9/VD10: after the plan (questions or spec), the final choice is saved for the request
+    and repo through the table's one upsert — never through dossier meta (Review Note 10)."""
+    choice = context.metadata.get("repo_docs_choice")
+    if not choice or not choice["save"]:
+        return
+    from agent_core.cli.run_inputs import repo_docs_toc_pages
+
+    pages = repo_docs_toc_pages(bundle)
+    conn = monitoring_db.get_connection()
+    try:
+        monitoring_db.save_repo_docs_choice(
+            conn, choice["org_id"], choice["dossier_id"], choice["repo_connection_id"],
+            [{"key": key, "reason": reason, "version": pages[key]["version"]} for key, reason in choice["chosen"]],
+            choice["skipped"],
+        )
+    finally:
+        conn.close()
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
@@ -342,6 +404,10 @@ def _cmd_plan_against(args: argparse.Namespace, repo_root: Path) -> int:
     if learnings_file_text is not None:
         context.metadata["dossier_learnings"] = learnings_file_text
     _apply_planning_inputs(context, slots, manifest)
+    _prepare_repo_docs_choice(
+        context, slots, manifest, bundle,
+        org_id=getattr(args, "org_id", None), dossier_id=dossier_id, connection_id=connection_id,
+    )
 
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
@@ -493,16 +559,47 @@ def _run_feature_planning(
             conn.close()
 
     try:
-        planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
-        design_started = time.monotonic()
-        planning_agent.execute(
-            context,
-            phase=planning_phase,
-            analysis_handover_text=(
-                _analysis_handover_text(analysis_packet) if planning_phase == "design" else None
-            ),
+        planning_config = load_config(repo_root, agent="feature_planning")
+        # spec phase-b/96 VD6 (ADR 0122): the pick call is a copy of this config at low effort
+        # and an 8000-token ceiling — a smaller ceiling lets a reasoning model return nothing.
+        pick_update = {"reasoning_effort": "low", "max_tokens": 8000}
+        pick_config = planning_config.model_copy(
+            update={k: v for k, v in pick_update.items() if k in type(planning_config).model_fields}
         )
+        planning_agent = FeaturePlanningAgent(build_llm_client(planning_config), pick_client=build_llm_client(pick_config))
+        apply_choice = None
+        if context.metadata.get("repo_docs_choice"):
+            from functools import partial
+
+            from agent_core.cli.run_inputs import apply_repo_docs_choice
+
+            apply_choice = partial(
+                apply_repo_docs_choice, context.metadata["run_inputs_slots"], context.metadata["context_manifest"], bundle,
+            )
+        design_started = time.monotonic()
+        try:
+            planning_agent.execute(
+                context,
+                phase=planning_phase,
+                analysis_handover_text=(
+                    _analysis_handover_text(analysis_packet) if planning_phase == "design" else None
+                ),
+                apply_choice=apply_choice,
+            )
+        except RepoDocsPickError as exc:
+            # VD6: the same failure path an unreadable bundle takes (`_load_planning_inputs`).
+            from datetime import datetime, timezone
+
+            finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+            print(str(exc), file=sys.stderr)
+            choice = context.metadata["repo_docs_choice"]
+            if choice["save"]:
+                _set_run_inputs_error(choice["org_id"], choice["dossier_id"], {
+                    "phase": planning_phase, "reason": str(exc), "at": datetime.now(timezone.utc).isoformat(),
+                })
+            return 1
         design_seconds = time.monotonic() - design_started
+        _save_repo_docs_choice(context, bundle)
         if context.feature_plan:
             context.metadata.setdefault("produced_by", {})["feature_plan"] = "plan"
 
@@ -929,6 +1026,10 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         metadata={"repo_root": str(repo_root)},
     )
     _apply_planning_inputs(context, slots, manifest)
+    _prepare_repo_docs_choice(
+        context, slots, manifest, bundle,
+        org_id=packet.get("tenant_id"), dossier_id=dossier_id, connection_id=args.repo_connection_id,
+    )
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
     if context.product_understanding:
@@ -967,6 +1068,7 @@ def _cmd_level_2_against(args: argparse.Namespace, admitted, repo_root: Path) ->
         # phase (ADR 0217 §3) — the full run writes no acceptance criteria, so §12 could
         # never be signed. Ratifying §12 enqueues the Design run.
         planning_phase="analysis",
+        bundle=bundle,
     )
 
 
