@@ -5678,6 +5678,18 @@ def _open_next_sequence_step(conn, org_id: str, dossier_id: str) -> list:
     return opened
 
 
+def advance_live_stage(conn, org_id: str, dossier_id: Optional[str], resolved_by: Optional[str] = None) -> None:
+    """ADR 0267: open the live step's gate and queued questions, then release the held `level-2`
+    jobs and the held Design run if nothing holds them now. Run after every act that can change
+    what is live or what holds a run — a question answered, rejected or killed, an Analysis spec
+    signed — and by Restart. Idempotent: each step skips what it already opened or queued."""
+    if not dossier_id:
+        return
+    _open_next_sequence_step(conn, org_id, dossier_id)
+    _release_held_level_2(conn, org_id, dossier_id, resolved_by)
+    _release_held_design_run(conn, org_id, dossier_id, resolved_by)
+
+
 def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratified: list, new_ratified: list) -> list:
     """On a superseding level-1 (unit D10, ADR 0100 §6): a persona dropped from the
     ratified set has its still-**pending** gate marked `withdrawn` with a reason — never
@@ -5979,10 +5991,13 @@ def stalled_stage(conn, org_id: str, dossier: dict, approvals: Optional[List[dic
         if live not in _STALLABLE_STAGES:
             return None
         _, meta = split_dossier_claims(dossier.get("claims_json"))
-        # something to answer, or a run held for an answer
-        if (meta.get(HELD_LEVEL_2_META_KEY) or meta.get(HELD_DESIGN_RUN_META_KEY)
-                or (meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).get(live)):
+        # something to answer: a question card — ADR 0267: a queued question has no card, so it
+        # is not one, and a run held for it with nothing open is a stall Restart can advance
+        if any(a["status"] == "pending" for a in
+               db.find_planning_question_approvals(conn, org_id, dossier_id=dossier["id"])):
             return None
+        unopened = bool(meta.get(HELD_LEVEL_2_META_KEY) or meta.get(HELD_DESIGN_RUN_META_KEY)
+                        or (meta.get(PENDING_STAGE_QUESTIONS_META_KEY) or {}).get(live))
         # something to sign: an unsigned spec, or the live stage's own sign-off with its artifact ready
         spec = _dossier_feature_spec_packet(conn, org_id, dossier)
         if spec and spec["status"] == "draft":
@@ -5997,6 +6012,9 @@ def stalled_stage(conn, org_id: str, dossier: dict, approvals: Optional[List[dic
         if any(j["status"] in _ACTIVE_JOB_STATUSES for j in jobs):
             return None
         label = _STALLABLE_STAGES[live]
+        if unopened:
+            return {"stage_key": live, "reason": "Questions for this step were never opened",
+                    "can_restart": True, "cause": "unopened"}
         failed = jobs and jobs[0]["status"] in ("failed", "cancelled", "timed_out")
         reason = f"The last {label} run {jobs[0]['status'].replace('_', ' ')}" if failed else f"No {label} run is going"
         return {"stage_key": live, "reason": reason, "can_restart": bool(_restart_plan(conn, org_id, dossier, live))}
@@ -6592,8 +6610,8 @@ def _approve_planning_question(
     for run_id in sibling_runs:
         _maybe_resume_planning(conn, org_id, run_id)
     _close_spec_decisions(conn, org_id, approval, payload, list(answers))
-    _release_held_level_2(conn, org_id, payload.get("dossier_id"), resolved_by)
-    _release_held_design_run(conn, org_id, payload.get("dossier_id"), resolved_by)
+    # ADR 0267: the answer may make the next step live — open its queued questions, then release.
+    advance_live_stage(conn, org_id, payload.get("dossier_id"), resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -6795,9 +6813,9 @@ def _reject_planning_question(
             _maybe_resume_planning(conn, org_id, run_id)
         # ADR 0243: the reason is the answer of record, so the decision closes with it.
         _close_spec_decisions(conn, org_id, approval, payload, [reason] * len(payload.get("questions") or []))
-    # ADR 0242: a rejected or killed intake question no longer holds Analysis back.
-    _release_held_level_2(conn, org_id, payload.get("dossier_id"), resolved_by)
-    _release_held_design_run(conn, org_id, payload.get("dossier_id"), resolved_by)
+    # ADR 0242: a rejected or killed intake question no longer holds Analysis back;
+    # ADR 0267: open the step that is live now first, so its queued questions get a card.
+    advance_live_stage(conn, org_id, payload.get("dossier_id"), resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
 

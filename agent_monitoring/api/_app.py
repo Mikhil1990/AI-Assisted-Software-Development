@@ -5704,6 +5704,10 @@ def create_app(
                         conn, identity.org_id, db.get_packet(conn, identity.org_id, packet_id),
                         identity.email or identity.user_id,
                     )
+                    # ADR 0267: open the Design question a held run waits on.
+                    _helpers.advance_live_stage(
+                        conn, identity.org_id, packet["subject_id"], identity.email or identity.user_id,
+                    )
                 except Exception:
                     logger.exception("Design run enqueue failed for signed feature_spec %s", packet_id)
             return result
@@ -6141,6 +6145,10 @@ def create_app(
                             conn, identity.org_id, db.get_packet(conn, identity.org_id, packet["id"]),
                             identity.email or identity.user_id,
                         )
+                        # ADR 0267: the step opened above ran before this sign — open again.
+                        _helpers.advance_live_stage(
+                            conn, identity.org_id, dossier_id, identity.email or identity.user_id,
+                        )
                 except Exception:
                     logger.exception(
                         "sign-and-enqueue Design run failed for dossier %s section 12", dossier_id,
@@ -6173,6 +6181,12 @@ def create_app(
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
             actor = identity.email or identity.user_id
+            if stall.get("cause") == "unopened":
+                # ADR 0267: open the step's queued questions and release what nothing holds now —
+                # never start a held run past its question.
+                before = len(db.list_jobs(conn, identity.org_id))
+                _helpers.advance_live_stage(conn, identity.org_id, dossier_id, actor)
+                return {"stage_key": stall["stage_key"], "queued": len(db.list_jobs(conn, identity.org_id)) - before}
             queued = 0
             for kind, packet_id, repo in _helpers._restart_plan(conn, identity.org_id, dossier, stall["stage_key"]):
                 if kind == "design":

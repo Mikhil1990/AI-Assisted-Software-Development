@@ -958,6 +958,12 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        nothing before. ADR 0258 §2/§3: `GET /api/dossiers/{id}` derives `stall`; the owner's
        `POST /api/dossiers/{id}/restart-stage` re-runs the same starter (Design) or `_enqueue_level_2`
        (Analysis) while stalled — no poller, no write on read.
+       [ADR 0267](../../../decisions/0267-a-queued-question-is-not-a-waiting-question-answering-rejecting-or-killing-a-question-opens-the-live-steps-queued-questions.md) (2026-10-13): `_helpers.advance_live_stage` = `_open_next_sequence_step` (flushes the
+       live stage's `pending_stage_questions`) → `_release_held_level_2` → `_release_held_design_run`.
+       `_approve_planning_question` / `_reject_planning_question` call it instead of the two releases
+       (an answer that makes Analysis live opens its queued question, which then holds the jobs); the
+       packet Sign route and the §12 ratify call it after `queue_design_after_analysis_sign`. A held run
+       or queued question with no pending card is a stall (`cause: "unopened"`), and Restart runs the helper.
        ADR 0246 (D3): `_open_planning_question_gates` (replay-less callers: brief intake/queued
        flush, `_ask_spec_decisions`) reuses an answered twin (row written already resolved,
        `resolved_via` + `reused_answer`) or shares an open twin (`closes_spec_rows` on its
