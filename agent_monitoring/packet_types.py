@@ -90,7 +90,8 @@ PACKET_TYPES: dict = {
         # rejected alternatives Feature Planning emits in the same call. Optional and
         # omitted, never "" / [], when the agent produced nothing.
         # unit U13 (ADR 0190 §1): the decision ledger — two payload-only keys, omitted when
-        # empty. `decisions_required` rows are {question, owner_persona, why_blocks};
+        # empty. `decisions_required` rows are {question, owner_persona, why_blocks}, plus
+        # `options` (the question option shape) when the run offered answers (spec phase-b/98 VD3);
         # `decisions_verified` rows are {question, answer, closed_by_persona, origin_id},
         # plus `delegated_to_ai` (only when true) and `ai_choice` on a row the AI decided (ADR 0248 §1).
         # unit U21 (ADR 0208 §2, VD4): `risks` — {risk, why, source} rows, omitted when

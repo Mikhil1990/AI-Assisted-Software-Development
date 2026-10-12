@@ -44,9 +44,15 @@ something an earlier step may still change.
 
 ### Where do I actually decide?
 
-**Inside the request.** When something is waiting on you, the request page opens a **pop-up in the
-corner** holding it, with the decision buttons (see *Making a decision* below). You can minimize it
-and expand it again while you read the rest of the page.
+**Inside the request.** When something is waiting on you, the request page lists it in a small **list in
+the corner**. Click an item and a **large panel** opens with the full question (and, for a choice, a
+diagram of each option) or the document to sign, and the decision buttons (see *Making a decision*
+below). Close it with *Later* or Esc — your draft answers stay while the page is open. You can
+minimize the corner list while you read the rest of the page.
+
+When an option changes how the work flows, the question shows a small diagram of the workflow if
+you pick it, with one line on what changes for the people who use it and one on what it costs. A
+question that the plan needs settled before it can be built also says why it blocks the build.
 
 The **Inbox** shows one row per request, marked **Waiting on you** when it is your turn, with who it
 waits on and for how long. A request that is open but has nothing to decide right now stays in
@@ -204,7 +210,7 @@ from raising a concern outside your row. Say it in a note rather than staying si
 
 ### What do the buttons actually do?
 
-Six choices, in the pop-up in the corner of the request page, and the app tells you the consequence
+Six choices, in the panel that opens from the corner list on the request page, and the app tells you the consequence
 beside each one:
 
 | Button | What happens |

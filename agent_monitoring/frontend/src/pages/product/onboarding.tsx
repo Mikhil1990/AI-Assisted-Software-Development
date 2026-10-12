@@ -7,12 +7,15 @@ import {
   ApiError,
   fetchOnboarding,
   getRepoProfile,
+  isTransientError,
   putRepoProfile,
   repoProfileAction,
   reindexRepo,
   startOnboarding,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
+import { RECONNECTING } from "../../copy";
+import { usePoll } from "../../hooks/usePoll";
 import { Reveal, SubHeading } from "../../components/card-parts";
 import { Button } from "@/components/ui/button";
 import { relativeTime } from "../../format";
@@ -144,31 +147,40 @@ export function useOnboardingChecklist(orgId: string, repoId: string) {
   const [checklist, setChecklist] = useState<OnboardingChecklist | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
-  const pollRef = useRef<number | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
+  // Which repo the checklist on screen belongs to, so a failed first read of another repo
+  // never keeps this one's steps.
+  const shownFor = useRef<string | null>(null);
+
+  // ADR 0264 §1: a refresh that fails for a passing reason keeps the steps on screen and says
+  // "Reconnecting…"; a first read, a 401 or a 404 still shows its error state.
+  function read(): Promise<void> {
+    const key = `${orgId}/${repoId}`;
+    return fetchOnboarding(orgId, repoId)
+      .then((c) => {
+        shownFor.current = key;
+        setChecklist(c);
+        setError(null);
+        setReconnecting(false);
+      })
+      .catch((e) => {
+        if (shownFor.current === key && isTransientError(e)) setReconnecting(true);
+        else setError(e);
+        throw e;
+      });
+  }
 
   function load() {
-    fetchOnboarding(orgId, repoId).then(setChecklist).catch(setError);
+    read().catch(() => undefined);
   }
 
   useEffect(() => {
     load();
-    return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, repoId]);
 
-  useEffect(() => {
-    // A queued job polls too, so the checklist moves on when it starts.
-    const running = checklist?.status === "running" || checklist?.status === "queued";
-    if (running && pollRef.current === null) {
-      pollRef.current = window.setInterval(load, 2000);
-    } else if (!running && pollRef.current !== null) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checklist?.status]);
+  // A queued job polls too, so the checklist moves on when it starts.
+  usePoll(read, checklist?.status === "running" || checklist?.status === "queued", 2000);
 
   async function handleStart(scanRoot?: string) {
     const alreadyOnboarded = checklist && checklist.status !== "not_started";
@@ -189,7 +201,7 @@ export function useOnboardingChecklist(orgId: string, repoId: string) {
     }
   }
 
-  return { checklist, error, setError, starting, load, handleStart };
+  return { checklist, error, setError, reconnecting, starting, load, handleStart };
 }
 
 export type OnboardingState = ReturnType<typeof useOnboardingChecklist>;
@@ -294,7 +306,7 @@ export function RepoChecklist({
   isAdmin: boolean;
   state: OnboardingState;
 }) {
-  const { checklist, error, setError, load } = state;
+  const { checklist, error, setError, reconnecting, load } = state;
   const [profileBusy, setProfileBusy] = useState(false);
 
   async function handleRepoProfile(action: "template" | "skip") {
@@ -323,6 +335,11 @@ export function RepoChecklist({
   return (
     <div className="flex flex-col gap-3">
       {error ? <ErrorState error={error} /> : null}
+      {reconnecting && (
+        <p role="status" className={NOTE}>
+          {RECONNECTING}
+        </p>
+      )}
 
       {checklist?.stale && (
         <p className="m-0 flex items-center gap-1.5 text-sm text-warning">

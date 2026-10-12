@@ -157,6 +157,8 @@ class FeaturePlanResult(BaseModel):
     # (the A7 omit-when-empty pattern below).
     # unit A7 (ADR 0114 §4, VD9): an entry MAY additionally carry "options": a list of
     # {"text": str, "recommended": bool} — hence Dict[str, Any], not Dict[str, Optional[str]].
+    # spec phase-b/98 (ADR 0263, VD2): an option MAY also carry "flow" (a workflow diagram,
+    # kept as written), "users" and "trade_off" (one line each) — present only when written.
     # A question with no option lines and no kind keeps exactly {"question", "persona"}.
     questions: List[Dict[str, Any]] = Field(default_factory=list)
     spec_plan: str = ""
@@ -179,7 +181,9 @@ class FeaturePlanResult(BaseModel):
     # and the ids it cites as closing a row ({question, origin_id}). The closed rows'
     # answer/persona are never model output — plan_build resolves them from the recorded
     # answers (Review Note 3).
-    decisions_required: List[Dict[str, str]] = Field(default_factory=list)
+    # spec phase-b/98 VD3: an open row MAY also carry "options" — the same option shape as
+    # `questions` above (text, recommended, and optional flow/users/trade_off) — so Dict[str, Any].
+    decisions_required: List[Dict[str, Any]] = Field(default_factory=list)
     decisions_closed_claims: List[Dict[str, str]] = Field(default_factory=list)
     # ADR 0246 (D4): `{question, ai_choice}` the model states for a decision answered "AI can decide".
     ai_choices: List[Dict[str, str]] = Field(default_factory=list)

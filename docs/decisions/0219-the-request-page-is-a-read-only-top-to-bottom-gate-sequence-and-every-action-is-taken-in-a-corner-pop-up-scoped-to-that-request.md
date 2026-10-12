@@ -152,3 +152,7 @@ what follows is implementation-shape, recorded as that spec's own Verified Decis
   surface; ADR 0219 does not ask it to change and this review finds no reason to touch it.
 
 This closes the review S8 needs. The spec is [phase-b/81](../constitution/specs/phase-b/81-request-corner-pop-up/spec-plan.md).
+
+---
+
+**2026-10-12:** §2 and §3's "the tab is the action surface" — superseded in part by [ADR 0262](0262-a-question-or-sign-off-opens-in-a-large-centred-panel-on-the-persons-click-the-corner-dock-is-only-its-launcher.md) §11: the corner dock is only the launcher, and a click opens the large panel, where the question or sign-off is answered. The one-request scope, the tabs and the Inbox row stand.

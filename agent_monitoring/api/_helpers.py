@@ -2854,14 +2854,53 @@ def dossier_section_artifacts(conn, org_id: str, dossier: dict) -> dict:
     return out
 
 
+def _gates_bound_to(conn, org_id: str, dossier: dict, approvals: List[dict]) -> List[bool]:
+    """`(_gate_dossier(conn, a, org_id) or {}).get("id") == dossier["id"]` for each approval,
+    tried in `_gate_dossier`'s order, but with one batched run read instead of one to three
+    lookups per approval (ADR 0264 §2) — the request page polls this over the whole org."""
+    target = dossier["id"]
+    bound: List[Optional[bool]] = []
+    for a in approvals:
+        try:
+            data = json.loads(a.get("patch_data") or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        verdict = None
+        if isinstance(data, dict):
+            if data.get("dossier_id"):
+                verdict = data["dossier_id"] == target
+            elif data.get("feature_spec_packet_id"):
+                packet = db.get_packet(conn, org_id, data["feature_spec_packet_id"])
+                if packet and packet.get("subject_type") == "dossier":
+                    verdict = packet["subject_id"] == target
+        if verdict is None and not a.get("run_id"):
+            verdict = False
+        bound.append(verdict)
+    runs = db.get_runs_by_ids(
+        conn, org_id, sorted({a["run_id"] for a, v in zip(approvals, bound) if v is None})
+    )
+    for i, a in enumerate(approvals):
+        if bound[i] is not None:
+            continue
+        run = runs.get(a["run_id"])
+        if run and run.get("dossier_id"):
+            bound[i] = run["dossier_id"] == target
+        else:
+            # The dossier whose primary run it is: only this dossier's own primary run can name it.
+            bound[i] = a["run_id"] == dossier.get("primary_run_id") and (
+                db.get_dossier_by_run_id(conn, org_id, a["run_id"]) or {}
+            ).get("id") == target
+    return bound
+
+
 def dossier_gate_approvals(conn, org_id: str, dossier: dict, approvals: List[dict]) -> List[dict]:
     """Every gate that belongs to this request (spec phase-b/56, ADR 0184 §2): the primary
     run's gates plus those `_gate_dossier` binds by payload or run (`planning_question`,
     `ui_review`, `feature_spec_build`, native runs) — so the request page can decide them."""
     return [
-        a for a in approvals
+        a for a, bound in zip(approvals, _gates_bound_to(conn, org_id, dossier, approvals))
         if (dossier.get("primary_run_id") and a.get("run_id") == dossier["primary_run_id"])
-        or (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier["id"]
+        or bound
     ]
 
 
@@ -5952,9 +5991,8 @@ def stalled_stage(conn, org_id: str, dossier: dict, approvals: Optional[List[dic
             return None
         if live == "analysis" and not _live_handoffs(conn, org_id, dossier["id"]):
             return None  # level-1 not decided yet
-        for a in approvals:
-            if a["status"] == "pending" and (_gate_dossier(conn, a, org_id) or {}).get("id") == dossier["id"]:
-                return None
+        if any(_gates_bound_to(conn, org_id, dossier, [a for a in approvals if a["status"] == "pending"])):
+            return None
         jobs = _request_jobs(conn, org_id, dossier["id"])
         if any(j["status"] in _ACTIVE_JOB_STATUSES for j in jobs):
             return None

@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 334 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 342 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 349–351 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 309–348 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 297–308 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 129–296 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 357–359 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 317–356 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 305–316 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 129–304 |
 
 <!-- END GENERATED: log-index -->
 
@@ -286,6 +286,14 @@ ADRs (product-scope lift + the seven-step change order), one writing the repo-do
   requirement — still passes and dies in the worker. Done when each conditionally-required input is
   either expressed in argparse or exposed as a pure check `validate_job_argv` can call; a design
   conversation first, not a sweep.
+- [ ] (agent-context) **Intake asks people what the code knows** (queued 2026-10-12, parked from
+  [request 11](../constitution/requests/11-decisions-show-the-workflow-of-each-option/statements.md) #2–#3).
+  Intake writes most questions (67 of 109 in the 2026-10-12 prod snapshot) but reads only the product
+  profile, mirrored docs, repo profile, repo names and the request text — no code facts, no repo docs
+  pages, no incidents. The spec's `decisions_required` questions reach people with no options, no
+  recommendation, and `why_blocks` dropped. The QA agent's and Claude Code's `ask` questions were
+  not checked. Done when a request is opened that names what each question producer reads and what
+  it should read.
 - [x] (deployment) **ADO Boards webhook argv carries `--initiated-by`** — obsolete 2026-09-28: the ADO webhook was removed ([ADR 0226](../decisions/0226-work-is-taken-only-through-the-web-app-and-claude-code-the-ado-ticket-chain-and-the-ci-review-action-are-retired.md)). (found 2026-09-28 during the
   ADR 0224 smoke pass, pre-existing). `ado_boards_webhook.py` puts `--initiated-by ado-boards-webhook`
   in the `plan` argv; on the hosted branch (`AGENT_PLATFORM_API_URL`+`PAT` set) `POST /api/jobs`

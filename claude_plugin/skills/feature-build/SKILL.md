@@ -144,11 +144,30 @@ When a result or the task file raises a question you cannot settle from the code
 
 - A **simple tech question** the developer can answer from the code in front of them → ask the
   developer in this session. Write the answer under `## Mode A results`.
-- A **complex tech question** (it crosses repos or seams, or changes the design) →
-  `agent-cli ask --dossier-id <id> --question "[tech_lead|technical] <the question>"`, or
-  `"[architect|technical] <the question>"` for an architecture question.
-- A **product, business or scope question** → `agent-cli ask --dossier-id <id> --question
-  "[<product persona>|<kind>] <the question>"` with the existing product personas.
+- A **complex tech question** (it crosses repos or seams, or changes the design) → persona
+  `tech_lead` (or `architect` for an architecture question), kind `technical`.
+- A **product, business or scope question** → the existing product personas and their kind
+  (`product_manager|product_intent`, `domain_expert|business_rule`,
+  `business_stakeholder|scope_priority`, `ux_designer|ux`, `security_compliance|security_constraint`).
+
+For both, write a questions file and pass it to
+`agent-cli ask --dossier-id <id> --questions-file <file>`:
+
+```json
+{"questions": [{"question": "<the question, in the persona's own words>",
+  "persona": "<persona>", "kind": "<kind>",
+  "options": [{"text": "<an answer>", "recommended": true,
+               "users": "<one line: what changes for the people who use it>",
+               "trade_off": "<one line: what it costs>",
+               "flow": "<the workflow if this is picked, top to bottom>"},
+              {"text": "<another answer>", "recommended": false}]}]}
+```
+
+Give two to four options and mark exactly one `recommended`; an open question gets one option,
+your answer, marked `recommended`. Add `flow`, `users` and `trade_off` only when picking the
+option changes a workflow of three or more steps: `flow` at most 48 characters wide and about 14
+lines, the changed step marked "◀ new" (or "◀ changed", "◀ removed"), "◀" never used as an arrow.
+No code, file or service names for a business persona. Never shorten the question or option text.
 
 **After any `ask`:** write the question and the approval id it returned into the work file, tell
 the developer what you are waiting on and who has it, then **stop**. Do not continue to Mode B. The

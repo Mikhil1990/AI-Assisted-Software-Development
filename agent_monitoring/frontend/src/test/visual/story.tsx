@@ -133,6 +133,35 @@ const DOSSIER = {
   approvals: [
     { ...base, id: "g1", run_id: null, type: "feature_spec", persona: "product_manager", assigned_to: "user-1" },
     { ...base, id: "g2", run_id: null, type: "security_review", persona: "security_compliance", assigned_to: "user-2" },
+    // spec phase-b/97 fixture: one gate with three questions (diagram, wide diagram, no diagram) …
+    { ...base, id: "q1", run_id: null, type: "planning_question", persona: "product_manager", assigned_to: "user-1",
+      patch_data: JSON.stringify({ round: 1, stage: "plan", questions: [
+        { question: "When should the digest go out?", options: [
+          { text: "Every morning at 07:00 in each person's timezone. Best for dispatchers.", recommended: true,
+            flow: "┌─ New digest job ───────────┐\n│  collects sessions   ◀ new │\n└────────────┬───────────────┘\n             ▼\n      email to each team", users: "Dispatchers read it before the first shift.", trade_off: "One job per timezone to run." },
+          { text: "Once a day at 07:00 UTC for everyone.", recommended: false,
+            flow: "Scheduler ──▶ Digest job ──▶ Email\n  (07:00 UTC)    ◀ one run", users: "Everyone, at the same moment.", trade_off: "Late for some timezones." },
+          { text: "Weekly on Monday.", recommended: false,
+            flow: "Scheduler ──▶ Weekly job ──▶ Email", users: "Managers.", trade_off: "Too late to act on." },
+          { text: "Only when a team asks for it.", recommended: false,
+            flow: "Button ──▶ Digest job ──▶ Email\n<b>x</b> literal text", users: "Team leads.", trade_off: "Nobody remembers to ask." },
+        ] },
+        { question: "Where does a long path through the system go?", options: [
+          { text: "Through the queue, then the worker, then the mailer, then the audit log.", recommended: false,
+            flow: "Web app ──▶ Queue ──▶ Worker ──▶ Mailer ──▶ Audit log ──▶ Archive ──▶ Report builder ──▶ Dashboard" },
+          { text: "Straight from the web app.", recommended: false, flow: "Web app ──▶ Mailer" },
+        ] },
+        { question: "Anything else we should know before planning?", options: [
+          { text: "No, go ahead.", recommended: false }, { text: "Ask me again after the first draft.", recommended: false },
+        ] },
+      ] }) },
+    // … and one gate assigned to someone else (read-only for the viewer).
+    { ...base, id: "q2", run_id: null, type: "planning_question", persona: "domain_expert", assigned_to: "user-2",
+      patch_data: JSON.stringify({ round: 1, stage: "plan", questions: [
+        { question: "Which teams are in scope?", options: [
+          { text: "All teams.", recommended: true, flow: "All teams ──▶ Digest" }, { text: "Pilot teams only.", recommended: false, flow: "Pilot ──▶ Digest" },
+        ] },
+      ] }) },
   ],
   level_1: { ...base, id: "l1", run_id: null, type: "level_1_decision", persona: "product_manager", assigned_to: "user-1",
     patch_data: JSON.stringify({ dispatch: {

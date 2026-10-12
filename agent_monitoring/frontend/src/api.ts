@@ -80,6 +80,12 @@ export class ApiError extends Error {
   }
 }
 
+// ADR 0264 §1: a refresh that fails this way may succeed on the next tick, so a page that
+// already shows data keeps it. No response (0), a server error, a timeout or a rate limit.
+export function isTransientError(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 0 || e.status >= 500 || e.status === 408 || e.status === 429);
+}
+
 const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 // `fetch` has no default timeout. Without this, a backend that accepts the socket but
@@ -88,8 +94,11 @@ const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 // the "page stuck" report. A timeout turns that into an ApiError the existing
 // ErrorState/Retry path already renders.
 const REQUEST_TIMEOUT_MS = 20000;
+// ADR 0264 §3: the four buttons that wait on a model inside the web request. Each model call is
+// capped at 15–20 s on the server; this sits above that cap plus the database time.
+const MODEL_CALL_TIMEOUT_MS = 45000;
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, timeoutMs = REQUEST_TIMEOUT_MS): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = { Accept: "application/json", ...(init?.headers as Record<string, string> | undefined) };
   // Attach the CSRF token on state-changing calls. It's a no-op (and harmless) when the
@@ -114,14 +123,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       credentials: "include",
       headers,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {
     // AbortError (our timeout) and TypeError (offline / connection refused) both surface
     // as ApiError so callers have one error shape to handle. 0 = "never reached a
     // status", distinct from any real HTTP code.
     const timedOut = e instanceof DOMException && e.name === "TimeoutError";
-    throw new ApiError(0, timedOut ? `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s` : "Network error — could not reach the server");
+    throw new ApiError(0, timedOut ? `Request timed out after ${timeoutMs / 1000}s` : "Network error — could not reach the server");
   }
   return handleResponse<T>(res);
 }
@@ -452,7 +461,7 @@ export function validateCloudGrant(
   return request<CloudGrantValidation>(`/orgs/${orgId}/cloud-grants/${cloud}/validate`, {
     method: "POST",
     headers: cloudAuthHeaders(capabilityToken),
-  });
+  }, MODEL_CALL_TIMEOUT_MS);
 }
 
 // Removes OUR record. It revokes nothing — see CLOUD_REVOCATION_STEP in components/ConnectCloud.tsx,
@@ -540,7 +549,7 @@ export function postProfileAnswer(body: {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...body, produced_by: "interview" }),
-  });
+  }, MODEL_CALL_TIMEOUT_MS);
 }
 
 // ADR 0155 — propose answers for the product's still-unresolved critical fields from
@@ -555,7 +564,7 @@ export function fetchCriticalClarificationProposals(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
-  });
+  }, MODEL_CALL_TIMEOUT_MS);
 }
 
 // unit U3 (ADR 0140 §2, VD9): the AI-led interview's open clarifying questions — the
@@ -1425,7 +1434,7 @@ export function uploadPacket(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ type, subject_id: subjectId, document }),
-  });
+  }, MODEL_CALL_TIMEOUT_MS);
 }
 
 // unit D10 (ADR 0035, ADR 0099 §5): the only call that moves a packet to `signed` — a

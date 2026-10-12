@@ -248,7 +248,8 @@ function ProposalCard({
         {changing ? (
           <>
             <Button size="sm" disabled={busy || replacement.length === 0} onClick={() => send({ value: replacement })}>
-              Save answer
+              {/* A free-text answer may be matched to an option by a model (ADR 0264 §3). */}
+              {busy ? "Saving…" : "Save answer"}
             </Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setChanging(false)}>
               Cancel
@@ -293,12 +294,15 @@ function ClarifyCritical({
   const [proposals, setProposals] = useState<CriticalClarificationProposal[] | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // ADR 0264 §3: the suggest call waits on a model, so the button says what it is doing.
+  const [suggesting, setSuggesting] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   async function handleSuggest() {
     if (!text.trim()) return;
     setBusy(true);
+    setSuggesting(true);
     setError(null);
     setUnavailable(false);
     try {
@@ -310,6 +314,7 @@ function ClarifyCritical({
       setError(e);
     } finally {
       setBusy(false);
+      setSuggesting(false);
     }
   }
 
@@ -361,7 +366,7 @@ function ClarifyCritical({
           disabled={busy || !text.trim()}
           onClick={handleSuggest}
         >
-          Suggest answers
+          {suggesting ? "Checking your note…" : "Suggest answers"}
         </Button>
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
           Cancel

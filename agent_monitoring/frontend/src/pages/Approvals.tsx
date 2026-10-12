@@ -693,7 +693,7 @@ export function ApprovalCard({
   let pqQuestions: {
     question: string;
     persona?: string | null;
-    options?: { text: string; recommended: boolean }[];
+    options?: { text: string; recommended: boolean; flow?: string; users?: string; trade_off?: string }[];
   }[] = [];
   let pqRound = 1;
   let pqAnswers: string[] = [];

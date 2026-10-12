@@ -133,7 +133,9 @@ _REQUIRED_PERSONAS_PART_B = """Return a single JSON object, nothing else:
          "kind": "<the matching question kind — see the register below>",
          "target_stage": "<which of the seven stage_path stages the answer actually belongs to \
 — omit when you are not sure, it defaults sensibly>",
-         "options": [{"text": "<an answer>", "recommended": <true for exactly one>}]}
+         "options": [{"text": "<an answer>", "recommended": <true for exactly one>,
+                      "flow": "<optional — the workflow diagram, per the question rules>",
+                      "users": "<optional — one line>", "trade_off": "<optional — one line>"}]}
       ],
       "sources": [
         {"arc42_section": "<section number you read>", "version_read": <its version, if given>}
@@ -147,6 +149,7 @@ _REQUIRED_PERSONAS_PART_B = """Return a single JSON object, nothing else:
   }
 
 Rules:
+""" + _GATE_QUESTION_RULES_TEXT + """
 - "touches.repos" may contain ONLY names from the "Connected repos" list, copied exactly. \
 Never invent, shorten or reformat a name; when none of the listed repos is touched, or the \
 list is empty, return [].
@@ -278,7 +281,21 @@ def _clean_decision_needed(d: dict) -> Dict[str, Any]:
         if isinstance(o, dict):
             text = str(o.get("text") or "").strip()
             if text:
-                options.append({"text": text, "recommended": bool(o.get("recommended"))})
+                option: Dict[str, Any] = {"text": text, "recommended": bool(o.get("recommended"))}
+                # spec phase-b/98 VD6 (ADR 0263 §2): the diagram and its two lines are kept as
+                # written — never stripped, cut or wrapped. Empty is dropped; non-string warns.
+                for key in ("flow", "users", "trade_off"):
+                    value = o.get(key)
+                    if isinstance(value, str):
+                        if value:
+                            option[key] = value
+                    elif value is not None:
+                        logger.warning(
+                            "product_understanding._clean_decision_needed: option %r of question %r "
+                            "has a non-string %r — dropped.",
+                            text, cleaned["question"], key,
+                        )
+                options.append(option)
         else:
             text = str(o or "").strip()
             if text:

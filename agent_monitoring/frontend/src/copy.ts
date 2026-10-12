@@ -178,6 +178,9 @@ export const INBOX_IN_PROGRESS = {
   note: "In progress — nothing to decide right now",
 } as const;
 
+/** A refresh failed but the page still shows what it had (ADR 0264 §1). */
+export const RECONNECTING = "Reconnecting… showing what we had a moment ago.";
+
 /** How long an item has waited. Replaces `fresh` / `aging` / `stalled`. */
 export const AGE_BAND_LABEL = {
   fresh: "new",
@@ -650,6 +653,9 @@ export const AI_DECISION = {
   notStated: "decided by the AI — its choice was not stated",
   condition: (said: string) => ` · the person asked: ${said}`,
 } as const;
+
+// spec phase-b/98 VD5 (ADR 0263 §6): the muted line under a spec decision's question.
+export const SPEC_DECISION_WHY = (why: string) => `Why this blocks the build: ${why}`;
 
 /** ADR 0248 §2: what a person typed after "AI can decide" ("" for the bare button answer). */
 function delegationCondition(answer: string): string {

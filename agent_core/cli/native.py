@@ -652,10 +652,53 @@ def cmd_ready_work(args: argparse.Namespace) -> int:
     return 0
 
 
+def _read_questions_file(path: str, personas, kind_owners) -> Optional[list]:
+    """spec phase-b/98 VD1: the questions of `--questions-file`, sent as read. Each question is
+    checked for persona and kind as `--question` is; each option needs `text`, a string `flow` /
+    `users` / `trade_off` when given, and at most one `recommended`. A refusal prints the
+    question it names and returns None (exit 1)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as exc:
+        print(f"Error: could not read --questions-file {path!r}: {exc}", file=sys.stderr)
+        return None
+    questions = data.get("questions") if isinstance(data, dict) else None
+    if not isinstance(questions, list) or not questions:
+        print('Error: --questions-file must hold {"questions": [ ... ]} with at least one question', file=sys.stderr)
+        return None
+    for q in questions:
+        text = q.get("question") if isinstance(q, dict) else None
+        if not isinstance(text, str) or not text.strip():
+            print(f"Error: a question in --questions-file has no question text: {q!r}", file=sys.stderr)
+            return None
+        persona, kind = q.get("persona"), q.get("kind")
+        if not isinstance(persona, str) or not isinstance(kind, str) or persona not in personas or kind not in kind_owners:
+            print(f"Error: unknown persona or kind on question {text!r}", file=sys.stderr)
+            return None
+        options = q.get("options", [])
+        if not isinstance(options, list):
+            print(f"Error: options must be a list on question {text!r}", file=sys.stderr)
+            return None
+        for o in options:
+            if not isinstance(o, dict) or not isinstance(o.get("text"), str) or not o["text"].strip():
+                print(f"Error: an option without text on question {text!r}", file=sys.stderr)
+                return None
+            for key in ("flow", "users", "trade_off"):
+                if key in o and not isinstance(o[key], str):
+                    print(f"Error: option {o['text']!r} has a non-string {key!r} on question {text!r}", file=sys.stderr)
+                    return None
+        if sum(1 for o in options if o.get("recommended") is True) > 1:
+            print(f"Error: more than one recommended option on question {text!r}", file=sys.stderr)
+            return None
+    return questions
+
+
 def cmd_ask(args: argparse.Namespace) -> int:
     """`POST /api/runtime/questions` (unit U19, ADR 0204 §3, VD8) — a Claude Code session
     asks questions mid-build. Each `--question` is `"[persona|kind] text"`; persona and
-    kind are checked against the same vocabulary the planning parser uses. Every question
+    kind are checked against the same vocabulary the planning parser uses. `--questions-file`
+    (spec phase-b/98 VD1) sends questions with options instead. Every question
     blocks (ADR 0218 §6); the answer arrives through `ready-work`'s `answered_questions`."""
     import re
 
@@ -666,8 +709,13 @@ def cmd_ask(args: argparse.Namespace) -> int:
         print("Error: AGENT_PLATFORM_PAT is not set.", file=sys.stderr)
         return 1
 
-    questions = []
-    for raw in args.question:
+    if getattr(args, "questions_file", None):
+        questions = _read_questions_file(args.questions_file, GATE_QUESTION_PERSONAS, QUESTION_KIND_OWNERS)
+        if questions is None:
+            return 1
+    else:
+        questions = []
+    for raw in args.question or []:
         match = re.match(r"^\s*\[([^\]|]+)\|([^\]]+)\]\s*(.+)$", raw, re.DOTALL)
         if not match:
             print(f"Error: --question must read \"[persona|kind] text\", got: {raw!r}", file=sys.stderr)

@@ -84,6 +84,10 @@ Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-
   proposed answer — on an open-ended one). A reply that offers none still parses: the key is absent
   (never `[]`) and the question opens. At most one option carries `recommended: true`; it is never
   preselected as the answer.
+  Since spec phase-b/98 ([ADR 0263](../../decisions/0263-each-question-option-carries-its-workflow-diagram-and-two-lines-written-by-the-same-call-that-writes-the-question.md)) an option may also carry `flow` (a workflow diagram,
+  kept as written), `users` and `trade_off`, read from `users:` / `trade_off:` lines and a
+  ```` ```flow ```` fence under the option line; inside a fence no line is a question, option or heading.
+  A `decisions_required` row may carry the same `options` (VD3).
 
 ## Algorithm
 

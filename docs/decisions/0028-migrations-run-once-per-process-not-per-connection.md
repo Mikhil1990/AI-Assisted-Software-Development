@@ -2,6 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-08-26
+**Amended by:** [ADR 0264](0264-a-refresh-that-fails-keeps-the-page-the-person-is-reading.md) — a failed refresh keeps loaded data; four model buttons carry a 45 s per-call limit.
 
 ## Context
 

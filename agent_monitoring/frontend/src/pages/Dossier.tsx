@@ -40,8 +40,10 @@ import {
   setAutoDelegation,
   signPacket,
   uploadPacket,
+  isTransientError,
 } from "../api";
 import ErrorState from "../components/ErrorState";
+import { usePoll } from "../hooks/usePoll";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
 import RecommendationsBlock from "../components/RecommendationsBlock";
@@ -65,11 +67,13 @@ import {
   WAITING_ON_YOU_NONE,
   humaniseKey,
   personaLabel,
+  RECONNECTING,
 } from "../copy";
 import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import { ApprovalCard, FeatureBriefLogView } from "./Approvals";
+import DecisionPanel, { DocOutline } from "./DecisionPanel";
 import TestPlanByCriterion from "../components/TestPlanByCriterion";
 import { stripFrontmatter } from "./Sessions";
 import { repoLabel } from "./product/repos";
@@ -797,7 +801,7 @@ function promotedIdsOf(dossier: Dossier): Set<string> {
 // unit U38 (ADR 0219 §2-§5 Review, spec phase-b/81 VD4): the section's own content —
 // everything a signer is asked to read before deciding. Factored out of `SectionCard` so
 // there is exactly one render path for it: `SectionCard` calls this read-only, from the
-// page; the sign-off pop-up tab (`SignoffTabBody`, below) calls it interactively, rendering
+// page; the sign-off pop-up tab (`SignoffPanel`, below) calls it interactively, rendering
 // the action control beneath it itself (VD5) — this function never renders a control, so
 // the two callers can never silently fork what a signer is shown (ADR 0113 §1).
 function SectionCardBody({
@@ -1231,7 +1235,7 @@ function SectionCard({
         />
         <SectionStatusBadge status={status} />
         {/* ADR 0222: read-only, everywhere on the page — assigning is now a pop-up-only
-            control (`SignoffTabBody`), same as every other action on this request. */}
+            control (`SignoffPanel`), same as every other action on this request. */}
         {autoDeleg ? (
           <Tooltip
             content={`An agent decides for this role. Turned on by ${memberName(membersById.get(autoDeleg.enabled_by), autoDeleg.enabled_by)}.`}
@@ -1269,12 +1273,14 @@ function SectionCard({
   );
 }
 
-// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD5): the sign-off tab's own action control,
-// recovered from what phase-b/80 (S7) deleted from `SectionCard`'s footer — now the
-// pop-up's, not the page's. `SectionCardBody` above renders the same content the page's
-// (now read-only) block shows; this component adds exactly the control that used to sit
-// beneath it, moved verbatim.
-function SignoffTabBody({
+// unit U54 (ADR 0262, spec phase-b/97 VD10/VD15): a sign-off in the large panel — the document
+// (`SectionCardBody`, still the one render path, ADR 0113 §1) beside a rail that carries what is
+// being signed and the two verbs. Each rail row shows only when its source exists. The verbs are
+// the same calls the corner pop-up made: `ratifyDossierSection` / `sendBackDossierSection` for
+// §11/§12, `DecisionActions` for a gated section. On a phone the rail is one summary line and
+// the verbs move to the footer (`DecisionPanel` places `actions`).
+function SignoffPanel({
+  item,
   section,
   dossier,
   packets,
@@ -1282,10 +1288,13 @@ function SignoffTabBody({
   members,
   membersById,
   orgId,
-  canAct,
-  waitingReason,
+  items,
+  drafts,
+  setDrafts,
+  onClose,
   onAction,
 }: {
+  item: RequestFlowItem;
   section: DossierSection;
   dossier: Dossier;
   packets: Packet[];
@@ -1293,8 +1302,10 @@ function SignoffTabBody({
   members: OrgMember[];
   membersById: Map<string, OrgMember>;
   orgId: string | undefined;
-  canAct: boolean;
-  waitingReason: string | undefined;
+  items: RequestFlowItem[];
+  drafts: Record<string, string[]>;
+  setDrafts: (update: (current: Record<string, string[]>) => Record<string, string[]>) => void;
+  onClose: () => void;
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -1305,18 +1316,11 @@ function SignoffTabBody({
   const gate = findGateApproval(dossier.approvals, section.key);
   const artifact = dossier.section_artifacts?.[section.key];
   const status = dossier.sections[section.key];
+  const canAct = item.canAct;
   // The closing go/no-go: §01 past its intake card — `ratified`, or `not_required` when the
   // PM signs it (same test as `showFeatureScore`). It has no send-back (ADR 0230 2026-10-03).
   const isClosingGoNoGo = section.key === "01" && status !== "pending_review";
   const isDirectRatify = directRatifySections(dossier).has(section.key);
-  const assignedUserId = dossier.claims[section.persona];
-  const autoDeleg = dossier.auto_delegations?.[section.persona];
-  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
-
-  function handleAssign(userId: string) {
-    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
-    run(() => assignDossierPersona(dossier.id, section.persona, userId));
-  }
   // unit A7 (ADR 0114 §4, VD10, spec phase-b/81 VD5): the same one-click recycle-reason
   // suggestions §03's card carried before S7 deleted them — re-derived here from the
   // current `feature_spec` packet, since nothing stores them anywhere else.
@@ -1325,6 +1329,19 @@ function SignoffTabBody({
   const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
     ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
     : [];
+
+  // VD15: each fact shows only when its source exists.
+  const version = artifact?.version ?? gate?.current_artifact_versions?.[section.key] ?? (section.key === "03" ? specPacket?.version : undefined);
+  const specRisks = Array.isArray(specPacket?.payload_json?.risks) ? (specPacket!.payload_json.risks as FeatureRisk[]) : [];
+  const buildRisks =
+    section.key === "11"
+      ? [...(dossier.feature_brief?.appends ?? [])]
+          .reverse()
+          .find((a) => a.gate === "test_coverage" && Array.isArray(a.risks))?.risks ?? []
+      : [];
+  const risks = section.key === "11" ? [...specRisks, ...buildRisks] : section.key === "03" ? specRisks : [];
+  // VD18: pending question items on this request in this sign-off's stage — the dock's own list.
+  const openQuestions = item.stageKey ? items.filter((i) => i.kind === "question" && i.stageKey === item.stageKey).length : 0;
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -1339,44 +1356,224 @@ function SignoffTabBody({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      <SectionCardBody
-        section={section}
-        dossier={dossier}
-        packets={packets}
-        gate={gate}
-        artifact={artifact}
-        interactive={true}
-        orgId={orgId}
-        membersById={membersById}
-        canAct={canAct}
-        onAction={onAction}
-        error={null}
-      />
-      {/* ADR 0222: assignment moved here from the page (`SectionCard`) — the pop-up is
-          the request's only control surface now, this included. Admin-only, per ADR 0050. */}
-      {isAdmin && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>Assigned to</span>
-          {autoDeleg ? (
-            <Tooltip
-              content={`An agent decides for this role. Turned on by ${memberName(membersById.get(autoDeleg.enabled_by), autoDeleg.enabled_by)}.`}
+  const actions = !canAct ? null : isDirectRatify ? (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <Button variant="success" loading={busy} onClick={() => run(() => ratifyDossierSection(dossier.id, section.key))}>
+          <CheckCircle2 className="size-4" aria-hidden />
+          Sign off
+        </Button>
+        {!sendingBack && (
+          <Button variant="secondary" onClick={() => setSendingBack(true)}>
+            Send back…
+          </Button>
+        )}
+      </div>
+      {sendingBack && (
+        <div className="flex w-full flex-col gap-2">
+          <textarea
+            className="min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
+            placeholder="What needs to change before you can sign this?"
+            aria-label="Reason for sending back"
+            value={backReason}
+            onChange={(e) => setBackReason(e.target.value)}
+          />
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              loading={busy}
+              disabled={!backReason.trim()}
+              onClick={() =>
+                run(async () => {
+                  await sendBackDossierSection(dossier.id, section.key, backReason.trim());
+                  setSendingBack(false);
+                  setBackReason("");
+                })
+              }
             >
-              <span tabIndex={0}>
-                <Badge tone="info">
-                  <Bot aria-hidden />
-                  Auto
-                </Badge>
-              </span>
-            </Tooltip>
-          ) : (
+              Send back
+            </Button>
+            <Button variant="secondary" onClick={() => setSendingBack(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  ) : (
+    gate && (
+      <DecisionActions
+        approval={gate}
+        onResolved={onAction}
+        canDecide={canAct}
+        approveLabel={
+          isClosingGoNoGo ? "Approve (go/no-go)" : gate.type === "test_coverage" ? TEST_PLAN.approveLabel : "Approve"
+        }
+        allowSendBack={!isClosingGoNoGo}
+        suggestedReasons={
+          section.key === "03" && specAlternatives.length > 0
+            ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
+            : undefined
+        }
+      />
+    )
+  );
+
+  return (
+    <DecisionPanel
+      item={item}
+      subtitle={stageLabel(dossier, item.stageKey)}
+      drafts={drafts}
+      setDrafts={setDrafts}
+      waitingNote={<NotYoursNote persona={section.persona} reason={item.waitingReason} />}
+      footerExtra={
+        <AssigneeFooter
+          item={item}
+          dossier={dossier}
+          isAdmin={isAdmin}
+          members={members}
+          membersById={membersById}
+          onAction={onAction}
+        />
+      }
+      signoff={({ docRef }) => ({
+        doc: (
+          <SectionCardBody
+            section={section}
+            dossier={dossier}
+            packets={packets}
+            gate={gate}
+            artifact={artifact}
+            interactive={true}
+            orgId={orgId}
+            membersById={membersById}
+            canAct={canAct}
+            onAction={onAction}
+            error={null}
+          />
+        ),
+        summary: (
+          <>
+            You sign{version !== undefined ? ` — Version ${version}` : ""}
+            {risks.length > 0 ? ` · ${risks.length} named risk${risks.length === 1 ? "" : "s"}` : ""}
+            {openQuestions > 0 ? ` · ${openQuestions} open question${openQuestions === 1 ? "" : "s"}` : ""}
+          </>
+        ),
+        rail: (
+          <>
+            {version !== undefined && (
+              <div className="flex flex-col gap-0.5" data-rail-row="version">
+                <p className="m-0 text-xs font-semibold text-fg">You sign</p>
+                <p className="m-0 text-sm text-muted">Version {version}</p>
+              </div>
+            )}
+            {risks.length > 0 && (
+              <div className="flex flex-col gap-0.5" data-rail-row="risks">
+                <p className="m-0 text-xs font-semibold text-fg">Risks</p>
+                <p className="m-0 text-sm text-muted">{risks.length} named</p>
+                <ul className="m-0 flex list-disc flex-col gap-0.5 pl-4 text-xs text-muted">
+                  {risks.map((r, i) => (
+                    <li key={i}>{r.risk}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {openQuestions > 0 && (
+              <div className="flex flex-col gap-0.5" data-rail-row="questions">
+                <p className="m-0 text-xs font-semibold text-fg">Open questions</p>
+                <p className="m-0 text-sm text-muted">{openQuestions}</p>
+              </div>
+            )}
+            {actions && <div data-rail-row="actions">{actions}</div>}
+            {error && <p role="alert" className={ALERT}>{error}</p>}
+            <DocOutline scrollRef={docRef} />
+          </>
+        ),
+        actions: (
+          <>
+            {actions}
+            {error && <span role="alert" className="text-xs text-danger">{error}</span>}
+          </>
+        ),
+      })}
+      onClose={onClose}
+      onSent={onAction}
+    />
+  );
+}
+
+// unit U54 (ADR 0262 §11, spec phase-b/97 VD): "Assigned to <name> · Change" in the footer of
+// every question and sign-off — the one home of the assignee controls (the old in-body rows,
+// the question and sign-off pickers, are gone). "Change" is admin-only (ADR
+// 0050); everyone else sees the name. A question reuses `assignDossierPersona` exactly as before
+// (it sets the persona claim *and* backfills the approval's `assigned_to`); a sign-off whose
+// persona may be covered by an agent also offers the Auto checkbox.
+function AssigneeFooter({
+  item,
+  dossier,
+  isAdmin,
+  members,
+  membersById,
+  onAction,
+}: {
+  item: RequestFlowItem;
+  dossier: Dossier;
+  isAdmin: boolean;
+  members: OrgMember[];
+  membersById: Map<string, OrgMember>;
+  onAction: () => void;
+}) {
+  const [changing, setChanging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const persona = item.persona;
+  if (!persona) return null;
+  const autoDeleg = dossier.auto_delegations?.[persona];
+  const autoEligible = item.kind === "signoff" && COVERED_AUTO_PERSONAS.has(persona);
+  const resolvedUserId = item.assignedTo ?? dossier.claims[persona] ?? (item.kind === "question" ? orgAdminId(members) : null) ?? null;
+  const name = autoDeleg
+    ? "Auto"
+    : resolvedUserId
+      ? memberName(membersById.get(resolvedUserId), resolvedUserId)
+      : "Unassigned";
+
+  async function run(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onAction();
+      setChanging(false);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-xs text-muted" data-assignee-footer>
+      <span>
+        Assigned to <span className="font-medium text-fg">{name}</span>
+      </span>
+      {isAdmin && !changing && (
+        <button
+          type="button"
+          className="cursor-pointer border-0 bg-transparent p-0 text-xs text-accent-fg underline-offset-2 hover:underline"
+          onClick={() => setChanging(true)}
+        >
+          · Change
+        </button>
+      )}
+      {isAdmin && changing && (
+        <>
+          {!autoDeleg && (
             <select
-              aria-label={`Who signs as ${section.personaLabel}`}
+              aria-label={`Who answers as ${personaLabel(persona)}`}
               className={`${INPUT} h-7 max-w-44 py-0 text-xs`}
               disabled={busy}
-              value={assignedUserId ?? ""}
-              onChange={(e) => handleAssign(e.target.value)}
+              value={item.assignedTo ?? dossier.claims[persona] ?? ""}
+              onChange={(e) => e.target.value && run(() => assignDossierPersona(dossier.id, persona, e.target.value))}
             >
               <option value="">— unassigned —</option>
               {members.map((m) => (
@@ -1396,8 +1593,8 @@ function SignoffTabBody({
                   onChange={(e) =>
                     run(() =>
                       e.target.checked
-                        ? setAutoDelegation(dossier.id, section.persona)
-                        : clearAutoDelegation(dossier.id, section.persona),
+                        ? setAutoDelegation(dossier.id, persona)
+                        : clearAutoDelegation(dossier.id, persona),
                     )
                   }
                 />
@@ -1405,107 +1602,9 @@ function SignoffTabBody({
               </label>
             </Tooltip>
           )}
-        </div>
+        </>
       )}
-      {/* unit U40 (spec phase-b/83 VD2, ADR 0222): a viewer who may not act sees the
-          content, and this one line where the controls would be — a request-level reason
-          (background work, a missing artifact, someone else's turn) takes priority over
-          the plain "not yours" note. */}
-      {waitingReason ? (
-        <NotYoursNote persona={section.persona} reason={waitingReason} />
-      ) : !canAct ? (
-        <NotYoursNote persona={section.persona} />
-      ) : isDirectRatify ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <Button variant="success" loading={busy} onClick={() => run(() => ratifyDossierSection(dossier.id, section.key))}>
-              <CheckCircle2 className="size-4" aria-hidden />
-              Sign off
-            </Button>
-            {!sendingBack && (
-              <Button variant="secondary" onClick={() => setSendingBack(true)}>
-                Send back…
-              </Button>
-            )}
-          </div>
-          {sendingBack && (
-            <div className="flex w-full flex-col gap-2">
-              <textarea
-                className="min-h-16 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm"
-                placeholder="What needs to change before you can sign this?"
-                aria-label="Reason for sending back"
-                value={backReason}
-                onChange={(e) => setBackReason(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <Button
-                  variant="danger"
-                  loading={busy}
-                  disabled={!backReason.trim()}
-                  onClick={() =>
-                    run(async () => {
-                      await sendBackDossierSection(dossier.id, section.key, backReason.trim());
-                      setSendingBack(false);
-                      setBackReason("");
-                    })
-                  }
-                >
-                  Send back
-                </Button>
-                <Button variant="secondary" onClick={() => setSendingBack(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        gate && (
-          <DecisionActions
-            approval={gate}
-            onResolved={onAction}
-            canDecide={canAct}
-            approveLabel={
-              isClosingGoNoGo ? "Approve (go/no-go)" : gate.type === "test_coverage" ? TEST_PLAN.approveLabel : "Approve"
-            }
-            allowSendBack={!isClosingGoNoGo}
-            suggestedReasons={
-              section.key === "03" && specAlternatives.length > 0
-                ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
-                : undefined
-            }
-          />
-        )
-      )}
-      {error && <p role="alert" className={ALERT}>{error}</p>}
-    </div>
-  );
-}
-
-// unit U40 (ADR 0221 §1, spec phase-b/83 VD2/VD4): what every pop-up tab opens with — which
-// stage the item holds up and who it is for — so a reader never has to guess either. A
-// question's card repeats who it is for in its own header, so only the stage line is added
-// there; a sign-off has no such header, so both lines are shown.
-function DockItemHeader({
-  item,
-  dossier,
-  membersById,
-}: {
-  item: RequestFlowItem;
-  dossier: Dossier;
-  membersById: Map<string, OrgMember>;
-}) {
-  const stage = stageLabel(dossier, item.stageKey);
-  const who = item.assignedTo ? memberName(membersById.get(item.assignedTo), item.assignedTo) : "Unassigned";
-  return (
-    <div className="flex flex-col gap-0.5 border-b border-border pb-2">
-      {item.kind === "signoff" && <p className="m-0 text-md font-semibold leading-snug text-fg">{item.label}</p>}
-      {stage && <p className="m-0 text-sm text-fg">About: {stage}</p>}
-      {item.kind === "signoff" && (
-        <p className="m-0 text-xs text-muted">
-          For {personaLabel(item.persona)} · {who}
-        </p>
-      )}
+      {error && <span role="alert" className="text-danger">{error}</span>}
     </div>
   );
 }
@@ -1522,37 +1621,25 @@ function NotYoursNote({ persona, reason }: { persona: string; reason?: string })
   );
 }
 
-// unit U38 (ADR 0219 §2-§4, VD1) + unit U40 (ADR 0221 §1, spec phase-b/83 VD2): the dock
-// docked bottom-right, mounted once inside `DossierPage` (Review Notes: no module-level or
-// shared state, so two requests open in two browser tabs never cross-contaminate). Its tabs
-// are every open item on the request — the page itself carries no controls — each read-only
-// unless the viewer may act on it. Renders nothing while the item list is empty.
+// unit U38 (ADR 0219 §2-§4, VD1) + unit U40 (ADR 0221 §1, spec phase-b/83 VD2) + unit U54
+// (ADR 0262, spec phase-b/97 VD11): the dock is now only the *launcher* of the large panel
+// (`DecisionPanel`). Docked bottom-right, mounted once inside `DossierPage` (no module-level or
+// shared state, so two requests in two browser tabs never cross-contaminate). Its tabs are every
+// open item on the request; a click on one opens the panel. Renders nothing while empty.
 function RequestActionDock({
-  dossier,
   items,
-  packets,
-  isAdmin,
-  members,
-  membersById,
-  orgId,
   activeId,
   setActiveId,
   collapsed,
   setCollapsed,
-  onAction,
+  onOpen,
 }: {
-  dossier: Dossier;
   items: RequestFlowItem[];
-  packets: Packet[];
-  isAdmin: boolean;
-  members: OrgMember[];
-  membersById: Map<string, OrgMember>;
-  orgId: string | undefined;
   activeId: string | null;
   setActiveId: (update: (current: string | null) => string | null) => void;
   collapsed: boolean;
   setCollapsed: (update: (current: boolean) => boolean) => void;
-  onAction: () => void;
+  onOpen: (id: string) => void;
 }) {
   const idKey = items.map((t) => t.id).join("|");
   const seenIdKey = useRef<string | null>(null);
@@ -1574,28 +1661,34 @@ function RequestActionDock({
       id="request-dock"
       className="fixed bottom-4 right-4 z-40 flex w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-2"
     >
-      <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <div className="flex flex-1 items-center gap-1 overflow-x-auto" role="tablist">
-          {items.map((t) => (
-            <button
-              key={t.id}
-              id={`dock-tab-${t.id}`}
-              type="button"
-              role="tab"
-              aria-selected={t.id === active.id}
-              title={t.label}
-              onClick={() => {
-                setActiveId(() => t.id);
-                setCollapsed(() => false);
-              }}
-              className={`max-w-[12rem] shrink-0 truncate rounded-sm px-2.5 py-1 text-xs font-medium ${
-                t.id === active.id ? "bg-accent-soft text-accent-fg" : "text-muted hover:text-fg"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex items-center gap-1 px-2 py-1.5">
+        {collapsed ? (
+          <span className="flex-1 truncate px-1 text-xs font-medium text-muted">
+            {items.length} open {items.length === 1 ? "item" : "items"}
+          </span>
+        ) : (
+          <div className="flex flex-1 items-center gap-1 overflow-x-auto" role="tablist">
+            {items.map((t) => (
+              <button
+                key={t.id}
+                id={`dock-tab-${t.id}`}
+                type="button"
+                role="tab"
+                aria-selected={t.id === active.id}
+                title={t.label}
+                onClick={() => {
+                  setActiveId(() => t.id);
+                  onOpen(t.id);
+                }}
+                className={`max-w-[12rem] shrink-0 truncate rounded-sm px-2.5 py-1 text-xs font-medium ${
+                  t.id === active.id ? "bg-accent-soft text-accent-fg" : "text-muted hover:text-fg"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
         <Button
           variant="ghost"
           size="icon"
@@ -1605,39 +1698,6 @@ function RequestActionDock({
           <ChevronDown className={`size-4 transition-transform ${collapsed ? "-rotate-90" : ""}`} aria-hidden />
         </Button>
       </div>
-      {!collapsed && (
-        <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto p-4 text-sm leading-relaxed">
-          <DockItemHeader item={active} dossier={dossier} membersById={membersById} />
-          {active.kind === "question" ? (
-            <RequestDecisionCard
-              key={active.id}
-              approval={active.approval}
-              dossier={dossier}
-              packets={packets}
-              isAdmin={isAdmin}
-              members={members}
-              membersById={membersById}
-              canAct={active.canAct}
-              waitingReason={active.waitingReason}
-              onAction={onAction}
-            />
-          ) : (
-            <SignoffTabBody
-              key={active.id}
-              section={active.section}
-              dossier={dossier}
-              packets={packets}
-              isAdmin={isAdmin}
-              members={members}
-              membersById={membersById}
-              orgId={orgId}
-              canAct={active.canAct}
-              waitingReason={active.waitingReason}
-              onAction={onAction}
-            />
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -2523,6 +2583,8 @@ function Evidence({
   const [absentReason, setAbsentReason] = useState("");
   const [uploadType, setUploadType] = useState("");
   const [uploadBody, setUploadBody] = useState("");
+  // ADR 0264 §3: the upload waits on the shape review's model call, so it shows it is working.
+  const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   function reloadRequired() {
@@ -2572,13 +2634,15 @@ function Evidence({
       setErr("Pick which document this is.");
       return;
     }
+    setUploading(true);
     uploadPacket(uploadType, dossierId, doc)
       .then(() => {
         setUploadType("");
         setUploadBody("");
         afterChange();
       })
-      .catch((e2) => setErr(String(e2)));
+      .catch((e2) => setErr(String(e2)))
+      .finally(() => setUploading(false));
   }
 
   function sign(packetId: string) {
@@ -2715,8 +2779,8 @@ function Evidence({
                   rows={3}
                 />
                 <span className="text-xs text-muted">A quick check marks it usable or thin. Uploading never signs it.</span>
-                <Button type="submit" variant="secondary" size="sm" className="self-start">
-                  Upload
+                <Button type="submit" variant="secondary" size="sm" className="self-start" disabled={uploading}>
+                  {uploading ? "Reviewing the document…" : "Upload"}
                 </Button>
               </form>
             </Reveal>
@@ -2740,30 +2804,17 @@ const SECTIONLESS_GATES: { type: string; persona: string; ratifies: string }[] =
   { type: "ui_review", persona: "ux_designer", ratifies: "What the build actually changed on screen" },
 ];
 
-// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD6 EC3): one gate's card — `EarlierLearnings`,
-// the `ux_intent`/`security_review` unsigned-context brief, the log, then `ApprovalCard`
-// itself — the pop-up's question tab body. unit U40 (spec phase-b/83 VD2-VD3): reached only
-// from `RequestActionDock` now; `canAct` comes from `requestFlowController`, not computed here.
-function RequestDecisionCard({
+// The context a question card carries above its own content: what earlier steps learned, the
+// feature brief (labelled as unsigned context, ADR 0113) and the brief log. `RequestDecisionCard`
+// renders it inline; `DecisionPanel` folds it at the bottom of a question thread (ADR 0262).
+function QuestionContext({
   approval,
   dossier,
-  packets,
-  isAdmin,
-  members,
   membersById,
-  canAct,
-  waitingReason,
-  onAction,
 }: {
   approval: Approval;
   dossier: Dossier;
-  packets: Packet[];
-  isAdmin: boolean;
-  members: OrgMember[];
   membersById: Map<string, OrgMember>;
-  canAct: boolean;
-  waitingReason: string | undefined;
-  onAction: () => void;
 }) {
   // unit U30 (ADR 0195 §1, ADR 0214 §5, spec phase-b/73 VD13): §01/§03's brief lead joins
   // the level-1 gate's own already-computed dispatch — same source, never re-derived.
@@ -2771,21 +2822,7 @@ function RequestDecisionCard({
     ? safeParse<{ dispatch: Level1Dispatch }>(dossier.level_1.patch_data)?.dispatch ?? null
     : null;
   return (
-    <div className="flex flex-col gap-2">
-      {/* ADR 0223: statement #71's "keep admin as default" — the question card had no
-          assignee picker at all, unlike a sign-off (ADR 0222 §Consequences). Only ever
-          shown on the card the controller designated (never on a card the viewer may not
-          act on); admins get the control, everyone else the resolved name. */}
-      {canAct && !approval.resolved_at && (
-        <QuestionAssigneeRow
-          approval={approval}
-          dossier={dossier}
-          isAdmin={isAdmin}
-          members={members}
-          membersById={membersById}
-          onAction={onAction}
-        />
-      )}
+    <>
       {GATE_STEP[approval.type] && (
         <EarlierLearnings
           dossier={dossier}
@@ -2815,6 +2852,34 @@ function RequestDecisionCard({
         </div>
       )}
       <FeatureBriefLogView entries={dossier.feature_brief_log} />
+    </>
+  );
+}
+
+// unit U38 (ADR 0219 §2-§5, spec phase-b/81 VD6 EC3): one gate's card — `EarlierLearnings`,
+// the `ux_intent`/`security_review` unsigned-context brief, the log, then `ApprovalCard`
+// itself — the pop-up's question tab body. unit U40 (spec phase-b/83 VD2-VD3): reached only
+// from `RequestActionDock` now; `canAct` comes from `requestFlowController`, not computed here.
+function RequestDecisionCard({
+  approval,
+  dossier,
+  packets,
+  membersById,
+  canAct,
+  waitingReason,
+  onAction,
+}: {
+  approval: Approval;
+  dossier: Dossier;
+  packets: Packet[];
+  membersById: Map<string, OrgMember>;
+  canAct: boolean;
+  waitingReason: string | undefined;
+  onAction: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      <QuestionContext approval={approval} dossier={dossier} membersById={membersById} />
       <ApprovalCard
         approval={approval}
         mode="page"
@@ -2828,77 +2893,6 @@ function RequestDecisionCard({
       {!canAct && !approval.resolved_at && (
         <NotYoursNote persona={approval.persona ?? ""} reason={waitingReason} />
       )}
-    </div>
-  );
-}
-
-// ADR 0223 (request 04 statement #71): a question's own "Assigned to" row — the sign-off
-// picker's mirror, but for a `planning_question` gate's `assigned_to` rather than a
-// dossier-claim persona. Admin-only edit (ADR 0050); everyone else sees the resolved name.
-// Reuses `assignDossierPersona` exactly as the sign-off picker does: it sets the dossier's
-// persona claim *and* backfills this approval's `assigned_to` (`set_pending_approvals_assignee`),
-// so there is no new endpoint. Never rendered unless `canAct` is already true (the caller's job).
-function QuestionAssigneeRow({
-  approval,
-  dossier,
-  isAdmin,
-  members,
-  membersById,
-  onAction,
-}: {
-  approval: Approval;
-  dossier: Dossier;
-  isAdmin: boolean;
-  members: OrgMember[];
-  membersById: Map<string, OrgMember>;
-  onAction: () => void;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  if (!approval.persona) return null;
-  const persona: string = approval.persona;
-  const resolvedUserId = approval.assigned_to ?? dossier.claims[persona] ?? orgAdminId(members) ?? null;
-  const isDefaultedToAdmin = !approval.assigned_to && !dossier.claims[persona];
-
-  async function handleAssign(userId: string) {
-    if (!userId) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await assignDossierPersona(dossier.id, persona, userId);
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-      <span>Answered by</span>
-      {isAdmin ? (
-        <select
-          aria-label={`Who answers as ${personaLabel(persona)}`}
-          className={`${INPUT} h-7 max-w-44 py-0 text-xs`}
-          disabled={busy}
-          value={approval.assigned_to ?? dossier.claims[persona] ?? ""}
-          onChange={(e) => handleAssign(e.target.value)}
-        >
-          <option value="">— unassigned —</option>
-          {members.map((m) => (
-            <option key={m.user_id} value={m.user_id}>
-              {memberName(m, m.user_id)}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <span>
-          {resolvedUserId ? memberName(membersById.get(resolvedUserId), resolvedUserId) : "Unassigned"}
-          {isDefaultedToAdmin && resolvedUserId ? " (org admin, default)" : ""}
-        </span>
-      )}
-      {error && <span role="alert" className="text-danger">{error}</span>}
     </div>
   );
 }
@@ -3259,7 +3253,7 @@ export default function DossierPage() {
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const pollRef = useRef<number | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   // unit S7 (ADR 0113 §1/VD9): fetched once here so `Evidence` and the section-03 card
   // (`latestFeatureSpecPacket`) share one request instead of each fetching its own.
   const [packets, setPackets] = useState<Packet[]>([]);
@@ -3267,13 +3261,36 @@ export default function DossierPage() {
   // this page instance (never module-level), so a "Waiting on you" link can open a tab.
   const [dockActiveId, setDockActiveId] = useState<string | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  // ADR 0262: the panel opens only on a click (`openInDock`); drafts survive Later (VD20) in this page instance.
+  const [panelOpenId, setPanelOpenId] = useState<string | null>(null);
+  const [panelDrafts, setPanelDrafts] = useState<Record<string, string[]>>({});
+  // Set during render below the early returns; read here, above them, so the hook order never changes.
+  const panelItemExists = useRef(true);
+  useEffect(() => {
+    if (panelOpenId && !panelItemExists.current) setPanelOpenId(null);
+  });
+
+  // ADR 0264 §1: once this request is on screen, a refresh that fails for a passing reason keeps
+  // it and says "Reconnecting…"; a first load, a 401 or a 404 still shows its own error state.
+  function read(): Promise<void> {
+    if (!dossierId) return Promise.resolve();
+    const shown = dossier?.id === dossierId;
+    return fetchDossier(dossierId)
+      .then((d) => {
+        setDossier(d);
+        setError(null);
+        setReconnecting(false);
+      })
+      .catch((e) => {
+        if (shown && isTransientError(e)) setReconnecting(true);
+        else setError(e);
+        throw e;
+      })
+      .finally(() => setLoading(false));
+  }
 
   function load() {
-    if (!dossierId) return;
-    fetchDossier(dossierId)
-      .then(setDossier)
-      .catch(setError)
-      .finally(() => setLoading(false));
+    read().catch(() => undefined);
   }
 
   function loadPackets() {
@@ -3284,9 +3301,6 @@ export default function DossierPage() {
   useEffect(() => {
     load();
     loadPackets();
-    return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dossierId]);
 
@@ -3296,16 +3310,7 @@ export default function DossierPage() {
     if (orgId) fetchOrgMembers(orgId).then(setMembers).catch(() => setMembers([]));
   }, [orgId]);
 
-  useEffect(() => {
-    const running = dossier?.status === "open";
-    if (running && pollRef.current === null) {
-      pollRef.current = window.setInterval(load, 3000);
-    } else if (!running && pollRef.current !== null) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dossier?.status]);
+  usePoll(read, dossier?.status === "open", 3000);
 
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} />;
@@ -3330,8 +3335,17 @@ export default function DossierPage() {
   function openInDock(id: string) {
     setDockActiveId(id);
     setDockCollapsed(false);
-    window.requestAnimationFrame(() => document.getElementById(`dock-tab-${id}`)?.focus());
+    setPanelOpenId(id);
   }
+  function closePanel() {
+    const id = panelOpenId;
+    setPanelOpenId(null);
+    if (id) window.requestAnimationFrame(() => document.getElementById(`dock-tab-${id}`)?.focus());
+  }
+  const panelItem = panelOpenId ? flow.items.find((i) => i.id === panelOpenId) : undefined;
+  // An item that leaves the list (signed, answered by someone else) closes its panel for good — it must not
+  // reopen by itself if the same id comes back (ADR 0262: only a click opens it).
+  panelItemExists.current = !panelOpenId || !!panelItem;
 
   return (
     <div className="max-w-[960px]">
@@ -3342,6 +3356,11 @@ export default function DossierPage() {
         <ArrowLeft className="size-3.5" aria-hidden />
         Settings
       </Link>
+      {reconnecting && (
+        <p role="status" className="m-0 mb-2 text-xs text-muted">
+          {RECONNECTING}
+        </p>
+      )}
       <header className="mb-5 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="m-0 text-2xl font-semibold tracking-tight text-fg">{title}</h1>
@@ -3492,19 +3511,68 @@ export default function DossierPage() {
           only action surface (the scope panel excepted). Fixed-position, so where it sits in
           this tree does not matter. */}
       <RequestActionDock
-        dossier={dossier}
         items={flow.items}
-        packets={packets}
-        isAdmin={isAdmin}
-        members={members}
-        membersById={membersById}
-        orgId={orgId}
         activeId={dockActiveId}
         setActiveId={setDockActiveId}
         collapsed={dockCollapsed}
         setCollapsed={setDockCollapsed}
-        onAction={load}
+        onOpen={openInDock}
       />
+      {panelItem && panelItem.kind === "signoff" && (
+        <SignoffPanel
+          key={panelItem.id}
+          item={panelItem}
+          section={panelItem.section}
+          dossier={dossier}
+          packets={packets}
+          isAdmin={isAdmin}
+          members={members}
+          membersById={membersById}
+          orgId={orgId}
+          items={flow.items}
+          drafts={panelDrafts}
+          setDrafts={setPanelDrafts}
+          onClose={closePanel}
+          onAction={load}
+        />
+      )}
+      {panelItem && panelItem.kind === "question" && (
+        <DecisionPanel
+          key={panelItem.id}
+          item={panelItem}
+          subtitle={stageLabel(dossier, panelItem.stageKey)}
+          drafts={panelDrafts}
+          setDrafts={setPanelDrafts}
+          folded={<QuestionContext approval={panelItem.approval} dossier={dossier} membersById={membersById} />}
+          body={
+            <RequestDecisionCard
+              approval={panelItem.approval}
+              dossier={dossier}
+              packets={packets}
+              membersById={membersById}
+              canAct={panelItem.canAct}
+              waitingReason={panelItem.waitingReason}
+              onAction={load}
+            />
+          }
+          waitingNote={<NotYoursNote persona={panelItem.persona} reason={panelItem.waitingReason} />}
+          footerExtra={
+            <AssigneeFooter
+              item={panelItem}
+              dossier={dossier}
+              isAdmin={isAdmin}
+              members={members}
+              membersById={membersById}
+              onAction={load}
+            />
+          }
+          onClose={closePanel}
+          onSent={() => {
+            setPanelOpenId(null);
+            load();
+          }}
+        />
+      )}
 
       {(dossier.session_notes?.length ?? 0) > 0 && (
         <section id="session-notes" className={CARD}>

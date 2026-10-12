@@ -63,3 +63,7 @@ The owner found three defects on the deployed app on 2026-09-27 (evidence in the
 - Fixing the hosted entry point exercises spec phase-b/77's §12 → Design enqueue on the hosted worker
   for the first time. That job's arguments do not name a repo connection today, so it would run
   against `/app` (the ADR 0015/0149 "never `/app`" rule). Spec phase-b/83 fixes this as part of building §2.
+
+---
+
+**2026-10-12:** §1's "the corner pop-up holds every item" — superseded in part by [ADR 0262](0262-a-question-or-sign-off-opens-in-a-large-centred-panel-on-the-persons-click-the-corner-dock-is-only-its-launcher.md) §11: the dock lists every item and opens the large panel on a click. §1's viewer-first order and read-only rule stand (the panel shows a viewer who cannot act the same item, read-only).

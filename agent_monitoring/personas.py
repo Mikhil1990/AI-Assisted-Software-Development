@@ -405,7 +405,16 @@ GATE_QUESTION_RULES_TEXT = """- Tag each clarifying question with the persona, t
 - Give every question your one recommended answer. For a question with a small set of plausible
   answers, offer two to four and mark exactly one as recommended. For an open-ended question,
   offer exactly one: the answer you would give, marked as recommended. Never offer an answer you
-  would not accept. A person still answers; your recommendation is never chosen for them."""
+  would not accept. A person still answers; your recommendation is never chosen for them.
+- Give an option a `flow`, a `users` line and a `trade_off` line only when picking it changes
+  a workflow of three or more steps; a wording, naming or yes/no question gets none.
+  `flow` is the workflow as it will be if this option is picked, drawn top to bottom in plain
+  text, at most 48 characters wide and about 14 lines; mark the step that changes with
+  "◀ new" (or "◀ changed", "◀ removed"). Use "◀" only for that mark, never as an arrow.
+  `users` is one line: what changes for the people who use it. `trade_off` is one line: what
+  it costs. Write all three in the answering persona's own register — no code, file or
+  service names for a business persona. Never repeat the option text in the diagram, and
+  never shorten the question or the option text to make room."""
 
 
 _validate_gate_question_routing()

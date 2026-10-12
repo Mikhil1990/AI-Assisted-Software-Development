@@ -62,6 +62,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { INPUT } from "../components/card-parts";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
+import { usePoll } from "../hooks/usePoll";
 import { BenchmarkPanel } from "./product/BenchmarkPanel";
 import { LogsPanel } from "./product/LogsPanel";
 import { ConnectionsBetweenParts, StartFresh } from "./product/connections";
@@ -286,32 +287,43 @@ export default function Product() {
 
   // `tasks/04` Step 2: each connection's checklist, polled while any of them is queued or
   // running, so a job that has only been enqueued still moves the steps on its own.
-  const loadOnboarding = useCallback(() => {
-    repos.forEach((r) => {
-      fetchOnboarding(orgId, r.id)
-        .then((c) => {
-          setOnboarding((prev) => ({ ...prev, [r.id]: c }));
-          setOnboardingErrors((prev) => (prev[r.id] == null ? prev : { ...prev, [r.id]: null }));
-        })
-        .catch((e) => setOnboardingErrors((prev) => ({ ...prev, [r.id]: e })));
-    });
-  }, [orgId, repos]);
+  // Rejects when any read failed, so the poll below can back off (ADR 0264 §1).
+  const loadOnboarding = useCallback(
+    () =>
+      Promise.all(
+        repos.map((r) =>
+          fetchOnboarding(orgId, r.id)
+            .then((c) => {
+              setOnboarding((prev) => ({ ...prev, [r.id]: c }));
+              setOnboardingErrors((prev) => (prev[r.id] == null ? prev : { ...prev, [r.id]: null }));
+            })
+            .catch((e) => {
+              setOnboardingErrors((prev) => ({ ...prev, [r.id]: e }));
+              throw e;
+            })
+        )
+      ),
+    [orgId, repos]
+  );
 
-  useEffect(loadOnboarding, [loadOnboarding]);
+  useEffect(() => {
+    loadOnboarding().catch(() => undefined);
+  }, [loadOnboarding]);
 
   const inFlight = repos.some((r) => {
     const status = onboarding[r.id]?.status;
     return status === "queued" || status === "running";
   });
 
-  useEffect(() => {
-    if (!inFlight) return;
-    const timer = window.setInterval(() => {
-      loadOnboarding();
+  // ADR 0264 §1: one read at a time, backs off after failures, quiet while the tab is hidden.
+  usePoll(
+    () => {
       if (productId) reloadJourney(productId).catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [inFlight, loadOnboarding, productId, reloadJourney]);
+      return loadOnboarding();
+    },
+    inFlight,
+    2000
+  );
 
   // unit U4 (ADR 0142 §6, VD11): same interval shape as the onboarding poll above. Stops on
   // a terminal status and on unmount; the journey refetches exactly once, when it finishes.
@@ -465,7 +477,7 @@ export default function Product() {
   async function handleAction(kind: string, repoId?: string) {
     // D5: re-reading the checklists fixes a failed *read*, and is not about one repo.
     if (kind === "retry_checklist") {
-      loadOnboarding();
+      loadOnboarding().catch(() => undefined);
       return;
     }
     if (!repoId) return;
@@ -479,7 +491,7 @@ export default function Product() {
       }
       if (kind === "set_up") await startOnboarding(orgId, repoId);
       if (kind === "rescan") await reindexRepo(orgId, repoId);
-      loadOnboarding();
+      loadOnboarding().catch(() => undefined);
     } catch (e) {
       setActionError(e);
     } finally {

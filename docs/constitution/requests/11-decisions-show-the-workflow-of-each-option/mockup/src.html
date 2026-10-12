@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Panel Mockup</title>
+<style>
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url("__INTER_LATIN__") format("woff2");
+}
+/* Tokens copied from agent_monitoring/frontend/src/tokens.css (ADR 0162). */
+:root {
+  --space-2: 4px; --space-3: 8px; --space-4: 12px; --space-5: 16px; --space-6: 20px; --space-7: 24px; --space-8: 32px;
+  --text-xs: 12px; --text-sm: 13px; --text-base: 14px; --text-md: 15px; --text-lg: 17px; --text-xl: 20px;
+  --leading-tight: 1.25; --leading-normal: 1.55;
+  --radius-sm: 8px; --radius: 10px; --radius-lg: 14px; --radius-pill: 999px;
+  --dur-fast: 120ms; --dur-base: 200ms; --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+:root, :root[data-theme="light"] {
+  --bg: #f6f6f9; --surface-sunken: #f0f0f5; --surface: #ffffff; --surface-raised: #ffffff; --surface-3: #e4e4ed;
+  --border: rgba(20, 20, 43, 0.09); --border-strong: rgba(20, 20, 43, 0.16);
+  --text: #16161d; --text-muted: #55566b; --text-faint: #6b6c81;
+  --accent: #5b4bd6; --accent-hover: #4a3bc4; --accent-soft: rgba(91, 75, 214, 0.09); --accent-text: #4f40c4; --accent-contrast: #ffffff;
+  --green: #096e47; --green-hover: #085f3d; --green-soft: rgba(9, 110, 71, 0.1); --on-success: #ffffff;
+  --yellow: #835a0a; --yellow-soft: rgba(131, 90, 10, 0.1);
+  --red: #b8342c; --red-soft: rgba(184, 52, 44, 0.08);
+  --overlay: rgba(16, 16, 32, 0.4);
+  --shadow-1: 0 1px 2px rgba(20, 20, 43, 0.06), 0 1px 1px rgba(20, 20, 43, 0.04);
+  --shadow-2: 0 2px 4px rgba(20, 20, 43, 0.05), 0 8px 20px rgba(20, 20, 43, 0.08);
+  --shadow-3: 0 4px 8px rgba(20, 20, 43, 0.06), 0 20px 48px rgba(20, 20, 43, 0.14);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0b0b11; --surface-sunken: #101017; --surface: #16161f; --surface-raised: #1c1c27; --surface-3: #262633;
+  --border: rgba(255, 255, 255, 0.08); --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #e9e9f2; --text-muted: #a9aac0; --text-faint: #8b8ca3;
+  --accent: #a5a0ff; --accent-hover: #c0bcff; --accent-soft: rgba(165, 160, 255, 0.13); --accent-text: #bcb8ff; --accent-contrast: #14122e;
+  --green: #3ecf8e; --green-hover: #5cdda2; --green-soft: rgba(62, 207, 142, 0.13); --on-success: #05271a;
+  --yellow: #f0b455; --yellow-soft: rgba(240, 180, 85, 0.13);
+  --red: #f4706a; --red-soft: rgba(244, 112, 106, 0.13);
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 8px 20px rgba(0, 0, 0, 0.5);
+  --shadow-3: 0 4px 8px rgba(0, 0, 0, 0.4), 0 20px 48px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--font-sans);
+  font-size: var(--text-base); line-height: var(--leading-normal); -webkit-font-smoothing: antialiased;
+}
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Buttons (mirrors components/ui Button) ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 14px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--surface); font-size: var(--text-base); font-weight: 500;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.btn:hover { background: var(--surface-sunken); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-success { background: var(--green); border-color: var(--green); color: var(--on-success); }
+.btn-success:hover { background: var(--green-hover); }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--text-muted); }
+.btn-ghost:hover { color: var(--text); background: var(--surface-sunken); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn-icon { width: 36px; padding: 0; }
+
+/* ---------- The request page behind (only scenery) ---------- */
+.topbar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.mark { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(115deg, #6d5ae8, #2f9fb8); }
+.topbar .grow { flex: 1; }
+.page { max-width: 960px; margin: 0 auto; padding: 24px 16px 160px; }
+.page h1 { font-size: 24px; letter-spacing: -0.02em; margin: 0 0 4px; }
+.page .sub { color: var(--text-muted); margin: 0 0 24px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); padding: 20px; margin-bottom: 16px; }
+.card h2 { font-size: var(--text-lg); margin: 0 0 8px; }
+.card p { color: var(--text-muted); margin: 0 0 6px; }
+
+/* ---------- Dock (the launcher; same place and size as RequestActionDock) ---------- */
+.dock {
+  position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(26rem, calc(100vw - 2rem));
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-2); overflow: hidden;
+}
+.dock-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 0; font-size: var(--text-xs); color: var(--text-muted); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.dock-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; }
+.dock-tab {
+  max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 0; border-radius: var(--radius-sm); padding: 4px 10px; font-size: var(--text-xs); font-weight: 500;
+  background: transparent; color: var(--text-muted);
+}
+.dock-tab:hover { color: var(--text); background: var(--surface-sunken); }
+.dock-tab .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-right: 4px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); text-align: center; }
+
+/* ---------- Scrim + panel ---------- */
+.scrim {
+  position: fixed; inset: 0; z-index: 50; background: var(--overlay);
+  display: flex; align-items: center; justify-content: center; padding: 5vh 16px;
+}
+.scrim[hidden] { display: none; }
+.panel {
+  width: 100%; max-width: 1000px; max-height: 90vh; display: flex; flex-direction: column;
+  background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3); overflow: hidden;
+  transition: max-width var(--dur-base) var(--ease-out);
+}
+.panel.narrow { max-width: 640px; }
+.panel.signoff { max-width: 960px; }
+
+.p-head { padding: 14px 20px 14px 24px; border-bottom: 1px solid var(--border); }
+.p-meta { display: flex; align-items: center; gap: 8px; }
+.p-meta .crumb { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-meta .crumb b { color: var(--text); font-weight: 600; }
+.p-title { margin: 6px 0 0; font-size: var(--text-lg); line-height: 1.45; font-weight: 600; max-width: 78ch; }
+
+.p-body { flex: 1; min-height: 0; overflow-y: auto; }
+.q-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.q-left { padding: 20px 24px 24px; min-width: 0; }
+.q-right {
+  position: sticky; top: 0; align-self: start; padding: 20px 24px 24px 20px;
+  border-left: 1px solid var(--border); background: var(--surface);
+}
+.narrow .q-grid { grid-template-columns: minmax(0, 1fr); }
+.q-title-m { display: none; }
+.narrow .q-right { display: none; }
+
+/* Options: full-width rows, letter + full text + tag. */
+.opts { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; }
+.opt {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: start; column-gap: 12px;
+  width: 100%; text-align: left; padding: 12px 14px; border-radius: var(--radius);
+  border: 1px solid var(--border-strong); background: var(--surface);
+  font-size: var(--text-md); line-height: 1.5;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.opt:hover { border-color: var(--accent); }
+.opt:focus-visible { outline: none; }
+.opt .letter {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-size: var(--text-sm); font-weight: 600; border: 1px solid var(--border-strong); color: var(--text-muted);
+  margin-top: -2px;
+}
+.opt .txt { max-width: 72ch; }
+.opt .tag {
+  font-size: var(--text-xs); font-weight: 500; white-space: nowrap; padding: 2px 8px; border-radius: var(--radius-pill);
+  color: var(--text-muted); border: 1px solid var(--border-strong); float: right; margin: 1px 0 4px 12px;
+}
+/* viewed = outline only (its diagram is showing); chosen = filled. Nothing is preselected (A7). */
+.opt.viewed { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.opt.chosen { background: var(--accent-soft); border-color: var(--accent); }
+.opt.chosen .letter { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.opt.chosen .letter .l { display: none; }
+.opt:not(.chosen) .letter .ck { display: none; }
+
+.alt-sep { display: flex; align-items: center; gap: 10px; margin: 16px 0 6px; color: var(--text-faint); font-size: var(--text-xs); }
+.alt-sep::before, .alt-sep::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.alt {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 9px 14px; border-radius: var(--radius); border: 1px solid transparent; background: transparent;
+  color: var(--text-muted); font-size: var(--text-base);
+}
+.alt:hover { color: var(--text); background: var(--surface-sunken); }
+.alt:focus-visible { outline: none; }
+.alt.viewed { border-color: var(--accent); }
+.alt.chosen { background: var(--accent-soft); color: var(--text); border-color: var(--accent); font-weight: 500; }
+.alt .ico { width: 28px; text-align: center; }
+.own-box { margin: 4px 0 0 52px; }
+.own-box textarea {
+  width: 100%; min-height: 84px; resize: vertical; padding: 10px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong); background: var(--surface); font-size: var(--text-md); line-height: 1.5;
+}
+
+/* Diagram column */
+.d-label { font-size: var(--text-sm); color: var(--text-muted); margin: 0 0 8px; min-height: 20px; }
+.d-label b { color: var(--text); font-weight: 600; }
+.d-label .state { font-size: var(--text-xs); margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--accent-soft); color: var(--accent-text); font-weight: 500; }
+.diag {
+  --dfs: 13.5px;
+  font-family: var(--font-mono); font-size: var(--dfs); line-height: 1.12;
+  width: calc(48ch + 28px); margin: 0; padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--surface-sunken); border: 1px solid var(--border);
+  white-space: pre; overflow-x: auto; color: var(--text);
+}
+.diag .ln { display: block; padding: 0 2px; }
+.diag .hi { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.diag-empty { display: flex; align-items: center; justify-content: center; text-align: center; font-family: var(--font-sans); white-space: normal; color: var(--text-faint); font-size: var(--text-base); }
+.d-notes { margin: 12px 0 0; padding: 0; list-style: none; font-size: var(--text-base); line-height: 1.5; width: calc(48ch * 0.0 + 100%); }
+.d-notes li { display: grid; grid-template-columns: 76px 1fr; gap: 8px; padding: 3px 0; }
+.d-notes .k { color: var(--text-muted); }
+
+/* Background fold, always at the bottom of the left column */
+details.bg { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 12px; }
+details.bg summary { cursor: pointer; color: var(--text-muted); font-size: var(--text-sm); font-weight: 500; list-style: none; }
+details.bg summary::before { content: "▸ "; }
+details.bg[open] summary::before { content: "▾ "; }
+details.bg .log { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; font-size: var(--text-sm); color: var(--text-muted); max-width: 72ch; }
+details.bg .log b { color: var(--text); font-weight: 500; }
+
+/* Footer */
+.p-foot { display: flex; align-items: center; gap: 12px; padding: 12px 20px 12px 24px; border-top: 1px solid var(--border); background: var(--surface-raised); }
+.dots { display: flex; gap: 6px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--text-faint); background: transparent; padding: 0; }
+.dot.done { background: var(--accent); border-color: var(--accent); }
+.dot.cur { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.p-foot .status { font-size: var(--text-sm); color: var(--text-muted); }
+.p-foot .keys { font-size: var(--text-xs); color: var(--text-faint); }
+.p-foot .grow { flex: 1; }
+kbd { font-family: var(--font-mono); font-size: 11px; padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; }
+
+/* ---------- Sign-off ---------- */
+.signoff .p-body { overflow: hidden; display: flex; }
+.s-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 272px; }
+.s-doc { overflow-y: auto; }
+.s-railcol { overflow-y: auto; }
+.s-doc { padding: 20px 28px 28px; min-width: 0; font-size: var(--text-md); line-height: 1.65; }
+.s-doc .prose { max-width: 68ch; }
+.s-doc h3 { font-size: var(--text-lg); margin: 22px 0 6px; }
+.s-doc h3:first-child { margin-top: 0; }
+.s-doc h4 { font-size: var(--text-md); margin: 16px 0 4px; }
+.s-doc p { margin: 0 0 10px; }
+.s-doc ul, .s-doc ol { margin: 0 0 10px; padding-left: 22px; }
+.s-doc li { margin: 2px 0; }
+.s-rail {
+  padding: 20px 20px 24px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.s-railcol { border-left: 1px solid var(--border); background: var(--surface); }
+.toc { border-top: 1px solid var(--border); padding-top: 12px; }
+.toc ol { list-style: none; margin: 6px 0 0; padding: 0; font-size: var(--text-sm); }
+.toc a { display: block; padding: 3px 8px; margin-left: -8px; border-radius: 6px; color: var(--text-muted); text-decoration: none; }
+.toc a:hover { color: var(--text); background: var(--surface-sunken); }
+.toc a.cur { color: var(--accent-text); background: var(--accent-soft); font-weight: 500; }
+.r-row .k { font-size: var(--text-xs); color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.r-row .v { font-size: var(--text-md); font-weight: 600; }
+.r-row ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--text-sm); color: var(--text-muted); }
+.r-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+.r-actions .btn { width: 100%; }
+.r-actions textarea { width: 100%; min-height: 76px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); font-size: var(--text-base); }
+.s-strip { display: none; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60;
+  background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: var(--radius-sm); font-size: var(--text-sm);
+  box-shadow: var(--shadow-2);
+}
+.toast[hidden] { display: none; }
+
+/* ---------- Below 900 px: one column (the diagram does not fit beside the options) ---------- */
+@media (max-width: 899px) {
+  .q-grid { grid-template-columns: minmax(0, 1fr); }
+  .q-right {
+    order: -1; position: sticky; top: 0; z-index: 2; border-left: 0; border-bottom: 1px solid var(--border);
+    padding: 12px 16px; box-shadow: 0 6px 10px -8px rgba(0,0,0,.25);
+  }
+  .q-left { padding: 16px; }
+  .diag {
+    /* Fit 48 columns into the width: the mono advance is ~0.6em. */
+    --dfs: clamp(10px, calc((100vw - 64px) / 48 / 0.602), 13.5px);
+    width: auto; max-height: 40vh; overflow: auto;
+  }
+  .d-notes li { grid-template-columns: 70px 1fr; }
+  .q-right .d-wrap { display: block; }
+  .s-grid { grid-template-columns: minmax(0, 1fr); }
+  .s-railcol { display: none; }
+  .s-doc { padding: 16px; }
+  .s-strip { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: var(--text-sm); color: var(--text-muted); }
+  .s-strip b { color: var(--text); }
+  .p-foot .s-actions { display: flex; gap: 8px; }
+}
+@media (min-width: 900px) { .p-foot .s-actions { display: none; } }
+@media (min-width: 600px) and (max-width: 899px) {
+  .q-right .d-wrap { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: start; }
+  .q-right .d-wrap .diag { width: calc(48ch + 28px); }
+  .q-right .d-notes { margin: 0; }
+  .q-right .d-notes li { grid-template-columns: 1fr; gap: 0; padding: 0 0 10px; }
+}
+@media (max-width: 767px) {
+  .scrim { padding: 0; }
+  .panel, .panel.narrow, .panel.signoff { max-width: none; max-height: none; height: 100dvh; border-radius: 0; border: 0; }
+  .p-head { padding: 10px 12px 12px 16px; }
+  .p-title { font-size: var(--text-md); }
+  .p-head .p-title { display: none; }
+  .p-head { padding: 6px 8px 6px 16px; }
+  .q-title-m { display: block; margin: 0; padding: 14px 16px 2px; }
+  .signoff .p-head .p-title { display: block; margin-top: 0; }
+  .signoff .p-head { padding-bottom: 10px; }
+  .signoff .p-foot .status { display: none; }
+  .p-foot .s-actions { flex: 1; }
+  .p-foot .s-actions .btn { flex: 1; }
+  .signoff .p-foot .grow { display: none; }
+  .p-foot .s-actions .btn { white-space: nowrap; }
+  .p-foot { padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); }
+  .p-foot .keys { display: none; }
+  .opt { padding: 10px 12px; column-gap: 10px; grid-template-columns: 26px minmax(0, 1fr); }
+  .own-box { margin-left: 0; }
+}
+@media (max-width: 1023px) { .p-foot .keys { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="mark" aria-hidden="true"></div>
+    <strong>VyomGrid</strong>
+    <span class="grow"></span>
+    <button class="btn btn-ghost" id="theme-toggle" type="button">Dark theme</button>
+  </header>
+  <main class="page">
+    <h1>Offline capture for the field app</h1>
+    <p class="sub">Feature request · Design stage · opened 3 days ago</p>
+    <section class="card"><h2>Brief</h2><p>Field staff capture events on the phone while offline. The phone sends them to the backend in batches when it has a connection.</p><p>Today one refused batch stops all later batches, and staff see stale data for days.</p></section>
+    <section class="card"><h2>Requirements</h2><p>Version 3 is waiting for the Product Manager's signature.</p></section>
+    <section class="card"><h2>Design</h2><p>Three questions for the Tech Lead are open. The design run continues when they are answered.</p></section>
+    <section class="card"><h2>Build</h2><p>Not started.</p></section>
+  </main>
+  <aside class="dock" aria-label="Waiting on you">
+    <div class="dock-head"><span>Waiting on you</span><span id="dock-count"></span></div>
+    <div class="dock-tabs" role="tablist" id="dock-tabs"></div>
+  </aside>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="panel" id="panel" role="dialog" aria-modal="true" aria-labelledby="p-title"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+/* ---------- Diagram helpers (authoring only: the real diagram is plain ASCII from the AI) ----------
+   A line that starts with "!" is the changed part; it gets a tint AND the words "◀ new". */
+const A = ["       │", "       ▼"];
+const step = (t, note) => [" " + t + (note ? "  ◀ " + note : "")];
+const stepNew = (t) => ["! " + t + "   ◀ new"];
+const box = (t) => {
+  const w = t.length + 2;
+  return ["!┌" + "─".repeat(w) + "┐", "!│ " + t + " │  ◀ new", "!└" + "─".repeat(w) + "┘"];
+};
+const flow = (...parts) => parts.flatMap((p, i) => (i ? [...(p.arrow || A), ...(p.lines || p)] : (p.lines || p)));
+const via = (label, lines) => ({ arrow: ["       │ " + label, "       ▼"], lines });
+
+const GATES = [
+  {
+    id: "tl", kind: "q", stage: "Design", persona: "Tech Lead", tab: "Tech Lead · 3 questions",
+    log: [
+      ["Intake · Oct 9", "The request asks that one refused batch no longer blocks later batches."],
+      ["Analysis · Oct 10", "Requirements version 3: staff must see new data within 15 minutes of a sync."],
+      ["Design · Oct 11", "The design keeps the batch format. It changes only what the phone does after a refusal."],
+      ["Earlier learning", "A past incident: a schema change made the backend refuse every batch for two days."],
+    ],
+    questions: [
+      {
+        text: "When the phone sends a batch of captured events and the backend refuses it (for example, because the batch uses a format the backend no longer accepts), should the phone keep retrying that batch, or set it aside and carry on with newer events?",
+        options: [
+          { text: "Set the refused batch aside, keep syncing newer events, and list it in Support so that someone can resend it after the cause is fixed.", recommended: true,
+            name: "Set aside",
+            flow: flow(step("Phone sends a batch of events"), step("Backend refuses the batch"), box("Batch moves to \"Set aside\""), step("Newer events keep syncing"), stepNew("Support resends it later")),
+            users: "New data keeps arriving; one batch shows late.", trade_off: "The refused batch waits until someone resends it." },
+          { text: "Keep retrying the refused batch until the backend accepts it, and hold newer events behind it so that the order of events stays exact.",
+            name: "Keep retrying",
+            flow: [
+              " Phone sends a batch of events",
+              "       │",
+              "       ▼",
+              " Backend refuses the batch ◀─────┐",
+              "       │                         │",
+              "       ▼                         │",
+              "!┌──────────────────────────┐    │",
+              "!│ Phone waits, sends again ├────┘  ◀ new",
+              "!└──────────────────────────┘",
+              "       │ only when accepted",
+              "       ▼",
+              "! Newer events wait behind it   ◀ new",
+            ],
+            users: "Data arrives in the exact order it was captured.", trade_off: "One bad batch stops all newer data." },
+        ],
+      },
+      {
+        text: "How long should the phone keep events that it has not synced yet, when it stays offline for a long time?",
+        options: [
+          { text: "Keep every event on the phone until it syncs, with no time or size limit.",
+            name: "Keep everything",
+            flow: flow(step("Phone is offline, captures events"), box("Every event is kept, no limit"), step("Phone storage keeps growing"), step("All events sync when back online")),
+            users: "No event is ever lost.", trade_off: "An old phone can run out of storage." },
+          { text: "Keep events for 30 days on the phone, then drop the oldest ones first; before any event is dropped, show the user a notice that says how many events will go, so that they can connect to Wi-Fi and sync first if they care.", recommended: true,
+            name: "Keep 30 days, warn first",
+            flow: flow(step("Phone is offline, captures events"), via("after 30 days", box("User sees \"12 events will go\"")), via("no sync in 2 days", box("Oldest events are dropped")), step("The rest sync when back online")),
+            users: "Gets a warning before any data goes.", trade_off: "Events offline for 32+ days can be lost." },
+          { text: "Keep at most 50 MB of events; when the phone reaches that limit, stop capturing new events until it syncs.",
+            name: "Cap at 50 MB",
+            flow: flow(step("Phone is offline, captures events"), step("Stored events reach 50 MB"), box("Capture stops, nothing new"), stepNew("Phone syncs, capture starts")),
+            users: "Phone storage stays small.", trade_off: "Nothing is captured while the phone is full." },
+        ],
+      },
+      {
+        text: "When a batch is set aside, what should the notice in the app say to the person who captured the events?",
+        options: [
+          { text: "“Some events could not be sent. Our support team has a copy and will resend them.”", recommended: true },
+          { text: "“Sync is paused for some older events. Tap to see which ones.”" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "so", kind: "s", stage: "Analysis", persona: "Product Manager", tab: "Sign-off · Requirements v3",
+    title: "Requirements: Offline capture for the field app",
+    version: 3, risks: ["A refused batch can hide data from a report", "Old phones can run out of storage"], open: 0,
+    log: [
+      ["Intake · Oct 9", "The request asks that one refused batch no longer blocks later batches."],
+      ["Analysis · Oct 10", "Version 2 was sent back: the retention rule was missing."],
+      ["Analysis · Oct 11", "Version 3 adds the 30-day retention rule and the warning."],
+    ],
+  },
+  {
+    id: "ar", kind: "q", stage: "Analysis", persona: "Architect",
+    tab: "Architect · Which service owns the event format version after the split",
+    log: [["Analysis · Oct 10", "The backend will be split into an intake service and a reporting service."]],
+    questions: [
+      {
+        text: "After the backend is split, which service decides which batch format versions are accepted?",
+        options: [
+          { text: "The intake service decides, and the reporting service reads only events that intake has accepted.", recommended: true,
+            name: "Intake decides",
+            flow: flow(step("Phone sends a batch"), box("Intake checks the format"), step("Intake stores accepted events"), step("Reporting reads stored events")),
+            users: "One place to look when a batch is refused.", trade_off: "Reporting cannot accept a format intake refuses." },
+          { text: "Each service keeps its own list of accepted versions and checks the batch on its own.",
+            name: "Each service decides",
+            flow: flow(step("Phone sends a batch"), box("Intake checks the format"), box("Reporting checks it again"), step("Event shows in a report")),
+            users: "Each team changes its own rules.", trade_off: "The two lists can disagree." },
+        ],
+      },
+    ],
+  },
+  {
+    id: "qa", kind: "q", stage: "Build", persona: "QA Engineer", tab: "QA Engineer · 1 question",
+    log: [["Build · Oct 12", "The test plan covers the refused-batch path."]],
+    questions: [
+      {
+        text: "Should the test plan include a phone that stays offline for more than 30 days?",
+        options: [
+          { text: "Yes, with a test clock, so the warning and the drop are both checked.", recommended: true },
+          { text: "No, check only the warning; the drop is covered by a unit test." },
+        ],
+      },
+    ],
+  },
+];
+
+const SIGNOFF_DOC = `
+<h3>1. Goal</h3>
+<p>Field staff capture events on the phone while they are offline. When the phone has a connection, it sends the events to the backend in batches. Today, when the backend refuses one batch, every later batch waits behind it. Staff then see data that is days old, and they stop trusting the reports.</p>
+<p>This change makes sure that one refused batch never stops newer data.</p>
+<h3>2. Who this is for</h3>
+<ul>
+<li><b>Field staff</b> who capture events and need to see that their work arrived.</li>
+<li><b>Team leads</b> who read the daily report and act on it the same morning.</li>
+<li><b>Support</b>, who look at refused batches and resend them.</li>
+</ul>
+<h3>3. What must be true</h3>
+<h4>3.1 Sync</h4>
+<ol>
+<li>When the backend refuses a batch, the phone sets that batch aside and continues with the next batch.</li>
+<li>New data reaches the report within 15 minutes of a successful sync.</li>
+<li>A batch that is set aside is listed in Support with the reason the backend gave.</li>
+<li>Support can resend a set-aside batch with one action. A resent batch is never stored twice.</li>
+</ol>
+<h4>3.2 Retention on the phone</h4>
+<ol>
+<li>The phone keeps events that are not synced for 30 days.</li>
+<li>Before the phone drops any event, it shows a notice that says how many events will go.</li>
+<li>The notice shows at least 2 days before the drop.</li>
+<li>The phone drops the oldest events first.</li>
+</ol>
+<h4>3.3 What staff see</h4>
+<ol>
+<li>The sync screen shows the time of the last successful sync.</li>
+<li>When a batch is set aside, the person who captured it sees one notice. The notice does not repeat.</li>
+<li>No screen shows a technical error code.</li>
+</ol>
+<h3>4. Out of scope</h3>
+<ul>
+<li>A change to the batch format itself.</li>
+<li>Sync between two phones.</li>
+<li>Showing set-aside batches to team leads.</li>
+</ul>
+<h3>5. How we know it works</h3>
+<p>A phone that stays offline for 10 days, and then syncs a batch that the backend refuses, still shows all newer events in the report within 15 minutes.</p>
+<p>A phone that stays offline for 31 days shows the warning on day 28 and drops only the events older than 30 days.</p>
+<p>Support sees each refused batch with its reason, and a resend stores each event once.</p>
+<h3>6. Changes since version 2</h3>
+<ul>
+<li>Added section 3.2, retention on the phone.</li>
+<li>Section 3.1 item 4: a resent batch is never stored twice.</li>
+</ul>
+<h3>7. Risks named by the analysis</h3>
+<ol>
+<li><b>A refused batch can hide data from a report.</b> A team lead may act on a report that misses one batch. Mitigation: the report shows "1 batch waiting in Support" when one exists.</li>
+<li><b>Old phones can run out of storage.</b> 30 days of events on a phone with little free space can fill it. Mitigation: the warning in 3.2 also shows when free space is under 200 MB.</li>
+</ol>
+`;
+
+/* ---------- State ---------- */
+const state = {};
+GATES.forEach((g) => {
+  if (g.kind === "q") state[g.id] = { idx: 0, ans: g.questions.map(() => ({ viewed: 0, chosen: null, own: "" })) };
+  else state[g.id] = { sendingBack: false };
+});
+let openGate = null, lastTrigger = null;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const LET = "ABCD";
+const remaining = new Set(GATES.map((g) => g.id));
+
+/* ---------- Theme ---------- */
+const params = new URLSearchParams(location.search);
+function setTheme(t) {
+  if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+  else document.documentElement.removeAttribute("data-theme");
+  $("#theme-toggle").textContent = t === "dark" ? "Light theme" : "Dark theme";
+}
+setTheme(params.get("theme") === "dark" ? "dark" : "light");
+$("#theme-toggle").onclick = () => setTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark");
+
+/* ---------- Dock ---------- */
+function renderDock() {
+  const tabs = $("#dock-tabs");
+  tabs.innerHTML = "";
+  GATES.filter((g) => remaining.has(g.id)).forEach((g) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "dock-tab"; b.role = "tab"; b.id = "tab-" + g.id; b.title = g.tab;
+    const n = g.kind === "q" ? g.questions.length : "✓";
+    b.innerHTML = `<span class="n">${n}</span>${esc(g.tab)}`;
+    b.onclick = () => openPanel(g.id, b);
+    tabs.appendChild(b);
+  });
+  $("#dock-count").textContent = remaining.size;
+  $(".dock").hidden = remaining.size === 0;
+}
+
+/* ---------- Panel open/close ---------- */
+function openPanel(id, trigger) {
+  openGate = GATES.find((g) => g.id === id);
+  lastTrigger = trigger;
+  $("#app").inert = true;
+  $("#scrim").hidden = false;
+  document.body.style.overflow = "hidden";
+  if (openGate.kind === "q") renderQuestion(); else renderSignoff();
+}
+function closePanel() {
+  $("#scrim").hidden = true;
+  $("#app").inert = false;
+  document.body.style.overflow = "";
+  const t = lastTrigger && document.getElementById(lastTrigger.id);
+  openGate = null;
+  (t || $(".dock-tab") || document.body).focus();
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 2600);
+}
+
+function headHTML(crumb, title) {
+  return `<div class="p-head">
+    <div class="p-meta">
+      <div class="crumb">${crumb}</div>
+      <button class="btn btn-ghost" type="button" data-act="later">Later</button>
+      <button class="btn btn-ghost btn-icon" type="button" data-act="later" aria-label="Close">✕</button>
+    </div>
+    <h2 class="p-title" id="p-title">${esc(title)}</h2>
+  </div>`;
+}
+function bgHTML(log, label) {
+  return `<details class="bg"><summary>Background (${label}, ${log.length})</summary>
+    <div class="log">${log.map(([k, v]) => `<div><b>${esc(k)}</b> — ${esc(v)}</div>`).join("")}</div></details>`;
+}
+
+/* ---------- Question panel ---------- */
+function rowsOf(q) { return [...q.options.map((_, i) => i), "own", "ai"]; }
+function hasFlow(q) { return q.options.some((o) => o.flow); }
+
+function renderQuestion() {
+  const g = openGate, st = state[g.id], q = g.questions[st.idx], a = st.ans[st.idx];
+  const n = g.questions.length;
+  const panel = $("#panel");
+  panel.className = "panel" + (hasFlow(q) ? "" : " narrow");
+  const crumb = `${n > 1 ? `<b>Question ${st.idx + 1} of ${n}</b> · ` : ""}${g.stage} · ${g.persona}`;
+  const maxLines = Math.max(0, ...q.options.map((o) => (o.flow || []).length));
+  panel.innerHTML = headHTML(crumb, q.text) + `
+    <div class="p-body"><p class="p-title q-title-m" aria-hidden="true">${esc(q.text)}</p><div class="q-grid">
+      <div class="q-left">
+        <div class="opts" role="group" aria-label="Options">
+          ${q.options.map((o, i) => `
+            <button type="button" class="opt" data-row="${i}" aria-pressed="false">
+              <span class="letter" aria-hidden="true"><span class="l">${LET[i]}</span><span class="ck">✓</span></span>
+              <span class="txt">${o.recommended ? `<span class="tag">★ recommended</span>` : ""}<span class="sr-only">Option ${LET[i]}: </span>${esc(o.text)}</span>
+            </button>`).join("")}
+        </div>
+        <div class="alt-sep">or</div>
+        <button type="button" class="alt" data-row="own" aria-pressed="false"><span class="ico" aria-hidden="true">✎</span>Write my own answer</button>
+        <div class="own-box" hidden><label class="sr-only" for="own-ta">Your own answer</label><textarea id="own-ta" placeholder="Write your answer in your own words"></textarea></div>
+        <button type="button" class="alt" data-row="ai" aria-pressed="false"><span class="ico" aria-hidden="true">⚙</span>Let AI decide</button>
+        ${bgHTML(g.log, "brief log and learnings")}
+      </div>
+      <aside class="q-right" aria-label="Workflow for the option you are looking at">
+        <p class="d-label" aria-live="polite"></p>
+        <div class="d-wrap"><pre class="diag" style="min-height: calc(${maxLines} * 1.12 * var(--dfs) + 26px)"></pre>
+        <ul class="d-notes"></ul></div>
+      </aside>
+    </div></div>
+    <div class="p-foot">
+      <div class="dots">${n > 1 ? g.questions.map((_, i) => `<button type="button" class="dot" data-dot="${i}" aria-label="Go to question ${i + 1}"></button>`).join("") : ""}</div>
+      <span class="status"></span>
+      <span class="grow"></span>
+      <span class="keys"><kbd>↑</kbd><kbd>↓</kbd> look · <kbd>1</kbd>–<kbd>${q.options.length}</kbd> choose</span>
+      ${n > 1 ? `<button type="button" class="btn" data-act="back">Back</button>` : ""}
+      <button type="button" class="btn btn-primary" data-act="next"></button>
+    </div>`;
+  $("#own-ta").value = a.own;
+  $("#own-ta").addEventListener("input", (e) => { a.own = e.target.value; updateFoot(); });
+  updateRows(); updateDiagram(); updateFoot();
+  const first = panel.querySelector(`[data-row="${a.viewed}"]`);
+  (first || panel.querySelector(".opt")).focus({ preventScroll: true });
+}
+
+function updateRows() {
+  const st = state[openGate.id], a = st.ans[st.idx];
+  $("#panel").querySelectorAll("[data-row]").forEach((el) => {
+    const r = el.dataset.row === "own" || el.dataset.row === "ai" ? el.dataset.row : +el.dataset.row;
+    el.classList.toggle("viewed", r === a.viewed);
+    el.classList.toggle("chosen", r === a.chosen);
+    el.setAttribute("aria-pressed", r === a.chosen ? "true" : "false");
+  });
+  $(".own-box").hidden = a.chosen !== "own";
+}
+
+function updateDiagram() {
+  const g = openGate, st = state[g.id], q = g.questions[st.idx], a = st.ans[st.idx];
+  if (!hasFlow(q)) return;
+  const label = $(".d-label"), diag = $(".diag"), notes = $(".d-notes");
+  const v = a.viewed;
+  if (v === "own" || v === "ai") {
+    label.innerHTML = v === "own" ? "<b>Your own answer</b>" : "<b>Let AI decide</b>";
+    diag.className = "diag diag-empty";
+    diag.textContent = v === "own" ? "No diagram for your own answer." : "The AI will choose when the run continues.";
+    notes.innerHTML = `<li><span class="k">Users</span><span>—</span></li><li><span class="k">Trade-off</span><span>—</span></li>`;
+    return;
+  }
+  const o = q.options[v];
+  const chosen = a.chosen === v;
+  label.innerHTML = `${chosen ? "You picked" : "If you pick"} <b>${LET[v]}: ${esc(o.name || "")}</b>${chosen ? `<span class="state">your answer</span>` : ""}`;
+  diag.className = "diag";
+  diag.innerHTML = (o.flow || [" (no diagram for this option)"]).map((l) =>
+    l.startsWith("!") ? `<span class="ln hi">${esc(l.slice(1))}</span>` : `<span class="ln">${esc(l)}</span>`).join("");
+  notes.innerHTML = `<li><span class="k">Users</span><span>${esc(o.users || "—")}</span></li><li><span class="k">Trade-off</span><span>${esc(o.trade_off || "—")}</span></li>`;
+}
+
+function answered(q, a) { return a.chosen !== null && (a.chosen !== "own" || a.own.trim() !== ""); }
+function updateFoot() {
+  const g = openGate, st = state[g.id], n = g.questions.length;
+  const done = g.questions.map((q, i) => answered(q, st.ans[i]));
+  const count = done.filter(Boolean).length;
+  $("#panel").querySelectorAll(".dot").forEach((d, i) => { d.classList.toggle("done", done[i]); d.classList.toggle("cur", i === st.idx); });
+  $(".p-foot .status").textContent = n > 1 ? `Answered ${count} of ${n}` : (count ? "Answered" : "Not answered yet");
+  const back = $('[data-act="back"]'); if (back) back.disabled = st.idx === 0;
+  const next = $('[data-act="next"]');
+  if (st.idx < n - 1) { next.textContent = "Next ▸"; next.disabled = false; }
+  else { next.textContent = n > 1 ? `Send ${n} answers` : "Send answer"; next.disabled = count < n; }
+}
+
+function view(r, focus) {
+  const st = state[openGate.id]; st.ans[st.idx].viewed = r;
+  updateRows(); updateDiagram();
+  if (focus) $("#panel").querySelector(`[data-row="${r}"]`).focus();
+}
+function choose(r) {
+  const st = state[openGate.id], a = st.ans[st.idx];
+  a.viewed = r; a.chosen = r;
+  updateRows(); updateDiagram(); updateFoot();
+  if (r === "own") $("#own-ta").focus();
+}
+function go(i) {
+  const st = state[openGate.id];
+  st.idx = Math.max(0, Math.min(openGate.questions.length - 1, i));
+  renderQuestion();
+}
+
+/* ---------- Sign-off panel ---------- */
+function renderSignoff() {
+  const g = openGate, st = state[g.id];
+  const panel = $("#panel");
+  panel.className = "panel signoff";
+  panel.innerHTML = headHTML(`<b>Sign-off</b> · ${g.stage} · ${g.persona}`, g.title) + `
+    <div class="s-strip"><span>You sign <b>version ${g.version}</b></span><span>Risks <b>${g.risks.length} named</b></span><span>Open questions <b>${g.open}</b></span></div>
+    <div class="p-body"><div class="s-grid">
+      <div class="s-doc"><div class="prose">${SIGNOFF_DOC}</div>${bgHTML(g.log, "brief log")}</div>
+      <div class="s-railcol"><aside class="s-rail" aria-label="What you sign">
+        <div class="r-row"><div class="k">You sign</div><div class="v">Version ${g.version}</div></div>
+        <div class="r-row"><div class="k">Risks</div><div class="v">${g.risks.length} named</div><ul>${g.risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul></div>
+        <div class="r-row"><div class="k">Open questions</div><div class="v">${g.open}</div></div>
+        <div class="r-actions">${railActions(st)}</div>
+        <nav class="toc" aria-label="In this document"><div class="k" style="font-size:var(--text-xs);color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600">In this document</div><ol></ol></nav>
+      </aside></div>
+    </div></div>
+    <div class="p-foot"><span class="status">Assigned to you · ${g.persona}</span><span class="grow"></span>
+      <span class="s-actions"><button type="button" class="btn" data-act="sendback">Send back</button><button type="button" class="btn btn-success" data-act="sign">Sign version ${g.version}</button></span></div>`;
+  buildToc();
+  (panel.querySelector(".s-rail .btn-success") && $(".s-rail").offsetParent
+    ? panel.querySelector(".s-rail .btn-success") : panel.querySelector('.p-foot [data-act="sign"]')).focus({ preventScroll: true });
+}
+function buildToc() {
+  const body = $(".s-doc"), hs = [...$(".prose").querySelectorAll("h3")], ol = $(".toc ol");
+  if (!ol) return;
+  hs.forEach((h, i) => { h.id = "sec-" + i; ol.insertAdjacentHTML("beforeend", `<li><a href="#sec-${i}" data-sec="${i}">${esc(h.textContent)}</a></li>`); });
+  ol.addEventListener("click", (e) => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); body.scrollTo({ top: hs[+a.dataset.sec].offsetTop - 12, behavior: "smooth" }); });
+  const mark = () => { let c = 0; hs.forEach((h, i) => { if (h.offsetTop - body.scrollTop < 80) c = i; }); ol.querySelectorAll("a").forEach((a, i) => a.classList.toggle("cur", i === c)); };
+  body.addEventListener("scroll", mark); mark();
+}
+function railActions(st) {
+  if (!st.sendingBack) return `<button type="button" class="btn btn-success" data-act="sign">Sign version ${openGate.version}</button><button type="button" class="btn" data-act="sendback">Send back</button>`;
+  return `<label class="sr-only" for="sb-ta">What must change</label><textarea id="sb-ta" placeholder="What must change before you sign?"></textarea>
+    <button type="button" class="btn btn-primary" data-act="sendback-go">Send back</button><button type="button" class="btn btn-ghost" data-act="sendback-cancel">Cancel</button>`;
+}
+
+/* ---------- Events ---------- */
+function finish(msg) {
+  remaining.delete(openGate.id);
+  closePanel(); renderDock(); toast(msg);
+}
+$("#panel").addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  const act = t.dataset.act;
+  if (act === "later") return closePanel();
+  if (openGate.kind === "q") {
+    if (t.dataset.row !== undefined) { const r = t.dataset.row; return choose(r === "own" || r === "ai" ? r : +r); }
+    if (t.dataset.dot !== undefined) return go(+t.dataset.dot);
+    const st = state[openGate.id];
+    if (act === "back") return go(st.idx - 1);
+    if (act === "next") return st.idx < openGate.questions.length - 1 ? go(st.idx + 1) : finish("Answers sent (mockup — nothing was saved)");
+  } else {
+    const st = state[openGate.id];
+    if (act === "sign") return finish("Signed version 3 (mockup — nothing was saved)");
+    if (act === "sendback") {
+      if (!$(".s-rail").offsetParent) return finish("Sent back (mockup — on a phone the reason box opens in a sheet)");
+      st.sendingBack = true; $(".r-actions").innerHTML = railActions(st); return $("#sb-ta").focus();
+    }
+    if (act === "sendback-cancel") { st.sendingBack = false; $(".r-actions").innerHTML = railActions(st); return; }
+    if (act === "sendback-go") { st.sendingBack = false; return finish("Sent back (mockup — nothing was saved)"); }
+  }
+});
+$("#panel").addEventListener("focusin", (e) => {
+  if (!openGate || openGate.kind !== "q") return;
+  const t = e.target.closest("[data-row]"); if (!t) return;
+  const r = t.dataset.row === "own" || t.dataset.row === "ai" ? t.dataset.row : +t.dataset.row;
+  const st = state[openGate.id];
+  if (st.ans[st.idx].viewed !== r) view(r, false);
+});
+document.addEventListener("keydown", (e) => {
+  if (!openGate) return;
+  if (e.key === "Escape") { e.preventDefault(); return closePanel(); }
+  if (e.key === "Tab") return trapTab(e);
+  const typing = e.target.tagName === "TEXTAREA";
+  if (typing || openGate.kind !== "q") return;
+  const st = state[openGate.id], q = openGate.questions[st.idx], a = st.ans[st.idx];
+  const rows = rowsOf(q);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const i = rows.indexOf(a.viewed);
+    const j = (i + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length;
+    return view(rows[j], true);
+  }
+  const d = parseInt(e.key, 10);
+  if (d >= 1 && d <= q.options.length) { e.preventDefault(); choose(d - 1); $("#panel").querySelector(`[data-row="${d - 1}"]`).focus(); }
+});
+function trapTab(e) {
+  const f = [...$("#panel").querySelectorAll("button, textarea, summary, [tabindex]:not([tabindex='-1'])")]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+$("#scrim").addEventListener("mousedown", (e) => { if (e.target.id === "scrim") closePanel(); });
+
+renderDock();
+</script>
+</body>
+</html>

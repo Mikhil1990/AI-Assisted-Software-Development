@@ -337,6 +337,18 @@ def _ledger_rows(rows, keys: tuple) -> list:
     ]
 
 
+def _with_options(reduced: list, source_rows, keys: tuple) -> None:
+    """spec phase-b/98 VD3: put each source row's `options` (a non-empty list, as sent) back on
+    its `_ledger_rows`-reduced row. `reduced` holds the source rows that passed the filter, in order."""
+    passed = [
+        r for r in (source_rows if isinstance(source_rows, list) else [])
+        if isinstance(r, dict) and all(r.get(k) for k in keys)
+    ]
+    for row, src in zip(reduced, passed):
+        if isinstance(src.get("options"), list) and src["options"]:
+            row["options"] = src["options"]
+
+
 def _compose_feature_brief_entry_text(
     conn, org_id: str, dossier_id: str, payload: dict,
     repo_connection_id: Optional[str], handoff_packet_id: Optional[str],
@@ -390,12 +402,17 @@ def _ask_spec_decisions(
         if key in asked:
             continue
         asked.add(key)
-        questions.append({
+        question = {
             "question": r["question"],
             "persona": None if r["owner_persona"] == "unassigned" else r["owner_persona"],
             "target_stage": target_stage,
             "origin": SPEC_DECISION_ORIGIN,
-        })
+            # spec phase-b/98 VD3/VD5: the person sees why it blocks, and the row's options.
+            "why_blocks": r["why_blocks"],
+        }
+        if r.get("options"):
+            question["options"] = r["options"]
+        questions.append(question)
     if not questions:
         return
     open_now, deferred = split_questions_by_target_stage(dossier, questions, conn, org_id)
@@ -546,14 +563,17 @@ def submit_plan(
         if _src.get("delegated_to_ai") is True:
             _row["delegated_to_ai"] = True
             _row["ai_choice"] = str(_src.get("ai_choice") or "")
+    # spec phase-b/98 VD3: an open row keeps its `options` (a non-empty list, as sent) beside
+    # the required keys — the same pattern as `delegated_to_ai` above; on submit and on the carry.
+    _open_keys = ("question", "owner_persona", "why_blocks")
+    _with_options(open_rows, feature_spec.get("decisions_required"), _open_keys)
     if body.get("supersedes_packet_id"):
         prior = db.get_packet(conn, org_id, body["supersedes_packet_id"]) or {}
         seen = {r["question"] for r in open_rows + closed_rows}
-        open_rows += [
-            r for r in _ledger_rows((prior.get("payload_json") or {}).get("decisions_required"),
-                                    ("question", "owner_persona", "why_blocks"))
-            if r["question"] not in seen
-        ]
+        prior_rows = (prior.get("payload_json") or {}).get("decisions_required")
+        carried = _ledger_rows(prior_rows, _open_keys)
+        _with_options(carried, prior_rows, _open_keys)
+        open_rows += [r for r in carried if r["question"] not in seen]
     if open_rows:
         payload["decisions_required"] = open_rows
     if closed_rows:

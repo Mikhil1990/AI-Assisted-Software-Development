@@ -923,9 +923,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ask_parser.add_argument("--dossier-id", required=True, help="The feature dossier the question is about")
     ask_parser.add_argument("--stage", default="build", help="The asking stage (default: build)")
-    ask_parser.add_argument(
-        "--question", action="append", required=True,
+    # spec phase-b/98 VD1: exactly one of --question (repeatable) or --questions-file.
+    ask_source = ask_parser.add_mutually_exclusive_group(required=True)
+    ask_source.add_argument(
+        "--question", action="append",
         help='"[persona|kind] question text" — repeat for several questions',
+    )
+    ask_source.add_argument(
+        "--questions-file",
+        help='A JSON file {"questions": [{question, persona, kind, target_stage?, options?: '
+        '[{text, recommended, flow?, users?, trade_off?}]}]} — questions with options',
     )
     ask_parser.set_defaults(func=cmd_ask)
 

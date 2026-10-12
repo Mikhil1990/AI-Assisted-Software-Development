@@ -2,7 +2,7 @@ import json
 import logging
 import re
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
@@ -56,6 +56,19 @@ SHARED_RULES = """- Ask at the point where the answer changes what you produce n
   exactly from the table of contents. You get one more chance with those pages added.
   Omit the heading when you need nothing more."""
 
+# spec phase-b/98 VD2 (ADR 0263): where an option's diagram and its two lines go in the line
+# format — indented under the option line, in this order. Shown once per planning prompt; the
+# open-decision rows reuse it (VD3).
+_OPTION_SUBLINES_TEXT = """  When the question rules call for a diagram, put it and its two lines under the option
+  line, indented deeper, in this order (each is optional):
+    * <option text> (recommended)
+        users: <one line>
+        trade_off: <one line>
+        ```flow
+        <the workflow diagram, one line per step>
+        ```
+  Inside the ```flow fence every line is diagram text."""
+
 DEFAULT_SYSTEM_PROMPT = f"""You are the Feature Planning Agent.
 
 A user has described a feature they want built, in plain language. Using the provided
@@ -78,6 +91,7 @@ Rules:
   recommendation by appending ` (recommended)`. An open-ended question gets exactly one
   option line: your proposed answer, marked ` (recommended)`; never offer an option you
   would not accept as the answer.
+{_OPTION_SUBLINES_TEXT}
 
   Format B — ready to plan. Include, in this order, the two headings below BEFORE
   `## Spec Plan`, then the Spec Plan and Task File exactly as before:
@@ -111,7 +125,8 @@ Rules:
   <questions that must be settled by a person before this plan is buildable, one per line
   as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
   entirely when nothing is open — do not invent one. Keep a question here until a
-  recorded answer settles it.>
+  recorded answer settles it. Under each row you may list two to four answers as option
+  lines, one marked ` (recommended)`, with the same lines and diagram as Format A.>
   ## Decisions verified
   <questions the "Prior clarifying answers" section already settles, one per line as
   "- <question> — closed by: <id>", where <id> is copied exactly from a `[persona · <id>]`
@@ -164,6 +179,7 @@ Rules:
   recommendation by appending ` (recommended)`. An open-ended question gets exactly one
   option line: your proposed answer, marked ` (recommended)`; never offer an option you
   would not accept as the answer.
+{_OPTION_SUBLINES_TEXT}
 
   Format B — ready for sign-off. Include, in this order, exactly these headings:
   ## Plain-language summary
@@ -199,7 +215,8 @@ Rules:
   <questions that must be settled by a person before this feature is buildable, one per
   line as "- [persona] <question> — blocks: <why it blocks readiness>". Omit this heading
   entirely when nothing is open — do not invent one. Keep a question here until a
-  recorded answer settles it.>
+  recorded answer settles it. Under each row you may list two to four answers as option
+  lines, one marked ` (recommended)`, with the same lines and diagram as Format A.>
   ## Decisions verified
   <questions the "Prior clarifying answers" section already settles, one per line as
   "- <question> — closed by: <id>", where <id> is copied exactly from a `[persona · <id>]`
@@ -344,6 +361,7 @@ Rules:
   recommendation by appending ` (recommended)`. An open-ended question gets exactly one
   option line: your proposed answer, marked ` (recommended)`; never offer an option you
   would not accept as the answer.
+{_OPTION_SUBLINES_TEXT}
 
   Format B — ready to build. Include exactly these headings, in this order:
   ## Design risks
@@ -489,9 +507,10 @@ ACCEPTANCE_CRITERIA_RE = re.compile(r"##\s*Acceptance Criteria\s*\n(.*?)(?=\n##\
 _ACCEPTANCE_CRITERION_LINE_RE = re.compile(r"^(?:[-*]|\d+[.)])\s*(.+)$")
 
 # unit U13 (ADR 0190 §1/§2): the decision ledger's two Format B headings, also before
-# `## Spec Plan`. Bounded by the next `##`; searched only in the text ahead of the spec so a
+# `## Spec Plan`. Bounded by the next `##` (for `Decisions required`, the next `##` outside a
+# ```flow fence — spec phase-b/98 VD3); searched only in the text ahead of the spec so a
 # heading the spec plan itself contains is never read as the ledger.
-DECISIONS_REQUIRED_RE = re.compile(r"##\s*Decisions required\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_DECISIONS_REQUIRED_HEADING_RE = re.compile(r"##\s*Decisions required[ \t\r]*\n")
 DECISIONS_VERIFIED_RE = re.compile(r"##\s*Decisions verified\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
 _DECISION_REQUIRED_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+?)\s*—\s*blocks:\s*(.+)$", re.IGNORECASE)
 AI_CHOICES_RE = re.compile(r"##\s*AI choices\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
@@ -522,6 +541,87 @@ UNRESOLVED_CITATION_WHY = "The cited answer was not found in the recorded answer
 # answer (VD9) — only attached to the question dict for the card to show.
 _OPTION_LINE_RE = re.compile(r"^\*\s*(.+?)\s*$")
 _RECOMMENDED_SUFFIX_RE = re.compile(r"\s*\(recommended\)\s*$", re.IGNORECASE)
+# spec phase-b/98 VD2: an option's `users:` / `trade_off:` line, and its ```flow fence.
+# A bulleted detail (`- users: …` / `* users: …`) is still a detail, never a question or an option.
+_OPTION_DETAIL_RE = re.compile(r"^(?:[-*]\s*)?(users|trade_off):\s*(.*)$", re.IGNORECASE)
+# The `##` line that ends a section, as `DECISIONS_VERIFIED_RE` reads it: `##` then whitespace.
+_SECTION_END_RE = re.compile(r"^##\s")
+_FLOW_FENCE_OPEN = "```flow"
+_FLOW_FENCE_CLOSE = "```"
+
+
+def _fenced_lines(lines: List[str], where: str):
+    """Yield `("line", stripped)` per line, or one `("flow", text)` per ```flow fence (spec
+    phase-b/98 VD2). Inside a closed fence every line is diagram text — never a question, an
+    option or a heading. A diagram line loses the fence line's own leading whitespace, where
+    present, and nothing else; trailing blank lines are dropped. A fence with no closing line
+    before the next fence or the end ends at the next `## ` line (or there) and is kept, with a
+    warning; that heading line is then yielded as a line."""
+    i, n = 0, len(lines)
+    while i < n:
+        raw = lines[i]
+        if raw.strip() != _FLOW_FENCE_OPEN:
+            yield "line", raw.strip()
+            i += 1
+            continue
+        indent = raw[: len(raw) - len(raw.lstrip())]
+        end = i + 1
+        while end < n and lines[end].strip() not in (_FLOW_FENCE_CLOSE, _FLOW_FENCE_OPEN):
+            end += 1
+        closed = end < n and lines[end].strip() == _FLOW_FENCE_CLOSE
+        if not closed:
+            heading = next((j for j in range(i + 1, end) if _SECTION_END_RE.match(lines[j].lstrip())), None)
+            if heading is not None:
+                end = heading
+            logger.warning(
+                "feature_planning._parse_plan_output: an unclosed ```flow fence in %s was kept "
+                "as a diagram up to line %d.", where, end,
+            )
+        body = [l[len(indent):] if indent and l.startswith(indent) else l for l in lines[i + 1:end]]
+        while body and not body[-1].strip():
+            body.pop()
+        yield "flow", "\n".join(body)
+        i = end + 1 if closed else end
+
+
+def _parse_option_line(line: str) -> Optional[Dict[str, Any]]:
+    """`* <text>` / `* <text> (recommended)` → `{text, recommended}`; None when not an option
+    line or when its text is empty (unit A7)."""
+    option_match = _OPTION_LINE_RE.match(line)
+    if not option_match:
+        return None
+    option_text = _RECOMMENDED_SUFFIX_RE.sub("", option_match.group(1)).strip()
+    if not option_text:
+        return None
+    return {"text": option_text, "recommended": bool(_RECOMMENDED_SUFFIX_RE.search(option_match.group(1)))}
+
+
+def _attach_option_detail(item: Optional[dict], key: str, value: str) -> None:
+    """Put `users` / `trade_off` / `flow` on the item's last option (spec phase-b/98 VD2). A
+    detail before any option is skipped with a warning (the A7 discipline); empty is dropped."""
+    options = (item or {}).get("options")
+    if not options:
+        logger.warning(
+            "feature_planning._parse_plan_output: a %r line appeared before any option and "
+            "was skipped.", key,
+        )
+        return
+    if value:
+        options[-1][key] = value
+
+
+def _keep_first_recommended(options: List[dict], question: Any) -> None:
+    """unit A7 (ADR 0114 §4, VD9): more than one option marked recommended keeps the first
+    and unmarks the rest, logging a warning naming the question — degrade, never break."""
+    recommended_indices = [i for i, o in enumerate(options) if o.get("recommended")]
+    if len(recommended_indices) > 1:
+        for i in recommended_indices[1:]:
+            options[i]["recommended"] = False
+        logger.warning(
+            "feature_planning._parse_plan_output: multiple options marked "
+            "recommended for question %r — keeping the first, unmarking the rest.",
+            question,
+        )
 
 def _parse_alternatives(block: str) -> List[dict]:
     """Each line is `- <alternative> — why not: <reason>`; a line missing the marker is
@@ -670,10 +770,29 @@ def _parse_decisions(head: str) -> tuple:
     is skipped with a warning, never fatal (the alternatives discipline)."""
     required: List[dict] = []
     claims: List[dict] = []
-    req = DECISIONS_REQUIRED_RE.search(head)
-    for line in (req.group(1).splitlines() if req else []):
-        line = line.strip()
+    # spec phase-b/98 VD3: a row may carry option lines and their details (VD2). The section
+    # ends at the next `##` line outside a ```flow fence, so a diagram line never cuts it.
+    req = _DECISIONS_REQUIRED_HEADING_RE.search(head)
+    for kind, line in _fenced_lines(head[req.end():].splitlines() if req else [], "Decisions required"):
+        if kind == "flow":
+            _attach_option_detail(required[-1] if required else None, "flow", line)
+            continue
+        if _SECTION_END_RE.match(line):
+            break
         if not line:
+            continue
+        detail = _OPTION_DETAIL_RE.match(line)
+        if detail:
+            _attach_option_detail(required[-1] if required else None, detail.group(1).lower(), detail.group(2).strip())
+            continue
+        if line.startswith("*"):
+            option = _parse_option_line(line)
+            if option is None:
+                continue
+            if not required:
+                logger.warning("feature_planning._parse_plan_output: an option line appeared before any 'Decisions required' row and was skipped: %r", line)
+                continue
+            required[-1].setdefault("options", []).append(option)
             continue
         m = _DECISION_REQUIRED_LINE_RE.match(line)
         if not m:
@@ -684,6 +803,9 @@ def _parse_decisions(head: str) -> tuple:
             "owner_persona": (m.group(1) or "").strip() or "unassigned",
             "why_blocks": m.group(3).strip(),
         })
+    for row in required:
+        if row.get("options"):
+            _keep_first_recommended(row["options"], row["question"])
     ver = DECISIONS_VERIFIED_RE.search(head)
     for line in (ver.group(1).splitlines() if ver else []):
         line = line.strip()
@@ -870,17 +992,25 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
     clarify_match = CLARIFY_RE.search(text)
     questions: List[dict] = []
     if clarify_match:
-        for line in clarify_match.group(1).strip().splitlines():
-            line = line.strip()
+        # spec phase-b/98 VD2: a ```flow fence is read first, so a diagram line that starts
+        # with "-", "*" or "##" never becomes a question, an option or a heading.
+        for kind, line in _fenced_lines(clarify_match.group(1).splitlines(), "Clarifying Questions"):
+            if kind == "flow":
+                _attach_option_detail(questions[-1] if questions else None, "flow", line)
+                continue
             if not line:
+                continue
+            detail = _OPTION_DETAIL_RE.match(line)
+            if detail:
+                _attach_option_detail(questions[-1] if questions else None, detail.group(1).lower(), detail.group(2).strip())
                 continue
             if not line.startswith("-"):
                 # unit A7 (ADR 0114 §4, Review Note 2): an option line ("* ...") never
                 # starts with "-", so it never reaches the question branch below. A
                 # stray option before any question is skipped with a warning; anything
                 # else non-option is ignored, mirroring the pre-A7 discipline.
-                option_match = _OPTION_LINE_RE.match(line)
-                if not option_match:
+                option = _parse_option_line(line)
+                if option is None:
                     continue
                 if not questions:
                     logger.warning(
@@ -889,13 +1019,7 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
                         line,
                     )
                     continue
-                option_text = _RECOMMENDED_SUFFIX_RE.sub("", option_match.group(1)).strip()
-                if not option_text:
-                    continue
-                recommended = bool(_RECOMMENDED_SUFFIX_RE.search(option_match.group(1)))
-                questions[-1].setdefault("options", []).append(
-                    {"text": option_text, "recommended": recommended}
-                )
+                questions[-1].setdefault("options", []).append(option)
                 continue
             body = line.lstrip("-").strip()
             if not body:
@@ -956,18 +1080,8 @@ def _parse_plan_output(text: str, phase: str = "full") -> FeaturePlanResult:
         # never break — more than one option marked recommended keeps the first and
         # unmarks the rest, logging a warning naming the question.
         for q in questions:
-            options = q.get("options")
-            if not options:
-                continue
-            recommended_indices = [i for i, o in enumerate(options) if o.get("recommended")]
-            if len(recommended_indices) > 1:
-                for i in recommended_indices[1:]:
-                    options[i]["recommended"] = False
-                logger.warning(
-                    "feature_planning._parse_plan_output: multiple options marked "
-                    "recommended for question %r — keeping the first, unmarking the rest.",
-                    q.get("question"),
-                )
+            if q.get("options"):
+                _keep_first_recommended(q["options"], q.get("question"))
     return FeaturePlanResult(status="needs_clarification", questions=questions, raw_output=text)
 
 
