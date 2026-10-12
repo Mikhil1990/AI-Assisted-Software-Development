@@ -5,92 +5,93 @@
 
 ### Entry index — newest first
 
-82 entries, 4154 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+83 entries, 4232 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-10-12 | [Request 11 session 1: evidence, contract and spec phase-b/97 (Mode A, docs only, no code)](#2026-10-12-request-11-session-1-evidence-contract-and-spec-phase-b97-mode-a-docs-only-no-code) | 4220–4249 |
-| 2026-10-12 | [Request 11 opened: a decision shows the workflow of each option (docs lane, no code)](#2026-10-12-request-11-opened-a-decision-shows-the-workflow-of-each-option-docs-lane-no-code) | 4180–4219 |
-| 2026-10-04 | [An open request stays in the Inbox's Pending tab (`/tech-change`, no new ADR; ADR 0211 correctio](#2026-10-04-an-open-request-stays-in-the-inboxs-pending-tab-tech-change-no-new-adr-adr-0211-correction-note) | 4164–4179 |
-| 2026-10-03 | [A closed request leaves the Inbox: the close asks no drift question (ADR 0250, `/tech-change`)](#2026-10-03-a-closed-request-leaves-the-inbox-the-close-asks-no-drift-question-adr-0250-tech-change) | 4104–4163 |
-| 2026-10-03 | [Evidence Sign no longer fails with 422; approving QA's sign-off signs the test plan (`/tech-chan](#2026-10-03-evidence-sign-no-longer-fails-with-422-approving-qas-sign-off-signs-the-test-plan-tech-change-no-new-adr-adr-0207-correction-note) | 4031–4103 |
-| 2026-10-03 | [Kill closes the request at the final go/no-go; the go/no-go has no Send back (`/tech-change`, no](#2026-10-03-kill-closes-the-request-at-the-final-gono-go-the-gono-go-has-no-send-back-tech-change-no-new-adr-adr-0230-correction-note) | 3980–4030 |
-| 2026-10-03 | [the closing go/no-go had no button at Release readiness (`/tech-change`, no ADR; ADR 0222 correc](#2026-10-03-the-closing-gono-go-had-no-button-at-release-readiness-tech-change-no-adr-adr-0222-correction-note) | 3875–3979 |
-| 2026-10-01 | [Request pop-up question card: options no longer overflow, box-in-box flattened](#2026-10-01-request-pop-up-question-card-options-no-longer-overflow-box-in-box-flattened) | 3860–3874 |
-| 2026-09-30 | [the in-app Help rewritten from the help-docs review: four pages, one of them new (docs lane + sm](#2026-09-30-the-in-app-help-rewritten-from-the-help-docs-review-four-pages-one-of-them-new-docs-lane-small-pipeline-change-no-adr) | 3774–3859 |
-| 2026-09-28 | [the ADO ticket chain and `github_action/` are removed; work enters only through the web app and](#2026-09-28-the-ado-ticket-chain-and-githubaction-are-removed-work-enters-only-through-the-web-app-and-claude-code-tech-change-adr-0226) | 3718–3773 |
-| 2026-09-28 | [evidence inventory of work-initiation surfaces outside the hosted web app (answer lane, no code)](#2026-09-28-evidence-inventory-of-work-initiation-surfaces-outside-the-hosted-web-app-answer-lane-no-code) | 3695–3717 |
-| 2026-09-28 | ["Waiting on you" now matches the pop-up, and the Inbox/Home know whose turn it is (`/tech-change](#2026-09-28-waiting-on-you-now-matches-the-pop-up-and-the-inboxhome-know-whose-turn-it-is-tech-change-no-adr) | 3636–3694 |
-| 2026-09-28 | [the controller-gating fix was incomplete: the answer textarea itself was still typable on a card](#2026-09-28-the-controller-gating-fix-was-incomplete-the-answer-textarea-itself-was-still-typable-on-a-card-that-wasnt-the-viewers-turn) | 3596–3635 |
-| 2026-09-28 | [the pick-order fix, controller-gated activation, and an unclaimed question's admin default (stat](#2026-09-28-the-pick-order-fix-controller-gated-activation-and-an-unclaimed-questions-admin-default-statements-70-72) | 3530–3595 |
-| 2026-09-27 | [request page deadlock diagnosed: the one clickable question is picked newest-first, so the wrong](#2026-09-27-request-page-deadlock-diagnosed-the-one-clickable-question-is-picked-newest-first-so-the-wrong-card-holds-the-gate-answer-lane-no-code) | 3478–3529 |
-| 2026-09-27 | [request 04 step S4 (Split planning): Mode A decision session, no code](#2026-09-27-request-04-step-s4-split-planning-mode-a-decision-session-no-code) | 3439–3477 |
-| 2026-09-26 | [live-feed session 2: one poll loop per org+filters, event ids and resume, batched request annota](#2026-09-26-live-feed-session-2-one-poll-loop-per-orgfilters-event-ids-and-resume-batched-request-annotation-one-browser-connection-tech-change-no-adr-no-payloadcontract-change) | 3410–3438 |
-| 2026-09-25 | [live-feed session 1: activity feed indexes, dead rows never leaving the feed, unfiltered stream](#2026-09-25-live-feed-session-1-activity-feed-indexes-dead-rows-never-leaving-the-feed-unfiltered-stream-leaking-into-filtered-views-tech-change-no-adr-no-seam-touched) | 3388–3409 |
-| 2026-09-25 | [follow-up: the scope screen now says so while it's still computing, instead of showing "ask 0 pe](#2026-09-25-follow-up-the-scope-screen-now-says-so-while-its-still-computing-instead-of-showing-ask-0-people-as-clickable-tech-change-no-spec) | 3377–3387 |
-| 2026-09-25 | [the Inbox and Home show one row per request; decisions move inside the request (`/tech-change`,](#2026-09-25-the-inbox-and-home-show-one-row-per-request-decisions-move-inside-the-request-tech-change-adr-0211decisions0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-requestmd) | 3351–3376 |
-| 2026-09-25 | [bug fix: a fast scope approval could race ADR 0185's ordering pass and open every gate at once (](#2026-09-25-bug-fix-a-fast-scope-approval-could-race-adr-0185s-ordering-pass-and-open-every-gate-at-once-tech-change-no-spec) | 3339–3350 |
-| 2026-09-24 | [U21 session A follow-up: criterion 2's grep is now literally clean (spec phase-b/71 `tasks/01`)](#2026-09-24-u21-session-a-follow-up-criterion-2s-grep-is-now-literally-clean-spec-phase-b71-tasks01) | 3335–3338 |
-| 2026-09-24 | [U21 session A: the Risks card shows three layers, the wrong "admin re-runs understanding" text i](#2026-09-24-u21-session-a-the-risks-card-shows-three-layers-the-wrong-admin-re-runs-understanding-text-is-gone-tech-change-spec-phase-b71-tasks01) | 3318–3334 |
-| 2026-09-22 | [U14 Mode A: the RICE estimate becomes go/no-go advice — ADR 0192, spec phase-b/63 ready to sched](#2026-09-22-u14-mode-a-the-rice-estimate-becomes-gono-go-advice-adr-0192-spec-phase-b63-ready-to-schedule-docs-lane-no-code) | 3306–3317 |
-| 2026-09-22 | [(still later session) — the three phone-layout leftovers the real-estate pass missed: Product →](#2026-09-22-still-later-session-the-three-phone-layout-leftovers-the-real-estate-pass-missed-product-features-agents-and-the-business-terms-table-tech-change) | 3296–3305 |
-| 2026-09-22 | [(later session) — real-estate pass on the phone layouts the overflow audit could not see (`/tech](#2026-09-22-later-session-real-estate-pass-on-the-phone-layouts-the-overflow-audit-could-not-see-tech-change) | 3282–3295 |
-| 2026-09-22 | [Phone-width audit of every page: two whole-page-blank crashes found and guarded, every view now](#2026-09-22-phone-width-audit-of-every-page-two-whole-page-blank-crashes-found-and-guarded-every-view-now-overflow-free-at-390360320-tech-change) | 3270–3281 |
-| 2026-09-21 | [U10 follow-up: Mode B session prompt added to the unit catalog; owner instruction — no test suit](#2026-09-21-u10-follow-up-mode-b-session-prompt-added-to-the-unit-catalog-owner-instruction-no-test-suite-runs-in-the-mode-b-session-docs-lane-no-code) | 3266–3269 |
-| 2026-09-21 | [U10 Mode A: the dossier page will show the work object — ADR 0187, spec phase-b/58 ready to sche](#2026-09-21-u10-mode-a-the-dossier-page-will-show-the-work-object-adr-0187-spec-phase-b58-ready-to-schedule-docs-lane-no-code) | 3256–3265 |
-| 2026-09-20 | [Dossier page reviewed against the vision: the governance skeleton is right, the work object is m](#2026-09-20-dossier-page-reviewed-against-the-vision-the-governance-skeleton-is-right-the-work-object-is-missing-review-lane-no-code) | 3240–3255 |
-| 2026-09-19 | [Section sign-off: honest "who signs", admin note, what-changed on Product, no Approve flash, sta](#2026-09-19-section-sign-off-honest-who-signs-admin-note-what-changed-on-product-no-approve-flash-stale-requests-close-themselves-adr-0168-tech-change) | 3169–3239 |
-| 2026-09-19 | [UI redesign session 6b: real-backend walk, snapshots rebaselined, pytest paid, plan closed (ADRs](#2026-09-19-ui-redesign-session-6b-real-backend-walk-snapshots-rebaselined-pytest-paid-plan-closed-adrs-0162-0166-tech-change) | 3137–3168 |
-| 2026-09-19 | [UI redesign session 6a: legacy CSS removed, preflight on, Radix overlays, phone shell, a11y pass](#2026-09-19-ui-redesign-session-6a-legacy-css-removed-preflight-on-radix-overlays-phone-shell-a11y-pass-adrs-0162-0166-tech-change) | 3095–3136 |
-| 2026-09-19 | [UI redesign session 5: Settings, Connect cloud, Agents, Sessions, Help, and repositories move to](#2026-09-19-ui-redesign-session-5-settings-connect-cloud-agents-sessions-help-and-repositories-move-to-product-adrs-0165-0162-tech-change) | 3008–3094 |
-| 2026-09-18 | [UI redesign session 4: the Product page as four views (ADRs 0164 + 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-4-the-product-page-as-four-views-adrs-0164-0162-tech-change) | 2855–3007 |
-| 2026-09-18 | [UI redesign session 3: Home, Activity at `/activity`, the run page (ADRs 0163 + 0162, `/tech-cha](#2026-09-18-ui-redesign-session-3-home-activity-at-activity-the-run-page-adrs-0163-0162-tech-change) | 2737–2854 |
-| 2026-09-18 | [UI redesign session 2: the Inbox list, every approval body, the Feature page (ADR 0162, `/tech-c](#2026-09-18-ui-redesign-session-2-the-inbox-list-every-approval-body-the-feature-page-adr-0162-tech-change) | 2663–2736 |
-| 2026-09-18 | [UI redesign session 1: foundation, new shell, the Inbox card (ADR 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-1-foundation-new-shell-the-inbox-card-adr-0162-tech-change) | 2582–2662 |
-| 2026-09-18 | [the UI redesign is decided: the UI explains itself (ADRs 0162–0164, docs only, session 0 of 7)](#2026-09-18-the-ui-redesign-is-decided-the-ui-explains-itself-adrs-0162-0164-docs-only-session-0-of-7) | 2536–2581 |
-| 2026-09-18 | ["Import your product" button removed from Product (`/tech-change`)](#2026-09-18-import-your-product-button-removed-from-product-tech-change) | 2495–2535 |
-| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2417–2494 |
-| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2352–2416 |
-| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2251–2351 |
-| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2180–2250 |
-| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2149–2179 |
-| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2118–2148 |
-| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2088–2117 |
-| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 2030–2087 |
-| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1983–2029 |
-| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1952–1982 |
-| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1907–1951 |
-| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1878–1906 |
-| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1809–1877 |
-| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1723–1808 |
-| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1629–1722 |
-| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1591–1628 |
-| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1511–1590 |
-| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1497–1510 |
-| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1478–1496 |
-| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1447–1477 |
-| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1407–1446 |
-| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1367–1406 |
-| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1277–1366 |
-| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1234–1276 |
-| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1189–1233 |
-| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1115–1188 |
-| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1089–1114 |
-| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1064–1088 |
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1054–1063 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 1009–1053 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 972–1008 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 935–971 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 785–934 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 618–784 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 516–617 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 396–515 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 256–395 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 171–255 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 164–170 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 122–163 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 115–121 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 111–114 |
+| 2026-10-12 | [Request page survives a failed refresh; lighter dossier read; model buttons wait longer (ADR 026](#2026-10-12-request-page-survives-a-failed-refresh-lighter-dossier-read-model-buttons-wait-longer-adr-0264-tech-change) | 4252–4328 |
+| 2026-10-12 | [Request 11 session 1: evidence, contract and spec phase-b/97 (Mode A, docs only, no code)](#2026-10-12-request-11-session-1-evidence-contract-and-spec-phase-b97-mode-a-docs-only-no-code) | 4221–4251 |
+| 2026-10-12 | [Request 11 opened: a decision shows the workflow of each option (docs lane, no code)](#2026-10-12-request-11-opened-a-decision-shows-the-workflow-of-each-option-docs-lane-no-code) | 4181–4220 |
+| 2026-10-04 | [An open request stays in the Inbox's Pending tab (`/tech-change`, no new ADR; ADR 0211 correctio](#2026-10-04-an-open-request-stays-in-the-inboxs-pending-tab-tech-change-no-new-adr-adr-0211-correction-note) | 4165–4180 |
+| 2026-10-03 | [A closed request leaves the Inbox: the close asks no drift question (ADR 0250, `/tech-change`)](#2026-10-03-a-closed-request-leaves-the-inbox-the-close-asks-no-drift-question-adr-0250-tech-change) | 4105–4164 |
+| 2026-10-03 | [Evidence Sign no longer fails with 422; approving QA's sign-off signs the test plan (`/tech-chan](#2026-10-03-evidence-sign-no-longer-fails-with-422-approving-qas-sign-off-signs-the-test-plan-tech-change-no-new-adr-adr-0207-correction-note) | 4032–4104 |
+| 2026-10-03 | [Kill closes the request at the final go/no-go; the go/no-go has no Send back (`/tech-change`, no](#2026-10-03-kill-closes-the-request-at-the-final-gono-go-the-gono-go-has-no-send-back-tech-change-no-new-adr-adr-0230-correction-note) | 3981–4031 |
+| 2026-10-03 | [the closing go/no-go had no button at Release readiness (`/tech-change`, no ADR; ADR 0222 correc](#2026-10-03-the-closing-gono-go-had-no-button-at-release-readiness-tech-change-no-adr-adr-0222-correction-note) | 3876–3980 |
+| 2026-10-01 | [Request pop-up question card: options no longer overflow, box-in-box flattened](#2026-10-01-request-pop-up-question-card-options-no-longer-overflow-box-in-box-flattened) | 3861–3875 |
+| 2026-09-30 | [the in-app Help rewritten from the help-docs review: four pages, one of them new (docs lane + sm](#2026-09-30-the-in-app-help-rewritten-from-the-help-docs-review-four-pages-one-of-them-new-docs-lane-small-pipeline-change-no-adr) | 3775–3860 |
+| 2026-09-28 | [the ADO ticket chain and `github_action/` are removed; work enters only through the web app and](#2026-09-28-the-ado-ticket-chain-and-githubaction-are-removed-work-enters-only-through-the-web-app-and-claude-code-tech-change-adr-0226) | 3719–3774 |
+| 2026-09-28 | [evidence inventory of work-initiation surfaces outside the hosted web app (answer lane, no code)](#2026-09-28-evidence-inventory-of-work-initiation-surfaces-outside-the-hosted-web-app-answer-lane-no-code) | 3696–3718 |
+| 2026-09-28 | ["Waiting on you" now matches the pop-up, and the Inbox/Home know whose turn it is (`/tech-change](#2026-09-28-waiting-on-you-now-matches-the-pop-up-and-the-inboxhome-know-whose-turn-it-is-tech-change-no-adr) | 3637–3695 |
+| 2026-09-28 | [the controller-gating fix was incomplete: the answer textarea itself was still typable on a card](#2026-09-28-the-controller-gating-fix-was-incomplete-the-answer-textarea-itself-was-still-typable-on-a-card-that-wasnt-the-viewers-turn) | 3597–3636 |
+| 2026-09-28 | [the pick-order fix, controller-gated activation, and an unclaimed question's admin default (stat](#2026-09-28-the-pick-order-fix-controller-gated-activation-and-an-unclaimed-questions-admin-default-statements-70-72) | 3531–3596 |
+| 2026-09-27 | [request page deadlock diagnosed: the one clickable question is picked newest-first, so the wrong](#2026-09-27-request-page-deadlock-diagnosed-the-one-clickable-question-is-picked-newest-first-so-the-wrong-card-holds-the-gate-answer-lane-no-code) | 3479–3530 |
+| 2026-09-27 | [request 04 step S4 (Split planning): Mode A decision session, no code](#2026-09-27-request-04-step-s4-split-planning-mode-a-decision-session-no-code) | 3440–3478 |
+| 2026-09-26 | [live-feed session 2: one poll loop per org+filters, event ids and resume, batched request annota](#2026-09-26-live-feed-session-2-one-poll-loop-per-orgfilters-event-ids-and-resume-batched-request-annotation-one-browser-connection-tech-change-no-adr-no-payloadcontract-change) | 3411–3439 |
+| 2026-09-25 | [live-feed session 1: activity feed indexes, dead rows never leaving the feed, unfiltered stream](#2026-09-25-live-feed-session-1-activity-feed-indexes-dead-rows-never-leaving-the-feed-unfiltered-stream-leaking-into-filtered-views-tech-change-no-adr-no-seam-touched) | 3389–3410 |
+| 2026-09-25 | [follow-up: the scope screen now says so while it's still computing, instead of showing "ask 0 pe](#2026-09-25-follow-up-the-scope-screen-now-says-so-while-its-still-computing-instead-of-showing-ask-0-people-as-clickable-tech-change-no-spec) | 3378–3388 |
+| 2026-09-25 | [the Inbox and Home show one row per request; decisions move inside the request (`/tech-change`,](#2026-09-25-the-inbox-and-home-show-one-row-per-request-decisions-move-inside-the-request-tech-change-adr-0211decisions0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-requestmd) | 3352–3377 |
+| 2026-09-25 | [bug fix: a fast scope approval could race ADR 0185's ordering pass and open every gate at once (](#2026-09-25-bug-fix-a-fast-scope-approval-could-race-adr-0185s-ordering-pass-and-open-every-gate-at-once-tech-change-no-spec) | 3340–3351 |
+| 2026-09-24 | [U21 session A follow-up: criterion 2's grep is now literally clean (spec phase-b/71 `tasks/01`)](#2026-09-24-u21-session-a-follow-up-criterion-2s-grep-is-now-literally-clean-spec-phase-b71-tasks01) | 3336–3339 |
+| 2026-09-24 | [U21 session A: the Risks card shows three layers, the wrong "admin re-runs understanding" text i](#2026-09-24-u21-session-a-the-risks-card-shows-three-layers-the-wrong-admin-re-runs-understanding-text-is-gone-tech-change-spec-phase-b71-tasks01) | 3319–3335 |
+| 2026-09-22 | [U14 Mode A: the RICE estimate becomes go/no-go advice — ADR 0192, spec phase-b/63 ready to sched](#2026-09-22-u14-mode-a-the-rice-estimate-becomes-gono-go-advice-adr-0192-spec-phase-b63-ready-to-schedule-docs-lane-no-code) | 3307–3318 |
+| 2026-09-22 | [(still later session) — the three phone-layout leftovers the real-estate pass missed: Product →](#2026-09-22-still-later-session-the-three-phone-layout-leftovers-the-real-estate-pass-missed-product-features-agents-and-the-business-terms-table-tech-change) | 3297–3306 |
+| 2026-09-22 | [(later session) — real-estate pass on the phone layouts the overflow audit could not see (`/tech](#2026-09-22-later-session-real-estate-pass-on-the-phone-layouts-the-overflow-audit-could-not-see-tech-change) | 3283–3296 |
+| 2026-09-22 | [Phone-width audit of every page: two whole-page-blank crashes found and guarded, every view now](#2026-09-22-phone-width-audit-of-every-page-two-whole-page-blank-crashes-found-and-guarded-every-view-now-overflow-free-at-390360320-tech-change) | 3271–3282 |
+| 2026-09-21 | [U10 follow-up: Mode B session prompt added to the unit catalog; owner instruction — no test suit](#2026-09-21-u10-follow-up-mode-b-session-prompt-added-to-the-unit-catalog-owner-instruction-no-test-suite-runs-in-the-mode-b-session-docs-lane-no-code) | 3267–3270 |
+| 2026-09-21 | [U10 Mode A: the dossier page will show the work object — ADR 0187, spec phase-b/58 ready to sche](#2026-09-21-u10-mode-a-the-dossier-page-will-show-the-work-object-adr-0187-spec-phase-b58-ready-to-schedule-docs-lane-no-code) | 3257–3266 |
+| 2026-09-20 | [Dossier page reviewed against the vision: the governance skeleton is right, the work object is m](#2026-09-20-dossier-page-reviewed-against-the-vision-the-governance-skeleton-is-right-the-work-object-is-missing-review-lane-no-code) | 3241–3256 |
+| 2026-09-19 | [Section sign-off: honest "who signs", admin note, what-changed on Product, no Approve flash, sta](#2026-09-19-section-sign-off-honest-who-signs-admin-note-what-changed-on-product-no-approve-flash-stale-requests-close-themselves-adr-0168-tech-change) | 3170–3240 |
+| 2026-09-19 | [UI redesign session 6b: real-backend walk, snapshots rebaselined, pytest paid, plan closed (ADRs](#2026-09-19-ui-redesign-session-6b-real-backend-walk-snapshots-rebaselined-pytest-paid-plan-closed-adrs-0162-0166-tech-change) | 3138–3169 |
+| 2026-09-19 | [UI redesign session 6a: legacy CSS removed, preflight on, Radix overlays, phone shell, a11y pass](#2026-09-19-ui-redesign-session-6a-legacy-css-removed-preflight-on-radix-overlays-phone-shell-a11y-pass-adrs-0162-0166-tech-change) | 3096–3137 |
+| 2026-09-19 | [UI redesign session 5: Settings, Connect cloud, Agents, Sessions, Help, and repositories move to](#2026-09-19-ui-redesign-session-5-settings-connect-cloud-agents-sessions-help-and-repositories-move-to-product-adrs-0165-0162-tech-change) | 3009–3095 |
+| 2026-09-18 | [UI redesign session 4: the Product page as four views (ADRs 0164 + 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-4-the-product-page-as-four-views-adrs-0164-0162-tech-change) | 2856–3008 |
+| 2026-09-18 | [UI redesign session 3: Home, Activity at `/activity`, the run page (ADRs 0163 + 0162, `/tech-cha](#2026-09-18-ui-redesign-session-3-home-activity-at-activity-the-run-page-adrs-0163-0162-tech-change) | 2738–2855 |
+| 2026-09-18 | [UI redesign session 2: the Inbox list, every approval body, the Feature page (ADR 0162, `/tech-c](#2026-09-18-ui-redesign-session-2-the-inbox-list-every-approval-body-the-feature-page-adr-0162-tech-change) | 2664–2737 |
+| 2026-09-18 | [UI redesign session 1: foundation, new shell, the Inbox card (ADR 0162, `/tech-change`)](#2026-09-18-ui-redesign-session-1-foundation-new-shell-the-inbox-card-adr-0162-tech-change) | 2583–2663 |
+| 2026-09-18 | [the UI redesign is decided: the UI explains itself (ADRs 0162–0164, docs only, session 0 of 7)](#2026-09-18-the-ui-redesign-is-decided-the-ui-explains-itself-adrs-0162-0164-docs-only-session-0-of-7) | 2537–2582 |
+| 2026-09-18 | ["Import your product" button removed from Product (`/tech-change`)](#2026-09-18-import-your-product-button-removed-from-product-tech-change) | 2496–2536 |
+| 2026-09-18 | [step 3 could never be finished: `auto` proposals are confirmable, and an `auto` write can no lon](#2026-09-18-step-3-could-never-be-finished-auto-proposals-are-confirmable-and-an-auto-write-can-no-longer-demote-a-persons-answer-adr-0157-tech-change) | 2418–2495 |
+| 2026-09-18 | [Inbox decision card: `ui-ux-review` P1–P4 resolved (`/tech-change`)](#2026-09-18-inbox-decision-card-ui-ux-review-p1-p4-resolved-tech-change) | 2353–2417 |
+| 2026-09-18 | [visual system upgrade, session 1: the token layer (`/tech-change`)](#2026-09-18-visual-system-upgrade-session-1-the-token-layer-tech-change) | 2252–2352 |
+| 2026-09-18 | [critical vs. good-to-have product questions, and a free-text clarification box (ADR 0155, `/tech](#2026-09-18-critical-vs-good-to-have-product-questions-and-a-free-text-clarification-box-adr-0155-tech-change) | 2181–2251 |
+| 2026-09-17 | [two HIGH findings from `product-understanding-review-.md` fixed (`/tech-change`)](#2026-09-17-two-high-findings-from-product-understanding-review-2026-09-17md-fixed-tech-change) | 2150–2180 |
+| 2026-09-17 | [the "Other" warning: cloud answer no longer 422s, warning stays visible, logs is info-only (ADR](#2026-09-17-the-other-warning-cloud-answer-no-longer-422s-warning-stays-visible-logs-is-info-only-adr-0148-amended-tech-change) | 2119–2149 |
+| 2026-09-17 | [a typed "Other" answer is matched by one small LLM call, not a word list (ADR 0150, `/tech-chang](#2026-09-17-a-typed-other-answer-is-matched-by-one-small-llm-call-not-a-word-list-adr-0150-tech-change) | 2089–2118 |
+| 2026-09-17 | [every asked enum question accepts "Other" text now; ADR 0147 §4's premise was false (ADR 0148, `](#2026-09-17-every-asked-enum-question-accepts-other-text-now-adr-0147-4s-premise-was-false-adr-0148-tech-change) | 2031–2088 |
+| 2026-09-17 | [`deployment_model` derived from connect, never asked (ADR 0147, `/tech-change`)](#2026-09-17-deploymentmodel-derived-from-connect-never-asked-adr-0147-tech-change) | 1984–2030 |
+| 2026-09-17 | [`ui-ux-review` skill created in `.claude/skills/` (docs lane, no code)](#2026-09-17-ui-ux-review-skill-created-in-claudeskills-docs-lane-no-code) | 1953–1983 |
+| 2026-09-17 | [Connect-repo → Product workflow reviewed for "looks wired, breaks on first use" bugs; one parser](#2026-09-17-connect-repo-product-workflow-reviewed-for-looks-wired-breaks-on-first-use-bugs-one-parser-line-fixed-code-lane-review-first) | 1908–1952 |
+| 2026-09-17 | [`.claude/skills/` reviewed in depth ahead of a targeted UI/UX skill (review lane, no code, no sk](#2026-09-17-claudeskills-reviewed-in-depth-ahead-of-a-targeted-uiux-skill-review-lane-no-code-no-skill-written) | 1879–1907 |
+| 2026-09-17 | [Step 3 built: the derivation is protected, and a person can read it (code lane, `/tech-change`)](#2026-09-17-step-3-built-the-derivation-is-protected-and-a-person-can-read-it-code-lane-tech-change) | 1810–1878 |
+| 2026-09-17 | [Step 2 built: the parts tree stops shouting (code lane, `/tech-change`)](#2026-09-17-step-2-built-the-parts-tree-stops-shouting-code-lane-tech-change) | 1724–1809 |
+| 2026-09-17 | [Step 1 built: the Product tab tells the truth and its controls work (code lane, `/tech-change`)](#2026-09-17-step-1-built-the-product-tab-tells-the-truth-and-its-controls-work-code-lane-tech-change) | 1630–1723 |
+| 2026-09-17 | [Step 0 decided: answers-applied trigger, derived-section overwrite blocked, read-only brain view](#2026-09-17-step-0-decided-answers-applied-trigger-derived-section-overwrite-blocked-read-only-brain-view-docs-lane-product-change-no-code) | 1592–1629 |
+| 2026-09-17 | [Product tab + Settings connect-repo reviewed after U1–U4 shipped (review lane, no code)](#2026-09-17-product-tab-settings-connect-repo-reviewed-after-u1-u4-shipped-review-lane-no-code) | 1512–1591 |
+| 2026-09-15 | [Product profile panel layout fix (`/tech-change`)](#2026-09-15-product-profile-panel-layout-fix-tech-change) | 1498–1511 |
+| 2026-09-16 | [Product tab review P2 decided: ADR 0137 (questionnaire v3) and ADR 0138 (one vision link) (docs](#2026-09-16-product-tab-review-p2-decided-adr-0137-questionnaire-v3-and-adr-0138-one-vision-link-docs-lane-product-change-no-code) | 1479–1497 |
+| 2026-09-16 | [Product tab review P0 built: presentation fixes, no decision taken (code lane, `/tech-change`)](#2026-09-16-product-tab-review-p0-built-presentation-fixes-no-decision-taken-code-lane-tech-change) | 1448–1478 |
+| 2026-09-15 | [The "Where does your code live?" (`scan_root`) UI field removed — it scoped nothing (code lane,](#2026-09-15-the-where-does-your-code-live-scanroot-ui-field-removed-it-scoped-nothing-code-lane-tech-change) | 1408–1447 |
+| 2026-09-16 | [Product tab reviewed: designed questions, unreviewed surface (review lane, no code)](#2026-09-16-product-tab-reviewed-designed-questions-unreviewed-surface-review-lane-no-code) | 1368–1407 |
+| 2026-09-15 | [G2: the onboarding checklist renders all ~11 emitted steps, not 4 (code lane, `/tech-change`, ra](#2026-09-15-g2-the-onboarding-checklist-renders-all-11-emitted-steps-not-4-code-lane-tech-change-ran-after-g6) | 1278–1367 |
+| 2026-09-15 | [U2 Mode A: the understanding journey is decided; spec phase-b/40 is ready to build (docs lane, n](#2026-09-15-u2-mode-a-the-understanding-journey-is-decided-spec-phase-b40-is-ready-to-build-docs-lane-no-code) | 1235–1277 |
+| 2026-09-15 | [Orphaned-onboarding cleanup verified on SQLite; Postgres out of scope (code lane, `/tech-change`](#2026-09-15-orphaned-onboarding-cleanup-verified-on-sqlite-postgres-out-of-scope-code-lane-tech-change) | 1190–1234 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1116–1189 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1090–1115 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 1065–1089 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 1055–1064 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 1010–1054 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 973–1009 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 936–972 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 786–935 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 619–785 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 517–618 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 397–516 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 257–396 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 172–256 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 165–171 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 123–164 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 116–122 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 112–115 |
 
 <!-- END GENERATED: log-index -->
 
@@ -4247,3 +4248,81 @@ coverage 13 acceptance rows → 13 criteria. Request 11 Steps table and U54 row 
 **Not done.** phase-b/98 (E1–E3 open) is session 2.
 
 **Next.** Session 2 (`agent-context`): spec phase-b/98 from the contract. After that, build phase-b/97 session A.
+
+## 2026-10-12 — Request page survives a failed refresh; lighter dossier read; model buttons wait longer (ADR 0264, `/tech-change`)
+
+**Stream `frontend-ux`. Code lane, owner-directed fix (ADR 0209 §1 exception), no migration, no new test, no new
+dependency.** Decision: [ADR 0264](../decisions/0264-a-refresh-that-fails-keeps-the-page-the-person-is-reading.md)
+(amends ADR 0028; one "Amended by" line added there). The code landed in `880acc8` (the owner's commit, with request 11
+and specs phase-b/97/98); this entry was written after it.
+
+**Facts checked first.** All seven held. One finding left as is: `POST /api/orgs/{org}/cloud-grants/{cloud}/validate`
+(`api/_app.py:1379`) runs the live cloud checks, then T1 remediation (`:1505`, ≤20 s), then the T2/T3 judge (`:1513`,
+≤20 s), then a possible escalation publish (`_helpers._maybe_escalate_connector_failure`) — in sequence, so the server
+can wait past 45 s. The 45 s browser limit still applies to it.
+
+**What changed.**
+- Part 1 — `frontend/src/hooks/usePoll.ts` (new): one read at a time, back-off base → 6 s → 10 s, no read while the tab
+  is hidden, one read when shown. `api.ts::isTransientError` (status 0, ≥500, 408, 429). `DossierPage` and
+  `onboarding.tsx::useOnboardingChecklist` keep loaded data on a transient refresh failure and show `copy.ts::RECONNECTING`;
+  a first load, 401 or 404 still shows `ErrorState`. `Product.tsx`'s onboarding poll also moved onto `usePoll` (it read
+  the same route every 2 s with no guard and no hidden-tab pause).
+- Part 2 — `api/_helpers.py::_gates_bound_to`: the same binding as `_gate_dossier`, in its order, with one batched
+  `db.get_runs_by_ids` read (existing, both backends) instead of one to three queries per approval; used by
+  `dossier_gate_approvals` and `stalled_stage`. No store function added, no response change.
+- Part 3 — `request(path, init, timeoutMs = 20000)`; `MODEL_CALL_TIMEOUT_MS = 45000` on exactly four calls:
+  `postProfileAnswer`, `fetchCriticalClarificationProposals`, `validateCloudGrant`, `uploadPacket`. Working labels:
+  "Checking your note…" (clarify), "Saving…" (a free-text proposal answer), "Reviewing the document…" (upload, which
+  had no busy state); validate already said "Checking…". Server fallbacks read and unchanged.
+
+**Polls left as they were.** `App.tsx::WaitingForOrgScreen` (swallows errors), `Product.tsx` understanding-job timer
+(swallows errors), `useActivityFeed` (clears its error on success, skips hidden ticks), `useNow` (a clock),
+`useRunContexts` (a failed read hides one strip, the row stays).
+
+**Criteria** (local stack: a copy of `~/.cache/vyomgrid-spec96/c3/c2.db` in the session scratchpad, one request set
+`open`, real `uvicorn` + built SPA, cookie from `auth.create_session_token`, Playwright chromium; local, not the owner's watch):
+1. Met. Request page: refresh 503 → content kept + "Reconnecting…"; cleared on the next good read; a refresh that hangs →
+   the line shows at 22.8 s (20 s browser limit), content kept; recovered. Page errors 0. Screenshots
+   `dossier-reconnecting-503.png`, `dossier-reconnecting-timeout.png`, `dossier-recovered.png` (scratchpad, not kept).
+2. Met. First-load 503 → `ErrorState` with Reload, no "Reconnecting…" (both pages).
+3. Met. Refresh 401 → "Signed out"; refresh 404 → "Not found" (both pages).
+4. Request page met: 1 read started while a 10 s read was pending, max in flight 1. **Repo view: max in flight 2** —
+   one per poller (the repo card's hook and `Product.tsx`), each never stacks; before this change it was 6. Not "exactly one".
+5. Met. Hidden tab: 0 reads in 10 s; 1 read within 800 ms of becoming visible (request page). Repo view: 0 hidden, 2 on
+   showing (one per poller).
+6. Met for 1–3 and 5 on the repo view (a repo forced to `running` by a route rewrite); 4 as above.
+7. `npm run build` exit 0. `npx vitest run src/api.test.ts src/pages/Dossier.test.tsx` → 10 passed, 4 failed; the same 4
+   `Dossier.test.tsx` tests fail in a scratch copy with this change's Dossier edits undone (phase-b/97's known 4).
+8. 294 approvals in the org, 6 bound to the request: **715 → 47 queries per read** (stable over 5 reads). Wall time
+   ~60 ms → ~45 ms median on local SQLite — **1.4×, under 2×**; the hosted SMB cost per query was not measured.
+9. Met. `diff before.json after.json` printed nothing. Old vs new binding over every request × approval in the copy:
+   7,644 pairs, 174 bound, 0 mismatches.
+10. Not applicable — no store function added. Postgres not run.
+11. Met for all four buttons. 25 s delay: working label shown, still working at 22 s, result arrived (clarify 25.4 s,
+    profile answer 26.4 s, upload 25.5 s, validate 27.0 s). 50 s delay: inline "Request timed out after 45s" at
+    45.1–45.4 s, page kept, button enabled, retry sent once and cleared the error. Clarify's retry and upload's 50 s case
+    were run in a second pass after a script fix (upload's 25 s case had used up its only missing document).
+12. Met. `REQUEST_TIMEOUT_MS = 20000` unchanged; `MODEL_CALL_TIMEOUT_MS` passed at exactly the four calls above.
+13. `uv run python -m py_compile agent_monitoring/api/_helpers.py` exit 0.
+14. `uv run pytest tests/agent_monitoring/test_org_admin_enforcement.py tests/agent_monitoring/test_ping_and_session_notes.py
+    tests/agent_monitoring/test_recommendations.py -q` → 22 passed, 3 failed, 1 skipped. The same 3 fail in a scratch
+    copy of the tree with `_helpers.py` from `HEAD` (approve 409≠403, auto-delegation 422≠404, recommend on a resolved
+    decision) — not this change. Whole suite not run.
+15. Files this change touched: `api.ts`, `copy.ts`, `hooks/usePoll.ts` (new), `pages/Dossier.tsx`, `pages/Product.tsx`,
+    `pages/product/onboarding.tsx`, `pages/product/questions.tsx`, `api/_helpers.py`, ADR 0264 (new), ADR 0028 (one line),
+    this entry. Already modified before the session and not otherwise touched: everything else in that status, including
+    `Dossier.tsx`/`copy.ts` (phase-b/97/98 edits). `claude-code-prompt-design-ledger-bug.md` was deleted outside this session.
+16. Critic pass: (a) after a 404 the request page keeps polling with back-off while its stored status is `open` — as before;
+    (b) two pollers still read one repo's checklist (criterion 4); (c) `get_runs_by_ids` takes one `IN` list of the org's
+    unbound run ids — the same pattern as `annotate_request`; a very large org could reach SQLite's variable limit;
+    (d) the read still calls `list_approvals` for the whole org four times; (e) the validate route can exceed 45 s (above).
+    None fixed here.
+
+**Docs.** `docs_sync` named map/01, 04, 05 and workflow 01 sections; none changed — no surface, contract, store function
+or response shape moved (map/05 already says "3 s poll" and "polled while queued or running"). No `map/` row edited.
+
+**Not verified.** Postgres; real production load and SMB timing; a real browser outside Playwright; a real model on the
+four buttons (the routes were delayed by intercepts).
+
+**Next.** Nothing queued from this. Candidates if wanted: one poller for a repo's checklist on the Product page; a cap on
+the validate route's total wait.
