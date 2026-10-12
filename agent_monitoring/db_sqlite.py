@@ -290,6 +290,22 @@ _ACTIVITY_CTE = """
 """
 
 
+def list_changes_since(conn: sqlite3.Connection, org_id: str, seq: int) -> List[dict]:
+    """ADR 0266 — the org's `change_log` rows after `seq`, oldest first, at most 500."""
+    rows = conn.execute(
+        'SELECT seq, kind, "key", changed_at FROM change_log WHERE org_id = ? AND seq > ? ORDER BY seq LIMIT 500',
+        (org_id, seq),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def prune_changes(conn: sqlite3.Connection, older_than_iso: str) -> int:
+    """ADR 0266 §5 — delete `change_log` rows written before `older_than_iso` (all orgs)."""
+    cur = conn.execute("DELETE FROM change_log WHERE changed_at < ?", (older_than_iso,))
+    conn.commit()
+    return cur.rowcount
+
+
 def list_activity(
     conn: sqlite3.Connection,
     org_id: str,

@@ -8,7 +8,7 @@
 [0028](../../../../decisions/0028-migrations-run-once-per-process-not-per-connection.md) (DB off the event loop) ·
 [0007](../../../../decisions/0007-storage-backend-router.md) (both backends in lockstep) ·
 [0067](../../../../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md) (org scope).
-**Status:** `partial` · 2026-10-12 · unit U55 · decisions closed 2026-10-12 (read-back of request 12 #1–#7 ✓ 2026-10-12) · **session A built (`tasks/01`–`03`), uncommitted, Tier 1 live on the interim source**; session B (`tasks/04`–`05`, migration `0074`) next · no new test. VD6 amended 2026-10-12 (request 12 #8 ✓ 2026-10-12): the Product page keeps its repo reader, on the stream. Session A criteria verified on a local stack (scratch SQLite, real `uvicorn`, `curl`, Playwright). **Not verified:** Postgres, SMB timing, more than one instance, the production deploy, the owner's Walk on app.vyomgrid.com (A8, after session B and a deploy), the stream's older-than-buffer replay branch by a live run, the full `uv run pytest` (owner; baseline 691)
+**Status:** `partial` · 2026-10-12 · unit U55 · decisions closed 2026-10-12 (read-back of request 12 #1–#10 ✓ 2026-10-12) · **both sessions built, uncommitted, migration 0074** (session A `tasks/01`–`03`; session B `tasks/04`–`05` — `change_log` + 33 triggers on both backends, the stream reads it, pruning, map/workflow/deployment docs) · no new test. Criteria verified on a local stack (scratch SQLite, real `uvicorn`, `curl`, Playwright); the migration and triggers also on a throwaway Postgres 16 with plain SQL (request 12 #10). **Open:** the owner's demo (A8, waits for a deploy the owner asks for). **Not verified:** Postgres under a running `serve` (SQL level only), SMB timing, more than one instance, the full `uv run pytest` (owner; baseline 691)
 **Request:** [12-pages-learn-of-changes-by-push](../../../requests/12-pages-learn-of-changes-by-push/request.md)
 **Stream:** `frontend-ux`.
 **Evidence:** [request 12 evidence.md](../../../requests/12-pages-learn-of-changes-by-push/evidence.md) · **Contract:** [contract.md](../../../requests/12-pages-learn-of-changes-by-push/contract.md) C1–C11, A1–A8.
@@ -98,6 +98,10 @@ at most once a minute per process. A `Last-Event-ID` below the oldest kept `seq`
 
 **VD11 — Two sessions (C11).** A migration plus its store, route and SPA fan-out is the heavy half
 (CLAUDE.md §2); one migration, in session B only.
+
+**VD12 — A run session with no request writes no row** *(added 2026-10-12, session B, request 12 #9)*. The
+`sessions` triggers fire only when `dossier_id IS NOT NULL`; ADR 0266 §3's key for `sessions` is the request id,
+and such a session is shown on no request page.
 
 ## Existing System Fit
 

@@ -26,7 +26,7 @@ It closes only when shown on **Shown on**, covering **Walk**, and accepted by th
 
 | Spec | The part of the scenario it moves | Status |
 |---|---|---|
-| [phase-b/99](../../specs/phase-b/99-pages-learn-of-changes-by-push/spec-plan.md) | "the checklist updates without me waiting on a timer"; "see a teammate's decision appear without refreshing" — the org change stream, the change record written by the database, and the three pages switched to it | partial 2026-10-12 — session A built (`tasks/01`–`03`, uncommitted): the stream on the interim source, the three pages on it, verified on a local stack; session B (`tasks/04`–`05`, migration `0074`) next |
+| [phase-b/99](../../specs/phase-b/99-pages-learn-of-changes-by-push/spec-plan.md) | "the checklist updates without me waiting on a timer"; "see a teammate's decision appear without refreshing" — the org change stream, the change record written by the database, and the three pages switched to it | partial 2026-10-12 — both sessions built, uncommitted, migration `0074`: the stream reads the trigger-written `change_log`; the three pages on it; verified on a local stack (and the triggers on a throwaway Postgres); the owner's Walk on app.vyomgrid.com (A8) waits for a deploy the owner asks for |
 
 **Not yet covered:** nothing. Contract: [contract.md](contract.md).
 

@@ -1777,3 +1777,21 @@ admin hand-close (ADR 0186)    → POST /api/dossiers/{id}/close → pending gat
                                  → _close_bound_session_for_dossier: same Stage-1 digest (with `## The decision record`), materialise + index, write-session-digest job as the closing go/no-go (ADR 0188 §1/§2)
 GET /api/activity             → each row + request {dossier_id, heading, gate_type}; WorkRow / Home link to the request
 ```
+
+## R26 — An open page learns of a change by push (unit U55) 🟡 — [ADR 0265](../../../decisions/0265-open-pages-learn-of-changes-through-one-org-change-stream-and-re-read-through-their-own-routes.md) + [ADR 0266](../../../decisions/0266-a-change-record-written-by-database-triggers-tells-the-web-app-what-changed.md)
+
+Spec [phase-b/99](../../specs/phase-b/99-pages-learn-of-changes-by-push/spec-plan.md). Built and verified on a local stack;
+not yet deployed.
+
+```
+any write (web route or agent-cli job subprocess) to one of the 11 tables
+  → AFTER trigger, same transaction      → change_log row (org_id, kind, key, seq)
+org loop (_ChangeStreamLoop, 1 s tick)   → db.list_changes_since(org, last seq)   [asyncio.to_thread]
+                                         → one frame per (kind, key): id = version = seq
+                                         → db.prune_changes(now − 1 h), at most once a minute per process
+GET /api/changes/stream (one per tab)    → api.ts::subscribeToChanges → useLiveRead(match)
+page whose match fits (request / repo / job; key "" = every page of that kind)
+                                         → re-reads through its own route (no row data in the frame)
+stream down                              → usePoll fallback (3 s request page, 2 s checklist / Product job), ADR 0264
+Last-Event-ID inside the 100-frame buffer → missed frames replay; below it or unknown → event: reset → every page re-reads
+```

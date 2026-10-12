@@ -332,6 +332,26 @@ _ACTIVITY_CTE = """
 """
 
 
+def list_changes_since(conn, org_id: str, seq: int) -> List[dict]:
+    """ADR 0266 — the org's `change_log` rows after `seq`, oldest first, at most 500."""
+    with conn.cursor() as cur:
+        cur.execute(
+            'SELECT seq, kind, "key", changed_at FROM change_log WHERE org_id = %s AND seq > %s ORDER BY seq LIMIT 500',
+            (org_id, seq),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def prune_changes(conn, older_than_iso: str) -> int:
+    """ADR 0266 §5 — delete `change_log` rows written before `older_than_iso` (all orgs)."""
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM change_log WHERE changed_at < %s", (older_than_iso,))
+        deleted = cur.rowcount
+    conn.commit()
+    return deleted
+
+
 def list_activity(
     conn,
     org_id: str,

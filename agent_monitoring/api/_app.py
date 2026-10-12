@@ -4095,7 +4095,7 @@ def create_app(
     class _ActivityStreamLoop:
         """Live-feed session 2, item 1: one poll loop per `(org_id, filters)`, shared by
         every open tab that wants the same rows — not one loop per connection. Still
-        poll-and-diff over `db.list_activity` (no pub/sub, no new infrastructure); this
+        poll-and-diff over `db.list_activity` (the change stream below reads `change_log`); this
         only changes who runs the poll. Correct with more than one server process: each
         process holds its own registry and its own loop, so N processes still do at most
         N reads per tick for a given org — never more than the number of open tabs, same
@@ -4247,8 +4247,8 @@ def create_app(
         identity: Identity = Depends(require_org_identity),
     ):
         """Phase D spec 05, task 02 step 4 (extended by live-feed session 2): SSE per D2
-        — one-way, org-scoped push of `/api/activity` row changes. No pub/sub exists
-        anywhere in this codebase, so this is still a poll-and-diff loop over the same
+        — one-way, org-scoped push of `/api/activity` row changes. This feed does not read
+        `change_log` (ADR 0266, `/api/changes/stream`), so it is still a poll-and-diff loop over the same
         `db.list_activity` query the plain GET route uses — session 2 only moves who runs
         it, from one loop per connection to one `_ActivityStreamLoop` per
         `(org_id, repo, agent, actor, status)`, shared by every subscriber with the same
@@ -4299,38 +4299,33 @@ def create_app(
     CHANGE_STREAM_KEEPALIVE_SECONDS = 10.0
     CHANGE_STREAM_BUFFER_FRAMES = 100
     CHANGE_STREAM_QUEUE_SIZE = 100
+    CHANGE_LOG_RETENTION = timedelta(hours=1)
+    CHANGE_LOG_PRUNE_EVERY_SECONDS = 60.0
+    _change_log_last_prune = [0.0]  # per process: any org loop prunes, at most once a minute
 
-    def _read_change_hashes(org_id: str) -> Dict[tuple, str]:
-        """Spec phase-b/99 VD4 — the interim source, session A only (session B replaces it
-        with `change_log`). One connection, the four existing store reads, one hash per
-        `(kind, key)`. Every approval collapses into one `("request", "")` entry: an approval
-        row does not name its request page, so a change to any of them wakes every open one."""
-
-        def digest(parts) -> str:
-            return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()
-
+    def _read_changes(org_id: str, seq: int) -> List[dict]:
+        """ADR 0266 §6 — the org's `change_log` rows after `seq`. Runs in a worker thread."""
         conn = db.get_connection(app.state.db_path)
         try:
-            hashes: Dict[tuple, str] = {}
-            for r in db.list_repo_connections(conn, org_id):
-                hashes[("repo", r["id"])] = digest(r.get("onboarding_state"))
-            for j in db.list_jobs(conn, org_id):
-                hashes[("job", j["job_id"])] = digest(j.get("status"))
-            for d in db.list_open_dossiers(conn, org_id):
-                hashes[("request", d["id"])] = digest([d.get("status"), d.get("sections_json")])
-            approvals = sorted(
-                (a["id"], a.get("status"), a.get("decision")) for a in db.list_approvals(conn, org_id)
-            )
-            hashes[("request", "")] = digest(approvals)
-            return hashes
+            return db.list_changes_since(conn, org_id, seq)
+        finally:
+            conn.close()
+
+    def _prune_changes() -> int:
+        """ADR 0266 §5 — drop `change_log` rows older than the retention. Runs in a worker thread."""
+        cutoff = (datetime.now(timezone.utc) - CHANGE_LOG_RETENTION).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.prune_changes(conn, cutoff)
         finally:
             conn.close()
 
     class _ChangeStreamLoop:
-        """Spec phase-b/99 (ADR 0265): one loop per org, shared by every open tab of that org.
-        Each tick it compares row hashes with the last tick and emits one `change` frame per
-        changed `(kind, key)` — no row data; the page re-reads through its own route. Same
-        lifecycle, ring buffer and `Last-Event-ID` replay as the activity loop above, but a
+        """Spec phase-b/99 (ADR 0265, ADR 0266): one loop per org, shared by every open tab of
+        that org. Each tick it reads the org's new `change_log` rows — written by database
+        triggers, so a job subprocess's write is seen too — and emits one `change` frame per
+        `(kind, key)`, `id` and `version` = the row's `seq`. No row data; the page re-reads
+        through its own route. Same lifecycle and ring buffer as the activity loop above; a
         reconnect outside the buffer gets one `reset` frame instead of a snapshot."""
 
         def __init__(self, org_id):
@@ -4339,14 +4334,17 @@ def create_app(
             self._lock = asyncio.Lock()
             self._task: Optional[asyncio.Task] = None
             self._buffer: "deque[tuple]" = deque(maxlen=CHANGE_STREAM_BUFFER_FRAMES)
-            self._version = 0
-            self._hashes: Optional[Dict[tuple, str]] = None
+            # `_seq` is the last `change_log.seq` read; `_floor` the seq the buffer starts
+            # after. Both outlive a loop that idled out, so a restart emits what it missed.
+            self._seq: Optional[int] = None
+            self._floor = 0
 
-        def _make_frame(self, kind: str, key: str) -> str:
-            self._version += 1
-            payload = {"kind": kind, "key": key, "version": self._version}
-            text = f"id: {self._version}\nevent: change\ndata: {json.dumps(payload)}\n\n"
-            self._buffer.append((self._version, text))
+        def _make_frame(self, kind: str, key: str, seq: int) -> str:
+            payload = {"kind": kind, "key": key, "version": seq}
+            text = f"id: {seq}\nevent: change\ndata: {json.dumps(payload)}\n\n"
+            if len(self._buffer) == self._buffer.maxlen:
+                self._floor = self._buffer[0][0]
+            self._buffer.append((seq, text))
             return text
 
         async def _broadcast(self, frame_text: str) -> None:
@@ -4358,30 +4356,49 @@ def create_app(
                 except asyncio.QueueFull:
                     pass  # the tab falls back to its poll on its own error handling
 
+        async def _prime(self) -> None:
+            # First start: skip to the org's newest row; nothing before it is news.
+            seq = 0
+            while True:
+                rows = await asyncio.to_thread(_read_changes, self.org_id, seq)
+                if not rows:
+                    break
+                seq = rows[-1]["seq"]
+            self._seq = self._floor = seq
+
+        async def _maybe_prune(self) -> None:
+            now = time.monotonic()
+            if now - _change_log_last_prune[0] < CHANGE_LOG_PRUNE_EVERY_SECONDS:
+                return
+            _change_log_last_prune[0] = now
+            try:
+                await asyncio.to_thread(_prune_changes)
+            except Exception:
+                logger.exception("change_log prune failed")
+
         async def _run(self) -> None:
-            # `self._hashes` outlives a loop that idled out, so a restart diffs against the
-            # last state it saw; only a loop that has never ticked primes silently.
             try:
                 while True:
                     async with self._lock:
                         if not self._subscribers:
                             return
                     try:
-                        hashes = await asyncio.to_thread(_read_change_hashes, self.org_id)
+                        if self._seq is None:
+                            await self._prime()
+                        rows = await asyncio.to_thread(_read_changes, self.org_id, self._seq)
                     except Exception:
                         logger.exception("change stream loop read failed for org=%s", self.org_id)
                         await asyncio.sleep(CHANGE_STREAM_TICK_SECONDS)
                         continue
-                    if self._hashes is not None:
-                        # A key that appeared, changed or vanished (a request that closed
-                        # leaves the open list) is one change.
-                        changed = [
-                            k for k in set(hashes) | set(self._hashes)
-                            if hashes.get(k) != self._hashes.get(k)
-                        ]
-                        for kind, key in sorted(changed):
-                            await self._broadcast(self._make_frame(kind, key))
-                    self._hashes = hashes
+                    if rows:
+                        # One frame per (kind, key) per tick, at its newest seq.
+                        latest: Dict[tuple, int] = {}
+                        for row in rows:
+                            latest[(row["kind"], row["key"])] = row["seq"]
+                        for (kind, key), seq in sorted(latest.items(), key=lambda item: item[1]):
+                            await self._broadcast(self._make_frame(kind, key, seq))
+                        self._seq = rows[-1]["seq"]
+                    await self._maybe_prune()
                     await asyncio.sleep(CHANGE_STREAM_TICK_SECONDS)
             finally:
                 async with self._lock:
@@ -4393,13 +4410,14 @@ def create_app(
                 self._subscribers[id(queue)] = queue
                 if self._task is None:
                     self._task = asyncio.create_task(self._run())
-                if last_event_id is None or last_event_id == self._version:
+                if last_event_id is None or last_event_id == self._seq:
                     initial_frames: List[str] = []
-                elif last_event_id < self._version and last_event_id + 1 >= self._buffer[0][0]:
+                elif self._seq is not None and self._floor <= last_event_id < self._seq:
                     initial_frames = [t for frame_id, t in self._buffer if frame_id > last_event_id]
                 else:
-                    # Older than the buffer, or an id this loop never issued (a restarted
-                    # server): the tab cannot know what it missed.
+                    # Older than the buffer — so older than any pruned row (ADR 0266 §5) — or
+                    # an id this loop never issued (a restarted server): the tab cannot know
+                    # what it missed.
                     initial_frames = ["event: reset\ndata: {}\n\n"]
             return queue, initial_frames
 

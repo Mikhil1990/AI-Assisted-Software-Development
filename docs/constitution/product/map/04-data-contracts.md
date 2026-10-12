@@ -1673,6 +1673,23 @@ a saved key whose page is gone is dropped), and `plan_build._save_repo_docs_choi
 returns — after a questions reply and after a spec reply alike. A developer's PAT run never reads or writes it. `db.delete_repo_connection`
 **cascades** to it in the same transaction, beside `repo_docs_pages`.
 
+**`change_log`** (revision `0074`, unit U55 / [ADR 0266](../../../decisions/0266-a-change-record-written-by-database-triggers-tells-the-web-app-what-changed.md),
+spec [phase-b/99](../../specs/phase-b/99-pages-learn-of-changes-by-push/spec-plan.md) `tasks/04`) — the change record that tells
+open pages what changed. `seq` (SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, Postgres `BIGSERIAL`) · `org_id` · `kind`
+(`request`｜`repo`｜`job`) · `key` (text, `''` allowed) · `changed_at` (UTC ISO, `…T…Z`, millisecond). Index
+`idx_change_log_org_seq (org_id, seq)`. **No Python code writes it**: AFTER INSERT / UPDATE / DELETE triggers on 11 tables
+insert one row in the same transaction as the change (DELETE reads `OLD`), so a write from a job subprocess is recorded
+the same way as one from the web process. Trigger list (ADR 0266 §3): `dossiers` → request/`id`; `dossier_learnings`,
+`dossier_notes`, `feature_scores`, `sessions` (only when `dossier_id IS NOT NULL`, VD12), `dossier_persona_delegations`
+(org looked up from `dossiers`, `''` when gone) → request/`dossier_id`; `packets` when `subject_type = 'dossier'` →
+request/`subject_id`; `approvals`, `recommendations` → request/`''`; `repo_connections` → repo/`id`; `jobs` → job/`job_id`.
+Both dialects are built from one list in the migration (SQLite triggers; Postgres one `plpgsql` function per table).
+Read by `db.list_changes_since(conn, org_id, seq)` (oldest first, ≤ 500 rows); `db.prune_changes(conn, older_than_iso)`
+deletes rows older than 1 hour (the stream loop calls it at most once a minute per process). Both on both backends.
+`seq` is the `id`/`version` of the frame `GET /api/changes/stream` sends (`map/05`): `{"kind", "key", "version"}`, no row
+data. **A table added to a page's read needs its trigger in a new migration** (Review Note 7); a later SQLite migration
+that recreates one of these 11 tables must re-create its three triggers.
+
 **`section_claim_checks`** (revision `0069`, unit U42) — **dropped by revision `0071`** ([ADR 0254](../../../decisions/0254-the-web-apps-brain-claim-check-is-retired-and-its-stored-marks-are-dropped.md) §2, spec [phase-b/94](../../specs/phase-b/94-retire-the-web-apps-brain-claim-check/spec-plan.md) VD2). The marks are lost on purpose; the downgrade recreates the table empty, exactly as `0069` made it. No store function reads or writes it on either backend.
 
 **Unit U43 + D19 additions (no migration; phase-b/86, ADR 0235/0237).** `approvals.patch_data.close_proposal`

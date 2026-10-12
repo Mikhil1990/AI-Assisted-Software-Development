@@ -104,6 +104,9 @@ resource group. Reused rather than duplicated: `agent_monitoring/auth.py`'s OIDC
 (SQLite stays the store — no managed Postgres for this target), and phase-d/01's org-scoped
 multi-tenancy.
 
+App Service closes a connection that sends nothing for 230 s, so the two server-sent-event routes
+(`/api/activity/stream`, `/api/changes/stream`) send a `: keep-alive` line every 10 s ([ADR 0265](../decisions/0265-open-pages-learn-of-changes-through-one-org-change-stream-and-re-read-through-their-own-routes.md)).
+
 - **Resource group**: `rg-vyomgrid-prod`, region **`centralindia`** (matches the group's actual
   region — not `eastasia`, which an earlier plan draft assumed before checking).
 - **Compute**: App Service Plan `vyomgrid-dashboard-plan` (B1 Linux, always-on — avoids
