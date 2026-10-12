@@ -1044,6 +1044,95 @@ export function subscribeToActivity(
   };
 }
 
+// Spec phase-b/99 (ADR 0265): the org change stream. A frame names what changed, never the
+// row — the page re-reads through its own route. `"reset"` means "the stream cannot say what
+// you missed": every subscriber treats it as a match.
+export interface ChangeFrame {
+  kind: "request" | "repo" | "job";
+  key: string;
+  version: number;
+}
+export type ChangeStreamState = "live" | "down";
+
+interface ChangeSubscriber {
+  onFrame: (frame: ChangeFrame | "reset") => void;
+  onState: (state: ChangeStreamState) => void;
+}
+
+// One `EventSource` per tab, shared by every page that subscribes, closed 5 s after the last
+// one leaves — the same shape as `subscribeToActivity` above.
+interface ChangeSharedStream {
+  source: EventSource | null;
+  state: ChangeStreamState;
+  subscribers: Set<ChangeSubscriber>;
+  closeTimer: ReturnType<typeof setTimeout> | null;
+  reopenTimer: ReturnType<typeof setTimeout> | null;
+}
+let _changeStream: ChangeSharedStream | null = null;
+
+function _openChangeSource(shared: ChangeSharedStream): void {
+  // No `EventSource` (jsdom in the unit tests): stay `down`, so every page keeps its poll.
+  if (typeof EventSource === "undefined") return;
+  const source = new EventSource(`${BASE}/changes/stream`);
+  shared.source = source;
+  const setState = (state: ChangeStreamState) => {
+    if (shared.source !== source) return;
+    shared.state = state;
+    shared.subscribers.forEach((s) => s.onState(state));
+  };
+  source.onopen = () => setState("live");
+  source.onerror = () => {
+    setState("down");
+    // A network drop reconnects on its own (`retry: 3000`); an HTTP error closes the source
+    // for good, so open a new one after the same 3 s.
+    if (source.readyState === EventSource.CLOSED && shared.source === source && !shared.reopenTimer) {
+      shared.reopenTimer = setTimeout(() => {
+        shared.reopenTimer = null;
+        if (_changeStream === shared) _openChangeSource(shared);
+      }, 3000);
+    }
+  };
+  source.addEventListener("change", (ev) => {
+    try {
+      const frame = JSON.parse((ev as MessageEvent).data) as ChangeFrame;
+      shared.subscribers.forEach((s) => s.onFrame(frame));
+    } catch {
+      // malformed payload — ignore, the next frame or the fallback poll catches up
+    }
+  });
+  source.addEventListener("reset", () => {
+    shared.subscribers.forEach((s) => s.onFrame("reset"));
+  });
+}
+
+export function subscribeToChanges(
+  onFrame: (frame: ChangeFrame | "reset") => void,
+  onState: (state: ChangeStreamState) => void
+): () => void {
+  if (!_changeStream) {
+    _changeStream = { source: null, state: "down", subscribers: new Set(), closeTimer: null, reopenTimer: null };
+    _openChangeSource(_changeStream);
+  } else if (_changeStream.closeTimer) {
+    clearTimeout(_changeStream.closeTimer);
+    _changeStream.closeTimer = null;
+  }
+  const shared = _changeStream;
+  const subscriber: ChangeSubscriber = { onFrame, onState };
+  shared.subscribers.add(subscriber);
+  onState(shared.state);
+
+  return () => {
+    shared.subscribers.delete(subscriber);
+    if (shared.subscribers.size > 0 || shared.closeTimer) return;
+    shared.closeTimer = setTimeout(() => {
+      if (shared.subscribers.size > 0 || _changeStream !== shared) return;
+      shared.source?.close();
+      if (shared.reopenTimer) clearTimeout(shared.reopenTimer);
+      _changeStream = null;
+    }, ACTIVITY_STREAM_CLOSE_GRACE_MS);
+  };
+}
+
 // unit U4 (ADR 0142 §6, VD11): polled by `Product.tsx::handleRerunUnderstanding` while a
 // job is `queued`/`running`. `job_id`/`error` are the `jobs` table's own column names
 // (`0001_baseline.py`, `db_sqlite.py::complete_job`), not invented here.

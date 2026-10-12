@@ -4295,6 +4295,167 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    CHANGE_STREAM_TICK_SECONDS = 1.0
+    CHANGE_STREAM_KEEPALIVE_SECONDS = 10.0
+    CHANGE_STREAM_BUFFER_FRAMES = 100
+    CHANGE_STREAM_QUEUE_SIZE = 100
+
+    def _read_change_hashes(org_id: str) -> Dict[tuple, str]:
+        """Spec phase-b/99 VD4 — the interim source, session A only (session B replaces it
+        with `change_log`). One connection, the four existing store reads, one hash per
+        `(kind, key)`. Every approval collapses into one `("request", "")` entry: an approval
+        row does not name its request page, so a change to any of them wakes every open one."""
+
+        def digest(parts) -> str:
+            return hashlib.sha1(json.dumps(parts, default=str).encode()).hexdigest()
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            hashes: Dict[tuple, str] = {}
+            for r in db.list_repo_connections(conn, org_id):
+                hashes[("repo", r["id"])] = digest(r.get("onboarding_state"))
+            for j in db.list_jobs(conn, org_id):
+                hashes[("job", j["job_id"])] = digest(j.get("status"))
+            for d in db.list_open_dossiers(conn, org_id):
+                hashes[("request", d["id"])] = digest([d.get("status"), d.get("sections_json")])
+            approvals = sorted(
+                (a["id"], a.get("status"), a.get("decision")) for a in db.list_approvals(conn, org_id)
+            )
+            hashes[("request", "")] = digest(approvals)
+            return hashes
+        finally:
+            conn.close()
+
+    class _ChangeStreamLoop:
+        """Spec phase-b/99 (ADR 0265): one loop per org, shared by every open tab of that org.
+        Each tick it compares row hashes with the last tick and emits one `change` frame per
+        changed `(kind, key)` — no row data; the page re-reads through its own route. Same
+        lifecycle, ring buffer and `Last-Event-ID` replay as the activity loop above, but a
+        reconnect outside the buffer gets one `reset` frame instead of a snapshot."""
+
+        def __init__(self, org_id):
+            self.org_id = org_id
+            self._subscribers: Dict[int, "asyncio.Queue[str]"] = {}
+            self._lock = asyncio.Lock()
+            self._task: Optional[asyncio.Task] = None
+            self._buffer: "deque[tuple]" = deque(maxlen=CHANGE_STREAM_BUFFER_FRAMES)
+            self._version = 0
+            self._hashes: Optional[Dict[tuple, str]] = None
+
+        def _make_frame(self, kind: str, key: str) -> str:
+            self._version += 1
+            payload = {"kind": kind, "key": key, "version": self._version}
+            text = f"id: {self._version}\nevent: change\ndata: {json.dumps(payload)}\n\n"
+            self._buffer.append((self._version, text))
+            return text
+
+        async def _broadcast(self, frame_text: str) -> None:
+            async with self._lock:
+                subscribers = list(self._subscribers.values())
+            for queue in subscribers:
+                try:
+                    queue.put_nowait(frame_text)
+                except asyncio.QueueFull:
+                    pass  # the tab falls back to its poll on its own error handling
+
+        async def _run(self) -> None:
+            # `self._hashes` outlives a loop that idled out, so a restart diffs against the
+            # last state it saw; only a loop that has never ticked primes silently.
+            try:
+                while True:
+                    async with self._lock:
+                        if not self._subscribers:
+                            return
+                    try:
+                        hashes = await asyncio.to_thread(_read_change_hashes, self.org_id)
+                    except Exception:
+                        logger.exception("change stream loop read failed for org=%s", self.org_id)
+                        await asyncio.sleep(CHANGE_STREAM_TICK_SECONDS)
+                        continue
+                    if self._hashes is not None:
+                        # A key that appeared, changed or vanished (a request that closed
+                        # leaves the open list) is one change.
+                        changed = [
+                            k for k in set(hashes) | set(self._hashes)
+                            if hashes.get(k) != self._hashes.get(k)
+                        ]
+                        for kind, key in sorted(changed):
+                            await self._broadcast(self._make_frame(kind, key))
+                    self._hashes = hashes
+                    await asyncio.sleep(CHANGE_STREAM_TICK_SECONDS)
+            finally:
+                async with self._lock:
+                    self._task = None
+
+        async def subscribe(self, last_event_id: Optional[int]):
+            async with self._lock:
+                queue: "asyncio.Queue[str]" = asyncio.Queue(maxsize=CHANGE_STREAM_QUEUE_SIZE)
+                self._subscribers[id(queue)] = queue
+                if self._task is None:
+                    self._task = asyncio.create_task(self._run())
+                if last_event_id is None or last_event_id == self._version:
+                    initial_frames: List[str] = []
+                elif last_event_id < self._version and last_event_id + 1 >= self._buffer[0][0]:
+                    initial_frames = [t for frame_id, t in self._buffer if frame_id > last_event_id]
+                else:
+                    # Older than the buffer, or an id this loop never issued (a restarted
+                    # server): the tab cannot know what it missed.
+                    initial_frames = ["event: reset\ndata: {}\n\n"]
+            return queue, initial_frames
+
+        async def unsubscribe(self, queue) -> None:
+            async with self._lock:
+                self._subscribers.pop(id(queue), None)
+                if not self._subscribers and self._task is not None:
+                    self._task.cancel()
+                    self._task = None
+
+    _change_loops: Dict[str, _ChangeStreamLoop] = {}
+
+    def _get_change_loop(org_id: str) -> _ChangeStreamLoop:
+        loop = _change_loops.get(org_id)
+        if loop is None:
+            loop = _ChangeStreamLoop(org_id)
+            _change_loops[org_id] = loop
+        return loop
+
+    @app.get("/api/changes/stream")
+    async def api_changes_stream(request: Request, identity: Identity = Depends(require_org_identity)):
+        """Spec phase-b/99 (ADR 0265): the org change stream. Frames name what changed
+        (`kind` request|repo|job, `key`, `version`), never the row; an open page re-reads
+        through its own route. The org comes from the signed-in identity only — never a
+        query parameter. A page polls only while this stream is down (ADR 0264 §1)."""
+        last_event_id_header = request.headers.get("last-event-id")
+        try:
+            last_event_id = int(last_event_id_header) if last_event_id_header else None
+        except ValueError:
+            last_event_id = None
+
+        loop = _get_change_loop(identity.org_id)
+
+        async def event_stream():
+            queue, initial_frames = await loop.subscribe(last_event_id)
+            try:
+                yield "retry: 3000\n\n"
+                for frame in initial_frames:
+                    yield frame
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    try:
+                        frame = await asyncio.wait_for(queue.get(), timeout=CHANGE_STREAM_KEEPALIVE_SECONDS)
+                        yield frame
+                    except asyncio.TimeoutError:
+                        yield ": keep-alive\n\n"
+            finally:
+                await loop.unsubscribe(queue)
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     @app.get("/api/jobs")
     def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)

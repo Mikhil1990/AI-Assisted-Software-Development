@@ -62,7 +62,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { INPUT } from "../components/card-parts";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
-import { usePoll } from "../hooks/usePoll";
+import { useLiveRead } from "../hooks/useLiveRead";
 import { BenchmarkPanel } from "./product/BenchmarkPanel";
 import { LogsPanel } from "./product/LogsPanel";
 import { ConnectionsBetweenParts, StartFresh } from "./product/connections";
@@ -315,25 +315,28 @@ export default function Product() {
     return status === "queued" || status === "running";
   });
 
-  // ADR 0264 §1: one read at a time, backs off after failures, quiet while the tab is hidden.
-  usePoll(
+  // Spec phase-b/99 (ADR 0265; VD6 as amended 2026-10-12): the five steps and the parts tree
+  // read this map, so the Product page keeps its own reader — re-read when the stream names
+  // one of these repos; ADR 0264 §1's poll only while the stream is down.
+  useLiveRead(
     () => {
       if (productId) reloadJourney(productId).catch(() => undefined);
       return loadOnboarding();
     },
+    (kind, key) => kind === "repo" && repos.some((r) => r.id === key),
     inFlight,
     2000
   );
 
-  // unit U4 (ADR 0142 §6, VD11): same interval shape as the onboarding poll above. Stops on
-  // a terminal status and on unmount; the journey refetches exactly once, when it finishes.
-  useEffect(() => {
-    if (!understandingJob || (understandingJob.status !== "queued" && understandingJob.status !== "running")) {
-      return;
-    }
-    const jobId = understandingJob.jobId;
-    const timer = window.setInterval(() => {
-      fetchJob(jobId)
+  // unit U4 (ADR 0142 §6, VD11), on the stream since spec phase-b/99: stops on a terminal
+  // status and on unmount; the journey refetches exactly once, when it finishes. A failed
+  // read shows the page's error line instead of being swallowed.
+  const understandingJobId = understandingJob?.jobId ?? null;
+  useLiveRead(
+    () => {
+      if (!understandingJobId) return Promise.resolve();
+      const jobId = understandingJobId;
+      return fetchJob(jobId)
         .then((job) => {
           setUnderstandingJob({ jobId, status: job.status });
           if (job.status === "succeeded" && productId) {
@@ -342,10 +345,15 @@ export default function Product() {
             setActionError(job.error ?? "Understanding failed.");
           }
         })
-        .catch(() => undefined);
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [understandingJob, productId, reloadJourney]);
+        .catch((e) => {
+          setActionError(e);
+          throw e;
+        });
+    },
+    (kind, key) => kind === "job" && key === understandingJobId,
+    understandingJob?.status === "queued" || understandingJob?.status === "running",
+    2000
+  );
 
   const nameFor = useCallback((userId: string) => memberName(members.get(userId), userId), [members]);
 

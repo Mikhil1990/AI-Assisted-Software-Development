@@ -15,7 +15,7 @@ import {
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import { RECONNECTING } from "../../copy";
-import { usePoll } from "../../hooks/usePoll";
+import { useLiveRead } from "../../hooks/useLiveRead";
 import { Reveal, SubHeading } from "../../components/card-parts";
 import { Button } from "@/components/ui/button";
 import { relativeTime } from "../../format";
@@ -180,7 +180,12 @@ export function useOnboardingChecklist(orgId: string, repoId: string) {
   }, [orgId, repoId]);
 
   // A queued job polls too, so the checklist moves on when it starts.
-  usePoll(read, checklist?.status === "running" || checklist?.status === "queued", 2000);
+  useLiveRead(
+    read,
+    (kind, key) => kind === "repo" && key === repoId,
+    checklist?.status === "running" || checklist?.status === "queued",
+    2000
+  );
 
   async function handleStart(scanRoot?: string) {
     const alreadyOnboarded = checklist && checklist.status !== "not_started";

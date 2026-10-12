@@ -43,7 +43,7 @@ import {
   isTransientError,
 } from "../api";
 import ErrorState from "../components/ErrorState";
-import { usePoll } from "../hooks/usePoll";
+import { useLiveRead } from "../hooks/useLiveRead";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
 import RecommendationsBlock from "../components/RecommendationsBlock";
@@ -3310,7 +3310,8 @@ export default function DossierPage() {
     if (orgId) fetchOrgMembers(orgId).then(setMembers).catch(() => setMembers([]));
   }, [orgId]);
 
-  usePoll(read, dossier?.status === "open", 3000);
+  // Spec phase-b/99 VD6: an empty key is an approval change — it may be this request's.
+  useLiveRead(read, (kind, key) => kind === "request" && (key === dossierId || key === ""), dossier?.status === "open", 3000);
 
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} />;
