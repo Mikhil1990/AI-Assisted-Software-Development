@@ -154,7 +154,7 @@ export function tintedLines(flow: string): { text: string; tint: boolean }[] {
 type Viewed = number | "own" | "ai"; // an option index, or one of the two quiet rows
 
 const ROW_BASE =
-  "relative flex w-full items-start gap-3 rounded-md border bg-surface px-3 py-2.5 text-left text-[15px] leading-snug text-fg";
+  "relative flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left text-[15px] leading-snug";
 const FLOW_FONT = "clamp(10px, calc((100vw - 64px) / 48 / 0.602), 13.5px)";
 
 export default function DecisionPanel({
@@ -434,7 +434,7 @@ export default function DecisionPanel({
                     const isChosen = chosenIdx === j && !!answers[qi];
                     const isViewed = v === j;
                     const cls = `${ROW_BASE} ${
-                      isChosen ? "border-accent bg-accent text-on-accent" : isViewed ? "border-accent ring-2 ring-accent" : "border-border-strong"
+                      isChosen ? "border-accent bg-accent text-on-accent" : isViewed ? "border-accent bg-surface text-fg ring-2 ring-accent" : "border-border-strong bg-surface text-fg"
                     }`;
                     const inner = (
                       <>
