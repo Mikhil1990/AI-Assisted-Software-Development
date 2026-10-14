@@ -35,13 +35,13 @@ come back. The Triage card had no stage list at all.
 
 6. **Correction 2026-10-15 (workflow review).** (a) A ratified path with Implementation but
    without Design is refused (409). A build starts only from a Design spec, so such a request
-   would wait for a PR for ever. The card disables the button and says why. (b) The ratified
+   would have nothing to build from (a PR can still be linked by hand). The card disables the button and says why. (b) The ratified
    path is written before level-1 decides whether the Analysis run waits for its questions —
    otherwise an added-back Analysis started before its questions opened.
    (c) Ticking a stage also ticks its people on the card. (d) A re-open that drops a stage
    withdraws the pending gate of a person who stays ticked. (e) A Design stage added back after
-   Analysis was signed starts its run at once. (f) A closed request cannot be re-opened at level-1. (g) Design without Analysis is refused
-   like (a): the Design run starts only from a signed Analysis spec.
+   Analysis was signed starts its run at once. (f) A closed request cannot be re-opened at level-1. (g) Design without Analysis stays allowed: the Analysis run starts at every Triage approval,
+   and its spec can be signed with the packet Sign button, which starts Design (ADR 0258 §1).
 
 ## Consequences
 - The proposed path is still kept on the dossier (`stage_path.proposed`); the approval's

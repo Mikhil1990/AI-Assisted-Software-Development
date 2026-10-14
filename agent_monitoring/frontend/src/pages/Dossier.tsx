@@ -2221,9 +2221,12 @@ function ScopePanel({
   }, [gate, onPathKey]);
   const toggleStage = (k: string) => {
     stagesEdited.current = true;
-    // Ticking a stage on also ticks its people — else it passes with nobody to sign it.
+    // Ticking a stage on also ticks its required people — else it passes with nobody to sign it.
+    // The UX Designer and Security reviewer are optional (the AI leaves them out on purpose).
     if (!stageSet.has(k)) {
-      const people = stages.find((s) => s.key === k)?.personas ?? [];
+      const people = (stages.find((s) => s.key === k)?.personas ?? []).filter(
+        (p) => p !== "ux_designer" && p !== "security_compliance",
+      );
       if (people.length > 0) setRatified((cur) => new Set([...cur, ...people]));
     }
     setStageSet((cur) => {
@@ -2234,7 +2237,6 @@ function ScopePanel({
   };
   // ADR 0269 §6: a build needs a Design spec — Implementation without Design waits for ever.
   const implementationWithoutDesign = stageSet.has("implementation") && !stageSet.has("design");
-  const designWithoutAnalysis = stageSet.has("design") && !stageSet.has("analysis");
   const stagesToSend = () =>
     stageSet.size === onPath.length && onPath.every((k) => stageSet.has(k)) ? undefined : [...stageSet];
   // A ticked person whose stage is unticked gets no gate (ADR 0220 §1) — so is not asked.
@@ -2486,9 +2488,6 @@ function ScopePanel({
               </section>
             )}
 
-            {pending && canResolve && designWithoutAnalysis && (
-              <p className="m-0 text-xs text-danger">Design needs the Analysis stage. Tick Analysis, or untick Design.</p>
-            )}
             {pending && canResolve && implementationWithoutDesign && (
               <p className="m-0 text-xs text-danger">Implementation needs the Design stage. Tick Design, or untick Implementation.</p>
             )}
@@ -2605,7 +2604,7 @@ function ScopePanel({
               <Button
                 variant="success"
                 loading={busy}
-                disabled={busy || stillComputing || implementationWithoutDesign || designWithoutAnalysis}
+                disabled={busy || stillComputing || implementationWithoutDesign}
                 onClick={() =>
                   run(() =>
                     approveApproval(

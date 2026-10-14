@@ -6133,13 +6133,10 @@ def _approve_level_1_decision(
     else:
         _filtered_stages = set(ratified_stages) | _NEVER_SKIPPED_STAGES
         effective_stages = [k for k in REQUEST_STAGES if k in _filtered_stages]
-        # ADR 0269 §6: Implementation waits for a PR built from a Design spec — without Design
-        # nothing can start that build, so the request would wait for ever.
+        # ADR 0269 §6: no build starts without a signed Design spec — Implementation would sit
+        # on the path with nothing to build from (a PR can still be linked by hand).
         if "implementation" in effective_stages and "design" not in effective_stages:
             raise ValueError("Implementation needs the Design stage — tick Design too, or untick Implementation.")
-        # Same rule one step up: the Design run starts only when an Analysis spec is signed.
-        if "design" in effective_stages and "analysis" not in effective_stages:
-            raise ValueError("Design needs the Analysis stage — tick Analysis too, or untick Design.")
         # re-read: the repos block above may already have written `patch_data` this call
         patch = json.loads(db.get_approval(conn, org_id, approval["id"])["patch_data"] or "{}")
         patch["ratified_stages"] = effective_stages
