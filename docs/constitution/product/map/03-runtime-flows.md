@@ -906,7 +906,10 @@ POST /api/dossiers/{id}/level-1   (empty body; 409 while a level_1_decision is p
 POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [optional body
     {ratified_personas: [...]} — unit D10, ADR 0100 §3; optional {ratified_repos: [...]} — ADR 0177 §1,
     filtered through dispatch.repos, absent ⇒ the computed set; optional {work_kind: "..."} — unit D15,
-    ADR 0104 §5, a kind correction, never re-running compute_required_personas, ADR 0015]
+    ADR 0104 §5, a kind correction, never re-running compute_required_personas, ADR 0015;
+    optional {ratified_stages: [...]} — ADR 0217 §2 as amended by ADR 0269 (2026-10-15): any
+    REQUEST_STAGES key kept, others ignored, intake/triage/release_readiness always added,
+    re-sorted to REQUEST_STAGES order, stored as stage_path.ratified; absent ⇒ .proposed stands]
   → _helpers._approve_level_1_decision
     0. RESOLVE GATE (unit D15, ADR 0104 §5): _require_level_1_eligible_or_substitute — any ONE
        of architect|product_manager|tech_lead (claims_json slot) OR org-admin substitute,
@@ -977,7 +980,10 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
        qa_test_owner→test_coverage (§10; carries patch_data.build_evidence — G4b), ux_designer→ux_intent (section-less),
        security_compliance→security_review (section-less — unit D17, ADR 0109 §1); tech_lead /
        domain_expert ratify §11/§12 by status flip.  A section whose persona is NOT ratified
-       is marked `not_required` so the close condition stays reachable.  Empty ratified set
+       is marked `not_required` so the close condition stays reachable (so is a section whose
+       stage is off the stage path, ADR 0220 §2).  ADR 0269 §4 (2026-10-15): a `not_required`
+       section whose persona is ratified AND whose stage is on the path goes back to
+       `unstarted` — a stage or person added back at a re-opened level-1.  Empty ratified set
        ⇒ zero persona gates; the dossier still reaches close via _maybe_open_closing_gate's
        go/no-go (persona = business_stakeholder if ratified, else `architect` fallback signer) — which waits for no merge decision ([ADR 0230](../../../decisions/0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) supersedes ADR 0179).
     5. SUPERSEDE (ADR 0100 §6): if this dossier already had a ratified set, record it in

@@ -35,6 +35,11 @@ Every request moves through the same seven stages, shown as a strip at the top o
 | **Verification** | Does it meet its acceptance criteria? |
 | **Release readiness** | Is it ready to close? |
 
+A request does not always need every stage. When a request comes in, the app suggests which stages it
+needs. At Triage, the person who approves the scope sees that list with the suggested stages ticked.
+They can tick or untick any stage. Intake, Triage and Release readiness are always on. A stage that is
+off shows as *skipped*, and nobody is asked to sign it.
+
 ### Why can I only click one thing?
 
 Sign-offs happen **one at a time**. Only the item whose turn it is can be acted on; everything after

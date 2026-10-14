@@ -1193,12 +1193,20 @@ export function approveApproval(
   ratifiedPersonas?: string[],
   workKind?: WorkKind,
   ratifiedRepos?: string[],
+  ratifiedStages?: string[],
 ): Promise<Approval> {
-  const body: { ratified_personas?: string[]; work_kind?: WorkKind; ratified_repos?: string[] } = {};
+  const body: {
+    ratified_personas?: string[];
+    work_kind?: WorkKind;
+    ratified_repos?: string[];
+    ratified_stages?: string[];
+  } = {};
   if (ratifiedPersonas) body.ratified_personas = ratifiedPersonas;
   if (workKind) body.work_kind = workKind;
   // ADR 0177 §1: only sent when the signer changed the repo set; absent ⇒ the computed set stands.
   if (ratifiedRepos) body.ratified_repos = ratifiedRepos;
+  // ADR 0269: same rule for the stage path — absent ⇒ the intake pass's proposal stands.
+  if (ratifiedStages) body.ratified_stages = ratifiedStages;
   return request<Approval>(`/approvals/${id}/approve`, {
     method: "POST",
     ...(Object.keys(body).length

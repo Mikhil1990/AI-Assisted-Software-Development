@@ -302,10 +302,10 @@ class ApproveRequest(BaseModel):
     silent success (Review Note 4).
 
     `ratified_stages` (unit U33, ADR 0217 §2, spec phase-b/76 VD5) is also only meaningful
-    on a `level_1_decision` gate — the PM's edited `stage_path` set, filtered through the
-    computed `stage_path.proposed` (never inventing a stage outside it, same discipline as
-    `ratified_repos`) and re-sorted to `REQUEST_STAGES`'s own key order. Omit it and the
-    computed `stage_path.proposed` stands."""
+    on a `level_1_decision` gate — the PM's edited `stage_path` set. ADR 0269 §2: any
+    `REQUEST_STAGES` key is kept (a stage the AI dropped may be added back), others are
+    ignored, Intake/Triage/Release readiness are always added, and the result is re-sorted
+    to `REQUEST_STAGES`'s own key order. Omit it and the computed `stage_path.proposed` stands."""
 
     ratified_personas: Optional[List[str]] = None
     ratified_repos: Optional[List[str]] = None
@@ -1870,13 +1870,20 @@ def request_stages_view(dossier: dict, conn, org_id: str) -> list:
     `key`/`label`/`gate_question`/`passed` — replaces the SPA's own hardcoded stage
     grouping. Request 04 S7 VD6 (spec phase-b/80): `gate_types` = the stage's section-less
     sign-off gate types, derived from its signer tuples. Spec phase-b/82 (ADR 0220):
-    `skipped` = the stage is outside this request's stage path."""
+    `skipped` = the stage is outside this request's stage path. ADR 0269: `suggested` = the
+    intake pass picked it (no proposal yet ⇒ every stage), `fixed` = never skipped (the
+    Triage card shows it ticked and locked), and `personas` = the sequenced
+    signers whose turn this stage is — the Triage card's stage list and its true "ask N" count."""
     approvals = db.list_approvals(conn, org_id)
+    proposed = (split_dossier_claims(dossier.get("claims_json"))[1].get("stage_path") or {}).get("proposed")
     return [
         {
             "key": key, "label": stage["label"], "gate_question": stage["gate_question"],
             "passed": stage_gate_passed(key, dossier, conn, org_id, approvals=approvals),
             "skipped": _stage_skipped(key, dossier),
+            "suggested": not proposed or key in proposed,
+            "fixed": key in _NEVER_SKIPPED_STAGES,
+            "personas": [p for (p, _k, _g, _s, _c, order) in stage["signers"] if order is not None],
             "gate_types": [g for (_p, _k, g, section, _c, _o) in stage["signers"] if g and not section],
         }
         for key, stage in REQUEST_STAGES.items()
@@ -5542,6 +5549,21 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
         for persona in RATIFIED_PERSONA_APPROVAL_GATE:
             if persona in ratified_set:
                 opened.append(_open_persona_gate(conn, org_id, dossier, persona))
+    if sequenced:
+        # A re-open that drops a stage while keeping its person ticked: that person's pending
+        # gate has no turn any more, so withdraw it (same wording as the dropped-person case).
+        for a in db.list_approvals(conn, org_id):
+            persona = a.get("persona")
+            if (
+                a["run_id"] == dossier["primary_run_id"] and a["status"] == "pending"
+                and persona in STAGE_OF_PERSONA and a["type"] == RATIFIED_PERSONA_APPROVAL_GATE.get(persona)
+                and _stage_skipped(STAGE_OF_PERSONA[persona], dossier)
+            ):
+                db.resolve_approval(
+                    conn, a["id"], status="withdrawn",
+                    reason="its stage was removed from the request's path by a superseding level-1 decision",
+                    resolved_by=None,
+                )
     sections = json.loads(dossier["sections_json"])
     changed = False
     for section, persona in CONDITIONAL_SECTION_PERSONA.items():
@@ -5555,6 +5577,16 @@ def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: lis
             if _stage_skipped(signer["stage"], dossier) and sections.get(signer["key"]) != "ratified":
                 sections[signer["key"]] = "not_required"
                 changed = True
+    # ADR 0269 §4: a superseding level-1 that puts a section's person and stage back on the
+    # path makes it required again — else a stage added back at a re-open passes unsigned.
+    for signer in request_section_signers():
+        if (
+            sections.get(signer["key"]) == "not_required"
+            and signer["persona"] in ratified_set
+            and not _stage_skipped(signer["stage"], dossier)
+        ):
+            sections[signer["key"]] = "unstarted"
+            changed = True
     if changed:
         db.update_dossier_sections(conn, org_id, dossier["id"], sections)
     if sequenced:  # spec phase-b/57: only the first live step opens; each resolve opens the next
@@ -6088,23 +6120,42 @@ def _approve_level_1_decision(
         patch["computed_repos"] = computed_repos
         db.update_approval_patch_data(conn, approval["id"], json.dumps(patch))
 
-    # unit U33 (ADR 0217 §2, spec phase-b/76 VD5): the PM's stage-path edit, filtered
-    # through `stage_path.proposed` (trim or restore, never invent — same discipline as
-    # `ratified_repos`) and, unlike `ratified_repos`, re-sorted to `REQUEST_STAGES`'s own
-    # key order — the ratified stages carry no order worth preserving from the request body.
+    # unit U33 (ADR 0217 §2, spec phase-b/76 VD5): the PM's stage-path edit, re-sorted to
+    # `REQUEST_STAGES`'s own key order — the ratified stages carry no order worth preserving
+    # from the request body. ADR 0269 §2: any `REQUEST_STAGES` key may be kept, so a stage the
+    # AI dropped can come back; the never-skipped stages are always in, so the ratified path
+    # is never empty (an empty one would make `_stage_skipped` fall back to `.proposed`).
     computed_stages = list(
         (split_dossier_claims(dossier.get("claims_json")))[1].get("stage_path", {}).get("proposed", [])
     )
     if ratified_stages is None:
         effective_stages = computed_stages
     else:
-        _filtered_stages = {s for s in ratified_stages if s in computed_stages}
+        _filtered_stages = set(ratified_stages) | _NEVER_SKIPPED_STAGES
         effective_stages = [k for k in REQUEST_STAGES if k in _filtered_stages]
+        # ADR 0269 §6: Implementation waits for a PR built from a Design spec — without Design
+        # nothing can start that build, so the request would wait for ever.
+        if "implementation" in effective_stages and "design" not in effective_stages:
+            raise ValueError("Implementation needs the Design stage — tick Design too, or untick Implementation.")
+        # Same rule one step up: the Design run starts only when an Analysis spec is signed.
+        if "design" in effective_stages and "analysis" not in effective_stages:
+            raise ValueError("Design needs the Analysis stage — tick Analysis too, or untick Design.")
         # re-read: the repos block above may already have written `patch_data` this call
         patch = json.loads(db.get_approval(conn, org_id, approval["id"])["patch_data"] or "{}")
         patch["ratified_stages"] = effective_stages
         patch["computed_stages"] = computed_stages
         db.update_approval_patch_data(conn, approval["id"], json.dumps(patch))
+        # unit U33 (ADR 0217 §2): only written on an explicit edit — `ratified_stages=None`
+        # leaves `stage_path.ratified` unset and `.proposed` standing, like `ratified_repos`.
+        # ADR 0269 §6: written here, before the level-2 hold check below reads the path — else
+        # an added-back Analysis is judged skipped and a removed one is still waited on.
+        _current_stage_path = split_dossier_claims(dossier.get("claims_json"))[1].get("stage_path") or {}
+        merge_dossier_meta(conn, org_id, dossier["id"], {"stage_path": {
+            **_current_stage_path,
+            "ratified": effective_stages,
+            "ratified_at": datetime.now(timezone.utc).isoformat(),
+            "ratified_by": resolved_by,
+        }})
 
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
 
@@ -6232,19 +6283,6 @@ def _approve_level_1_decision(
         "history": history,
     }})
 
-    # unit U33 (ADR 0217 §2, spec phase-b/76 VD5): only written on an explicit edit —
-    # `ratified_stages=None` leaves `stage_path.ratified` unset and `.proposed` standing,
-    # mirroring `ratified_repos=None`'s behavior exactly (Evaluation Criterion 2), unlike
-    # `required_personas` above which always records a ratified set.
-    if ratified_stages is not None:
-        _current_stage_path = split_dossier_claims(dossier.get("claims_json"))[1].get("stage_path") or {}
-        merge_dossier_meta(conn, org_id, dossier["id"], {"stage_path": {
-            **_current_stage_path,
-            "ratified": effective_stages,
-            "ratified_at": datetime.now(timezone.utc).isoformat(),
-            "ratified_by": resolved_by,
-        }})
-
     # unit U15 (ADR 0195 §1): level-1 stays LLM-free — a deterministic sentence built
     # from this resolution's own data, never a model call. Best-effort: it must never
     # fail or delay the approval it follows, and it reads no `feature_brief_json` before
@@ -6274,6 +6312,11 @@ def _approve_level_1_decision(
         db.update_dossier_sections(conn, org_id, dossier["id"], sections)
         dossier = db.get_dossier(conn, org_id, dossier["id"])
     _open_ratified_persona_gates(conn, org_id, dossier, new_ratified)
+    # A Design stage added back after Analysis was already signed has no later sign to start it.
+    # Guards inside make this a no-op unless the current Analysis spec is signed and has no Design job.
+    _spec = _dossier_feature_spec_packet(conn, org_id, dossier)
+    if _spec:
+        queue_design_after_analysis_sign(conn, org_id, _spec, resolved_by)
     _maybe_open_closing_gate(conn, org_id, dossier["id"])
 
     return db.get_approval(conn, org_id, approval["id"])

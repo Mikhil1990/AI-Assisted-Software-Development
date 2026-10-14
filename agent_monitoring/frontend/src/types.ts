@@ -640,6 +640,11 @@ export interface RequestStageInfo {
   gate_types?: string[];
   // spec phase-b/82 (ADR 0220 §2): outside this request's stage path — passes, never live.
   skipped?: boolean;
+  // ADR 0269: the intake pass picked this stage; it can never be skipped; the sequenced
+  // signers whose turn it is.
+  suggested?: boolean;
+  fixed?: boolean;
+  personas?: string[];
 }
 
 export interface RequestStall {

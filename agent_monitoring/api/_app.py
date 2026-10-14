@@ -5487,8 +5487,11 @@ def create_app(
         stored, §05-version-stamped per-repo hand-offs."""
         conn = db.get_connection(app.state.db_path)
         try:
-            if not db.get_dossier(conn, identity.org_id, dossier_id):
+            _dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not _dossier:
                 raise HTTPException(status_code=404, detail="Dossier not found")
+            if _dossier["status"] != "open":  # ADR 0269 §6: a closed request's sections stay as signed
+                raise HTTPException(status_code=409, detail="This request is closed — its scope cannot be re-opened.")
             # Spec phase-b/54 (ADR 0182 §1/§2): two pending gates on one dossier is a
             # double-click bug. A resolved gate does not trip this — that is the
             # superseding re-decision (ADR 0100 §6).

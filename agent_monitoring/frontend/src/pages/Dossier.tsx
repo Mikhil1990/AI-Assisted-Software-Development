@@ -2202,6 +2202,48 @@ function ScopePanel({
     });
   const ratifiedSet = dossier.required_personas?.ratified ?? null;
 
+  // ADR 0269: the editable stage path. Seeded from the server's own `skipped` (the intake
+  // proposal, or the path a previous level-1 ratified); any stage may be ticked back. The
+  // proposal can land after the card first renders, so re-seed until the signer edits.
+  const stages = dossier.stages ?? [];
+  const onPath = stages.filter((s) => !s.skipped).map((s) => s.key);
+  const onPathKey = onPath.join(",");
+  const [stageSet, setStageSet] = useState<Set<string>>(new Set());
+  const stagesSeededFor = useRef<string | null>(null);
+  const stagesEdited = useRef(false);
+  useEffect(() => {
+    if (!gate || gate.status !== "pending") return;
+    if (stagesSeededFor.current !== gate.id) {
+      stagesSeededFor.current = gate.id;
+      stagesEdited.current = false;
+    }
+    if (!stagesEdited.current) setStageSet(new Set(onPathKey ? onPathKey.split(",") : []));
+  }, [gate, onPathKey]);
+  const toggleStage = (k: string) => {
+    stagesEdited.current = true;
+    // Ticking a stage on also ticks its people — else it passes with nobody to sign it.
+    if (!stageSet.has(k)) {
+      const people = stages.find((s) => s.key === k)?.personas ?? [];
+      if (people.length > 0) setRatified((cur) => new Set([...cur, ...people]));
+    }
+    setStageSet((cur) => {
+      const next = new Set(cur);
+      next.has(k) ? next.delete(k) : next.add(k);
+      return next;
+    });
+  };
+  // ADR 0269 §6: a build needs a Design spec — Implementation without Design waits for ever.
+  const implementationWithoutDesign = stageSet.has("implementation") && !stageSet.has("design");
+  const designWithoutAnalysis = stageSet.has("design") && !stageSet.has("analysis");
+  const stagesToSend = () =>
+    stageSet.size === onPath.length && onPath.every((k) => stageSet.has(k)) ? undefined : [...stageSet];
+  // A ticked person whose stage is unticked gets no gate (ADR 0220 §1) — so is not asked.
+  const stageOfPersona = new Map(stages.flatMap((s) => (s.personas ?? []).map((p) => [p, s.key] as const)));
+  const askCount = [...ratified].filter((p) => {
+    const st = stageOfPersona.get(p);
+    return !st || stageSet.has(st);
+  }).length;
+
   async function run<T>(fn: () => Promise<T>) {
     setBusy(true);
     setError(null);
@@ -2396,10 +2438,60 @@ function ScopePanel({
                   )}
                 </ul>
               )}
-              {pending && canResolve && ratified.size === 0 && (
+              {pending && canResolve && askCount === 0 && (
                 <p className="m-0 text-xs text-muted">Nobody else signs; the feature goes straight to its final go/no-go.</p>
               )}
             </section>
+
+            {stages.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <SubHeading>Stages this request goes through</SubHeading>
+                {pending && canResolve ? (
+                  <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                    {stages.map((s) => {
+                      const fixed = Boolean(s.fixed);
+                      const notAsked = (s.personas ?? []).filter((p) => ratified.has(p));
+                      return (
+                        <li key={s.key}>
+                          <label className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={fixed || stageSet.has(s.key)}
+                              disabled={fixed || busy || stillComputing}
+                              onChange={() => toggleStage(s.key)}
+                            />
+                            <span className="font-medium text-fg">{s.label}</span>
+                            <span className="text-muted">{s.gate_question}</span>
+                            {s.suggested === false && <Badge tone="neutral">not suggested</Badge>}
+                            {!fixed && !stageSet.has(s.key) && notAsked.length > 0 && (
+                              <span className="text-xs text-muted">
+                                · {notAsked.map((p) => personaLabel(p)).join(", ")} will not be asked in this stage
+                              </span>
+                            )}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+                    {stages.map((s) => (
+                      <li key={s.key} className={s.skipped ? "text-faint" : "text-fg"}>
+                        {s.label}
+                        {s.skipped && <span className="text-muted"> — skipped</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            {pending && canResolve && designWithoutAnalysis && (
+              <p className="m-0 text-xs text-danger">Design needs the Analysis stage. Tick Analysis, or untick Design.</p>
+            )}
+            {pending && canResolve && implementationWithoutDesign && (
+              <p className="m-0 text-xs text-danger">Implementation needs the Design stage. Tick Design, or untick Implementation.</p>
+            )}
 
             {pending && canResolve && (dossier.work_kind || dispatch.work_kind) && (
               <label className="flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -2513,7 +2605,7 @@ function ScopePanel({
               <Button
                 variant="success"
                 loading={busy}
-                disabled={busy || stillComputing}
+                disabled={busy || stillComputing || implementationWithoutDesign || designWithoutAnalysis}
                 onClick={() =>
                   run(() =>
                     approveApproval(
@@ -2521,6 +2613,7 @@ function ScopePanel({
                       [...ratified],
                       (workKind || undefined) as WorkKind | undefined,
                       reposToSend(),
+                      stagesToSend(),
                     ),
                   )
                 }
@@ -2530,7 +2623,7 @@ function ScopePanel({
                   "Working out who needs to sign off…"
                 ) : (
                   <>
-                    Approve scope · ask {ratified.size} {ratified.size === 1 ? "person" : "people"}
+                    Approve scope · ask {askCount} {askCount === 1 ? "person" : "people"}
                     {repoSet.size === 0 && " · no repo executing"}
                   </>
                 )}

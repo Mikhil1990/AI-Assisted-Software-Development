@@ -102,6 +102,9 @@ later step needs to revise one.
   `patch_data` as `ratified_stages`/`computed_stages` (same two-key shape `ratified_repos`/
   `computed_repos` already use) and merged into dossier meta as `stage_path.ratified` /
   `.ratified_at` / `.ratified_by` (same three-key shape the ratified persona set already uses).
+  *Note 2026-10-15 ([ADR 0269](../../../../decisions/0269-the-triage-approver-may-add-a-stage-the-ai-dropped-not-only-remove-one.md) amends ADR 0217 §2):* the "never inventing a stage outside what
+  was proposed" filter is lifted — any `REQUEST_STAGES` key is kept, other keys are ignored, and
+  Intake/Triage/Release readiness are always added. The re-sort and the storage shape are unchanged.
 - **VD6 — the three kept kinds need no new storage, only a shared read.** *Requested* is
   `dossiers.work_kind` as set at creation (already stored, D15). *Approved* is today's
   `dossiers.work_kind` after any level-1 correction (already stored via
