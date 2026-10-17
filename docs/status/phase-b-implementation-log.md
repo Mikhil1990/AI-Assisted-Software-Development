@@ -17042,3 +17042,14 @@ Also: "Read <time>" line shows once (`Read Oct 5, 12:27 AM`, the card's format).
 **Not verified:** a non-GitHub repo in production; Postgres (no store change); the live site; the owner's demo (A8).
 
 **Next:** the owner commits (K8) and deploys, then Walk (1)–(5) of request 13 on app.vyomgrid.com; the spec flips to `built` after it.
+
+## 2026-10-18 — phase-b/100 (U59, stream frontend-ux): review fixes F1–F3
+
+Review `.audit-reports/review-phase-b-100-2026-10-18.md` (commit d1e52eb) found three gaps; all fixed in `RepoDocs.tsx` and `types.ts`.
+
+- **F1/F2:** Enter and Space open the focused page (also a page with children); Enter on a file row opens its link in a new tab. Verified on a local stack with Playwright (Entry points, Contracts, android set `page=`; Enter on `__init__.py` opened the GitHub file).
+- **F3:** `RepoDocsPageSummary.commit_sha` is `string | null`; `fileHref` and the file-row node accept `null`.
+- **Checks:** `tsc --noEmit` 0, `npm run build` 0. vitest and the other edge scripts not re-run. No Python changed, no pytest. No new test.
+- **Docs:** `map/01` F23 reader row names the keyboard behaviour.
+- **Not verified:** Tab still skips tree file links (Enter covers it); production, Postgres, a real browser on the live site.
+- **Next:** unchanged — owner deploy and Walk (1)–(5) of request 13.

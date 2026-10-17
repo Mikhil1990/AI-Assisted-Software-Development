@@ -23,7 +23,7 @@ const CROSS_REPO_PREFIX = "repo-docs:";
 const MARKER = /\s*\[[^\[\]\s#()]+(?:#[^\[\]\s()]+)?\](?!\()/g;
 
 // Only a GitHub connection has a file URL we can build; every other provider shows the path.
-function fileHref(index: RepoDocsIndex, commitSha: string, path: string): string | null {
+function fileHref(index: RepoDocsIndex, commitSha: string | null, path: string): string | null {
   const url = (index.remote_url ?? "").trim().replace(/\.git$/, "").replace(/\/+$/, "");
   if (index.provider !== "github" || !/^https:\/\/github\.com\/[^/]+\/[^/]+$/.test(url) || !commitSha) return null;
   return `${url}/blob/${commitSha}/${path.split("/").map(encodeURIComponent).join("/")}`;
@@ -204,7 +204,7 @@ export interface DocsNode {
   name: string;
   pageKey?: string;
   path?: string;
-  commitSha?: string;
+  commitSha?: string | null;
   mark?: "stale" | "failed" | "unverified";
   children?: DocsNode[];
 }
@@ -391,7 +391,26 @@ function DocsTree({ index, nodes, selected, onPick }: { index: RepoDocsIndex; no
     requestAnimationFrame(() => setVisible(treeRef.current?.visibleNodes.length ?? nodes.length));
   };
   useEffect(measure, [nodes]);
+  // Keyboard: Enter or Space opens a page (also one with children, where the library's Space only
+  // toggles) and Enter on a file row opens its link; arrows still move and expand.
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const focused = treeRef.current?.focusedNode;
+    const d = focused?.data;
+    if (!focused || !d) return;
+    if (d.kind === "file") {
+      const href = e.key === "Enter" && d.path ? fileHref(index, d.commitSha ?? null, d.path) : null;
+      if (href) window.open(href, "_blank", "noopener,noreferrer");
+    } else if (d.kind === "group") {
+      focused.toggle();
+    } else if (d.pageKey) {
+      onPick(d.pageKey);
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
   return (
+    <div onKeyDownCapture={onKey}>
     <Tree<DocsNode>
       ref={treeRef}
       data={nodes}
@@ -416,6 +435,7 @@ function DocsTree({ index, nodes, selected, onPick }: { index: RepoDocsIndex; no
     >
       {(props) => <DocsRow {...props} index={index} />}
     </Tree>
+    </div>
   );
 }
 

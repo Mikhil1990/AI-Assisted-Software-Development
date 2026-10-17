@@ -443,7 +443,7 @@ export interface RepoDocsPageSummary {
   folder_path: string | null;
   summary: string | null;
   version: number;
-  commit_sha: string;
+  commit_sha: string | null; // close-written pages (decisions) have no commit
   status: "current" | "stale" | "failed";
   error: string | null;
 }
