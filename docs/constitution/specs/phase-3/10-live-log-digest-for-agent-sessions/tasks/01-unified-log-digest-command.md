@@ -4,7 +4,7 @@
 
 - Read the [spec plan](../spec-plan.md) in full — **Verified Decisions VD1–VD6** and **Review Notes
   1–6** are the whole design; nothing here re-opens them.
-- Read [ADR 0068](../../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched-never-polled.md)
+- Read [ADR 0068](../../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
   in full. If any step below looks like it needs a loop, a watcher or a schedule row, you have
   misread it — the command is one-shot (VD1).
 - Read `agent_core/integrations/observability/base.py` and `azure_monitor.py` **in full** — note the

@@ -26,7 +26,7 @@ the sign controls untouched (fail-open display, fail-closed gates — [ADR 0110]
 **4. The brief is context, never a control.** `decisions_needed` renders as text; it opens no
 modal, no answer form, no routed gate — answering happens through the gates that exist
 ([ADR 0194](../../../../../decisions/0194-the-feature-brief-is-one-living-dossier-scoped-document-drafted-in-the-persona-passs-own-call-and-stored-as-one-json-column-on-dossiers.md)
-§1, [ADR 0108](../../../../../decisions/0108-a-clarifying-question-is-a-routed-gate-whose-answer-re-invokes-planning.md)'s
+§1, [ADR 0108](../../../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)'s
 machinery is not re-used for display). No sign control is disabled, refused or
 confirmation-gated by anything in the brief or the log (ADR 0039 — the U13 pattern, Review Note 8).
 
@@ -48,7 +48,7 @@ confirmation-gated by anything in the brief or the log (ADR 0039 — the U13 pat
    One component, used by every card; identical for every viewer.
 4. **Copy:** the two headings and the empty/failure states in the page's existing copy home
    (`copy.ts` or local constants, matching `tasks/02`'s choice). Words carry the actor
-   ([ADR 0145](../../../../../decisions/0145-product-is-one-five-step-guided-flow-and-a-derived-section-is-changed-by-a-note-the-model-reads.md));
+   ([ADR 0145](../../../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md));
    rendered text is markdown/never live HTML (ADR 0113 §3).
 5. **Verify:**
    - `npx tsc -b` exit 0; `npm run build` exit 0.

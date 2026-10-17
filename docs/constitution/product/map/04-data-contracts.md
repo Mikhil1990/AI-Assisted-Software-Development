@@ -1272,7 +1272,7 @@ re-add — the only supported reset ([ADR 0139](../../../decisions/0139-settings
 mirrored files as a total tiebreak. **A connection that mirrored nothing is a named
 entry with an empty `doc_files`, never an omitted one.** The old keys — `product_rules`, `readme`,
 the `codebase_map` summary and §03's map-derived `dependencies` — are **gone**: no codebase map is
-stored hosted-side (ADR 0015, migration `0026`), so §03 leans on the roster's seams and the mirror
+stored hosted-side (ADR 0015 §5, ADR 0135 §4; migration `0026`), so §03 leans on the roster's seams and the mirror
 instead (ADR 0135 §4).
 
 **The corpus and its budget (ADR 0158, 2026-09-18; order fixed by ADR 0161, 2026-09-18).**

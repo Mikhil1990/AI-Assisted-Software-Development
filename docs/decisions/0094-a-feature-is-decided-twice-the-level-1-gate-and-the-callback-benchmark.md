@@ -1,6 +1,6 @@
 # 0094. A feature is decided twice; level 1 is a gate on the dossier, and the callback rate is the benchmark
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0250](0250-the-close-asks-no-drift-question-what-the-work-did-not-meet-goes-into-the-digest-and-the-two-human-stops-are-level-1-and-go-no-go.md) removed §6's close-time drift question and §7's drift check; §5 stands.
 **Date:** 2026-09-05
 **Builds on:** [ADR 0040](0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)
 (the Feature Dossier is the work object — re-scoped here, not replaced),

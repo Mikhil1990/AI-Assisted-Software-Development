@@ -2,7 +2,7 @@
 
 **Status:** Accepted (decision recorded; nothing built — spec [phase-b/52](../constitution/specs/phase-b/52-retire-agent-cli-correct/spec-plan.md))
 **Date:** 2026-09-20
-**Supersedes:** [ADR 0106](0106-an-agents-behavioural-rules-are-authored-once-in-the-agent-module-and-rendered-into-every-execution-path-a-skill-file-may-not-author-agent-behaviour.md) §1 **as applied to code correction only** — the "both execution models stay" decision for the code-correction loop. ADR 0106 §1–§6 otherwise stand, including for `impact`/`plan`/`build`, whose subprocess paths keep legitimate unattended **non-code** uses.
+**Supersedes:** [ADR 0106](0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md) §1 **as applied to code correction only** — the "both execution models stay" decision for the code-correction loop. ADR 0106 §1–§6 otherwise stand, including for `impact`/`plan`/`build`, whose subprocess paths keep legitimate unattended **non-code** uses.
 **Upholds:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) §2 (the app never queues `build` or `correct`; our servers have no code-generation runtime), [ADR 0152](0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §5 (the Tech Lead's own Claude Code applies a ready patch), [ADR 0153](0153-our-servers-never-change-or-run-a-customers-code-the-github-app-reads-and-comments-only.md) §4 (servers never apply, push or merge), [ADR 0101](0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) (admission fails closed), [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) §4 as narrowed by [ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) (Claude Code submits; humans decide in the app).
 **Raised by:** the agent-context stream's Mode A session of 2026-09-20, which verified the earlier implementation is still live in code.
 
@@ -35,7 +35,7 @@ submits it as a `code_correction_patch` approval; the Tech Lead approves; approv
   deliberately retained local path (row 11) and is silent on `correct`. It survives by history,
   not by decision.
 
-**A decision to keep it *was* once made — and recorded.** [ADR 0106](0106-an-agents-behavioural-rules-are-authored-once-in-the-agent-module-and-rendered-into-every-execution-path-a-skill-file-may-not-author-agent-behaviour.md)
+**A decision to keep it *was* once made — and recorded.** [ADR 0106](0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)
 §1 (2026-09-07) decided "both execution models stay" for all four loop agents and rejected retiring
 the subprocess path. That decision is honored by recording it here as the decision this ADR
 supersedes. Its stated rationale — the subprocess path runs *unattended*, which "CI, the job queue

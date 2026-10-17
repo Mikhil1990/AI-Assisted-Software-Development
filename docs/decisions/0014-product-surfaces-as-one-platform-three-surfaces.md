@@ -1,6 +1,6 @@
 # 0014. Product surfaces are one platform with three surfaces, specified as Phase D
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted (code built)
 **Date:** 2026-08-23
 
 ## Context

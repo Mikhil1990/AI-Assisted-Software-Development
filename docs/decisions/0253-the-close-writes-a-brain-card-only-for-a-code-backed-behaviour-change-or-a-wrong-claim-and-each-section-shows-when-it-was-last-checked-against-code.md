@@ -1,6 +1,6 @@
 # 0253. The close writes a brain card only for a code-backed behaviour change or a wrong claim, and each section shows when it was last checked against code
 
-**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); not built
+**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); , code built (open demo: see its spec Status line)
 **Date:** 2026-10-04
 **Stream:** `agent-context`
 **Request:** none — the ADR 0209 §1 exception recorded in [ADR 0252](0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) §11.

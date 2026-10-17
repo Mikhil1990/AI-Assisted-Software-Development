@@ -1,6 +1,6 @@
 # 0021. Retire the server-rendered UI; the SPA becomes the only web surface
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0032](0032-all-surfaces-authenticate-through-the-hosted-app.md) ended the account-free local path this ADR calls independent; local runs sign in through the hosted app.
 **Date:** 2026-08-23
 
 ## Context

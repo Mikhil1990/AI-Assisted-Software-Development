@@ -1,6 +1,6 @@
 # 0149. There is no company mode: the server does all reading and non-code work; Claude Code writes the code and only submits
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted (code built)
 **Date:** 2026-09-17
 **Supersedes:**
 - [ADR 0147](0147-deployment-model-is-derived-from-a-local-connect-flow-never-asked.md) §1–§2: the `deployment_model` field and its derivation go away. §3–§5 (labels at the surface, free text translates or stays open, validate before store), as amended by [ADR 0148](0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md), **stand**.

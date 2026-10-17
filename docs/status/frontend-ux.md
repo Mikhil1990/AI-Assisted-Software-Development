@@ -190,7 +190,7 @@ Every `<details open>` in this pass is a constant, never `open={isAdmin}`/`open=
 
 **Test baseline — the suite was already red, and it was not this work.** `npx vitest run` at session
 start: **4 failed / 43 passed of 47**, all in `Approvals.test.tsx`. They went stale on 2026-09-06 when
-unit D12 ([ADR 0102](../decisions/0102-decision-verbs-expand-recycle-is-a-verb-and-value-is-advisory-rice.md))
+unit D12 ([ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md))
 routed the page's verbs through `DecisionActions`; the page stopped calling `approveApproval`/
 `rejectApproval` and the tests still asserted them. Repaired first, in its own step, so a copy break
 was distinguishable from the pre-existing one. Note the 2026-09-04 entry above says "44 tests / 44
@@ -534,7 +534,7 @@ it. The product profile was a flat 12-row list.
 
 **The constraint that shaped every decision.** The exact provider response must stay visible,
 uninterpreted and copy-pasteable ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5,
-[ADR 0083](../decisions/0083-the-connector-remediation-pass-is-a-typed-bounded-class-c-pass.md) §4.3 /
+[ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md) §4.3 /
 VD11). So this changed *what leads*, never *what is available*: the disclosure is a presentation
 device, and it renders **only when the one-line summary actually left something out** — a short
 detail is already its own verbatim text and gets no disclosure at all.

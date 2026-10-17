@@ -1,6 +1,6 @@
 # 0008. Local-first distribution via Claude Code plugin; cloud is a target, not a prerequisite
 
-**Status:** Accepted (retrofitted 2026-08-22; decided incrementally from 2026-08-10)
+**Status:** Accepted (retrofitted 2026-08-22; decided incrementally from 2026-08-10) — **Amended by [ADR 0252](0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md):** the plugin is Claude Code only. "`agent_core` never assumes a Claude Code caller" still binds the server side. Also amended by [ADR 0032](0032-all-surfaces-authenticate-through-the-hosted-app.md): no account-free local use.
 **Date:** 2026-08-22
 
 ## Context

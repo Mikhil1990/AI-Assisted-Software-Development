@@ -113,7 +113,7 @@ threshold the other three clear by fifteen points.
   `session_digest._collect_files` returns `sorted`; `onboarding_interview` sorts its remaining-field
   list; `CodebaseMap.get_relevant_endpoints/entities/edges` use their set argument only for membership
   tests and preserve the underlying list order; `extract_rules_for_files` ignores its `files` argument
-  entirely ([ADR 0097](0097-the-repo-profile-is-sent-whole-keyword-extraction-against-an-80-line-document-is-worse-than-useless.md) §3).
+  entirely ([ADR 0097](0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md) §3).
   Nothing was found to fix. The `time.time()` interpolations in `code_correction` are branch and patch
   filenames, not prompt text.
 - **The instrument is recorded so the next session does not re-derive it.** Block size and minimum

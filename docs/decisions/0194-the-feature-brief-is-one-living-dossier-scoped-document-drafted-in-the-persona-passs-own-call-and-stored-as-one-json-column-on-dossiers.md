@@ -16,7 +16,7 @@ amended by [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-
 §3 (the fail-open job-pass shape this follows — persona pass, sign-off order, heading),
 [ADR 0182](0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md)
 §3 (a failure is recorded, rendered and swallows nothing), [ADR 0176](0176-the-request-form-picks-no-repo-the-dossier-opens-product-scoped-and-pr-evidence-attaches-to-the-prs-own-connection.md)
-§3 (the pass's product-scoped inputs), [ADR 0024](0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)'s
+§3 (the pass's product-scoped inputs), [ADR 0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)'s
 one-authored-source discipline, [ADR 0067](0067-each-team-is-its-own-org-there-are-no-sub-orgs.md)
 (org ≡ tenant — no org-shaped scoping question to ask).
 
@@ -77,7 +77,7 @@ Five content sections, exactly the owner's list — `meaning` (a), `touches` (b)
 (c), `sources` (e, staleness notes), and the per-gate `appends` array (d, the learned-so-far
 log's agent-authored half). Nothing else. In particular:
 
-- **`touches` joins to the dispatch, it never duplicates it** ([ADR 0024](0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)'s
+- **`touches` joins to the dispatch, it never duplicates it** ([ADR 0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)'s
   discipline, and `copy.ts`'s do-not-merge warning generalized): the pass stores block/seam *keys*
   and one line of "why" prose; the card joins them to the live `patch_data.dispatch` / roster
   rows at render time. The dispatch (ADR 0094 §2, deterministic) stays the single authority on
@@ -138,7 +138,7 @@ brief fail independently.
 
 ### 3. What the brief is not
 
-- **Not signed, ever** — see [ADR 0196](0196-the-feature-brief-is-rendered-versioned-and-pinned-never-signed.md) §1.
+- **Not signed, ever** — see [ADR 0196](0196-the-feature-brief-is-rendered-versioned-and-pinned-never-signed-never-blocking.md) §1.
 - **Not a second ledger** — it joins the U12/U13 ledgers, never duplicates them
   ([ADR 0195](0195-the-feature-brief-accumulates-by-same-call-appends-and-read-time-composition-it-joins-the-u12-and-u13-ledgers-never-duplicates-them.md)).
 - **Not a workflow-definition layer** ([ADR 0104](0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)

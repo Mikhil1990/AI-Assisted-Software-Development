@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-16
-**Supersedes:** nothing. Narrows the input-document shape fixed by [ADR 0135](0135-the-01-03-12-baseline-input-is-the-product-s-stored-rows-not-a-clone.md) §1 and [ADR 0136](0136-section-11-is-product-scoped-and-reads-the-mirrored-incident-corpus.md) §1.
+**Supersedes:** nothing. Narrows the input-document shape fixed by [ADR 0135](0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md) §1 and [ADR 0136](0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1.
 **Related:** [ADR 0048](0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) (the input gate), [ADR 0047](0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) (per-section versioning), [ADR 0035](0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) (only a human ratifies), [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) (staleness is surfaced), [ADR 0092](0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4 (§05's roster projection), [ADR 0139](0139-settings-repos-is-declare-connect-and-read-the-admin-states-how-many-repos-make-the-product.md) VD3 (delete + re-add is the only supported reset).
 
 ## Context
@@ -30,8 +30,8 @@ document, so a new UUID always produced a new digest → `_derive_one` always re
 `section_ratification` approval opened. The signer was asked to re-sign text that had not
 changed, for a repository that had not changed.
 
-This is the same defect [ADR 0135](0135-the-01-03-12-baseline-input-is-the-product-s-stored-rows-not-a-clone.md)
-and [ADR 0136](0136-section-11-is-product-scoped-and-reads-the-mirrored-incident-corpus.md)
+This is the same defect [ADR 0135](0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md)
+and [ADR 0136](0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md)
 already fixed twice by other routes — *something in the document moves when the product
 does not* — arriving a third time. It is a seam decision (guardrail K1): it changes what the
 baseline-section input digest is computed over, and therefore what does and does not cost a
@@ -65,7 +65,7 @@ remote legitimately connected twice (a monorepo, two scan roots, two products' w
 the same remote *and* the same scan root connected twice — the tiebreak is the canonical form
 of the entry's own mirrored files, so the order is derived from content and can never fall
 back to `created_at DESC` row order. Sorting by a key that can tie, with nothing behind it, is
-how [ADR 0135](0135-the-01-03-12-baseline-input-is-the-product-s-stored-rows-not-a-clone.md)'s
+how [ADR 0135](0135-the-product-description-is-derived-from-product-scoped-stored-inputs-not-from-one-repositorys-clone.md)'s
 Review Note 2 bug would return.
 
 **4. §05's `realizations` is in scope, and had to be.** `block_realizations` rows store

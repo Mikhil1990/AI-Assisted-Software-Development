@@ -1,9 +1,7 @@
 # 0219. The request page is a read-only top-to-bottom gate sequence, and every question and sign-off is taken in a corner pop-up scoped to that request
 
-**Status:** Proposed — §1 reviewed and closed for spec S7 2026-09-27; §2–§5 reviewed and closed for
-spec S8 2026-09-27 (see Review sections below). Still Proposed overall per the owner's ruling that
-every ADR here is reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26,
-request 04 statement #22) — S8's own read-back has not yet run.
+**Status:** Accepted — owner review 2026-10-18 (later ADRs only add to it, except where noted below). Earlier review history: §1 closed for spec S7, §2–§5 for spec S8, 2026-09-27 (see Review sections below).
+**Amended by:** [ADR 0262](0262-a-question-or-sign-off-opens-in-a-large-centred-panel-on-the-persons-click-the-corner-dock-is-only-its-launcher.md) — §2 and §3's corner pop-up is now a large centred panel opened by the person's click; §1, §4, §5 stand.
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #11, #13, #16, #17, #19, #20
 **Builds on:** [ADR 0216](0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md);
@@ -18,7 +16,7 @@ The owner: "i have always been saying pop up on right corner but it didnt unders
 misinterpreted my request" (#16). Reference image:
 [question-popup-reference.png](../constitution/requests/04-dossier-states-and-question-order/question-popup-reference.png).
 
-## Decision (proposed)
+## Decision
 
 1. **The request page shows the sequence top to bottom**, one block per gate (#11). The live block
    is expanded by default, the rest collapsed; anyone can expand or collapse any block. Blocks are

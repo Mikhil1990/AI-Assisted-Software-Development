@@ -1,6 +1,6 @@
 # 0151. Every step has one owning persona; only that persona or the org admin acts on it, and a coding tool's token never decides
 
-**Status:** Accepted (decision recorded; nothing built — unit R19, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md))
+**Status:** Accepted (code built — unit R19, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md)) **Changed 2026-10-18 (owner review):** The merge-gate row no longer applies: [ADR 0230](0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) removed the merge decision from the app.
 **Date:** 2026-09-17
 **Supersedes:**
 - [ADR 0104](0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5's eligible-signer **set** (`architect | product_manager | tech_lead`). The level-1 gate is the Product Manager's. §5's "the requester may not resolve their own request" and "the admin's role at intake is bookkeeping" **stand**.

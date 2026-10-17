@@ -1,6 +1,6 @@
 # 0106. An agent's behavioural rules are authored once in the agent module and rendered into every execution path; a skill file may not author agent behaviour
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0180](0180-agent-cli-correct-is-retired-the-code-correction-skill-plus-the-code-correction-patch-flow-is-the-only-safeguard-patch-path.md) retired the subprocess path for code correction; "both execution models stay" holds for the other agents.
 **Date:** 2026-09-07
 **Builds on:** [ADR 0031](0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)
 (coding tools are interchangeable means; nothing may be reachable through one vendor's plugin only),

@@ -1,6 +1,7 @@
 # 0216. A request moves through stages; there is one gate per stage, and a gate opens only on its complete handover
 
-**Status:** Proposed — §1–§2 reviewed and closed for spec S1 2026-09-26; §3–§5 reviewed and closed for spec S2 2026-09-26; §2's Implementation/Release readiness rows reviewed again and closed for spec S5 2026-09-27 (see Review sections below). Still Proposed overall per the owner's ruling that every ADR here is reviewed again, separately, before it is treated as Accepted (owner, 2026-09-26, request 04 statement #22).
+**Status:** Accepted — owner review 2026-10-18 (later ADRs only add to it, except where noted below). Earlier review history: §1–§2 reviewed and closed for spec S1 2026-09-26; §3–§5 reviewed and closed for spec S2 2026-09-26; §2's Implementation/Release readiness rows reviewed again and closed for spec S5 2026-09-27 (see Review sections below).
+**Amended by:** [ADR 0229](0229-a-request-carries-any-number-of-pr-links-and-qa-is-always-a-person.md) (any number of PR links) and [ADR 0230](0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) (the Release readiness row holds no merge decision; the merge ledger is gone).
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #1, #4–#10, #17, #23
 **Would amend:** [ADR 0185](0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md)
@@ -27,7 +28,7 @@ just directs who will answer" (#5), "we need handover based on gates so cannot b
 complete … it should be for other gates also" (#23). Input: the owner's reference model,
 [reference-sdlc-model.md](../constitution/requests/04-dossier-states-and-question-order/reference-sdlc-model.md) (#4).
 
-## Decision (proposed)
+## Decision
 
 ### 1. Stage is the primary key; persona is an attribute of a stage's gate
 

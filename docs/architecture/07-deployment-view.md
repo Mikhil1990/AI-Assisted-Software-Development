@@ -5,10 +5,9 @@
 ## Today — a hosted app over a local runtime
 
 The **product** is the hosted web app ([ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md));
-agent execution was designed to be local under [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
-original posture — no hosted agent runs against a durable clone.
+reading runs on our servers in a per-run clone and never executes customer code ([ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), rewritten 2026-10-18); code is written by a developer's Claude Code.
 
-> **[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), decided 2026-09-17.** ADR 0015 is amended: our servers
+> **[ADR 0149](../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), decided 2026-09-17.** ADR 0015 was rewritten to match: our servers
 > do all repo reading and non-code agent work, and code is written only by a developer's Claude
 > Code, which submits to the app. There is no company-wide `deployment_model` and no per-repo
 > `execution_mode` — **unit R19 session C (spec phase-d/30 `tasks/04`, 2026-09-17) dropped both
@@ -19,7 +18,7 @@ original posture — no hosted agent runs against a durable clone.
 > yourself. **Session D (`tasks/05`, 2026-09-17) built the shared clone helper**,
 > `agent_core/cli/_clone.py::per_run_checkout(org_id, repo_connection_id)` — a context manager
 > that clones into `tempfile.mkdtemp()` and `shutil.rmtree`s it on exit, including when the block
-> raises (ADR 0015's never-at-rest rule — the one part ADR 0149 does not amend — itself amended by
+> raises (ADR 0015's no-checkout-at-rest rule, once amended by
 > [ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
 > unit R22: the worker may keep one per-connection git object store at rest for at most 24 h as the
 > source these throwaway checkouts are cloned from; each job still gets its own work tree, deleted

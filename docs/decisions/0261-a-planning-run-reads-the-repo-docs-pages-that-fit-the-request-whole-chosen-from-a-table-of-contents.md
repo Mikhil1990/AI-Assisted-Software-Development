@@ -1,6 +1,6 @@
 # 0261. A planning run reads the repo-docs pages that fit the request, whole, chosen from a table of contents
 
-**Status:** Accepted — decided 2026-10-11, not built
+**Status:** Accepted — decided 2026-10-11, code built (open demo: see its spec Status line)
 **Date:** 2026-10-11
 **Stream:** `agent-context`
 **Builds on:** [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) §7 (not cost-cut), [ADR 0231](0231-repo-docs-are-a-hosted-per-repo-document-set-about-the-code-separate-from-the-product-brain.md) (the repo docs set), [ADR 0238](0238-every-planning-run-reads-the-runtime-context-bundle-which-gains-repo-docs-session-digests-answers-and-learnings.md) VD8.

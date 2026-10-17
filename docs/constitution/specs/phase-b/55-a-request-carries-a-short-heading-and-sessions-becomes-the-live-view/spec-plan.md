@@ -5,7 +5,7 @@
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
 **Depends on:** the product-scoped intake built by phase-b/49 (`POST /api/orgs/{org_id}/dossiers`), the
 in-request level-1 open and the job's persona-refresh helper built by phase-b/54 ([ADR 0182](../../../../decisions/0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md)),
-the 1:1 session↔dossier binding ([ADR 0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-and-its-digest-is-written-in-two-stages.md),
+the 1:1 session↔dossier binding ([ADR 0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md),
 migration 0019's `sessions.dossier_id`) and the fail-open persona pass — all built.
 **Governing ADR:** [0183](../../../../decisions/0183-every-request-carries-a-short-system-written-heading-with-a-kind-prefix.md)
 (read in full before any task). Also binding:
@@ -14,10 +14,10 @@ migration 0019's `sessions.dossier_id`) and the fail-open persona pass — all b
 [0035](../../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md),
 [0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md),
 [0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
-[0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-and-its-digest-is-written-in-two-stages.md),
+[0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md),
 [0100](../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md),
 [0104](../../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md),
-[0122](../../../../decisions/0122-prompt-budgets-are-counted-enforced-and-reported.md),
+[0122](../../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md),
 [0151](../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md),
 [0176](../../../../decisions/0176-the-request-form-picks-no-repo-the-dossier-opens-product-scoped-and-pr-evidence-attaches-to-the-prs-own-connection.md),
 [0181](../../../../decisions/0181-the-profile-is-per-user-first-last-and-job-title-derive-the-display-name-and-email-stays-the-stored-record.md),

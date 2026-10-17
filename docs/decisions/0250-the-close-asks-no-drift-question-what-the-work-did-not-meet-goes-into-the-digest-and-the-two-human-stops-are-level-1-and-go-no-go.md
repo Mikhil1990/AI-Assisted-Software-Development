@@ -1,6 +1,6 @@
 # 0250. The close asks no drift question: what the work did not meet goes into the digest, and the two human stops are level 1 and go/no-go
 
-**Status:** Accepted — decided 2026-10-03, code not yet built
+**Status:** Accepted — decided 2026-10-03, code built (open demo: see its spec Status line)
 **Date:** 2026-10-03
 **Stream:** `frontend-ux`
 **Request:** [10-dossier-flow-fixes-after-sms-request](../constitution/requests/10-dossier-flow-fixes-after-sms-request/request.md)

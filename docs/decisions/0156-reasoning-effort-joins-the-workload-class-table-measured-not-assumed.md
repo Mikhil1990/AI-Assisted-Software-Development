@@ -1,6 +1,6 @@
 # 0156. `reasoning_effort` joins the workload-class table, on live measurement, not doc claims
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0268](0268-feature-planning-runs-on-glm-5p3-flash-at-high-effort-as-a-measured-trial.md) moves `feature_planning` to GLM-5.3 Flash (trial); other class-A keys keep DeepSeek.
 **Date:** 2026-09-18
 
 Amends [ADR 0116](0116-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md)'s
@@ -12,7 +12,7 @@ gap ADR 0116 §3 deferred on purpose (`onboarding_interview`, `repo_profile_deri
 → 0116 → [0118](0118-class-d-drafts-on-nemotron-lightning-a-weaker-model-is-acceptable-where-a-human-ratifies.md)
 → [0119](0119-class-d-returns-to-glm-5p3-flash-the-8000-token-ceiling-stays.md) →
 [0121](0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md) →
-[0122](0122-a-truncated-empty-reply-raises-at-the-client-and-changes-impacts-ceiling-rises-to-12000.md)
+[0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)
 lineage; supersedes nothing. Does not reopen ADR 0122's `max_tokens` ceilings (§4 below).
 
 ## Context

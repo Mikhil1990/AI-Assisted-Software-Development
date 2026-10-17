@@ -33,7 +33,7 @@
 
 ## Consequences
 
-- The LLM touches the audit twice, both bounded: extraction (cached, extract-only) and narration (ranks and explains the capped set code already built). Neither invents a candidate. Both calls stay on the cheap narration class and **raise on truncation** rather than returning an empty or partial report ([ADR 0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md), [ADR 0160](0160-every-high-or-max-reasoning-effort-agent-gets-a-32000-token-ceiling-and-no-agent-runs-at-max.md)).
+- The LLM touches the audit twice, both bounded: extraction (cached, extract-only) and narration (ranks and explains the capped set code already built). Neither invents a candidate. Both calls stay on the cheap narration class and **raise on truncation** rather than returning an empty or partial report ([ADR 0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md), [ADR 0160](0160-every-high-or-max-reasoning-effort-agent-gets-a-32000-token-ceiling.md)).
 - A thin brain limits the audit honestly (the limits line) rather than quietly. The six drafted sections are the v1 base; sections 02/04/06/07/08/09 have no drafting agent and are named in the limits line when empty.
 - Exposure risks remain unseen by v1. That is accepted scope, recorded here so it is not rediscovered as a defect.
 - Spec: [phase-b/46](../constitution/specs/phase-b/46-whole-repo-audit-critical-promises/spec-plan.md).

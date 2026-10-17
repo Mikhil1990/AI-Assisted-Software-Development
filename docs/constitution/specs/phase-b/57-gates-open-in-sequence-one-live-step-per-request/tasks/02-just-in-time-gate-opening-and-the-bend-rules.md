@@ -1,7 +1,7 @@
 # Task 02 — Just-in-time gate opening: the resolve path opens the next step, and the bend rules hold
 
 **Spec:** [phase-b/57](../spec-plan.md) · **Session:** Session A (tasks 01–02, server) — this is task 02
-**Governing ADR:** [0185](../../../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §3–§7
+**Governing ADR:** [0185](../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §3–§7
 **Depends on:** task 01 verified in full (the helper exists; its criteria are met).
 
 ## ⚠️ Before you start

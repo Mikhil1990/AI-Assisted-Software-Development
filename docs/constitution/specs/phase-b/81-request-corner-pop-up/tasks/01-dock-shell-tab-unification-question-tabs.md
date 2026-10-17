@@ -5,7 +5,7 @@
 ## ⚠️ Before you start
 
 - Read the spec plan's *Start here* and *Verified Decisions* (VD1–VD3, VD6, VD7) in full, and
-  [ADR 0219](../../../../decisions/0219-the-request-page-is-a-read-only-top-to-bottom-gate-sequence-and-every-action-is-taken-in-a-corner-pop-up-scoped-to-that-request.md)'s
+  [ADR 0219](../../../../../decisions/0219-the-request-page-is-a-read-only-top-to-bottom-gate-sequence-and-every-action-is-taken-in-a-corner-pop-up-scoped-to-that-request.md)'s
   two Review sections (§1 closed for S7, §2–§5 closed for this spec) — they carry the source
   evidence this task's steps are grounded in; do not re-derive it from scratch.
 - Confirm [phase-b/80](../../80-request-page-sequence/spec-plan.md) (S7)'s footer removal is still

@@ -228,7 +228,7 @@ All closed 2026-09-30. Each row names where it landed.
     `apply_ops`, `agent_core/baseline_ops.py:150`). Every op's `evidence` must appear verbatim
     (whitespace-normalised) in the signed-record input; an op that fails this is dropped and counted.
     `apply_ops` leaving the text unchanged, or no op left → no proposal for that section.
-  - **2026-10-04 note ([ADR 0251](../../../decisions/0251-the-close-reads-the-merged-code-as-a-second-source-and-the-code-wins-over-the-signed-record.md)):** the input also carries the merged code (diffs and the re-read repo-docs pages), and `evidence` may be a line of either text; where they disagree the code wins.
+  - **2026-10-04 note ([ADR 0251](../../../../decisions/0251-the-close-reads-the-merged-code-as-a-second-source-and-the-code-wins-over-the-signed-record.md)):** the input also carries the merged code (diffs and the re-read repo-docs pages), and `evidence` may be a line of either text; where they disagree the code wins.
   - **Candidates:** `01`, `03`, `12`, `02`, `04`, `06`, `08`. Never `05`, `07`, `09`, `10`, `11`.
   - **Prompts:** new prompt pack `agent_core/prompts/close_proposals/` (`system.md` carrying
     `<!-- prompt_version: 1 -->`, `propose.md`). No other pack is edited (K9).

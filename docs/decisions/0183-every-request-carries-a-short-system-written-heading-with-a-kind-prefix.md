@@ -13,7 +13,7 @@ fail-open, never blocks), [ADR 0039](0039-blocking-edges-have-no-budget-stalenes
 (surface, never enforce), [ADR 0182](0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md)
 §3 (the fail-open surfacing shape this reuses: a failure is recorded, rendered and swallows nothing),
 [ADR 0181](0181-the-profile-is-per-user-first-last-and-job-title-derive-the-display-name-and-email-stays-the-stored-record.md)
-(people are shown by name), [ADR 0122](0122-prompt-budgets-are-counted-enforced-and-reported.md) (reasoning
+(people are shown by name), [ADR 0122](0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) (reasoning
 models can spend the whole budget and return empty — the heading pass is bounded and its failure is a
 first-class state).
 

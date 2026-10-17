@@ -1,6 +1,6 @@
 # 0235. A shipped feature updates only what it changed, in the repo docs and in the product brain
 
-**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); nothing built — unit U43
+**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); code built — unit U43
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md)
 **Extends:** [ADR 0154](0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md)

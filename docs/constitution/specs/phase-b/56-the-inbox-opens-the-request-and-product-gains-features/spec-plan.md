@@ -16,7 +16,7 @@ dossier page (`canAct`/`canResolve`), and `BenchmarkPanel`'s existing read
 [0037](../../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md),
 [0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md),
 [0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
-[0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-and-its-digest-is-written-in-two-stages.md),
+[0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md),
 [0067](../../../../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md),
 [0094](../../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md),
 [0100](../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md),

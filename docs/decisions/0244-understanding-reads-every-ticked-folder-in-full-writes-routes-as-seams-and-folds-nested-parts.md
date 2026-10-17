@@ -1,6 +1,6 @@
 # 0244. Understanding reads every ticked folder in full, writes routes as seams, and folds nested parts
 
-**Status:** Accepted — decided 2026-10-02, not built (spec phase-b/91, unit U48)
+**Status:** Accepted — decided 2026-10-02, code built (open demo: see its spec Status line) (spec phase-b/91, unit U48)
 **Date:** 2026-10-02
 **Unit:** **U48** ([unit-catalog.md](../roadmap/unit-catalog.md)) · stream `agent-context`
 **Request:** [05-product-brain-and-repo-docs-from-code](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md) — statements #70–#88

@@ -1,6 +1,6 @@
 # 0237. A close proposal waits on its sign-off card; §09 lists both kinds of record; §09's contradictions use the claim check
 
-**Status:** Accepted — owner rulings 2026-09-30 (U43 + D19 Mode A session, docs lane, stream `agent-context`); nothing built — units U43 + D19
+**Status:** Accepted — owner rulings 2026-09-30 (U43 + D19 Mode A session, docs lane, stream `agent-context`); code built — units U43 + D19 **Changed 2026-10-18 (owner review):** §2's use of the claim check no longer holds: [ADR 0254](0254-the-web-apps-brain-claim-check-is-retired-and-its-stored-marks-are-dropped.md) retired it. §1 (close proposal waits on its card) stands.
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md) (statements #44–#46)
 **Extends:** [ADR 0154](0154-the-architects-sections-are-captured-from-real-records-section-09-from-the-customers-own-decision-records-02-04-06-08-from-closed-features.md)

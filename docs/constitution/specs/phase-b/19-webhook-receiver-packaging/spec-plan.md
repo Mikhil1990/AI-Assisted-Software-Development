@@ -184,7 +184,7 @@ The **runtime** behaviour of a deployed bundle: each route validates → filters
   and the emitted `.env.example` for any `AZURE_`/`GOOGLE_`/`AWS_`/`ARM_` credential name — there
   must be none.
 - **Env-schema honesty** *(corrected 2026-09-07 — the original bullet is kept below for the
-  record; it predated [ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
+  record; it predated [ADR 0060](../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
   and instructed the reader to keep a `job-queue-persistence` DB group, the exact opposite of
   what VD1 settles).* As built (`cloud_deployment/webhook-bundle.json`, tasks/02): the catcher
   enqueues over HTTPS to the hosted API and carries **exactly three** env groups —

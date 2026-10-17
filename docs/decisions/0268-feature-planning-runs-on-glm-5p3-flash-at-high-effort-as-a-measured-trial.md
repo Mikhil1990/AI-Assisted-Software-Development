@@ -4,7 +4,7 @@
 **Date:** 2026-10-13
 **Stream:** `agent-context`
 **Request:** none — owner-directed change (the ADR 0209 §1 exception).
-**Supersedes in part:** [ADR 0117](0117-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md) / [ADR 0156](0156-reasoning-effort-joins-the-workload-class-table-on-live-measurement-not-doc-claims.md) — for the `feature_planning` key only. Every other class-A key keeps DeepSeek.
+**Supersedes in part:** [ADR 0117](0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) / [ADR 0156](0156-reasoning-effort-joins-the-workload-class-table-measured-not-assumed.md) — for the `feature_planning` key only. Every other class-A key keeps DeepSeek.
 **Builds on:** [ADR 0260](0260-fireworks-calls-stream-wait-by-idle-time-with-a-total-cap-and-log-one-line-per-call.md) (the per-call log line this trial is measured with).
 
 ## Problem

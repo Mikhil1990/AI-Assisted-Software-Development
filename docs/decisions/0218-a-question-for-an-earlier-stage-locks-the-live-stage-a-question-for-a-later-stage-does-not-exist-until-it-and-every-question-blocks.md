@@ -1,8 +1,6 @@
 # 0218. A question for an earlier stage locks the live stage, a question for a later stage does not exist until that stage, and every question blocks
 
-**Status:** Proposed — §1–§7 reviewed and closed for spec S6 2026-09-27 (see Review section below).
-Still Proposed overall per the owner's ruling that every ADR here is reviewed again, separately,
-before it is treated as Accepted (owner, 2026-09-26, request 04 statement #22).
+**Status:** Accepted — owner review 2026-10-18 (later ADRs only add to it, except where noted below). Earlier review history: §1–§7 reviewed and closed for spec S6 2026-09-27 (see Review section below).
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #2, #12–#15
 **Builds on:** [ADR 0216](0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md);
@@ -23,7 +21,7 @@ pending across two planning runs, independent of which step was live — `_open_
 (`plan_submissions.py:96`) reads no sequence state. The owner: questions "popping up left and right
 of the live gate" (#2).
 
-## Decision (proposed)
+## Decision
 
 1. **Every question is tagged with the stage it belongs to**, decided by the AI in the same call that
    writes the question — no extra call (#14: "use llm anywhere you think its needed").

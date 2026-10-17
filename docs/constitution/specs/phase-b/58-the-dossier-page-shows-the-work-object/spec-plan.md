@@ -7,19 +7,19 @@
 **Depends on:** nothing — independently startable. Built on top of spec
 [phase-b/57](../57-gates-open-in-sequence-one-live-step-per-request/spec-plan.md) (the sequence
 payload this page reads) — built 2026-09-21.
-**Governing ADR:** [0187](../../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)
+**Governing ADR:** [0187](../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)
 (read in full before any task). Also binding:
-[0113](../../../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md) §1/§2/§5 ·
-[0110](../../../../../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md) §3 ·
-[0185](../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §8 ·
-[0151](../../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) ·
-[0168](../../../../../decisions/0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md) ·
-[0145](../../../../../decisions/0145-product-is-one-five-step-guided-flow-and-a-derived-section-is-changed-by-a-note-the-model-reads.md) ·
-[0176](../../../../../decisions/0176-the-request-form-picks-no-repo-the-dossier-opens-product-scoped-and-pr-evidence-attaches-to-the-prs-own-connection.md) ·
-[0039](../../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) ·
-[0136](../../../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1/§2 ·
-[0162](../../../../../decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md) ·
-[0184](../../../../../decisions/0184-a-request-can-be-found-followed-and-decided-sessions-live-inbox-decides-on-the-page-features-archive.md) §2
+[0113](../../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md) §1/§2/§5 ·
+[0110](../../../../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md) §3 ·
+[0185](../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §8 ·
+[0151](../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md) ·
+[0168](../../../../decisions/0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md) ·
+[0145](../../../../decisions/0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md) ·
+[0176](../../../../decisions/0176-the-request-form-picks-no-repo-the-dossier-opens-product-scoped-and-pr-evidence-attaches-to-the-prs-own-connection.md) ·
+[0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) ·
+[0136](../../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md) §1/§2 ·
+[0162](../../../../decisions/0162-the-ui-explains-itself-content-first-one-primary-action-no-text-doing-the-layouts-job.md) ·
+[0184](../../../../decisions/0184-a-request-can-be-found-followed-and-decided-sessions-live-inbox-decides-on-the-page-features-archive.md) §2
 
 ## Problem
 
@@ -90,7 +90,7 @@ exist. A task that finds it needs a write has found a gap in ADR 0187's premise 
 ## Decisions Required
 
 All closed 2026-09-21 with the product owner (one batch; recorded in
-[ADR 0187](../../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)).
+[ADR 0187](../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)).
 Struck through — **never re-opened, never taken as a fork**:
 
 - ~~**Q1 — The artifact per card.**~~ **Closed:** §01 request text + value estimate (exists);

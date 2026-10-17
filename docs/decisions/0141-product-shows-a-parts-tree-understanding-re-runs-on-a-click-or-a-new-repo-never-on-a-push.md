@@ -1,6 +1,6 @@
 # 0141. Product shows a parts tree; understanding re-runs on a click or a new repo, never on a push
 
-**Status:** Accepted — §3 amended by [ADR 0233](0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) §4 (the click re-reads repos whose repo docs are out of date first); §1 amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: labels decide which folders are read in full; the whole repo is still read)
+**Status:** Accepted — §3 amended by [ADR 0233](0233-repo-docs-are-written-by-ai-and-verified-by-code-through-a-link-index-and-part-descriptions-come-from-them.md) §4 (the click re-reads repos whose repo docs are out of date first); §1 amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: labels decide which folders are read in full; the whole repo is still read) **Changed 2026-10-18 (owner review):** §1's "labels never change what is read" no longer holds: [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) reads every ticked folder and skips unticked ones.
 **Date:** 2026-09-15
 **Amends:** [ADR 0059](0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md) /
 unit R3 (what a push re-runs), [phase-d/28](../constitution/specs/phase-d/28-product-scoped-baseline-derivation/spec-plan.md)

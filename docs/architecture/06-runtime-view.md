@@ -102,7 +102,7 @@ org-level role slot (Settings → Org roles). **A decision needs a browser sessi
    `security_review` ✅.
    - **Built (session D, tasks/05, VD11):** `level-2`, `plan` and `open-dossier` clone a per-run
      checkout through `agent_core/cli/_clone.py::per_run_checkout` — never `/app` — deleted on exit
-     including when the job raises (ADR 0015 never-at-rest). **Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
+     including when the job raises (ADR 0015: no working tree rests between jobs). Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
      the ADR 0015 amendment):** the git objects such a checkout is cloned from may rest in a
      per-connection mirror for at most 24 h — the job's own checkout is still a throwaway, deleted
      on exit; any cache miss or failure falls back to the fresh clone. A replay or recycle whose stashed argv
@@ -194,10 +194,9 @@ today's machinery, including the local/hosted choice this replaces, is in
    and is a condition of connecting. **decided-not-built:** no "hosted or local" choice. Today the
    form still asks, and defaults to local.
 2. **Read — on our servers.** Onboarding clones the repository into a sandboxed, per-run clone and
-   wipes it afterwards; no durable copy of source is kept
+   wipes it afterwards; no working tree is kept (git objects may rest up to 24 h, below)
    ([ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), as amended) ✅
-   for a hosted connection. **Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md),
-   the ADR 0015 amendment):** the repo-reading jobs that follow (plan, level-2, audit,
+   for a hosted connection. Unit R22 ([ADR 0193](../decisions/0193-the-per-connection-clone-cache-git-objects-may-rest-for-24-hours-an-adr-0015-amendment.md)): the repo-reading jobs that follow (plan, level-2, audit,
    open-dossier's PR path) may draw each throwaway checkout from a per-connection mirror whose git
    objects rest for at most 24 h — objects only, never a working tree, never a credential, deleted
    at disconnect; the reads themselves still run against a per-run throwaway, deleted on exit.

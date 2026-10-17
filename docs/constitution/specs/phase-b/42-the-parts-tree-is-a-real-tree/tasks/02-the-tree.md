@@ -8,7 +8,7 @@ stop and say so.
 
 ## ⚠️ Before you start
 
-- Read [ADR 0142](../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
+- Read [ADR 0142](../../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
   §2–§5, the spec's VD5–VD10, and Review Notes 2, 3, 5, 6, 7, 8 and 9.
 - **Closed, not choices:** `react-arborist`, pinned exact; per-node confirm (the whole-tree "Confirm
   suggested labels" button is **removed**); one answer row and one POST per save; absent `folders`

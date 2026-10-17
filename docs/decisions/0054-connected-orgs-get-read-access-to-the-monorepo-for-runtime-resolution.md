@@ -1,6 +1,6 @@
 # 0054. A connected organization is granted read access to the platform monorepo so the runtime resolves
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0228](0228-distribution-is-a-public-marketplace-repo-plus-a-release-attached-wheel.md) made the marketplace public and ships the CLI as a release wheel; no org needs monorepo read access to install. Read this ADR as history.
 **Date:** 2026-08-30
 **Amends:** [0052](0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §1 — the
 clause "The marketplace repo is **separate from this monorepo** so granting an org access to the

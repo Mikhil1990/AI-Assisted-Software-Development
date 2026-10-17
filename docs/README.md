@@ -25,7 +25,7 @@ Every document lives in a folder named for its volatility and audience — nothi
 | **[architecture/workflows/](architecture/workflows/01-repo-and-product-brain.md)** | How does one standing workflow run, step by step? (repo → brain → cloud; the work cycle) | with the code | [01 — repo & product brain](architecture/workflows/01-repo-and-product-brain.md) · [02 — persona work cycle](architecture/workflows/02-persona-work-cycle.md) |
 | **[constitution/product/](constitution/product/README.md)** | How should an agent work in *this* repo? | when seams or guardrails change | [product constitution index](constitution/product/README.md) |
 | **[product/](product/README.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
-| **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
+| **[decisions/](decisions/)** | Why is it like this? | kept current in place | [09 — ADR index](architecture/09-architecture-decisions.md) |
 | **[status/](status/current-implementation.md)** | What's true today? | weekly | [status/current-implementation.md](status/current-implementation.md) |
 | **[roadmap/](roadmap/unit-catalog.md)** | What's next? | per unit | **[roadmap/unit-catalog.md](roadmap/unit-catalog.md)** — the flat catalog of independent units that replaced the phases ([ADR 0041](decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) |
 | **[constitution/specs/](constitution/specs/README.md)** | What was each feature meant to do, and what shipped? | per feature | [spec index — all phases](constitution/specs/README.md) |

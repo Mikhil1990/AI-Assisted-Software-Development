@@ -1,6 +1,6 @@
 # 0048. Baseline section text is drafted by an input-gated LLM pass in the runtime
 
-**Status:** Accepted — extended by [ADR 0236](0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §4 (2026-09-30: a signer's keep-as-a-plan or remove on a flagged claim is the one human edit of section text, applied through the change-list applier)
+**Status:** Accepted — extended by [ADR 0236](0236-a-brain-claim-is-checked-by-code-for-names-and-by-ai-citing-repo-docs-lines-for-where-and-how-flagged-signatures-return-on-the-next-understanding-run.md) §4 (2026-09-30: a signer's keep-as-a-plan or remove on a flagged claim is the one human edit of section text, applied through the change-list applier) **Changed 2026-10-18 (owner review):** §1's "never hosted-side" no longer holds: [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) runs drafting on our servers. The input-gate and anchored-change-list rules stand.
 **Date:** 2026-08-29
 **Amends:** [ADR 0047](0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 §3 — its assumption that "the drafting agents already produce prose" is false; this ADR names the

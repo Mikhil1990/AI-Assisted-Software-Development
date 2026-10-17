@@ -5,12 +5,12 @@
 (decisions closed 2026-09-23; ready to schedule).
 **Date:** 2026-09-23
 **Builds on:** [ADR 0200](0200-the-test-plan-is-drafted-by-a-seventh-agent-the-qe-agent-never-by-a-regex.md)
-(the QE agent and its call site), [ADR 0183](0183-every-request-carries-a-short-heading-with-its-kind-as-the-prefix.md)
+(the QE agent and its call site), [ADR 0183](0183-every-request-carries-a-short-system-written-heading-with-a-kind-prefix.md)
 §3 (the fail-open surfacing shape: a failure is recorded, rendered and swallows nothing),
 [ADR 0103](0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
 §4 VD9 (only a human signature admits a `test_plan` — the downstream fail-closed that makes
 fail-open safe here), [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)
-(surface, never enforce), [ADR 0053](0053-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
+(surface, never enforce), [ADR 0053](0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
 §3–§4 (covered auto — amended by name, the ADR 0198 precedent),
 [ADR 0198](0198-a-gate-question-answer-replays-when-the-producer-can-re-run-and-appends-to-the-brief-when-it-cannot-and-auto-coverage-never-answers-a-question.md)
 §3 (auto coverage never answers a question — the same amendment pattern this decision extends),

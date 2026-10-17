@@ -8,6 +8,8 @@ read-only (ADR 0153): each PR link's `merged` flag and, for a merged one, its ch
 Then, per connection with a merged PR, it makes the Re-run click's re-read: one
 `cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True)` that also rewrites the folder
 pages the PR's added files fall under. There is no second re-read or rewrite path here.
+Before each re-read it also refreshes that connection's clone-cache mirror (`_clone.refresh_cache`,
+ADR 0193), so the next planning or audit job clones the merged code, not a copy up to 24h old.
 
 The close is written before this job exists; nothing here can undo or block it."""
 import argparse
@@ -25,6 +27,7 @@ from agent_core.close_proposals import CANDIDATE_SECTIONS, propose_close_amendme
 from agent_core.repo_docs import (
     decisions_index_with_request_pages, render_request_decision_page, request_decision_page_key,
 )
+from agent_core.cli._clone import refresh_cache
 from agent_core.cli.onboard import cmd_onboard_repo, record_reread_failure
 from agent_core.integrations.github_api import compare_commits, get_pull_request, list_pull_request_files
 from agent_monitoring import db as monitoring_db
@@ -472,6 +475,9 @@ def cmd_close_update(args: argparse.Namespace) -> int:
         also = _skip_pages_already_at_merge(reads[cid], stored_pages[cid], also, skipped)
         # a page a finding names is wrong whatever commit wrote it, so it never takes the skip above
         also = sorted(set(also) | set(finding_pages.get(cid) or []))
+        # ADR 0193 §2: the merged code is new, so the connection's clone-cache mirror is
+        # refreshed now rather than waiting out its 24h TTL. Best-effort; never blocks the re-read.
+        print(f"code cache for {name}: {refresh_cache(org_id, cid)}")
         exit_code = cmd_onboard_repo(argparse.Namespace(
             repo_url=c["remote_url"], scan_root=c.get("scan_root") or "src", org_id=org_id,
             connection_id=cid, trigger="reread", reindex=True, rewrite_stale_repo_docs=True,

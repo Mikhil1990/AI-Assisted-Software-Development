@@ -1,5 +1,7 @@
 # 0269. The Triage approver may add a stage the AI dropped, not only remove one
 
+> **Number clash (noted 2026-10-18):** two ADRs carry 0269. This is the Triage approver one; the other is [0269-every-question-option-car…](0269-every-question-option-carries-its-workflow-diagram-the-only-when-rule-is-reversed.md). Cite by file name. Not renumbered, because commits, code comments and map rows already cite "ADR 0269" for both.
+
 **Status:** Accepted — owner-directed 2026-10-15
 **Date:** 2026-10-15
 **Stream:** `frontend-ux`

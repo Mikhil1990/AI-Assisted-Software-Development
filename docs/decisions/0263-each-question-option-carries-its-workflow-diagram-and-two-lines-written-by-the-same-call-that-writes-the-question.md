@@ -1,6 +1,6 @@
 # 0263. Each question option carries its workflow diagram and two lines, written by the same call that writes the question
 
-**Status:** Accepted — decided 2026-10-12, not built; request 11 read-back ✓ 2026-10-12 (#23)
+**Status:** Accepted — decided 2026-10-12, code built (open demo: see its spec Status line); request 11 read-back ✓ 2026-10-12 (#23)
 **Date:** 2026-10-12
 **Stream:** `agent-context`
 **Request:** [11-decisions-show-the-workflow-of-each-option](../constitution/requests/11-decisions-show-the-workflow-of-each-option/request.md) — statements #4, #16–#20

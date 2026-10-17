@@ -1,6 +1,6 @@
 # 0153. Our servers never change or run a customer's code; the GitHub App reads and comments only
 
-**Status:** Accepted (decision recorded; nothing built — unit R19, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md))
+**Status:** Accepted (code built — unit R19, spec [phase-d/30](../constitution/specs/phase-d/30-r19-server-reads-claude-code-submits/spec-plan.md)) **Changed 2026-10-18 (owner review):** Two points changed: [ADR 0207](0207-a-pr-built-in-claude-code-carries-a-qa-sign-off-github-check-that-passes-only-when-the-test-plan-is-signed.md) added the Checks: write permission ("not requested: checks" no longer holds); [ADR 0230](0230-the-app-holds-no-merge-decision-release-readiness-reviews-every-pr-against-the-request-and-a-person-closes.md) removed merge from the app.
 **Date:** 2026-09-17
 **Closes:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)'s deferred item 3 (GitHub App permission scope), and the open question `docs-workflow-review-report.md` F12 recorded (may our servers run a repo's build/test commands).
 **Narrows:** [ADR 0061](0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) §3 — the draft PR remains the sanctioned write path for a template edit, but it is opened from a developer's own runtime, never by our servers. [ADR 0001](0001-dashboard-first-hitl-with-pr-sync.md)'s approve→merge — approval is recorded in the app; merging happens in GitHub.

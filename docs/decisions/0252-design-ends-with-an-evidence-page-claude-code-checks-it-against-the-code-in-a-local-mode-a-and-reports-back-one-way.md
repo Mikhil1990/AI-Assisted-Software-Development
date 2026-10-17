@@ -1,6 +1,6 @@
 # 0252. Design ends with an evidence page; Claude Code checks it against the code in a local Mode A, builds in Mode B, and reports back one way
 
-**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); not built
+**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); , code built (open demo: see its spec Status line)
 **Date:** 2026-10-04
 **Stream:** `agent-context`
 **Request:** none — a named exception to [ADR 0209](0209-the-unit-of-work-is-the-owners-request-statements-are-captured-verbatim-and-read-back-before-decisions-close.md) §1 (see §9). The owner's words are recorded in `~/.claude/plans/local-mode-a-discussion-summary-2026-10-04.md` and in the Verified Decisions of specs phase-b/92–93.

@@ -1,6 +1,6 @@
 # 0117. Prompt prefixes are ordered static-first, and Fireworks requests carry a session-affinity key
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0268](0268-feature-planning-runs-on-glm-5p3-flash-at-high-effort-as-a-measured-trial.md) moves `feature_planning` to GLM-5.3 Flash (trial).
 **Date:** 2026-09-12
 
 ## Context

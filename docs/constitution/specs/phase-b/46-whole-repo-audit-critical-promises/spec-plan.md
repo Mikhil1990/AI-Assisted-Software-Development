@@ -10,7 +10,7 @@
 [0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md),
 [0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
 [0122](../../../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md),
-[0160](../../../../decisions/0160-every-high-or-max-reasoning-effort-agent-gets-a-32000-token-ceiling-and-no-agent-runs-at-max.md),
+[0160](../../../../decisions/0160-every-high-or-max-reasoning-effort-agent-gets-a-32000-token-ceiling.md),
 [0163](../../../../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md),
 [0166](../../../../decisions/0166-turning-an-agent-on-or-off-is-org-configuration-so-it-is-admin-only.md).
 

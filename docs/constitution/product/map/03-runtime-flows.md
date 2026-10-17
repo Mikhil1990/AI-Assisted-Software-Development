@@ -1451,7 +1451,7 @@ TRIGGER B: end of cmd_onboard_repo's DB-direct `org_id` + `connection_id` branch
          moved off the clone with the derivation; deliberately NOT §05's swallowed helper).
          onboard-repo then exits 1 while the onboard itself stays `succeeded` — onboarding no
          longer needs a model at all.
-      1. _load_product_inputs(conn, org_id, product_id)   — NO clone, NO codebase map (ADR 0015)
+      1. _load_product_inputs(conn, org_id, product_id)   — NO clone, NO codebase map (ADR 0135 §4; ADR 0015 §5)
            roster            = product_blocks + product_seams(+seam_consumers) + block_realizations,
                                each realization's repo_connection_id resolved to its connection's
                                (remote_url, scan_root)                        [ADR 0143 §4]
@@ -1682,7 +1682,7 @@ block the close) and run by the worker as `cmd_close_update`. It refuses a dossi
 reads each PR link's `merged` flag from GitHub read-only, over `github` connections and `generic` ones whose
 URL is on github.com (an import-made row), always through the GitHub App adapter; a PR that is not merged,
 has no connection or no token is named in `skipped`, and a GitHub read that raises is a per-repo failure
-(2026-10-01) — the other repos and the brain half still run. Output names repos `owner/name`, never the raw URL. Per connection with a merged PR it makes the Re-run click's re-read
+(2026-10-01) — the other repos and the brain half still run. Output names repos `owner/name`, never the raw URL. Per connection with a merged PR it first refreshes the clone-cache mirror (`_clone.refresh_cache`, ADR 0193 §2b; best-effort, prints `code cache for <repo>: refreshed|created|skipped: …`), then makes the Re-run click's re-read
 (`cmd_onboard_repo(trigger="reread", rewrite_stale_repo_docs=True, extra_repo_docs_pages=…)`), where the extra
 pages are the stored `folders/<p>` pages that the PR's *added* files fall under, minus any already written
 from a commit that contains the merge (`compare_commits`). It then writes the request's `decisions/request-<id>`

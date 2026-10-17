@@ -16,9 +16,9 @@ deployment write-up's log-capture capture (ADR 0173).
 [0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md),
 [0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md),
 [0126](../../../../decisions/0126-the-log-digest-window-query-may-fall-back-to-the-local-az-cli-sign-in.md),
-[0136](../../../../decisions/0136-baseline-section-11-is-derived-from-the-mirrored-incident-corpus-and-a-digest-gates-its-redraft.md),
+[0136](../../../../decisions/0136-section-11-is-derived-product-scoped-from-mirrored-incidents-section-10-stops-being-derived-from-a-dossier.md),
 [0149](../../../../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md),
-[0151](../../../../decisions/0151-persona-slots-and-the-pat-browser-session-rule-decide-who-may-approve-what.md),
+[0151](../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md),
 [0163](../../../../decisions/0163-home-is-the-landing-location-what-needs-you-what-is-running-what-was-found.md),
 [0173](../../../../decisions/0173-baseline-section-07-is-the-infra-audit-report-reused-and-extended-and-the-deployment-button-reads-the-stored-findings.md).
 

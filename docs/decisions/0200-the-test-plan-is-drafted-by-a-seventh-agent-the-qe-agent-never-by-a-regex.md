@@ -14,7 +14,7 @@ signature only), [ADR 0102](0102-decision-verbs-expand-recycle-regenerates-from-
 §1–§2 (the summary is written in the producing call and signed with it; §2 explicitly predicted
 this decision for `test_plan`), [ADR 0113](0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §4 (one card for every viewer), [ADR 0015](0015-hosted-app-never-executes-read-only-per-run-cache.md)
-(the call runs runtime-side in the build job/worker), [ADR 0094](0094-level-1-stays-llm-free.md)
+(the call runs runtime-side in the build job/worker), [ADR 0094](0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
 (no call where a deterministic one suffices — this decision adds one exactly where reasoning is
 missing and nowhere else), [ADR 0118](0118-class-d-drafts-on-nemotron-lightning-a-weaker-model-is-acceptable-where-a-human-ratifies.md)
 (a weaker drafting model is acceptable where a human ratifies),
@@ -37,7 +37,7 @@ that, and that row is why `test_plan` was scoped out of the plain-language-summa
 test-run evidence via `_test_coverage_build_evidence`, `agent_monitoring/api/_helpers.py:4169`)
 asks a human to sign a test plan **no agent ever reasoned about**: derived by pattern match, with
 no coverage notes of substance and no plain-language summary. Worse, the `qa_test_owner` is a
-covered-auto persona ([ADR 0053](0053-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md))
+covered-auto persona ([ADR 0053](0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md))
 — so an auto-delegated job can approve a regex-derived plan. Nobody — agent or human — ever thought
 about the tests.
 

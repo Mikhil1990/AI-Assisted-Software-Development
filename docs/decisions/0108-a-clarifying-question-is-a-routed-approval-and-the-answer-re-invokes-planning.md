@@ -1,6 +1,6 @@
 # 0108. A clarifying question is a routed approval carrying the agent's questions; the answer re-invokes planning as a new job, and the orchestrator does not learn to pause
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** The question mechanism was re-decided by [ADR 0197](0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md)–[ADR 0206](0206-the-briefs-decisions-this-feature-needs-become-routed-questions-there-is-one-question-channel.md) (one question channel); this ADR survives only for re-invoking planning on an answer.
 **Date:** 2026-09-08
 **Builds on:** [ADR 0022](0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
 (persona-gated ratification, dossier-scoped), [ADR 0035](0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)

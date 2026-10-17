@@ -10,7 +10,7 @@
 [0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md),
 [0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md),
 [0101](../../../../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md),
-[0106](../../../../decisions/0106-an-agents-behavioural-rules-are-authored-once-in-the-agent-module-and-rendered-into-every-execution-path-a-skill-file-may-not-author-agent-behaviour.md) (as narrowed, §1 code-correction only),
+[0106](../../../../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md) (as narrowed, §1 code-correction only),
 [0149](../../../../decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md),
 [0151](../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md),
 [0152](../../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md),

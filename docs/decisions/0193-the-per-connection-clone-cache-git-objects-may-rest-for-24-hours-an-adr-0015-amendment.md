@@ -1,6 +1,6 @@
 # 0193. The per-connection clone cache: git objects may rest for 24 hours — an ADR 0015 amendment
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted (code built, unit R22). Owner ruling 2026-10-18: we store what the job needs, so the cache stays. [ADR 0015](0015-hosted-app-never-executes-read-only-per-run-cache.md) now lists it as a stored item.
 **Date:** 2026-09-26
 **Amends:** [ADR 0015](0015-hosted-app-never-executes-read-only-per-run-cache.md) — the at-rest rule. The owner signed off the terms in a Mode A session for unit **R22** (2026-09-26).
 **Does not amend:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) §1 — its rule is *where* reading runs (our servers, never the worker's own working directory) and every job still receives its own per-run throwaway checkout; only where the checkout's git objects come from changes, which is ADR 0015's territory. ADR 0149's "our servers now hold a per-run clone for every connected repo" consequence stays descriptive-true as written. [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md)'s consent frame (consented to at repo connection) carries over unchanged — the cache holds only what the connection already consented to read.
@@ -41,6 +41,9 @@ Precisely:
    inherited, not relaxed): no token, no askpass residue, no credential in the mirror's `.git/config`.
 2. **How long:** a **24-hour TTL** from the entry's last refresh. After it, the cached checkout is
    evicted (or refreshed), never trusted.
+2b. **Refreshed at close, too (owner, 2026-10-18).** When a shipped request's `close-update` job runs, it refreshes the
+   mirror of each connection with a merged PR at once (`_clone.refresh_cache`), so the next planning or audit job
+   clones the merged code and not a copy up to 24 h old. Best-effort: a failed refresh leaves the entry to the 24 h rule.
 3. **How it is evicted — on use, never a poller:** eviction runs **at job start, inside the checkout
    path** — an expired or over-budget entry is deleted or refreshed when a job needs it, and LRU
    beyond the budget is evicted by the same on-use sweep. **No background sweeper.** This extends

@@ -10,7 +10,7 @@ ADR 0145's substance are unchanged. [ADR 0018](0018-phase-d-four-location-nav-su
 as amended is untouched: the shell's location list does not grow — Product, Sessions and Inbox keep
 their places and gain jobs inside the same locations.
 **Builds on:** [ADR 0183](0183-every-request-carries-a-short-system-written-heading-with-a-kind-prefix.md)
-(the short kind-prefixed heading every surface shows), [ADR 0049](0049-session-context-memory-binds-to-the-feature-dossier-and-its-digest-is-written-in-two-stages.md)
+(the short kind-prefixed heading every surface shows), [ADR 0049](0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)
 (the 1:1 session↔dossier binding and the two-stage digest), [ADR 0113](0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §1 (a sign control never renders without the artifact it signs), [ADR 0182](0182-submitting-a-work-request-opens-the-level-1-gate-at-the-intake-route-not-the-job.md)
 (the level-1 gate opens at intake; its card links out), [ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)

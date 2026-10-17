@@ -22,7 +22,7 @@
 [ADR 0165](0165-repository-connection-and-onboarding-live-on-the-product-page-settings-keeps-team-cloud-notifications-and-advanced.md)
 (cloud lives in Settings → Cloud),
 [ADR 0068](0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) (no pollers),
-[ADR 0076](0076-a-vision-section-is-a-baseline_sections-row-authored-instead-of-derived-ratified-the-same-way.md)
+[ADR 0076](0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)
 (authored sections are `baseline_sections` rows ratified the same way).
 **Narrows nothing; runs beside** [ADR 0169](0169-baseline-section-12-is-drafted-as-an-anchored-change-list-applied-by-code.md) /
 [ADR 0170](0170-every-agent-drafted-baseline-section-is-an-anchored-change-list-applied-through-one-shape-agnostic-core.md)

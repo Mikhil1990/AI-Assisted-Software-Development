@@ -1,7 +1,7 @@
 # Task 01 — The sequence of record: one server helper owns "which step is live", the LLM order pass finalizes the order at open-dossier
 
 **Spec:** [phase-b/57](../spec-plan.md) · **Session:** Session A (tasks 01–02, server) — this is task 01
-**Governing ADR:** [0185](../../../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §1–§2, §7
+**Governing ADR:** [0185](../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §1–§2, §7
 **Depends on:** phase-b/54, /55, /56 built (all are).
 
 ## ⚠️ Before you start

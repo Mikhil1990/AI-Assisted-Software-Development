@@ -1,6 +1,6 @@
 # 0071. The product ontology is an authored schema, the onboarding interview is LLM-run, and the product profile is held hosted
 
-**Status:** Accepted — **built** (unit D6, spec phase-d/13, 2026-09-01; amended by [0095](0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md))
+**Status:** Accepted — **built** (unit D6, spec phase-d/13, 2026-09-01; amended by [0095](0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)) **Changed 2026-10-18 (owner review):** The interview no longer runs "in the customer's execution runtime": it runs on our servers ([ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md), [ADR 0140](0140-product-understanding-is-ai-led-a-short-hidden-list-of-must-know-facts-plus-clarifying-questions-with-options.md)). The authored-schema rule stands.
 **Date:** 2026-09-01
 
 > **Narrowed 2026-09-01 by [ADR 0075](0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)**

@@ -1914,7 +1914,7 @@ moved.** Two new modules in `components/ConnectCloud/`:
   something was** — a short detail is already its own verbatim text. `ProviderFailure` composes the
   hedged headline, the unrecognised-copy fallback and the raw block. Nothing here has a branch that
   truncates, edits or suppresses the provider's text ([ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5,
-  [ADR 0083](../../../decisions/0083-the-connector-remediation-pass-is-a-typed-bounded-class-c-pass.md) §4.3 / VD11).
+  [ADR 0083](../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md) §4.3 / VD11).
 - `knownErrors.ts` — `KNOWN_ERROR_RULES` (12 ordered rules) + `matchKnownError()`, a **pure
   frontend display heuristic**. A match adds one **hedged** sentence ("This usually means…") above
   the raw block; a miss returns `null` and today's *"We do not recognise this error"* wording

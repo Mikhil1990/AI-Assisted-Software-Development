@@ -1,6 +1,6 @@
 # 0147. `deployment_model` is derived from a local connect flow — never asked
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) removed per-repo execution modes. Any text here about a `local` connection, a local-mode command or onboarding that "runs local-first" no longer holds: servers read, Claude Code writes.
 **Superseded in part by:** [ADR 0149](0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md) (2026-09-17) — §1–§2: there is no `deployment_model` to derive. §3–§5 stand.
 **Date:** 2026-09-17
 **Amended by:** [ADR 0148](0148-every-asked-enum-field-offers-other-and-free-text-matching-is-whole-word.md)

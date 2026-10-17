@@ -1,6 +1,6 @@
 # 0022. Feature Dossier ratification narrows R3, scoped to phase-d/06's guided first run
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** The self-service claiming part is replaced by admin assignment ([ADR 0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md), [ADR 0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)).
 **Date:** 2026-08-23
 
 ## Context

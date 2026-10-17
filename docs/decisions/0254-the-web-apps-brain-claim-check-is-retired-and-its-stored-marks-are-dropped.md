@@ -1,6 +1,6 @@
 # 0254. The web app's brain-claim check is retired and its stored marks are dropped
 
-**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); not built
+**Status:** Accepted — decided 2026-10-04 (Mode A session, no request folder); code built (open demo: see its spec Status line)
 **Date:** 2026-10-04
 **Stream:** `agent-context`
 **Request:** none — the ADR 0209 §1 exception recorded in [ADR 0252](0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) §11.

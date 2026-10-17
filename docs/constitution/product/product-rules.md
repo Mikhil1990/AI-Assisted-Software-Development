@@ -101,7 +101,7 @@ React/Vite SPA, TypeScript VS Code extension.
 ## 5. API Rules
 
 - One FastAPI app, built by `create_app` in `agent_monitoring/api/_app.py` (a package since
-  [ADR 0088](../decisions/0088-a-large-surface-may-be-a-package-the-import-path-is-the-seam.md);
+  [ADR 0088](../../decisions/0088-a-large-surface-may-be-a-package-the-import-path-is-the-seam.md);
   helpers in `_helpers.py`); routes are declared inline in the factory.
   `/api/*` is JSON, `/ui/*` is form-post HTML actions, `/app*` serves the React SPA.
 - Current surface: `/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/context`, `/api/stats`,

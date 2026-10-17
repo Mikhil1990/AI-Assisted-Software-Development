@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-09-17
-**Supersedes in part:** [ADR 0076](0076-a-vision-section-is-a-baseline-sections-row-authored-instead-of-derived-ratified-the-same-way.md)
+**Supersedes in part:** [ADR 0076](0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)
 §1, which stamped `produced_by="authored:<email>"` on any cookie-session write to
 `POST /api/baseline/sections` without asking whether the row being overwritten was already derived.
 **Builds on:** [ADR 0034](0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md) (the

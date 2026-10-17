@@ -5,25 +5,25 @@
 [ADR 0041](../../../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md))
 **Unit:** U13 — [roadmap/unit-catalog.md](../../../../roadmap/unit-catalog.md) · **Stream:** `agent-context` → `frontend-ux`
 **Depends on:** U12 (phase-b/60, built) — not for its code: for the boundary
-[ADR 0189](../../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)
+[ADR 0189](../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)
 pre-drew. This spec writes no `dossier_learnings` row and grows no `dossier_learnings` key.
-**Governing ADR:** [0190](../../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
+**Governing ADR:** [0190](../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
 (read in full before any task). Also binding:
-[0099](../../../../../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
+[0099](../../../../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
 §3 ·
-[0100](../../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
+[0100](../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
 §3 ·
-[0102](../../../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
+[0102](../../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
 §2 ·
-[0152](../../../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
+[0152](../../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
 §4 ·
-[0151](../../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
+[0151](../../../../decisions/0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
 §1 ·
-[0039](../../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) ·
-[0108](../../../../../decisions/0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md) ·
-[0113](../../../../../decisions/0113-approval-cards-show-what-they-ask-you-to-sign-content-first-one-primary-action.md)
+[0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) ·
+[0108](../../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) ·
+[0113](../../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §1 ·
-[0024](../../../../../decisions/0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)'s
+[0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)'s
 one-authored-source discipline
 
 ## Problem
@@ -33,7 +33,7 @@ feature *is* (summary, spec_markdown, acceptance criteria, alternatives) but not
 **what must be settled before this is buildable** — the `Decisions Required` rows every Mode A
 session in this repo opens with — nor **what was settled, by whom, and where the answer is
 recorded**. The Tech Lead's mark-ready
-([ADR 0152](../../../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
+([ADR 0152](../../../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
 §4) signs a plan that cannot say "I am not ready until X is answered," and the build admits a spec
 whose open questions ride along silently.
 
@@ -43,7 +43,7 @@ Everything the write and read paths need already exists:
 
 - **The payload is the sanctioned extension point** — `feature_spec`'s `optional_fields` gained
   `dossier_learnings` nine days ago by exactly this move
-  ([ADR 0189](../../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)
+  ([ADR 0189](../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)
   §3c); no migration, no admission change, no seventh type.
 - **The write site is one place**: planning composes the payload at
   `agent_core/cli/plan_build.py:504–514` (the local `cmd_plan` path) and its hosted counterpart —
@@ -57,7 +57,7 @@ Everything the write and read paths need already exists:
   queues nothing.
 - **The signer already reads the packet payload before signing**: `PacketContents.tsx`'s per-type
   field map renders each declared key
-  ([ADR 0113](../../../../../decisions/0113-approval-cards-show-what-they-ask-you-to-sign-content-first-one-primary-action.md)
+  ([ADR 0113](../../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
   §2) — a new key on the map is a new block in front of the Sign control, with no new read path.
 
 ## Functional Behavior
@@ -68,11 +68,11 @@ persona whose answer closes it, why it blocks readiness. When planning re-drafts
 `planning_question` answer's replay, a recycle's regeneration, a re-cut), rows that the recorded
 answers settle move into **`decisions_verified`** — `{question, answer, closed_by_persona,
 origin_id}` — the answer carried verbatim and attributed by structured reference
-([ADR 0024](../../../../../decisions/0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)
+([ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)
 discipline). The Tech Lead's mark-ready renders both blocks in front of the Sign control; the click
 is never disabled or gated by an open row
-([ADR 0039](../../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md),
-[ADR 0190](../../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
+([ADR 0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md),
+[ADR 0190](../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
 §3) — the signature ratifies the closed set exactly as it signs the plan. The build admits a
 signed packet carrying the keys exactly as one without them; the closed set rides the build inside
 the payload it already reads.
@@ -81,7 +81,7 @@ the payload it already reads.
 
 **None new.** No route, no gate type, no verb, no admission change, no dossier read key
 (guardrail K3 untriggered;
-[ADR 0190](../../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
+[ADR 0190](../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
 §2). The only contract change is the two optional payload keys on the `feature_spec` type,
 declared in `packet_types.py` and published in the packet-shape docs the same way
 `dossier_learnings` was.
@@ -96,7 +96,7 @@ backend.
 All closed 2026-09-22 — decisions 1–5 from the bound ADRs, repo evidence and the unit's Done-when
 default; the two owner-shaped calls in decision 2 (lifecycle verb, block-vs-surface) confirmed by
 the product owner the same day and recorded in
-[ADR 0190](../../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md).
+[ADR 0190](../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md).
 Struck through — **never re-opened, never taken as a fork**:
 
 | # | Decision | State |
@@ -124,28 +124,28 @@ Implementation-shape answers, closed from repo evidence — restated so no task 
    human's recorded answer verbatim (from the resolved `planning_question`'s answers payload or
    the cited learning's text), attributed by `closed_by_persona` and a structured `origin_id` —
    never a planning paraphrase, never an id inside the answer prose
-   ([ADR 0024](../../../../../decisions/0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)).
+   ([ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)).
 4. **A superseding re-draft is the only way a row changes state.** The draft packet in flight is
    never edited in place — the re-draft's payload carries the updated ledger and `supersedes`
    points at the old packet
-   ([ADR 0102](../../../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
+   ([ADR 0102](../../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
    §2), whose record stays readable.
 5. **Rendering is additive and skip-on-absent.** `PacketContents.tsx`'s `FIELD_MAP` gains two
    `feature_spec` entries after the existing ones; a packet without the keys renders exactly as
    today (the existing `undefined → skip` behaviour, no empty bordered box — the
-   [ADR 0187](../../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)
+   [ADR 0187](../../../../decisions/0187-the-dossier-page-shows-the-work-object-every-section-card-renders-the-document-its-step-acts-on.md)
    §3 empty-state contract).
 6. **The mark-ready control is never disabled, refused or confirmation-gated by a row.** The open
    rows are content in front of the Sign control
-   ([ADR 0113](../../../../../decisions/0113-approval-cards-show-what-they-ask-you-to-sign-content-first-one-primary-action.md)
+   ([ADR 0113](../../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
    §1); nothing in the resolve path
    (`_approve_feature_spec_build_approval`) reads them
-   ([ADR 0039](../../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)
+   ([ADR 0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)
    discipline, verified in the diff).
 7. **No admission change, no build change.** A signed packet with both keys admits through
    `_admit_ratified_set`/`cmd_build` exactly as one without them — the closed set rides the build
    as payload, full stop
-   ([ADR 0190](../../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
+   ([ADR 0190](../../../../decisions/0190-the-decision-ledger-rides-the-feature-spec-packet-rows-close-through-the-existing-answer-channels-and-the-mark-ready-signature-ratifies-them.md)
    §4).
 8. **Test close-out — no suite run in-session (owner's standing instruction, the phase-b/58/59/60
    precedent).** The backend task verifies with scratch scripts against real composition/admission
@@ -164,24 +164,24 @@ in the diff:
 1. **This is not a second U12.** Nothing writes a `dossier_learnings` row; the
    `dossier_learnings` packet array gains no decision-row keys; no `dossier_learnings`-shaped
    table, column or read key appears
-   ([ADR 0189](../../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)'s
+   ([ADR 0189](../../../../decisions/0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)'s
    boundary, both directions). A diff that adds a `decisions` block to the request page's
    while-open learnings area, or reads rows anywhere outside the packet payload, has crossed it.
 2. **No new mandatory stop.** No gate type, no approval row, no resolve-path guard reads
    `decisions_required` — the rows are rendered and signed over, nothing else. A resolve path that
    422s/409s on open rows is a blocking edge in disguise
-   ([ADR 0039](../../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md);
+   ([ADR 0039](../../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md);
    VD6).
 3. **Planning never invents a closure.** A re-draft may only move a row to `decisions_verified`
    when a recorded answer exists to cite (`origin_id`); a re-draft that "resolves" a row because
    the model decided the question was probably settled is the failure
-   [ADR 0100](../../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
+   [ADR 0100](../../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
    §3 exists to stop. Uncited rows stay open across every re-draft.
 4. **One authored source per fact.** The answer text is quoted from the record it cites, and
    `origin_id` is the reference; the `planning_question` approval row and the learning entry are
    never rewritten, marked, or consumed by this feature
-   ([ADR 0024](../../../../../decisions/0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md);
-   [ADR 0062](../../../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)'s
+   ([ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md);
+   [ADR 0062](../../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)'s
    copy-never-mutate discipline, applied to answers).
 5. **The legacy-packet regressions.** Every `feature_spec` packet written before this ships lacks
    both keys: `PacketContents` must render nothing new (no `undefined` leak, no empty block), and
@@ -194,7 +194,7 @@ in the diff:
 7. **`owner_persona` is a display fact, not a routing input.** v1 does not wire the row's persona
    into gate routing, assignment or notification — the answer still arrives through the
    `planning_question` routing that exists
-   ([ADR 0108](../../../../../decisions/0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md)).
+   ([ADR 0108](../../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)).
    Wiring the persona into routing would be a second routing table to keep correct.
 
 ## Out of scope — stop and say so if a diff reaches these

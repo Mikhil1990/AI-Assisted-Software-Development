@@ -1,6 +1,6 @@
 # 0186. The Inbox decides in place again, and an org admin can close a request by hand
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0211](0211-the-inbox-and-home-show-one-row-per-request-every-decision-but-close-for-good-happens-inside-the-request.md) reverses §1: the Inbox shows one row per request with no in-place Approve; only the admin close-for-good stays.
 **Date:** 2026-09-21
 **Unit:** follow-up to G14 · stream `frontend-ux`
 **Amends:** [ADR 0184](0184-a-request-can-be-found-followed-and-decided-sessions-live-inbox-decides-on-the-page-features-archive.md) §2 (the Inbox card carries no decision buttons for a request-bound gate) — 0184 itself is not edited.

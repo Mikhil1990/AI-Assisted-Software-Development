@@ -1,6 +1,6 @@
 # 0031. The organization connection is the unit; plugins are tool-agnostic means, not the product
 
-**Status:** Accepted
+**Status:** Accepted — **Reversed in part by [ADR 0252](0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md) (2026-10-18 owner ruling):** Claude Code is the only supported coding tool; the "no capability reachable only through one vendor's plugin" rule no longer holds. The org connection as the unit stands.
 **Date:** 2026-08-27
 **Builds on:** [0030](0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md).
 **Narrows:** [0011](0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) — plugin *reach* is

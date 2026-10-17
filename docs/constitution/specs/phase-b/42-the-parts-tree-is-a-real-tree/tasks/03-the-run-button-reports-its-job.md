@@ -9,7 +9,7 @@ branch.
 
 ## ⚠️ Before you start
 
-- Read [ADR 0142](../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
+- Read [ADR 0142](../../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
   §6 and §7, and the spec's VD11–VD13.
 - **Closed, not choices:** poll the job id the route already returns; **no** backend checkpointing,
   **no** concurrency in the derivation, **no** verification pass over drafts. `_run_loop`

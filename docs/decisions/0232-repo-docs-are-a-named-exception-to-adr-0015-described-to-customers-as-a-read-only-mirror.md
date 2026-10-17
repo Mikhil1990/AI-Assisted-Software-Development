@@ -1,6 +1,6 @@
 # 0232. Repo docs are a named exception to ADR 0015, described to customers as a read-only mirror
 
-**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); nothing built — unit U41
+**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); code built — unit U41
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md)
 **Amends:** [ADR 0015](0015-hosted-app-never-executes-read-only-per-run-cache.md) (a further named

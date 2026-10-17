@@ -8,7 +8,7 @@
 §3 (the six packet types are frozen; the payload is the extension point),
 [ADR 0100](0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3
 (ratify at the existing gate — no new mandatory stop),
-[ADR 0108](0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md) (the routed
+[ADR 0108](0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) (the routed
 question whose answer re-runs planning),
 [ADR 0152](0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md)
 §4 (mark-ready signs the plan and queues nothing),
@@ -18,11 +18,11 @@ question whose answer re-runs planning),
 §2 (a superseding packet, never an in-place edit),
 [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) (surfaced,
 never enforced — stands unamended),
-[ADR 0113](0113-approval-cards-show-what-they-ask-you-to-sign-content-first-one-primary-action.md)
+[ADR 0113](0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §1 (rendering never changes what is signed),
 [ADR 0189](0189-the-dossier-learns-one-append-only-dossier-learnings-ledger-feeds-the-later-cards-planning-reruns-and-the-build.md)
 (the U12 ledger whose boundary this decision keeps),
-[ADR 0024](0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)'s
+[ADR 0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)'s
 one-authored-source discipline (ids in data, never prose).
 
 ## Context
@@ -63,7 +63,7 @@ written by planning when it (re)drafts the packet, omitted (never `""`/`[]`) whe
   origin_id}`: the answer of record, the persona whose answer it was, and a **structured
   reference** to the row the answer came from — a `planning_question` approval id or a
   `dossier_learnings` origin id — never an id embedded in prose
-  ([ADR 0024](0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)).
+  ([ADR 0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)).
 
 The payload is JSON; there is **no migration**. The envelope, provenance, admission check and the
 six-type freeze are untouched
@@ -76,7 +76,7 @@ A `decisions_required` row is closed by the answer of the persona the row names,
 one of the two channels that already carry a recorded human answer to planning:
 
 - **A routed question** — planning submits the row as a `planning_question`
-  ([ADR 0108](0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md)); the
+  ([ADR 0108](0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)); the
   persona's answer re-runs planning, and the **superseding re-draft**
   ([ADR 0102](0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
   §2) moves the row into `decisions_verified` with `origin_id` = that approval's id.
@@ -103,7 +103,7 @@ ratify yet. No new gate type, no new verb, no new route — guardrail K3 is not 
 
 The mark-ready card renders the open `decisions_required` rows in front of the Sign control —
 content, not a control
-([ADR 0113](0113-approval-cards-show-what-they-ask-you-to-sign-content-first-one-primary-action.md)
+([ADR 0113](0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §1: rendering never changes what is signed). The click is never disabled, refused or confirmation-
 gated by a row. The honest case for blocking was weighed — *"don't let a human mark it ready while
 the spec itself says it isn't"* — and rejected: "ready to build" is already a human act whose whole
@@ -159,7 +159,7 @@ v1's whole claim.
   removed and [ADR 0094](0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
   §7 caps. A row whose closure needs its own approval doubles the touchpoints for every feature
   with an open question — and the question mechanism that already exists
-  ([ADR 0108](0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md)) would
+  ([ADR 0108](0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)) would
   then have a smaller, weaker sibling.
 - **Blocking mark-ready while rows are open.** Rejected — §3 above; amends
   [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) for no

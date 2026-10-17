@@ -4,7 +4,7 @@
 **Date:** 2026-09-21
 **Unit:** **U12** ([unit-catalog.md](../roadmap/unit-catalog.md) § U12) · stream `agent-context` → `frontend-ux`
 **Scopes:** spec [phase-b/60](../constitution/specs/phase-b/60-the-dossier-learns/spec-plan.md)
-**Builds on:** [ADR 0108](0108-the-planning-question-is-a-routed-gate-whose-answer-reruns-planning.md)
+**Builds on:** [ADR 0108](0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)
 (the one forward-learning loop that existed before this decision),
 [ADR 0062](0062-recommendations-are-their-own-record-type-never-an-approval-row.md) (recommendations
 are their own record type; promotion never mutates the row),
@@ -14,7 +14,7 @@ are their own record type; promotion never mutates the row),
 §1 (the sequence helper is the one source for which step is live and which steps preceded it),
 [ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
 §1/§2 (one owning persona per step; the promotion verb's check shape),
-[ADR 0024](0024-ticketing-webhook-intake-is-the-job-queues-first-automatic-submitter.md)'s
+[ADR 0024](0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)'s
 one-authored-source discipline as applied by the unit (the ledger *references* the row it came
 from), [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)
 (a learning is surfaced context, never an enforcement input),

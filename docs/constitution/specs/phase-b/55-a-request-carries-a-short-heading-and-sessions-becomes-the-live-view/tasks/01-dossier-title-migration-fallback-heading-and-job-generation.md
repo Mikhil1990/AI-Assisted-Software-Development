@@ -74,7 +74,7 @@ All verified with real signals, not self-report:
 
 ## Close the loop
 
-Per [ADR 0066](../../../../../decisions/0066-close-the-loop-writes-one-diary-and-its-current-truth-home.md):
+Per [ADR 0066](../../../../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md):
 the diary entry lands **once**, at the end of task 02, in `docs/status/phase-b-implementation-log.md`
 (spec lane; name stream `frontend-ux` in it) — not in this task file's step. Update nothing between
 generated markers. Do not commit (K8).

@@ -8058,7 +8058,7 @@ Confirmed before starting: session D (`tasks/05`) is recorded verified in this l
 
 ### A seam, already covered by ADR 0152
 
-The `docs_sync` hook flagged `cmd_context`/`cmd_plan_context`/`cmd_apply_patch`'s output shape as a seam needing an ADR before a contract change (K1). This exact change — `agent-cli plan-context`/`context` calling the runtime-context endpoint when a PAT is configured, materializing the repo profile — is what [ADR 0152](../../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §1 already decided and this spec's `tasks/06` explicitly instructs (Mode B implementing a closed decision, not a fresh seam). No new ADR was written; noting it here so the reasoning is visible rather than silently skipped.
+The `docs_sync` hook flagged `cmd_context`/`cmd_plan_context`/`cmd_apply_patch`'s output shape as a seam needing an ADR before a contract change (K1). This exact change — `agent-cli plan-context`/`context` calling the runtime-context endpoint when a PAT is configured, materializing the repo profile — is what [ADR 0152](../decisions/0152-claude-code-reads-one-pinned-context-bundle-submits-drafts-to-the-app-and-pulls-the-work-ready-for-it.md) §1 already decided and this spec's `tasks/06` explicitly instructs (Mode B implementing a closed decision, not a fresh seam). No new ADR was written; noting it here so the reasoning is visible rather than silently skipped.
 
 ### Evaluation Criteria — verified with real output
 

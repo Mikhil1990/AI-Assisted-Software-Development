@@ -1,9 +1,8 @@
 # 0217. The stage path is suggested by AI at intake and confirmed at Triage; Analysis and Design are separate planning runs
 
-**Status:** Proposed — §1, §2, §4 reviewed and closed for spec S3 2026-09-27; §3 reviewed and closed
-for spec S4 2026-09-27 (see the two Review sections below). Still Proposed overall per the owner's
-ruling that every ADR here is reviewed again, separately, before it is treated as Accepted (owner,
-2026-09-26, request 04 statement #22).
+**Status:** Accepted — owner review 2026-10-18 (later ADRs only add to it, except where noted below). Earlier review history: §1, §2, §4 reviewed and closed for spec S3 2026-09-27; §3 reviewed and closed
+for spec S4 2026-09-27 (see the two Review sections below).
+**Amended by:** [ADR 0269 (Triage approver)](0269-the-triage-approver-may-add-a-stage-the-ai-dropped-not-only-remove-one.md) — the approver may add a stage the AI dropped.
 **Date:** 2026-09-26
 **Request:** [04-dossier-states-and-question-order](../constitution/requests/04-dossier-states-and-question-order/request.md) — statements #8, #18
 **Builds on:** [ADR 0216](0216-a-request-moves-through-stages-one-gate-per-stage-and-a-gate-opens-only-on-its-complete-handover.md) (the stages);
@@ -11,7 +10,7 @@ ruling that every ADR here is reviewed again, separately, before it is treated a
 [ADR 0100](0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3 (proposed at open-dossier, ratified at level-1 — the same shape, extended to stages).
 **Would amend:** [ADR 0185](0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §2 (the LLM pass orders personas → it proposes the stage path and, per stage, who is attached).
 
-## Decision (proposed)
+## Decision
 
 1. **The path is suggested, not hardcoded per kind.** Right after a request is submitted, the
    open-dossier pass suggests which stages this request needs (e.g. a bug with no Design) and who

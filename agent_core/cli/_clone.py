@@ -323,18 +323,10 @@ def _checkout_via_cache(
     return dest, status
 
 
-@contextlib.contextmanager
-def per_run_checkout(org_id: str, repo_connection_id: str) -> Iterator[Path]:
-    """Clone `repo_connection_id`'s repo into a fresh temp directory and yield its path.
-
-    The directory is `shutil.rmtree`d on exit — normal return or a raised exception —
-    so nothing this yields ever outlives the `with` block (ADR 0015, never at-rest).
-
-    Unit R22: on a warm, in-TTL cache the clone is a local hardlink from the connection's
-    persisted mirror (no network); otherwise the mirror is created or refreshed first.
-    Any failure anywhere in that path — a lock timeout, a corrupt mirror, an unreadable
-    cache root, any unexpected exception — falls back to today's exact fresh `--depth 1`
-    clone. The cache can only ever be an optimization in front of that path."""
+def _resolve_connection(org_id: str, repo_connection_id: str) -> Tuple[dict, Optional[Tuple[str, str]]]:
+    """The connection row and its git credential — the one resolution `per_run_checkout`
+    and `refresh_cache` share. Raises `PerRunCheckoutError` on a missing connection,
+    credential failure or missing `remote_url`."""
     conn = monitoring_db.get_connection()
     try:
         connection = monitoring_db.get_repo_connection(conn, org_id, repo_connection_id)
@@ -350,10 +342,57 @@ def per_run_checkout(org_id: str, repo_connection_id: str) -> Iterator[Path]:
             raise PerRunCheckoutError(str(exc)) from exc
     finally:
         conn.close()
-
-    remote_url = connection.get("remote_url")
-    if not remote_url:
+    if not connection.get("remote_url"):
         raise PerRunCheckoutError(f"repo connection {repo_connection_id!r} has no remote_url")
+    return connection, credential
+
+
+def refresh_cache(org_id: str, repo_connection_id: str) -> str:
+    """Refresh the connection's mirror now, whatever its age, so the next job clones the
+    latest default branch. Called by `close-update` (ADR 0193 §2, refresh "whenever it is
+    required"): a shipped request has merged new code. Best-effort like every cache path —
+    returns a one-word outcome (`refreshed`, `created`, `skipped: <reason>`) and never raises;
+    a failure leaves the old entry to the normal 24h rule, and the fresh-clone fallback stays."""
+    try:
+        connection, credential = _resolve_connection(org_id, repo_connection_id)
+        default_branch = connection.get("default_branch")
+        if not default_branch:
+            return "skipped: connection has no default_branch recorded"
+        entry_dir = _entry_dir(org_id, repo_connection_id)
+        with _entry_lock(org_id, repo_connection_id) as acquired:
+            if not acquired:
+                return "skipped: lock timeout"
+            exists = entry_dir.is_dir()
+            try:
+                _create_or_refresh_mirror(
+                    entry_dir, connection["remote_url"], default_branch, credential, exists=exists
+                )
+            except Exception:
+                shutil.rmtree(entry_dir, ignore_errors=True)
+                raise
+            if not _integrity_ok(entry_dir, default_branch):
+                shutil.rmtree(entry_dir, ignore_errors=True)
+                return "skipped: mirror failed its integrity check"
+        return "refreshed" if exists else "created"
+    except Exception as exc:  # noqa: BLE001 - an optimization; never fails the caller
+        secrets = []
+        return f"skipped: {redact_git_output(str(exc), secrets)}"
+
+
+@contextlib.contextmanager
+def per_run_checkout(org_id: str, repo_connection_id: str) -> Iterator[Path]:
+    """Clone `repo_connection_id`'s repo into a fresh temp directory and yield its path.
+
+    The directory is `shutil.rmtree`d on exit — normal return or a raised exception —
+    so nothing this yields ever outlives the `with` block (ADR 0015, never at-rest).
+
+    Unit R22: on a warm, in-TTL cache the clone is a local hardlink from the connection's
+    persisted mirror (no network); otherwise the mirror is created or refreshed first.
+    Any failure anywhere in that path — a lock timeout, a corrupt mirror, an unreadable
+    cache root, any unexpected exception — falls back to today's exact fresh `--depth 1`
+    clone. The cache can only ever be an optimization in front of that path."""
+    connection, credential = _resolve_connection(org_id, repo_connection_id)
+    remote_url = connection["remote_url"]
     default_branch = connection.get("default_branch")
 
     secrets = [credential[1]] if credential else []

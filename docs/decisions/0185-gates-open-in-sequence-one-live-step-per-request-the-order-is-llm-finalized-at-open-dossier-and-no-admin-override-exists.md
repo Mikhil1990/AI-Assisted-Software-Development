@@ -1,6 +1,6 @@
 # 0185. Gates open in sequence: one live step per request, the order is LLM-finalized at open-dossier, and no admin override exists
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0220](0220-stages-hand-out-turns-an-answered-earlier-stage-question-re-opens-the-sign-offs-ai-picks-and-the-ordering-pass-is-retired.md) replaced §1 "one live step" (now one live stage, several signers at once) and §2 (the LLM sign-off ordering pass is retired).
 **Date:** 2026-09-21
 **Unit:** gap **G14** ([unit-catalog.md](../roadmap/unit-catalog.md) § *Cross-cutting gaps still open*) · stream `frontend-ux`
 **Scopes:** spec [phase-b/57](../constitution/specs/phase-b/57-gates-open-in-sequence-one-live-step-per-request/spec-plan.md)

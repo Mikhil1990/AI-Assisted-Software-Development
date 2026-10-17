@@ -1,6 +1,6 @@
 # 0030. The hosted web app is the product; the local plugin is a support surface
 
-**Status:** Accepted
+**Status:** Accepted **Changed 2026-10-18 (owner review):** [ADR 0032](0032-all-surfaces-authenticate-through-the-hosted-app.md) ended the no-login local path this ADR keeps. Everything else stands.
 **Date:** 2026-08-27
 **Supersedes:** [0016](0016-local-first-path-stays-independent-of-hosted-accounts.md) on the question of
 which surface is *the product*. Amends the framing of

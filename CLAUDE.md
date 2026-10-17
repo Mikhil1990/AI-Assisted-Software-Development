@@ -348,7 +348,7 @@ there now: it is still the most detailed screen inventory in the repo, and must 
 
 **Docs layering law** ([ADR 0004](docs/decisions/0004-docs-layered-by-volatility-and-audience.md)):
 `architecture/` = how it works, links to status rather than inlining it · `product/` = who decides
-what · `decisions/` = why, **append-only** · `status/` = what's true today, **dated ledgers** ·
+what · `decisions/` = why, **kept current in place** · `status/` = what's true today, **dated ledgers** ·
 `roadmap/` = what's next · `vision/` = where this ends up, never written as though built (when it
 disagrees with `architecture/`, architecture wins) · `constitution/` = how to ask, decide, specify.
 
@@ -444,8 +444,8 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
   `agent-cli` is where **code is written** — our servers do all repo reading and non-code work
   against a per-run clone, a developer's Claude Code writes code and only submits
   ([ADR 0149](docs/decisions/0149-there-is-no-company-mode-the-server-does-all-reading-and-non-code-work-claude-code-writes-code-and-only-submits.md),
-  amending [ADR 0015](docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); decided, not built — unit R19);
-  coding tools are interchangeable, so nothing may be reachable through one vendor's plugin only.
+  folded into [ADR 0015](docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md); built — unit R19);
+  Claude Code is the only supported coding tool ([ADR 0252](docs/decisions/0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md)).
   Auth0 is the IdP ([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md));
   there is no anonymous local path.
 - **"Proven itself" = one org other than the author, connected and running**
@@ -559,7 +559,7 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
   line ([ADR 0066](docs/decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)) —
   to change a row there, edit the ADR. To change what a build-status table says, edit the Status
   line. `--check` exits non-zero on drift.
-- ADRs are append-only and numbered sequentially — supersede, never edit a decision.
+- ADRs are numbered sequentially and **kept current in place** (owner ruling 2026-10-18). When a later decision changes an earlier one, edit the earlier ADR's status line and body so it states the rule that holds today, and point to the ADR that changed it. Do not write an ADR only to cancel another. Git holds the old text. Never leave an ADR saying something a later ADR reversed.
 
 **Before you end a session, close the loop — every session, including one that stopped mid-spec:**
 

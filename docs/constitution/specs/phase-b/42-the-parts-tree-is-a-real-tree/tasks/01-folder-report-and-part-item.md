@@ -7,7 +7,7 @@ line in the interview. If you find yourself editing a route, a store function or
 
 ## ⚠️ Before you start
 
-- Read [ADR 0142](../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
+- Read [ADR 0142](../../../../../decisions/0142-the-parts-tree-is-a-real-tree-breadth-first-folders-to-depth-3-per-node-confirmation-and-an-honest-empty-state.md)
   §1, §2 and §7, the spec's VD1–VD4, and Review Notes 1, 3, 4 and 7.
 - **Closed, not choices:** breadth-first (complete each level before descending); depth **3**;
   budget **800**; the skip list is unchanged; `parts` stays **one** answer row with **no** new table

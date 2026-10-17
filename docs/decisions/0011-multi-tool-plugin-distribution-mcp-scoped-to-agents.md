@@ -1,6 +1,6 @@
 # 0011. Distribution is multi-tool plugins; MCP is scoped to individual agents, not the ecosystem surface
 
-**Status:** Accepted
+**Status:** Accepted — **Reversed in part by [ADR 0252](0252-design-ends-with-an-evidence-page-claude-code-checks-it-against-the-code-in-a-local-mode-a-and-reports-back-one-way.md):** no Cursor or Codex plugins; Claude Code only. MCP-for-individual-agents part is untouched.
 **Date:** 2026-08-22
 
 ## Context

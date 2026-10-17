@@ -1,7 +1,7 @@
 # Task 03 — The surfaces show the whole sequence, count only the live step; full-suite close-out
 
 **Spec:** [phase-b/57](../spec-plan.md) · **Session:** Session B (SPA surfaces + close-out) — this is task 03
-**Governing ADR:** [0185](../../../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §8
+**Governing ADR:** [0185](../../../../../decisions/0185-gates-open-in-sequence-one-live-step-per-request-the-order-is-llm-finalized-at-open-dossier-and-no-admin-override-exists.md) §8
 **Depends on:** Session A (tasks 01–02) verified in full.
 
 ## ⚠️ Before you start

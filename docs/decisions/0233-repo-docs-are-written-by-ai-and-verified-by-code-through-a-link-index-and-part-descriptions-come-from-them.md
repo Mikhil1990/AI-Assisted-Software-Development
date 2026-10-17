@@ -1,6 +1,6 @@
 # 0233. Repo docs are written by AI and verified by code through a link index; part descriptions come from them
 
-**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); nothing built — unit U41; §1–§2 amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: ticked folders read in full with a skip check, no per-repo cap; non-code file links checked against the clone)
+**Status:** Accepted — owner rulings 2026-09-30 (discovery session, docs lane, stream `agent-context`); code built — unit U41; §1–§2 amended by [ADR 0244](0244-understanding-reads-every-ticked-folder-in-full-writes-routes-as-seams-and-folds-nested-parts.md) (2026-10-02: ticked folders read in full with a skip check, no per-repo cap; non-code file links checked against the clone)
 **Date:** 2026-09-30
 **Request:** [05](../constitution/requests/05-product-brain-and-repo-docs-from-code/request.md)
 **Amends:** [ADR 0141](0141-product-shows-a-parts-tree-understanding-re-runs-on-a-click-or-a-new-repo-never-on-a-push.md)

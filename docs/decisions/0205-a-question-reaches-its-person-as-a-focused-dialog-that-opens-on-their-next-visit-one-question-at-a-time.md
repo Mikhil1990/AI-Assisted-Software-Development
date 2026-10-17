@@ -1,7 +1,7 @@
 # 0205. A question reaches its person as a focused dialog that opens on their next visit, one question at a time
 
 **Status:** Accepted — decided 2026-09-24 (Mode A, unit **U19**, stream `frontend-ux`). Spec
-[phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+[phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md). **Changed 2026-10-18 (owner review):** §2's "opens by itself on the person's next visit" no longer holds: [ADR 0262](0262-a-question-or-sign-off-opens-in-a-large-centred-panel-on-the-persons-click-the-corner-dock-is-only-its-launcher.md) opens the panel only on the person's click.
 **Date:** 2026-09-24
 **Supersedes by name:** [ADR 0197](0197-the-gate-question-is-planning_question-widened-in-place-a-per-gate-persona-routing-table-with-per-question-kind-tags-and-one-vocabulary-home.md)
 §6's "no new modal" sentence, and spec phase-b/66 decision 6's matching clause. That clause was

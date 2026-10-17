@@ -1,6 +1,6 @@
 # 0262. A question or sign-off opens in a large centred panel on the person's click; the corner dock is only its launcher
 
-**Status:** Accepted — decided 2026-10-12, not built; request 11 read-back ✓ 2026-10-12 (#23)
+**Status:** Accepted — decided 2026-10-12, code built (open demo: see its spec Status line); request 11 read-back ✓ 2026-10-12 (#23)
 **Date:** 2026-10-12
 **Stream:** `frontend-ux`
 **Request:** [11-decisions-show-the-workflow-of-each-option](../constitution/requests/11-decisions-show-the-workflow-of-each-option/request.md) — statements #4–#9, #11–#13, #15, #21

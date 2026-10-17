@@ -12,7 +12,7 @@
 §8 (the request page shows the whole sequence; one sequence source),
 [ADR 0151](0151-every-step-has-one-owning-persona-only-that-persona-or-the-org-admin-acts-and-a-coding-tool-token-never-decides.md)
 (who may act — unchanged), [ADR 0168](0168-a-sign-off-request-whose-section-was-redrafted-is-withdrawn-by-the-system.md)
-(stale sign-offs withdraw; surfaced, never hidden), [ADR 0145](0145-product-is-one-five-step-guided-flow-and-a-derived-section-is-changed-by-a-note-the-model-reads.md)
+(stale sign-offs withdraw; surfaced, never hidden), [ADR 0145](0145-product-is-one-five-step-guided-flow-a-derived-section-is-changed-by-a-note-the-model-reads.md)
 (never colour alone), [ADR 0176](0176-the-request-form-picks-no-repo-the-dossier-opens-product-scoped-and-pr-evidence-attaches-to-the-prs-own-connection.md)
 (open-dossier drafts nothing per dossier — this unit only reads what exists),
 [ADR 0039](0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) (staleness

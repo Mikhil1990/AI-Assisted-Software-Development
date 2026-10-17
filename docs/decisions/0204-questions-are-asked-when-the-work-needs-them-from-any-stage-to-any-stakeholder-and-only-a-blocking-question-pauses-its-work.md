@@ -1,7 +1,7 @@
 # 0204. Questions are asked when the work needs them — from any stage, to any stakeholder — and only a blocking question pauses its work
 
 **Status:** Accepted — recorded 2026-09-24 (Mode A, unit **U19**, stream `agent-context`). Spec
-[phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md).
+[phase-b/69](../constitution/specs/phase-b/69-questions-reach-the-right-person-when-the-work-needs-them/spec-plan.md). **Changed 2026-10-18 (owner review):** [ADR 0218](0218-a-question-for-an-earlier-stage-locks-the-live-stage-a-question-for-a-later-stage-does-not-exist-until-it-and-every-question-blocks.md) §6 reverses "only a blocking question pauses its work": every question blocks, and `blocking` is no longer a field. The rest of this ADR stands.
 **Date:** 2026-09-24
 **Records two owner rulings** made during the phase-b/65–66 Mode A discussions and never written
 down. They were re-stated on 2026-09-24 and are not re-asked here:

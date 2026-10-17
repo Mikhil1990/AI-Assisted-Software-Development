@@ -66,7 +66,7 @@ require it, stop and say so.
 | N10 | Create a parallel implementation of something that exists (a second HTTP client, a second graph engine, a second history log) | Anti-greenfield rule; graphify was deleted for exactly this ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)) |
 | N11 | Add speculative abstraction, DTO layers, or helper indirection without a second caller | Complexity heuristics |
 | N12 | Rewrite or re-order **entries** in `docs/status/*`, or re-argue a decision there | Dated append-only ledgers; decisions live in `decisions/`. Narrowed by [ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md): this protects dated *entries*, not superseded tables frozen inside an otherwise-live document — delete those, git holds the history |
-| N13 | Edit an existing ADR's decision | ADRs are append-only; supersede with a new one |
+| N13 | Leave an ADR stating a rule a later ADR reversed | ADRs are kept current in place (owner ruling 2026-10-18): edit the old ADR's status line and body, link the ADR that changed it; no cancel-only ADRs |
 | N14 | Edit the core constitution files (`../00`–`../99`, `../coding-tool-prompt.md`) unless explicitly asked | They are the framework, not the product |
 | N15 | Write `vision/` content as though it were built, or claim ⬜/⚠️ work as ✅ | Status legend is load-bearing |
 | N16 | Commit secrets, tokens, `config/local.json`, or `data/*.db` contents | Security |

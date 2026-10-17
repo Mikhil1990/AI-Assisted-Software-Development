@@ -1,5 +1,7 @@
 # 0269. Every question option carries its workflow diagram — the "only when" rule is reversed
 
+> **Number clash (noted 2026-10-18):** two ADRs carry 0269. This is the question-option diagram one; the other is [0269-the-triage-approver-may-a…](0269-the-triage-approver-may-add-a-stage-the-ai-dropped-not-only-remove-one.md). Cite by file name. Not renumbered, because commits, code comments and map rows already cite "ADR 0269" for both.
+
 **Status:** Accepted — owner-directed 2026-10-15
 **Date:** 2026-10-15
 **Stream:** `agent-context` (rules text) + `frontend-ux` (what the panel shows)

@@ -5,7 +5,7 @@
 > states what was decided; it never re-opens a decision. **Do not implement from this file.**
 > When the spec reopens, re-run Mode A through decisions 2–6 and rewrite this file against the
 > resolved text — building on the A6 observability substrate
-> ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)),
+> ([ADR 0068](../../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)),
 > which did not exist when this file was drafted.
 
 # Task 01: Normalize Alerts to the Existing Incident Shape

@@ -51,7 +51,7 @@ Documents live in a folder named for volatility and audience ([ADR 0004](../../d
 - `architecture/` — how it works; narrative-stable; never inlines build status, it links to `status/`.
 - `docs/product/` — who decides what (personas, HITL gates); rarely changes. Not this folder
   (`constitution/product/` is the coding workshop).
-- `decisions/` — why; **append-only**.
+- `decisions/` — why; **kept current in place**.
 - `status/` — what's true today; **dated ledgers**, append an entry, never rewrite history, never
   re-argue a decision (link to `decisions/`).
 - `roadmap/` — what's next ([unit-catalog.md](../../roadmap/unit-catalog.md)).
