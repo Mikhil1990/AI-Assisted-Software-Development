@@ -105,6 +105,11 @@ JSON producer and a line-format producer):
 - never repeat the option text in the diagram; never shorten the question or option text.
 Each prompt's format section shows where the fields go: intake's JSON shape (`product_understanding.py:136`)
 gains `"flow"`, `"users"`, `"trade_off"` on an option; the planning prompts show VD2.
+*Note 2026-10-15 ([ADR 0269](../../../../decisions/0269-every-question-option-carries-its-workflow-diagram-the-only-when-rule-is-reversed.md), request 11 #34–#35):* the first bullet is reversed — every option, in every
+question, gets `flow`, `users` and `trade_off`; "workflow" is defined as the steps the answering persona
+cares about; an option that adds or removes no step marks the step where the answer shows up "◀ changed";
+`users` is written "Before: … After: …". The format sections no longer call the three fields optional.
+Plugin and wheel 0.7.5 → 0.7.6.
 
 **VD5 — the person sees why a spec decision blocks.** A question with `origin: decisions_required` and a
 `why_blocks` shows one muted line under the question text: "Why this blocks the build: <why_blocks>"

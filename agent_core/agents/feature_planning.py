@@ -59,10 +59,10 @@ SHARED_RULES = """- Ask at the point where the answer changes what you produce n
 # spec phase-b/98 VD2 (ADR 0263): where an option's diagram and its two lines go in the line
 # format — indented under the option line, in this order. Shown once per planning prompt; the
 # open-decision rows reuse it (VD3).
-_OPTION_SUBLINES_TEXT = """  When the question rules call for a diagram, put it and its two lines under the option
-  line, indented deeper, in this order (each is optional):
+_OPTION_SUBLINES_TEXT = """  Under every option line, indented deeper, put its two lines and its diagram, in this
+  order (all three, for every option, as the question rules say):
     * <option text> (recommended)
-        users: <one line>
+        users: Before: <one clause> After: <one clause>
         trade_off: <one line>
         ```flow
         <the workflow diagram, one line per step>

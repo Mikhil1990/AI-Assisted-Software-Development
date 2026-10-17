@@ -367,8 +367,8 @@ question that arrives without one still opens.
 
 **Spec phase-b/98 ([ADR 0263](../../../decisions/0263-each-question-option-carries-its-workflow-diagram-and-two-lines-written-by-the-same-call-that-writes-the-question.md), 2026-10-12) — the option's diagram:** an option MAY also carry
 `flow` (a plain-text workflow diagram, ≤48 wide asked, stored as written — never cut, wrapped or
-stripped), `users` and `trade_off` (one line each), only when picking it changes a 3+ step workflow
-(rules in `GATE_QUESTION_RULES_TEXT`). Writers: intake (JSON keys; a non-string is dropped with a
+stripped), `users` (one line, "Before: … After: …") and `trade_off` (one line) — asked on every
+option since [ADR 0269](../../../decisions/0269-every-question-option-carries-its-workflow-diagram-the-only-when-rule-is-reversed.md) (2026-10-15), still optional when parsed (rules in `GATE_QUESTION_RULES_TEXT`). Writers: intake (JSON keys; a non-string is dropped with a
 warning, `""` dropped), Feature Planning (line format: `users:` / `trade_off:` lines and a
 ```` ```flow ```` fence indented under the option; inside a fence no line is a question, option or
 heading), `agent-cli ask --questions-file`. An option without them keeps exactly `{text,

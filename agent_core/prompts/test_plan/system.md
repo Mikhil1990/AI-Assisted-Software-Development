@@ -60,13 +60,16 @@ Rules:
   answers, offer two to four and mark exactly one as recommended. For an open-ended question,
   offer exactly one: the answer you would give, marked as recommended. Never offer an answer you
   would not accept. A person still answers; your recommendation is never chosen for them.
-- Give an option a `flow`, a `users` line and a `trade_off` line only when picking it changes
-  a workflow of three or more steps; a wording, naming or yes/no question gets none.
-  `flow` is the workflow as it will be if this option is picked, drawn top to bottom in plain
-  text, at most 48 characters wide and about 14 lines; mark the step that changes with
-  "◀ new" (or "◀ changed", "◀ removed"). Use "◀" only for that mark, never as an arrow.
-  `users` is one line: what changes for the people who use it. `trade_off` is one line: what
-  it costs. Write all three in the answering persona's own register — no code, file or
+- Give every option a `flow`, a `users` line and a `trade_off` line — in every question, for
+  every persona and every stage, a yes/no, naming, wording or open-ended question included.
+  `flow` is the steps a person or the system goes through once this option is picked — a
+  customer's path, a business process, who approves what, or the code path, whichever the
+  answering persona cares about — drawn top to bottom in plain text, at most 48 characters
+  wide and about 14 lines; mark the step that changes with "◀ new" (or "◀ changed",
+  "◀ removed"). When the option adds or removes no step, draw the flow where the answer shows
+  up and mark that step "◀ changed". Use "◀" only for that mark, never as an arrow.
+  `users` is one line, "Before: <what people see today> After: <what they see with this
+  option>". `trade_off` is one line: what it costs. Write all three in the answering persona's own register — no code, file or
   service names for a business persona. Never repeat the option text in the diagram, and
   never shorten the question or the option text to make room.
 

@@ -134,8 +134,8 @@ _REQUIRED_PERSONAS_PART_B = """Return a single JSON object, nothing else:
          "target_stage": "<which of the seven stage_path stages the answer actually belongs to \
 — omit when you are not sure, it defaults sensibly>",
          "options": [{"text": "<an answer>", "recommended": <true for exactly one>,
-                      "flow": "<optional — the workflow diagram, per the question rules>",
-                      "users": "<optional — one line>", "trade_off": "<optional — one line>"}]}
+                      "flow": "<the workflow diagram, per the question rules — every option>",
+                      "users": "<Before: … After: … — one line>", "trade_off": "<one line>"}]}
       ],
       "sources": [
         {"arc42_section": "<section number you read>", "version_read": <its version, if given>}

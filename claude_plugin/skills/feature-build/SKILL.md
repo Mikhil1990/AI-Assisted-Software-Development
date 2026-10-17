@@ -164,9 +164,12 @@ For both, write a questions file and pass it to
 ```
 
 Give two to four options and mark exactly one `recommended`; an open question gets one option,
-your answer, marked `recommended`. Add `flow`, `users` and `trade_off` only when picking the
-option changes a workflow of three or more steps: `flow` at most 48 characters wide and about 14
-lines, the changed step marked "◀ new" (or "◀ changed", "◀ removed"), "◀" never used as an arrow.
+your answer, marked `recommended`. Give every option `flow`, `users` and `trade_off`, in every
+question (a yes/no, naming or open question too): `flow` is the steps the answering persona cares
+about once this option is picked, at most 48 characters wide and about 14 lines, the changed step
+marked "◀ new" (or "◀ changed", "◀ removed"; when no step is added or removed, mark the step where
+the answer shows up "◀ changed"), "◀" never used as an arrow. `users` is one line, "Before: …
+After: …"; `trade_off` is one line, what it costs.
 No code, file or service names for a business persona. Never shorten the question or option text.
 
 **After any `ask`:** write the question and the approval id it returned into the work file, tell
