@@ -134,6 +134,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U53** | [phase-b/96](../constitution/specs/phase-b/96-a-planning-run-reads-the-repo-docs-pages-that-fit-the-request/spec-plan.md) | 🟡 Partial |
 | **U54** | [phase-b/97](../constitution/specs/phase-b/97-questions-and-sign-offs-open-in-a-large-panel/spec-plan.md), [phase-b/98](../constitution/specs/phase-b/98-each-option-carries-its-workflow-diagram/spec-plan.md) | 🟡 Partial |
 | **U55** | [phase-b/99](../constitution/specs/phase-b/99-pages-learn-of-changes-by-push/spec-plan.md) | 🟡 Partial |
+| **U59** | [phase-b/100](../constitution/specs/phase-b/100-repo-docs-tab-with-a-file-tree/spec-plan.md) | 🟡 Partial |
 | **X1** | [phase-b/38](../constitution/specs/phase-b/38-connect-repo-ux-and-docs-reconcile/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -182,6 +183,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **U56** | *Candidate* — **The cloud check has a total wait cap.** The cloud connector's validate (`_app.py` ~1379–1536) chains cloud reads, two model calls and a git/`gh` publish with no total limit (AWS has no explicit timeout). Out of scope of U55 (request 12 contract, Out of scope). | Candidate — Mode A first, no spec | `deployment` |
 | **U57** | *Candidate* — **Waiting-for-org and run strips on push.** Waiting-for-org reads `/api/me` every 10 s and run strips every 30 s; U55 left both (ADR 0265 §6). | Candidate — Mode A first, no spec; needs U55 | `frontend-ux` |
 | **U58** | *Candidate* — **Postgres `LISTEN/NOTIFY` accelerator** for the change stream, if production moves to Postgres (ADR 0266 Rejected). | Candidate — Mode A first, no spec; needs U55 | `frontend-ux` |
+| **U59** | **Repo docs in their own Product tab, as a file tree** — request [13](../constitution/requests/13-repo-docs-file-tree-in-product-tab/request.md), [ADR 0270](../decisions/0270-repo-docs-are-read-in-their-own-product-tab-as-a-tree-of-pages-under-their-code-folders.md) (changes phase-b/84 VD13's placement); spec [phase-b/100](../constitution/specs/phase-b/100-repo-docs-tab-with-a-file-tree/spec-plan.md) (one session, tasks 01 → 03, SPA and docs only, no migration). Product gains a **Repo docs** tab: a repo dropdown, a tree of pages under the code folders they describe with each folder page's linked files as links, and the page on the right; the repo card's button opens it. **Done when** request 13's scenario is shown on app.vyomgrid.com covering its Walk. **Depends on** nothing open. | Decisions closed 2026-10-18 (read-back ✓); Mode B next | `frontend-ux` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
 last step. Everything else above is either a milestone (X1, X2), a usage-gated follow-on (R18),
@@ -1620,6 +1622,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/95 The close writes brain cards only from code | **U52** — same session (ADR 0253), read-back ✓, two Mode B sessions |
 | phase-b/96 A planning run reads the repo-docs pages that fit the request | **U53** — same session (ADR 0261), three Mode B sessions |
 | phase-b/99 Pages learn of changes by push, not pull | **U55** — written from request 12's contract (ADRs 0265–0266), two Mode B sessions |
+| phase-b/100 The Repo docs tab, with a file tree | **U59** — written from request 13's contract (ADR 0270), one Mode B session |
 | phase-b/67 The QE agent drafts the test plan | **U17** — decisions closed (ADRs 0200–0201), two grouped Mode B sessions |
 | phase-b/68 The test plan is drafted where the build is reported | **U18** — decisions closed (ADR 0202), one Mode B session |
 | phase-b/69 Questions reach the right person when the work needs them | **U19** — decisions closed (ADRs 0203–0206), three Mode B sessions |

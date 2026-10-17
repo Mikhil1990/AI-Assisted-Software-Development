@@ -70,6 +70,7 @@ import { Overview, type ProductTab } from "./product/Overview";
 import { parseAnswerValue, ProductPartsTree } from "./product/PartsTree";
 import { MOMENT_RANK, ProductQuestions } from "./product/questions";
 import { CodeChangedBanner, RerunUnderstanding, YourRepos } from "./product/repos";
+import { RepoDocsTab } from "./product/RepoDocs";
 import { Repositories } from "./product/Repositories";
 import { SECTION_OWNERSHIP } from "./product/sectionOwnership";
 import { ArchitectureDescription, SectionSignoffList } from "./product/sections";
@@ -82,6 +83,7 @@ const TABS: { key: ProductTab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "setup", label: "Setup" },
   { key: "repos", label: "Repositories" },
+  { key: "repo-docs", label: "Repo docs" },
   { key: "writeup", label: "Full write-up" },
   { key: "features", label: "Features" },
   { key: "connections", label: "Connections" },
@@ -908,6 +910,10 @@ export default function Product() {
 
           <TabsContent value="repos">
             <Repositories orgId={orgId} onChanged={refreshRepos} />
+          </TabsContent>
+
+          <TabsContent value="repo-docs">
+            <RepoDocsTab orgId={orgId} repos={repos} />
           </TabsContent>
 
           <TabsContent value="writeup">

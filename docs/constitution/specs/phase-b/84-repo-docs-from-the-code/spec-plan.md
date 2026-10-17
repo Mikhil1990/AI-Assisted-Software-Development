@@ -197,6 +197,10 @@ All closed 2026-09-30. Each row names where it landed.
   step state) and `GET /api/orgs/{org_id}/repos/{repo_id}/repo-docs/pages/{page_key:path}` (body + its
   links). No write route. States: not read yet → "Repo docs appear after this repository is read";
   reading → the checklist's running state; failed → the reason; empty page kinds are not listed.
+  *Note 2026-10-18 (owner, request 13 #4–#5; [ADR 0270](../../../../decisions/0270-repo-docs-are-read-in-their-own-product-tab-as-a-tree-of-pages-under-their-code-folders.md)):* the reader moves to its own
+  Product → **Repo docs** tab (repo dropdown, a tree of pages under their code folders, the page on the right); the card's
+  **Repo docs** button opens that tab with its repo picked. Built by spec phase-b/100; until then the card reader stands.
+  Routes, "every member reads", the Profile rule and the states above are unchanged.
 - **VD14 — part descriptions from folder pages** (ADR 0233 §3; Q5 = A, #27; extends ADR 0159 §4).
   `propose_part_block` takes the folder page's `summary` for the part's path, else the nearest parent
   folder page's `summary`, else the template. `sync_roster_from_parts` overwrites a stored `purpose`

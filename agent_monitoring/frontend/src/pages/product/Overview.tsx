@@ -17,7 +17,7 @@ import { CARD, CARD_BODY, CARD_FOOT, CARD_HEAD, CARD_TITLE, LINE } from "./ui";
 // `GET /products/{id}/baseline/{section}`; the rest show their state and a link.
 const TEXT_READS = 3;
 
-export type ProductTab = "overview" | "setup" | "repos" | "writeup" | "features" | "connections";
+export type ProductTab = "overview" | "setup" | "repos" | "repo-docs" | "writeup" | "features" | "connections";
 
 // Which drafted sections get their text read: the three a person can suggest changes to
 // first (ADR 0145 §2), then the rest in section order.

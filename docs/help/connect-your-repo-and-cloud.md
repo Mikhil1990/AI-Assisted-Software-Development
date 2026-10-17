@@ -102,12 +102,14 @@ A connected repository can't be edited — to change one, remove it and connect 
 clears everything learned from that repository, and the app warns you twice: once under the connect
 form, once in the remove confirmation.
 
-What setup produces lives in **Product**, in the left sidebar, across six tabs:
+What setup produces lives in **Product**, in the left sidebar, across seven tabs:
 
 - **Overview** — what we know about your product, each part marked *Drafted*, *Signed* or *Needs
   re-signing*, and the next step to take.
 - **Setup** — the five steps in Step 4 below.
 - **Repositories** — the cards described above.
+- **Repo docs** — pick a repository and read what we wrote about its code: a tree of
+  pages under the folders they describe, with the files each page links to.
 - **Full write-up** — all twelve sections of the description.
 - **Features** — finished features, and how often they came back for rework.
 - **Connections** — how the parts of your product connect.

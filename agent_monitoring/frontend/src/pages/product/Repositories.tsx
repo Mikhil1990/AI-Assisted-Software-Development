@@ -3,7 +3,7 @@
 // by its own run, and its setup checklist is shown on its card. Nothing about what the product
 // *is* appears here — that is the rest of this page.
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, CircleDashed, GitBranch, Loader2, Plus } from "lucide-react";
 import {
   deleteRepoConnection,
@@ -22,7 +22,6 @@ import { useIdentity } from "../../identity";
 import type { RepoConnection, RepoReadiness } from "../../types";
 import { ConnectRepoForm } from "./ConnectRepoForm";
 import { RepoChecklist, useOnboardingChecklist } from "./onboarding";
-import { RepoDocs } from "./RepoDocs";
 import { repoLabel } from "./repos";
 import { CARD, CARD_BODY, CARD_HEAD, CARD_TITLE, LINE, WARN } from "./ui";
 
@@ -97,7 +96,6 @@ function RepoCard({
   const onboarding = useOnboardingChecklist(orgId, r.id);
   const { checklist, handleStart, starting } = onboarding;
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const [docsOpen, setDocsOpen] = useState(false);
   const unfinished = isInstallUnfinished(r, orgInstallationId);
   const reach = reachable(checklist);
   const read = readState(checklist);
@@ -130,14 +128,12 @@ function RepoCard({
         {reach.reason && <p className="m-0 text-sm text-danger">{reach.reason}</p>}
         {checklist?.status === "failed" && checklist.error && <p className="m-0 text-sm text-warning">{checklist.error}</p>}
         <RepoChecklist orgId={orgId} repoId={r.id} isAdmin={isAdmin} state={onboarding} />
-        {/* unit U41 (VD13): every member reads the repo docs; nothing here is admin-gated. */}
-        <div className="flex flex-col gap-3">
-          <div>
-            <Button size="sm" variant="secondary" aria-expanded={docsOpen} onClick={() => setDocsOpen((v) => !v)}>
-              {docsOpen ? "Hide repo docs" : "Repo docs"}
-            </Button>
-          </div>
-          {docsOpen && <RepoDocs orgId={orgId} repoId={r.id} />}
+        {/* unit U41 (VD13): every member reads the repo docs; nothing here is admin-gated.
+            ADR 0270: the reader is Product's Repo docs tab, opened on this repository. */}
+        <div>
+          <Button asChild size="sm" variant="secondary">
+            <Link to={`/orgs/${orgId}/product?tab=repo-docs&repo=${r.id}`}>Repo docs</Link>
+          </Button>
         </div>
       </div>
 
